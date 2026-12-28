@@ -138,6 +138,25 @@ function lignesEtDates(j, racine, cfg, an, non, enFace = new Set(), attenteLm = 
   return new Set([...vus, ...cles]);
 }
 
+/**
+ * Lot intermediaires-papier-1 (règle lmnp-gerant-solde-papier) : le compte de ce gérant est-il rapproché de ses comptes rendus ? Vrai
+ * seulement si : une seule famille gérant de ce nom ; compte réglé pour ce seul intermédiaire et présent dans la balance ; 12 comptes rendus
+ * lus dont les soldes se suivent ; solde imprimé de fin lu (le même que celui du reste) ; ouverture reprise (fait rangé par le journal des
+ * gérants) ; virements rapprochés un pour un (sans récapitulatif) ou solde attendu des autres lots calculé ; solde attendu et solde entiers.
+ * L'égalité elle-même est jugée à part (écart, non permanent). Ne refait aucun calcul : lit ce qui est rangé.
+ * @param {any} r reste du compte @param {any} v journal rangé @param {any[]} parCompte comptes réglés des intermédiaires @returns {boolean}
+ */
+function gerantCompare(r, v, parCompte) {
+  const fs = liste(champDe(v.gerants, 'familles')).filter((f) => objet(f) && f.famille === champDe(r, 'famille') && f.gerant === true);
+  if (fs.length !== 1 || !objet(r)) return false;
+  const f = fs[0], s = champDe(f, 'soldes'), bal = champDe(v.journal, 'balance'), ent = Number.isSafeInteger;
+  if (!compteOk(r.compte) || parCompte.filter((c) => c === r.compte).length !== 1 || !objet(bal) || !Object.hasOwn(bal, r.compte)) return false;
+  if (!objet(s) || s.mois !== 12 || s.controle !== 'egal' || !ent(s.fin) || r.imprime !== s.fin || f.ouverture_reprise !== true) return false;
+  const lots = champDe(f, 'autres_lots'), vir = champDe(f, 'virements');
+  const rapproches = lots !== undefined ? objet(lots) : objet(vir) && vir.absents_de_la_banque === 0 && vir.non_imprimes === 0;
+  return rapproches && ent(f.attendu) && r.attendu === f.attendu && ent(r.solde) && typeof r.egal === 'boolean';
+}
+
 /** ce qui n'existe que dans le journal de la location meublée @param {any} v @param {any} cfg @param {any} R @param {any} an @param {Set<string>} comptes @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non */
 function locationMeublee(v, cfg, R, an, comptes, non) {
   const ecarts = (/** @type {string} */ champ, /** @type {string} */ exige, /** @type {string[]} */ vues, /** @type {string[]} */ voulues) => { for (const [vu, n] of Object.entries(comparer(vues, voulues))) non(champ, exige, vu, n); };
@@ -160,7 +179,18 @@ function locationMeublee(v, cfg, R, an, comptes, non) {
     if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
   }
   non('.plateformes.restes[].egal', 'jamais faux', 'false', pf.filter((r) => r.egal === false).length);
-  non('.plateformes.restes[].egal', 'solde comparé au papier de l\'intermédiaire', 'solde pas comparé au papier de l\'intermédiaire', restes.length - pf.length, true);
+  // autre intermédiaire : seul un gérant rapproché de ses comptes rendus est comparé au papier (lot intermediaires-papier-1, règle
+  // lmnp-gerant-solde-papier) ; conciergerie, famille absente ou inconnue : rien de rangé ne compare le solde au papier
+  const autres = restes.filter((r) => !estPlateforme(r)), parCompte = Object.values(inter);
+  let pasCompare = 0;
+  // solde imprimé rempli hors d'un gérant comparé : à trancher, comme la liste des champs le dit (config/forme-journaux.json)
+  non('.plateformes.restes[].imprime', 'à trancher : bloque dès qu\'il est rempli, s\'il est présent', 'à trancher', restes.filter((r) => champDe(r, 'imprime') !== undefined && champDe(r, 'imprime') !== null && !(autres.includes(r) && gerantCompare(r, v, parCompte))).length);
+  for (const r of autres) {
+    const c = gerantCompare(r, v, parCompte);
+    if (!c) pasCompare++;
+    else if (r.egal !== true || r.solde !== r.attendu) non('.plateformes.restes[].egal', 'solde égal au papier du gérant', 'écart entre le solde du compte et le papier du gérant', 1);
+  }
+  non('.plateformes.restes[].egal', 'solde comparé au papier de l\'intermédiaire', 'solde pas comparé au papier de l\'intermédiaire', pasCompare, true);
 
   const prets = liste(R.prets).filter((p) => objet(p) && typeof p.id === 'string' && Array.isArray(p.comptes)), courus = R.courus, comptesCourus = [champDe(courus, 'compte_od'), champDe(champDe(courus, 'compte_od_avant'), 'compte')].filter(compteOk);
   if (!prets.length || prets.length !== R.prets.length) { non('prêts réglés', 'dits dans les réglages', 'attendu non fourni', 1); return; }
@@ -208,8 +238,8 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
   const attendu = { ...attenduDe(E, an, R.journaux), a_jour: true, calcul: champDe(v, 'calcul') };
   const forme = (/** @type {string} */ ou, /** @type {any} */ x, /** @type {string} */ nom, /** @type {any} */ a) => {
     const j = jugerForme(x, nom, a, formes);
-    // solde des intermédiaires : jugé plus bas, plateforme par plateforme, plus strictement que la seule liste
-    for (const b of j.bloquants) if (!(lmnp && b.champ === '.plateformes.restes[].egal')) noter(ou, b.champ === 'journal' ? ou : b.champ, b.exige, vuSur(b.vu), b.nombre, b.permanent);
+    // solde des intermédiaires : jugé plus bas, plateforme par plateforme, plus strictement que la seule liste ; solde imprimé d'un gérant : jugé plus bas avec lui (lot intermediaires-papier-1)
+    for (const b of j.bloquants) if (!(lmnp && (b.champ === '.plateformes.restes[].egal' || b.champ === '.plateformes.restes[].imprime'))) noter(ou, b.champ === 'journal' ? ou : b.champ, b.exige, vuSur(b.vu), b.nombre, b.permanent);
     for (const c of j.inconnus) noter(ou, c, 'champ connu de la liste', 'champ inconnu');
   };
   // société : les arrêtés de l'année sont toujours demandés ; l'entité qui ne les range pas le dit en une raison, pas en six champs absents
