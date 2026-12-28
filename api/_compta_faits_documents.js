@@ -418,7 +418,7 @@ export async function annuelDuJeu(an, entite, id, faits, annee = an) {
  * lu = false (avec la raison) : entrée absente, jeu absent ou d'une autre version, ou fichier du dossier non envoyé ou non lu (un relevé
  * plus proche a pu échapper). releve = null : aucun relevé de l'exercice.
  * @param {number} an @param {string} entite @param {string} id @param {any} faits
- * @returns {Promise<{ lu: false, raison: string, jeu?: string | null } | { lu: true, jeu: string, releve: null | { doc: string, arrete: string, position: 'vide' | null, aProuver: string[] }, autres: string[] }>}
+ * @returns {Promise<{ lu: false, raison: string, jeu?: string | null } | { lu: true, jeu: string, releve: null | { doc: string, arrete: string, position: 'vide' | null, contrat: string | null, compteSha256: string | null, aProuver: string[] }, autres: string[], illisibles: string[] }>}
  */
 export async function portefeuilleControle(an, entite, id, faits) {
   const e = entreesDe(entite).find((x) => x.id === id && x.couverture === 'arrete' && LECTEURS[x.lecteur]);
@@ -428,9 +428,12 @@ export async function portefeuilleControle(an, entite, id, faits) {
   const v = actif.valeur;
   if ((v.manquants || []).length || (v.non_lus || []).length) return { lu: false, raison: 'fichier du dossier des relevés de portefeuille non envoyé ou non lu', jeu: actif.cle };
   const de = /** @type {any[]} */ (v.docs || []).filter((x) => x.annee === String(an) && x.du).sort((x, y) => String(x.du).localeCompare(String(y.du)));
-  if (!de.length) return { lu: true, jeu: actif.cle, releve: null, autres: [] };
+  // avis de règle F3 : relevé du jeu sans date d'arrêté lue (exercice inconnu) : jamais choisi, listé dans la preuve
+  const illisibles = /** @type {any[]} */ (v.docs || []).filter((x) => !x.du).map((x) => String(x.doc));
+  if (!de.length) return { lu: true, jeu: actif.cle, releve: null, autres: [], illisibles };
   const x = de[0], lu = x.a_prouver.length ? null : L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
-  return { lu: true, jeu: actif.cle, releve: { doc: x.doc, arrete: String(x.du), position: lu ? lu.position : null, aProuver: [...x.a_prouver] }, autres: de.slice(1).map((y) => String(y.doc)) };
+  // avis de règle M1 : type de contrat et empreinte du n° imprimés, comparés au réglage par le journal (clotureTitres)
+  return { lu: true, jeu: actif.cle, releve: { doc: x.doc, arrete: String(x.du), position: lu ? lu.position : null, contrat: lu ? lu.contrat : null, compteSha256: lu ? lu.compteSha256 : null, aProuver: [...x.a_prouver] }, autres: de.slice(1).map((y) => String(y.doc)), illisibles };
 }
 
 /**

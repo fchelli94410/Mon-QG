@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { lireRelevePortefeuille, faitsRelevePortefeuille, lecturePortefeuille, exerciceDeArrete, VERSION_PORTEFEUILLE } from '../compta/faits/releve-portefeuille.js';
+import { lireRelevePortefeuille, faitsRelevePortefeuille, lecturePortefeuille, exerciceDeArrete, empreinteCompte, VERSION_PORTEFEUILLE } from '../compta/faits/releve-portefeuille.js';
 import { LECTEURS, entreeDe, rangerDocuments, portefeuilleControle, annuelsControles, annuelDuJeu, nomJeuDocuments } from '../api/_compta_faits_documents.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 import { journalEntite, clotureTitres, RAISONS_CLOTURE } from '../compta/faits/journal-entite.js';
@@ -46,6 +46,8 @@ test('PF-1 : relevé vide lu (date d\'arrêté, type de contrat, position vide),
   assert.equal(new Set(f.faits.map((x) => x[0])).size, f.faits.length);
   const lu = lecturePortefeuille(f.faits);
   assert.deepEqual([lu.arrete, lu.du, lu.au, lu.contrat, lu.position], ['2031-01-09', '2031-01-09', '2031-01-09', 'XXCTO', 'vide']);
+  // M1 de l'avis de règle : empreinte du n° imprimé gardée (forme de empreinteTva : espaces retirés), jamais le n°
+  assert.equal(lu.compteSha256, sha(NUM)); assert.equal(empreinteCompte('999 999 999 99'), sha(NUM)); assert.equal(l.compteSha256, sha(NUM));
   assert.equal(f.doc[1].version_code, VERSION_PORTEFEUILLE);
   assert.equal(VERSION_PORTEFEUILLE, 'releve-portefeuille-ca-v1');
 });
@@ -68,6 +70,8 @@ test('PF-2 (panne « réponse illisible ») : chaque forme illisible rend le doc
   ko(releve({ page: 'Page 1 sur 2' }), /pages/);
   ko(releve({ page: '' }), /pages/);
   ko(releve({ contrat: 'COMPTE n° 99999999999' }), /contrat/); // inventé
+  ko(releve({ contrat: 'COMPTE XXCTO n°' }), /n° du compte/); // inventé
+  ko(releve({ contrat: 'COMPTE XXCTO n° 9999A99' }), /n° du compte/); // inventé
   ko(releve().replace('RELEVE DE PORTEFEUILLE', 'RELEVE DE COMPTE'), /format non lu/);
 });
 
@@ -117,7 +121,8 @@ test('PF-6 : relevé rangé une fois, contrôlé pour l\'exercice ; portefeuille
   assert.equal(r.ok, true); assert.equal(r.aProuver, 0); assert.equal(r.complet, true);
   const p = await portefeuilleControle(2030, 'FCI', 'portefeuille', faits);
   assert.equal(p.lu, true); assert.equal(p.releve.arrete, '2031-01-09'); assert.equal(p.releve.position, 'vide'); assert.deepEqual(p.releve.aProuver, []);
-  assert.deepEqual(p.autres, []);
+  assert.deepEqual(p.autres, []); assert.deepEqual(p.illisibles, []);
+  assert.equal(p.releve.contrat, 'XXCTO'); assert.equal(p.releve.compteSha256, sha(NUM));
   // le relevé n'est jamais un relevé de clôture de N+1 ni de N-1
   await ranger(t, [fichier('a', '2031-01-09 - Releve de portefeuille titres au 09-01-2031 - CA - FCI.pdf')], faits, 2031);
   const p31 = await portefeuilleControle(2031, 'FCI', 'portefeuille', faits);
@@ -158,7 +163,11 @@ test('PF-8 : relevé de portefeuille relu par aucun autre code (type du fait cit
 // ---------- clôture des titres dans le journal ----------
 const T = COMPTE_TITRES, FA = '627100', PA = '767100', ISIN = 'XX0000000010'; // inventé
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
-const CLOTURE = { entree: 'portefeuille', historique: 'titres', delai_jours: 31 };
+const NUM = '99999999999'; // inventé (n° du compte-titres imprimé sur le relevé de test)
+const CLOTURE = { entree: 'portefeuille', historique: 'titres', delai_jours: 31, regle: 'fci-titres-cloture-releve', contrat: 'XXCTO', compte_sha256: sha(NUM) };
+// règle du journal des choix : copie de la vraie, champ L123-12 rempli d'un texte INVENTÉ (le vrai n'est pas encore recopié)
+const REGLE_REELLE = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/decisions-compta.json'), 'utf8')).choix.find((/** @type {any} */ c) => c.id === 'fci-titres-cloture-releve');
+const CHOIX_OK = [{ ...REGLE_REELLE, passage_l123_12: '« Texte inventé pour le test, à la place de L123-12. »' }];
 const TITRES = { compte: T, frais: FA, banque: 'bt', plusValue: PA, cloture: CLOTURE };
 const CFG = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { bt: '512300' }, journaux: { bt: { code: 'BQ3' } }, contreparties: { tit: T },
   od: { inventaire: { journal: 'OD', titres: TITRES } } };
@@ -172,11 +181,12 @@ const PAIRE = { date: '2030-04-02', cession: 'c1', vente: 'o2', achat: 'o1', mon
 const inv = (plusValueAppli = { lu: true, paires: [PAIRE] }, titresAppli = TA) => ({ version_code: VERSION_INVENTAIRE, pieces: [], titresAppli, plusValueAppli });
 const op = (cle, date, type, quantite = '10') => ({ cle, date, type, quantite, valeur: `VALEUR INVENTEE - ${ISIN}` }); // inventé
 const HIST = { lu: true, operations: [op('o1', '2030-03-02', 'ACHAT COMPTANT'), op('o2', '2030-04-02', 'VENTE COMPTANT'), op('o3', '2030-05-10', 'PAIEMENT DE COUPON', '10')] }; // inventé
-const PF = (r = {}) => ({ lu: true, jeu: 'jeu:x', releve: { doc: 'doc:p', arrete: '2031-01-09', position: 'vide', aProuver: [], ...r }, autres: [] }); // inventé
+const PF = (r = {}) => ({ lu: true, jeu: 'jeu:x', releve: { doc: 'doc:p', arrete: '2031-01-09', position: 'vide', contrat: 'XXCTO', compteSha256: sha(NUM), aProuver: [], ...r }, autres: [], illisibles: [] }); // inventé
 const BANQUE = { lignes: [], releves: [{ du: '2030-07-31', au: '2031-01-31' }] }; // inventé
 const CT = (o = {}) => ({ portefeuille: PF(), historique: HIST, suivant: null, banque: BANQUE, ...o });
 const SANS = 'sans données de clôture';
-const jr = ({ lignes = BQ, inventaire = inv(), cfg = CFG, ct = CT() } = {}) => journalEntite({ an: 2030, cfg, classement: { colonnes: COL, compteurs: { lignes: lignes.length }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire, ...(ct === SANS ? {} : { clotureTitres: ct }) });
+const OUV = { lignes: [] }; // ouverture rangée lue, sans à-nouveau du compte titres (inventé)
+const jr = ({ lignes = BQ, inventaire = inv(), cfg = CFG, ct = CT(), choix = CHOIX_OK, ouverture = OUV } = {}) => journalEntite({ an: 2030, cfg, classement: { colonnes: COL, compteurs: { lignes: lignes.length }, lignes }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire, choix, ...(ouverture ? { ouverture } : {}), ...(ct === SANS ? {} : { clotureTitres: ct }) });
 const jambesT = (/** @type {any} */ r) => r.journal.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.compte === T));
 const statutCloture = (/** @type {any} */ r) => r.statuts.find((/** @type {any} */ s) => s.quoi === 'clôture des titres');
 const montants = (/** @type {any} */ r) => r.journal.ecritures.map((/** @type {any} */ x) => [x.date, x.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit])]);
@@ -277,7 +287,7 @@ test('PF-19 (appariement unique non prouvé, M3) : raison de l\'appariement repr
 
 test('PF-20 (position d\'ouverture) : à-nouveau du compte titres non nul : quantité d\'ouverture non lue ; nul : ouverture nulle', () => {
   const j = (an) => ({ ecritures: [...(an ? [{ origine: 'ouverture', lignes: [{ compte: T, debit: an, credit: 0 }, { compte: '120000', debit: 0, credit: an }] }] : []), { origine: 'od', lignes: [{ compte: T, debit: 0, credit: an }, { compte: '471000', debit: an, credit: 0 }] }] });
-  const base = { an: 2030, T: TITRES, pva: { lu: true, paires: [] }, d: CT({ historique: { lu: true, operations: [] } }) };
+  const base = { an: 2030, T: TITRES, pva: { lu: true, paires: [] }, d: CT({ historique: { lu: true, operations: [] } }), regle: CHOIX_OK[0], ouverture: true };
   const ko = clotureTitres({ ...base, j: j(500) }); // inventé
   assert.equal(ko.ok, false); assert.match(ko.raison, /quantité d'ouverture non lue/);
   assert.equal(clotureTitres({ ...base, j: j(0) }).ok, true);
@@ -316,7 +326,70 @@ test('PF-23 : historique de l\'exercice suivant tiré du jeu de l\'exercice (ann
 test('PF-24 (51t) : délai réel de l\'entité : relevé arrêté au 31 janvier de N+1 admis, au 1er février trop loin', () => {
   const J = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/journal-entites.json'), 'utf8'));
   const reel = J.entites.FCI.od.inventaire.titres.cloture;
-  const cfg = { ...CFG, od: { inventaire: { journal: 'OD', titres: { ...TITRES, cloture: reel } } } };
+  // délai réel ; rattachement du relevé inventé (le relevé de test n'est pas celui de l'entité)
+  const cfg = { ...CFG, od: { inventaire: { journal: 'OD', titres: { ...TITRES, cloture: { ...reel, contrat: CLOTURE.contrat, compte_sha256: CLOTURE.compte_sha256 } } } } };
   assert.equal(statutCloture(jr({ cfg, ct: CT({ portefeuille: PF({ arrete: '2031-01-31' }) }) })).statut, 'prouve'); // inventé
   aProuverAvec(jr({ cfg, ct: CT({ portefeuille: PF({ arrete: '2031-02-01' }) }) }), /relevé arrêté trop loin de la clôture/); // inventé
+});
+
+// ---------- avis de règle « non » du 28/12/2026 (G1, M1, M2, M3, F1-F4) ----------
+test('PF-25 (M1, piège relevé d\'un autre contrat ou d\'un autre compte rangé sous le bon nom) : écarté avec sa raison, clôture à prouver', () => {
+  aProuverAvec(jr({ ct: CT({ portefeuille: PF({ contrat: 'YYCTO' }) }) }), /relevé de portefeuille écarté : type de contrat imprimé différent/); // inventé
+  aProuverAvec(jr({ ct: CT({ portefeuille: PF({ compteSha256: sha('88888888888') }) }) }), /relevé de portefeuille écarté : n° du compte imprimé différent/); // inventé
+  aProuverAvec(jr({ ct: CT({ portefeuille: PF({ compteSha256: null }) }) }), /relevé de portefeuille écarté : n° du compte imprimé différent/);
+  // réglage sans valeur de rattachement : jamais un rattachement par le seul nom du fichier
+  for (const sans of ['contrat', 'compte_sha256']) {
+    const { [sans]: _x, ...cl } = CLOTURE;
+    aProuverAvec(jr({ cfg: { ...CFG, od: { inventaire: { journal: 'OD', titres: { ...TITRES, cloture: cl } } } } }), /rattachement du relevé au compte-titres illisible/);
+  }
+  // du texte au journal : relevé d'un autre compte rangé (nom conforme) : faits avec une autre empreinte, jamais le n°
+  const f = faitsRelevePortefeuille({ texte: releve({ contrat: 'COMPTE XXCTO n° 88888888888' }), octetsSha: sha('pdf2'), nom: '2031-01-09 - n.pdf', id: 'i' }); // inventé
+  assert.deepEqual(f.aProuver, []);
+  assert.notEqual(lecturePortefeuille(f.faits).compteSha256, sha(NUM));
+  assert.ok(!JSON.stringify(f.faits).includes('88888888888'));
+});
+
+test('PF-26 (G1, garde L123-12) : règle sans texte L123-12 recopié (vide, absent ou « non vérifié ») : réglage sans effet, « texte L123-12 à recopier » ; rempli : prouvé', () => {
+  for (const v of [undefined, '', '   ', 'non vérifié (à recopier)', 'Non vérifié']) {
+    const { passage_l123_12: _p, ...sans } = CHOIX_OK[0];
+    aProuverAvec(jr({ choix: [v === undefined ? sans : { ...sans, passage_l123_12: v }] }), /texte L123-12 à recopier/);
+  }
+  aProuverAvec(jr({ choix: [] }), /texte L123-12 à recopier/); // règle absente du journal des choix
+  assert.equal(statutCloture(jr()).statut, 'prouve');
+  // config réelle du dépôt aujourd'hui (texte non recopié) : aucun effet, jambes du compte titres à prouver
+  const r = journalEntite({ an: 2030, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: BQ.length }, lignes: BQ }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire: inv(), ouverture: OUV, clotureTitres: CT() });
+  aProuverAvec(r, /texte L123-12 à recopier/);
+  assert.equal(REGLE_REELLE.passage_l123_12, 'non vérifié (à recopier)');
+  assert.deepEqual(montants(r), montants(jr()));
+});
+
+test('PF-27 (F1) : ouverture non lue (ni ouverture rangée ni FEC de l\'exercice précédent) : à prouver, jamais « aucun à-nouveau » sans rien vérifier', () => {
+  aProuverAvec(jr({ ouverture: null }), /ouverture non lue/);
+  const base = { an: 2030, T: TITRES, pva: { lu: true, paires: [] }, d: CT({ historique: { lu: true, operations: [] } }), regle: CHOIX_OK[0], j: { ecritures: [] } };
+  assert.match(clotureTitres({ ...base, ouverture: false }).raison, /ouverture non lue/);
+  assert.equal(clotureTitres({ ...base, ouverture: true }).ok, true);
+});
+
+test('PF-28 (F2, F3) : preuve : chaîne des soldes citée ; relevé à date d\'arrêté illisible listé, jamais choisi', () => {
+  const s = statutCloture(jr({ ct: CT({ portefeuille: { ...PF(), illisibles: ['doc:z'] } }) }));
+  assert.equal(s.statut, 'prouve');
+  assert.ok(s.controles.some((/** @type {any} */ c) => /chaîne des soldes/.test(c.texte) && /releves\.js/.test(c.texte)));
+  assert.ok(s.controles.some((/** @type {any} */ c) => /1 relevé\(s\) à date d'arrêté illisible/.test(c.texte)));
+});
+
+test('PF-29 (F3, rangement) : relevé sans date d\'arrêté lisible rendu dans « illisibles » par portefeuilleControle', async () => {
+  const { faits } = await ranger({ a: releve(), b: releve({ arrete: '31/02/2031' }) }, [fichier('a', '2031-01-09 - Releve de portefeuille titres au 09-01-2031 - CA - FCI.pdf'), fichier('b', '2031-01-08 - Releve de portefeuille titres au 08-01-2031 - CA - FCI.pdf')]); // inventé
+  const p = await portefeuilleControle(2030, 'FCI', 'portefeuille', faits);
+  assert.equal(p.releve.arrete, '2031-01-09'); assert.equal(p.illisibles.length, 1);
+});
+
+test('PF-30 (M2, M3, F4) : texte de la règle = ce que fait le code ; sources séparées ; L123-12 « à recopier, non vérifié »', () => {
+  const r = REGLE_REELLE;
+  for (const x of ['01/01/N+1', 'date de valeur', 'non contrôlée', 'ouverture lue', 'ouverture rangée ou FEC de N-1', 'type de contrat', 'empreinte du n°', 'jamais le nom du fichier seul', 'choix d\'expert', 'texte L123-12 à recopier']) assert.ok(r.choix.includes(x), x);
+  for (const x of ['222-1', '221-6', '221-2', 'L123-12 (à recopier, non vérifié)', 'choix d\'expert', 'copie']) assert.ok(r.source.includes(x), x);
+  for (const x of ['art. 222-1', 'art. 221-2', 'art. 221-6', 'coût d’achat moyen pondéré', 'au cours moyen du dernier mois']) assert.ok(r.passage.includes(x), x);
+  // réglage réel : rattachement et règle posés, empreinte seulement (64 signes hexadécimaux), jamais un n° en clair
+  const C = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/journal-entites.json'), 'utf8')).entites.FCI.od.inventaire.titres.cloture;
+  assert.equal(C.regle, 'fci-titres-cloture-releve'); assert.match(C.compte_sha256, /^[0-9a-f]{64}$/); assert.match(C.contrat, /^[A-Z][A-Z0-9]*$/);
+  assert.ok(!/\d{9,}/.test(JSON.stringify({ ...C, compte_sha256: '' })));
 });
