@@ -2,10 +2,11 @@
 // Règle comptable : config/decisions-compta.json › lmnp-compte-sur-piece ; liste fermée des couples nature + type : config/journal-entites.json
 // › lmnp.comptes_pieces. Le compte vient de la nature et du type notés à la lecture de la pièce ; tout doute = compte d'attente pour la
 // ligne entière, avec sa raison. Le résultat n'est jamais « prouvé » : il porte toujours une réserve. Limites dites : un remboursement
-// partiel et une remarque écrite autrement ne sont pas vus. Aucun document relu. Fonctions pures ; montants en centimes.
+// partiel et une remarque écrite autrement ne sont pas vus. Aucun document relu. Montant lu par OCR : admis si la banque le confirme (lot attente-ocr-1,
+// règle lmnp-montant-ocr-banque), jamais pour une dette. Fonctions pures ; montants en centimes.
 // Cas : docs/lancements/LOT-A77f.json.
 
-import { pieceVerifiee, verdictVerifie } from './piece-verifiee.js';
+import { pieceLueOcr, pieceVerifiee, verdictVerifie } from './piece-verifiee.js';
 
 /** texte en mots séparés, sans accents ni majuscules, bordé d'espaces : « mot entier » = présence de ` mot ` */
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
@@ -50,8 +51,8 @@ export function contextePieces({ an, cfg, pieces, biensConnus, quotes, credits }
   return { an, cfg, parCle: Array.isArray(pieces) ? parCle : null, biens: biens.size ? biens : null, quotes, credits };
 }
 
-/** une pièce : { compte, reserves, bien } ou { raison } */
-function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contextePieces>} */ x) {
+/** une pièce : { compte, reserves, bien } ou { raison } ; ocrConfirme (lot attente-ocr-1) : montant lu par OCR et confirmé par la banque */
+function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contextePieces>} */ x, ocrConfirme = false) {
   const { an, cfg } = x, dit = mots(p.remarque), ecrit = `${dit}${mots(p.vendeur)}`, nature = net(p.theme);
   if (p.domaine !== 'lmnp') return { raison: 'pièce d\'une autre entité' };
   if (porte(dit, cfg.doutes)) return { raison: 'pièce notée « à vérifier » à la lecture' };
@@ -67,7 +68,7 @@ function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contexteP
   if (!bien) return { raison: 'bien inconnu de la configuration' };
   if (p.bien_du_dossier && x.biens.get(net(p.bien_du_dossier)) !== bien) return { raison: 'bien de la pièce différent du dossier où elle est rangée' };
   if (!dateOk(p.date) || !p.date.startsWith(`${an}-`)) return { raison: 'pièce d\'un autre exercice ou sans date : charge ou dette à trancher' };
-  if (!Number.isInteger(p.montant) || p.montant <= 0 || !pieceVerifiee(p)) return { raison: 'montant de la pièce absent ou non vérifié' };
+  if (!Number.isInteger(p.montant) || p.montant <= 0 || !(pieceVerifiee(p) || (ocrConfirme && pieceLueOcr(p)))) return { raison: 'montant de la pièce absent ou non vérifié' };
   if (p.devise && p.devise !== 'EUR') return { raison: 'pièce dans une autre devise' };
   if (c.plafond && p.montant > cfg.plafond_consommable) return { raison: 'dépense au-dessus du plafond : immobilisation possible' };
   const reserves = [c.reserve], du = p.periode_du, au = p.periode_au;
@@ -112,12 +113,14 @@ export function comptePiece(u, vs, date, x) {
   if (!v || v.verdict !== 'reliee' || !verdictVerifie(v) || !Array.isArray(v.pieces) || [...v.pieces].map(String).sort().join('|') !== [...cles].sort().join('|')) return { raison: 'verdict de la ligne absent, en double ou différent du classement' };
   /** @type {{ compte: string, plafond: boolean, reserves: string[] }[]} */ const jugees = [];
   let somme = 0;
+  const une = cles.length === 1, confirme = une && v.ocr_confirme_banque === true;
   for (const c of cles) {
     const ps = x.parCle.get(c) || [];
     if (ps.length !== 1) return { raison: ps.length ? 'même identifiant de pièce en double' : 'pièce introuvable' };
-    const j = jugerPiece(ps[0], x);
+    const j = jugerPiece(ps[0], x, confirme);
     if (j.raison !== undefined) return { raison: j.raison };
-    jugees.push(/** @type {any} */ (j)); somme += ps[0].montant;
+    // échéance d'un contrat d'assurance : la mensualité payée est la charge, jamais la cotisation entière ; toute autre nature : montant entier
+    jugees.push(/** @type {any} */ (j)); somme += une && v.echeance === true && net(ps[0].theme) === 'assurance' ? -u.montant : ps[0].montant;
   }
   if (new Set(jugees.map((j) => j.compte)).size > 1) return { raison: 'pièces de comptes différents' };
   if (somme !== -u.montant) return { raison: 'somme des pièces différente du montant payé' };
