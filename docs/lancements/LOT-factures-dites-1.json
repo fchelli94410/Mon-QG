@@ -1,0 +1,169 @@
+{
+ "lot": "factures-dites-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : la raison « factures non payées non lues » ne tombe que quand chaque ligne a un état ; tout ce qui n'est pas prouvé reste « à prouver » avec sa raison et son papier",
+  "Même fil, 28/12 : les raisons de code de l'étape 77, petits lots, le plus grand nombre de raisons levées d'abord",
+  "Une facture qui devait être écrite en dette et ne l'est pas continue de bloquer la validation"
+ ],
+ "existant": "factures-etat.js (en ligne) donne à chaque facture et appel de fonds de l'année un état : payée, payée ensuite, non payée, à prouver, avec raison et papier ; la liste est rangée dans base-factures:<an> APRÈS le journal, qui ne la lit pas : il pose d'office la raison bloquante factures-de-decembre-non-payees-non-lues, et journal-validable.js l'exige. CE LOT : (1) le journal demande la liste au début de SON passage et n'utilise que celle-là ; il ne lit jamais une liste rangée par un autre passage. Au-delà de 10 secondes, ou en échec, il se calcule sans elle ; un rangement qui finit après n'a aucun effet sur le journal. (2) Il contrôle que la liste vient des mêmes liens et de la même banque que lui ; l'empreinte de son contenu, sans sa date, et « délai passé ou non » entrent dans ses sources. (3) La liste gagne, pour chaque facture, les clés de toutes ses copies et « montant sûr » (vrai si au moins une copie est vérifiée et si toutes portent le même montant), plus la liste des papiers de l'année ou sans date dont la nature ou le domaine n'est pas lu (nouvelle version, factures-etat-3). (4) La raison d'office est remplacée par l'état lu : factures-de-l-exercice-a-ecrire (nombre, bloque), factures-de-l-exercice-a-prouver (nombre, en attente comme les achats de décembre) ou factures-de-l-exercice-lues ; sinon l'ancienne raison reste, bloquante. Codes « à prouver » mis en attente, liste fermée : montant-a-verifier, montant-non-lu, date-non-lue, vendeur-illisible, copies-differentes, doublon-possible, montant-du-groupe, echeance-non-lue, cheque-au-montant, debit-avant-facture, debit-au-montant, debit-au-vendeur, avoir-possible, remboursement-possible, autre-devise, plateforme, appel-fonds, gerant-part, gerant-sans-date, bien-en-gerance, intermediaire, echeancier, a-cheval, payee-en-partie, paiement-plus-grand, plusieurs-paiements, dite-reglee, releves-trop-courts, releves-troues, banque-avant-absente, et lien-<code de config/raisons-liens.json> sauf les deux ci-après. Bloquent, avec l'ancienne raison « non lues » : sans-lien, ligne-introuvable, fait-introuvable, lien-sans-code, lien-ref-paiement-vendeur-non-configure, lien-document-sans-demande-de-paiement, banque-suivante-absente, liens de l'année suivante non rangés, et tout code absent de la liste. Les factures de l'année payées l'année suivante (« reportées ») sont reliées à nouveau dans ce passage par le même programme que le calcul des liens (pieces-reportees.js), avec les pièces, liens et banques qu'il vient de lire : la liste ne lit plus celles rangées par le dernier calcul des liens de l'année suivante. Facture payée par un gérant dont le fait n'existe plus : fait-introuvable, bloque ; fait trouvé sans date : gerant-sans-date, en attente. Ce calcul reçoit les mêmes contrats, virements rendus et options que recalculerLiens ; son échec garde l'ancienne raison. L'existence de tous les faits du gérant est contrôlée avant sa part ; une liste de faits vide vaut fait-introuvable. Entre copies, un code bloquant l'emporte toujours sur un code en attente. Sans paiement relié ni débit seul trouvé, l'absence de lien d'une copie est jugée avant le type, la plateforme et le montant. (5) journal-validable.js accepte un seul état cohérent. Le champ listes.factures est déclaré dans config/forme-journaux.json et le libellé d'attente ajouté aux montants non mesurés (essai : 3 factures à prouver = 3 en attente, validable faux). Codes déclarés dans config/forme-journaux.json, journal-message.js et public/sans-justificatif-regles.js. Aucune écriture, aucun montant ni aucune case ne change. Règle comptable inchangée : lmnp-dette-facture-cloture (BOI-BIC-DECLA-30-20-20 § 110).",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas et par panne. Passage hors ligne sur les vraies pièces de l'année fermée : nombre de factures par état et liste de celles qui bloquent. Écritures, balance et cases identiques avec et sans la liste. Suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Liste demandée dans ce passage, mêmes liens et même banque, délai passé, toutes les factures payées dans l'année ou en dette écrite au journal",
+   "attendu": "factures-de-l-exercice-lues ; ne bloque pas ; nombre de factures par sort rangé dans listes.factures",
+   "piege": false
+  },
+  {
+   "cas": "Facture payée l'année suivante, ou non payée, dont la dette est écrite dans CE journal (source dette-<an>-<clé>, au crédit d'un 401, au même montant)",
+   "attendu": "dite « en dette » ; ni à écrire, ni à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Même papier rangé dans les deux années : la dette est écrite sous la clé de l'autre copie",
+   "attendu": "dite « en dette » : la clé de n'importe quelle copie vaut pour la facture",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée l'année suivante ou non payée, montant sûr, sans dette écrite dans ce journal, même si dettes-cloture.js l'avait proposée et que la fin d'année l'a refusée",
+   "attendu": "factures-de-l-exercice-a-ecrire, nombre ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "Même facture, payée par la banque ou par le gérant, montant lu par reconnaissance de caractères sur toutes ses copies",
+   "attendu": "à prouver, papier : facture lisible ; jamais « à écrire » sur un montant non sûr",
+   "piege": true
+  },
+  {
+   "cas": "Achat de décembre débité en janvier que la veille de clôture dit déjà « facture de l'exercice » (à écrire, bloquant), avec cette seule facture",
+   "attendu": "compté une fois, là-bas",
+   "piege": true
+  },
+  {
+   "cas": "Achat « à prouver » de la veille qui cite la facture d'un même vendeur à un autre montant, ou sur une banque qui n'imprime pas le jour ; ou opération « dette déjà écrite » dont la dette a été refusée ; ou veille non lue",
+   "attendu": "ne couvre jamais la facture : elle est jugée ici, à écrire ou à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Facture « à prouver » de la liste (paiement non tranché, montant non lu, relevé manquant)",
+   "attendu": "factures-de-l-exercice-a-prouver, nombre ; en attente ; chaque ligne garde son papier",
+   "piege": true
+  },
+  {
+   "cas": "Papier de l'année, ou sans date lue, dont la nature ou le domaine n'est pas lu",
+   "attendu": "compté et listé dans factures-de-l-exercice-a-prouver, papier : papier lisible ; jamais « lues » tant qu'il en reste un",
+   "piege": true
+  },
+  {
+   "cas": "Des factures à écrire et des factures à prouver dans la même année",
+   "attendu": "les deux raisons, chacune avec son nombre ; la validation bloque",
+   "piege": true
+  },
+  {
+   "cas": "Année en cours, ou délai (60 jours de paiement plus 35 jours de recul des relevés après le 31 décembre, réglages existants) pas encore passé à Paris ; puis le délai passe, sans autre changement",
+   "attendu": "ancienne raison « non lues », bloquante ; puis journal refait avec l'état lu",
+   "piege": true
+  },
+  {
+   "cas": "Liste venue d'autres liens ou d'une autre banque que le journal (changés entre les deux lectures), d'une autre année ou d'une autre version",
+   "attendu": "ancienne raison « non lues », bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Seule la banque de l'année suivante a changé depuis le dernier passage, et la nouvelle liste ne se calcule pas",
+   "attendu": "ancienne raison « non lues » : la liste d'un passage plus ancien ne sert jamais",
+   "piege": true
+  },
+  {
+   "cas": "Journal validé à tort : aucun état dit, deux états contraires, nombre absent ou nul, ou nombre différent de la liste rangée avec le journal",
+   "attendu": "la validation bloque et le dit",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé avant ce lot (ancienne raison)",
+   "attendu": "bloque comme aujourd'hui, sans erreur",
+   "piege": true
+  },
+  {
+   "cas": "Même liste, journal déjà calculé ; seule la date du rangement diffère",
+   "attendu": "rien n'est refait ; contenu changé : journal refait",
+   "piege": true
+  },
+  {
+   "cas": "Facture notée après le calcul des liens, payée en janvier par virement ; puis liens refaits",
+   "attendu": "ancienne raison « non lues », bloquante, jamais un papier réclamé ; puis jugée normalement",
+   "piege": true
+  },
+  {
+   "cas": "Appel de fonds, ou facture en deux copies dont une au montant non vérifié, notés après le calcul des liens, sans paiement trouvé",
+   "attendu": "sans-lien l'emporte : ancienne raison « non lues », bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Commande payée en groupe dont le vendeur manque aux réglages",
+   "attendu": "ancienne raison « non lues », bloquante : c'est au code, pas à un papier",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre notée après le calcul des liens de l'année suivante, date de prélèvement imprimée en janvier, abonnement au même prix tous les mois",
+   "attendu": "reliée à son débit de janvier dans ce passage : payée ensuite, donc en dette ou à écrire ; jamais un papier réclamé",
+   "piege": true
+  },
+  {
+   "cas": "Compte rendu du gérant relu depuis les liens : le fait cité n'existe plus ; ou fait trouvé, sans date",
+   "attendu": "ancienne raison « non lues », bloquante ; ou à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Ligne du paiement absente de la banque lue, ou code « à prouver » inconnu du programme",
+   "attendu": "ancienne raison « non lues », bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Facture en deux copies au même montant, l'une vérifiée, l'autre lue par reconnaissance de caractères, payée en janvier, sans dette écrite",
+   "attendu": "montant sûr : à écrire, bloque",
+   "piege": true
+  },
+  {
+   "cas": "Papiers de l'année d'une autre nature qui peut porter une dépense (assurance, avis d'impôt, ticket)",
+   "attendu": "pas jugés ici ; leur nombre par nature est rangé dans listes.factures",
+   "piege": true
+  },
+  {
+   "cas": "Aucune facture dans l'année, avec ou sans papiers sans nature",
+   "attendu": "ancienne raison « non lues » : une liste vide ne prouve pas qu'il n'y a pas de facture",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste sans lignes lisibles, état inconnu, « montant sûr » ou clés des copies absents, clé en double ou nombres incohérents : ancienne raison « non lues », bloquante ; le journal s'écrit.",
+  "service_sature": "Le rangement de la liste échoue ou dépasse 10 secondes : le journal part sans elle, ancienne raison « non lues », bloquante, jusqu'au passage suivant. S'il finit pendant le calcul, le journal s'écrit quand même : il ne lit pas cette clé.",
+  "donnee_absente": "Pas de liste : ancienne raison « non lues », bloquante."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aae7608aae568582f",
+  "verdict": "pro",
+  "avis": "0 grave. Quatre avis « non » avant lui, de quatre autres agents (couverture par les achats de décembre, fraîcheur de la liste, montant sûr, codes dus au programme, reportées périmées), tous repris dans la fiche. Son moyen (code bloquant caché par une autre copie) et ses deux faibles (ordre chez le gérant, contrats et virements rendus) sont écrits dans la fiche avant son enregistrement."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "factures-etat-1 et factures-etat-2 en ligne sur main ; dette-reglee-2 relu « pro », base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Partage du fil Planifier du 28/12 ; le fil Refaire a répondu que cette raison est à ce fil et veut être prévenu quand elle tombe. causes-prets-1 touche aussi journal-lmnp.js : fusion avant l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Tout est déjà rangé en base ; la liste est demandée plus tôt et lit en plus les contrats de l'année suivante ; rien de plus relu avant l'écriture."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lever un blocage à tort : la raison ne tombe que si la liste vient de ce passage, le délai passé, et chaque facture non payée écrite en dette ; tout doute garde la raison bloquante. Limite dite : une pièce ou une banque de l'année suivante arrivée pendant le calcul est vue au passage suivant ; une facture jamais reçue n'est pas vue (le 408 garde sa propre raison) ; « lues » ne vaut que pour les factures et appels de fonds, les autres natures sont comptées et dites. Sur les vraies pièces, une petite facture payée par carte début janvier devrait bloquer : sa dette sera écrite par un lot à part."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la liste rangée est refaite au passage suivant, ses champs en plus ne sont lus par personne d'autre."
+  }
+ }
+}

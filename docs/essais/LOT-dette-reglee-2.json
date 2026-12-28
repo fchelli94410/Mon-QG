@@ -1,0 +1,111 @@
+{
+ "lot": "dette-reglee-2",
+ "code": "df8dc9d3909d04f00b969e05ce923bc3323f3981",
+ "cas": [
+  {
+   "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 1 » et « cas 1 et 14 branchés », verts ; vraies lignes de 2026 : une seule ligne change, le paiement de janvier de la facture de conciergerie de décembre, du compte de l'intermédiaire au 401"
+  },
+  {
+   "cas": "Les deux années à la suite, avec l'ouverture de N+1 tirée du journal de N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 2 », vert"
+  },
+  {
+   "cas": "Ouverture reprise du cabinet dont le 401 est nul ou plus petit que les dettes écrites en N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 3 », vert ; vraies lignes de 2026 : raison « dette non retrouvée au 401 d'ouverture » posée"
+  },
+  {
+   "cas": "Dette écartée, refusée ou seulement mise à part dans le journal de N",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 4 et 15 », vert"
+  },
+  {
+   "cas": "Dette écrite, mais deux débits du même montant le même jour sur le même compte, ou deux dettes pour une même ligne",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 5 », vert"
+  },
+  {
+   "cas": "Paiement rejeté : crédit du même montant sur le même compte dans les 35 jours qui suivent ; ligne déjà dite annulée",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 6 », vert"
+  },
+  {
+   "cas": "La ligne est reliée à une autre pièce que celle de la dette (abonnement au même prix : facture de janvier)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 7 », vert"
+  },
+  {
+   "cas": "L'ouverture porte des 408 (tous comptes et auxiliaires additionnés) au moins aussi grands que la dette : la charge peut y être, seule ou regroupée avec d'autres, quel que soit le 401 d'ouverture",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 8 » et « seconde relecture : un 408 ne répond qu'une fois » et « troisième relecture », verts"
+  },
+  {
+   "cas": "Mêmes 408, mais des écritures extournées sont prouvées être une autre facture : montant différent de la dette, et un seul débit de N+1 à son montant exact, autre que le paiement d'une dette de la liste, ligne entière et lisible classée dans une charge, ni rendue, ni reliée à une facture reportée, ni achat de carte de l'année d'avant, qui ne sert qu'à cette écriture",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 9 », vert ; vraies lignes de 2026 : la charge à payer du cabinet est écartée par son montant seul : c'est dit, avec la ligne d'avril"
+  },
+  {
+   "cas": "La ligne du paiement manque dans la banque de N+1, ou son compte bancaire est écrit d'une autre façon (nom de la banque en N, identifiant du compte en N+1)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 10 », vert ; vraies lignes de 2026 : identifiant du compte en N, nom de la banque en N+1 : reconnu"
+  },
+  {
+   "cas": "Facture de conciergerie : le paiement de janvier règle la dette de décembre, et la facture de janvier est du même montant",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 11 », vert"
+  },
+  {
+   "cas": "Choix de l'exploitant « dépense sans justificatif » sur la ligne qui règle la dette",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 12 », vert"
+  },
+  {
+   "cas": "Année fermée : journal, balance et cases de N, et première année tenue (N-1 avant elle)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 13 et panne » et « cas 13 branché », verts ; vraies lignes de 2025 : aucune ligne ni aucun solde ne change"
+  },
+  {
+   "cas": "Liste de N changée depuis le calcul de N+1, ou pendant ce calcul",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 1 et 14 branchés », vert"
+  },
+  {
+   "cas": "Facture payée l'année suivante mais pas écrite en dette (part privée, montant lu par reconnaissance de caractères, achat par carte)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 4 et 15 », vert ; vraies lignes de 2026 : les paiements hors dette gardent leur sort"
+  },
+  {
+   "cas": "Plusieurs dettes payées et un seul 408, trop petit pour toutes",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « seconde relecture : un 408 ne répond qu'une fois » et « garde-fous » et « causes rangées », verts"
+  },
+  {
+   "cas": "Une dette payée par une ligne sûre et une dette au paiement non sûr (non retrouvé, double, rejeté, autre pièce) face au même 408",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « troisième relecture », vert"
+  },
+  {
+   "cas": "Deux dettes au paiement non sûr pour un seul 408",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 18 », vert"
+  },
+  {
+   "cas": "Le journal refuse les extournes qu'il a reçues (à-nouveaux refusés, 408 au solde différent)",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 19 », vert"
+  },
+  {
+   "cas": "Ligne de banque illisible (même identifiant, contenus différents), ou classement différent de la ligne imprimée",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « cas 20 », vert"
+  },
+  {
+   "cas": "Facture d'un gérant payée en janvier",
+   "conforme": true,
+   "resultat": "tests/dette-reglee-2.test.js : « relecture : le règlement de la dette est retiré du 467 d'un gérant » et « relecture : la dépense du compte rendu du gérant égale à la dette réglée », verts"
+  }
+ ]
+}

@@ -7,9 +7,11 @@ import { createRequire } from 'node:module';
 import { LISTE, attenduDe, jugerForme } from './forme-journaux.js';
 import { ARRETS, RAISONS } from './journal-message.js';
 import { JEUX_PLATEFORMES } from './journal-plateformes.js';
+import { CAUSES_ECART, CODES_PAPIER, nuitsAvant } from './somme-due-plateformes.js';
 import { REPRIS } from './reprise-n1.js';
 import { controlerRecherche } from './recherche-papier.js';
 import { MOTIFS_ACHATS } from './veille-cloture.js';
+import { A_ECRIRE, A_PROUVER, LUES, NON_LUES } from './factures-dites.js';
 import { prouvee } from '../faits/journal.js';
 
 const req = createRequire(import.meta.url);
@@ -29,12 +31,32 @@ const HORS = 'opérations sur des comptes non suivis : non vues, à prouver', HO
 // lot achats-decembre-carte-1 : achats de carte de décembre débités en janvier, à prouver, en attente par motif (même mécanisme, montant non mesuré)
 const ACHATS = 'achats de carte de décembre débités en janvier, à prouver';
 const LIB_MOTIFS = { 'aucune-facture-trouvee': 'aucune facture trouvée', 'achat-date': 'pièce à confirmer', 'frais-de-change': 'frais de change', 'forme-non-reconnue': 'forme inconnue', 'jour-non-imprime': 'jour non imprimé', 'date-illisible': 'date illisible', interets: 'intérêts débiteurs' };
-const NON_MESURES = [HORS, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
+// lot factures-dites-1 : factures de l'exercice à prouver, même mécanisme
+const FACTURES = 'factures de l\'exercice, à prouver';
+// lot restes-plateformes-1 : somme due et écart des plateformes, conciergeries, à prouver, même mécanisme
+const LIB_DU = /** @type {Record<string, string>} */ ({ 'tirage-non-imprime': 'date de tirage de l\'export', completude: 'liste des mois facturés', 'credits-sans-bien': 'bien du crédit', 'credits-sans-versement': 'versement imprimé d\'un crédit reçu' });
+const LIB_ECART = /** @type {Record<string, string>} */ ({ 'nuits-avant': 'part des nuits de l\'année d\'avant', 'commission-facture': 'arrondi des commissions facturées', 'credits-sans-versement': 'crédits sans versement imprimé' });
+const DU = (/** @type {string} */ c) => `somme due par la plateforme, papier manquant : ${LIB_DU[c]}`, ECART = (/** @type {string} */ c) => `écart du compte de la plateforme, expliqué, à prouver : ${LIB_ECART[c]}`;
+const CONCIERGERIE = 'compte de la conciergerie refait depuis ses factures : relevé ou confirmation à fournir', ANNUELLE = 'compte de la conciergerie, facture annuelle seule : relevé des loyers encaissés et du net reversé à fournir';
+const NON_MESURES = [...CODES_PAPIER.map(DU), ...CAUSES_ECART.map(ECART), CONCIERGERIE, ANNUELLE, HORS, FACTURES, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
 const CODES_ACHATS = ['achats-de-decembre-non-lus', 'achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus'];
+/** état des factures de l'exercice : un seul, cohérent, nombres égaux à la liste rangée ; un journal d'avant (ancien code des achats) bloque déjà */
+function limitesFactures(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
+  const rs = liste(champDe(j, 'raisons')), C = '.journal.raisons[].code', vus = rs.filter((x) => [NON_LUES, A_ECRIRE, A_PROUVER, LUES].includes(champDe(x, 'code'))), k = vus.map((x) => champDe(x, 'code'));
+  if (!vus.length) { if (!rs.some((x) => champDe(x, 'code') === 'achats-de-decembre-non-lus')) non(C, 'factures de décembre non payées dites', 'factures de décembre non payées non dites', 1); return; }
+  if (k.length === 1 && k[0] === NON_LUES) return;
+  const f = champDe(champDe(j, 'listes'), 'factures'), sorts = champDe(f, 'sorts'), nb = (/** @type {string} */ c) => { const x = vus.find((y) => champDe(y, 'code') === c); return x ? champDe(x, 'nombre') : 0; };
+  const egal = (/** @type {string} */ c, /** @type {string} */ s) => Number.isSafeInteger(nb(c)) && (!k.includes(c) || nb(c) > 0) && nb(c) === (champDe(sorts, s) ?? 0) && nb(c) === liste(champDe(f, 'lignes')).filter((x) => champDe(x, 'sort') === s).length;
+  if (new Set(k).size !== k.length || k.includes(NON_LUES) || (k.includes(LUES) && k.length > 1) || champDe(f, 'etat') !== 'lu' || !objet(sorts) || !Object.keys(sorts).length || champDe(sorts, 'calcul') || liste(champDe(f, 'lignes')).some((x) => champDe(x, 'sort') === 'calcul')
+    || (champDe(sorts, 'achat-de-decembre') && !rs.some((x) => champDe(x, 'code') === 'achats-de-decembre-a-ecrire')) || !egal(A_ECRIRE, 'a-ecrire') || !egal(A_PROUVER, 'a-prouver')) {
+    non(C, 'un seul état des factures de l\'exercice, nombres égaux à la liste', 'factures de l\'exercice contradictoires', 1); return;
+  }
+  if (nb(A_PROUVER)) ajouterN(FACTURES, nb(A_PROUVER));
+}
 /** codes des achats de décembre d'un journal LMNP : attente par motif, ou raison bloquante (non dits, contradictoires, factures non payées non dites) */
 function limitesAchats(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
-  const rs = liste(champDe(j, 'raisons')), codes = rs.map((x) => champDe(x, 'code')), C = '.journal.raisons[].code';
-  if (!codes.includes('factures-de-decembre-non-payees-non-lues') && !codes.includes('achats-de-decembre-non-lus')) non(C, 'factures de décembre non payées dites', 'factures de décembre non payées non dites', 1);
+  const rs = liste(champDe(j, 'raisons')), C = '.journal.raisons[].code';
+  limitesFactures(j, ajouterN, non);
   const vus = rs.filter((x) => CODES_ACHATS.includes(champDe(x, 'code')));
   if (!vus.length) { non(C, 'achats de décembre dits', 'achats de décembre non dits', 1); return; }
   const k = vus.map((x) => champDe(x, 'code')), nb = (/** @type {any} */ x) => champDe(x, 'nombre'), bonNb = (/** @type {any} */ x) => Number.isSafeInteger(nb(x)) && nb(x) > 0;
@@ -218,8 +240,36 @@ function gerantCompare(r, v, parCompte) {
   return rapproches && ent(f.attendu) && r.attendu === f.attendu && ent(r.solde) && typeof r.egal === 'boolean';
 }
 
-/** ce qui n'existe que dans le journal de la location meublée @param {any} v @param {any} cfg @param {any} R @param {any} an @param {Set<string>} comptes @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non */
-function locationMeublee(v, cfg, R, an, comptes, non) {
+/** lot restes-plateformes-1 : réserves d'une somme due « à prouver » qui ne sont que des papiers manquants, ou null @param {any} r @returns {string[] | null} */
+function reservesPapier(r) {
+  const c = champDe(r, 'du_codes');
+  return Array.isArray(c) && c.length && new Set(c).size === c.length && c.every((x) => CODES_PAPIER.includes(x)) ? c : null;
+}
+/** écart entre le solde et la somme due, même nul, refait au centime par ses causes : leurs noms (aucune : liste vide), ou null @param {any} r reste @param {any} v journal rangé @returns {string[] | null} */
+function ecartExplique(r, v) {
+  const ent = Number.isSafeInteger, cs = champDe(r, 'ecart_causes'), nb = (/** @type {any} */ x, /** @type {string} */ k) => champDe(x, k);
+  if (!Array.isArray(cs) || !ent(r.solde) || !ent(r.du) || r.solde - r.du !== r.ecart) return null;
+  if (!cs.every((x) => CAUSES_ECART.includes(nb(x, 'cause')) && ent(nb(x, 'montant')) && x.montant !== 0 && ent(nb(x, 'nombre')) && x.nombre > 0) || new Set(cs.map((x) => x.cause)).size !== cs.length) return null;
+  const de = (/** @type {string} */ c) => cs.find((x) => x.cause === c), avant = nuitsAvant(r.famille, [v.plateformes, v.autre_profil].flatMap((p) => liste(champDe(p, 'familles')).filter(objet))), com = de('commission-facture'), cr = de('credits-sans-versement');
+  if (!avant || (de('nuits-avant') || { montant: 0 }).montant !== avant.montant) return null;
+  if (com && (!String(r.famille).startsWith('booking') || Math.abs(com.montant) > com.nombre)) return null;
+  if (cr ? cr.montant > 0 || !liste(r.du_codes).includes('credits-sans-versement') : liste(r.du_codes).includes('credits-sans-versement')) return null;
+  return cs.reduce((t, x) => t + x.montant, 0) === r.ecart ? cs.map((x) => x.cause) : null;
+}
+/** compte d'une conciergerie refait depuis ses factures : { vu } en attente, { ecart } différent, null = pas comparable (règle lmnp-gerant-solde-papier)
+ * @param {any} r @param {any} v @param {any[]} parCompte @returns {{ vu?: string, ecart?: boolean } | null} */
+function conciergerieRefaite(r, v, parCompte) {
+  const fs = liste(champDe(v.conciergerie, 'familles')).filter((f) => objet(f) && f.famille === champDe(r, 'famille')), bal = champDe(v.journal, 'balance'), ent = Number.isSafeInteger, f = fs[0];
+  if (fs.length !== 1 || f.conciergerie !== true || !['complete', 'incomplete'].includes(f.etat) || !compteOk(r.compte) || parCompte.filter((c) => c === r.compte).length !== 1 || !objet(bal) || !Object.hasOwn(bal, r.compte) || !ent(r.solde) || champDe(bal[r.compte], 'solde') !== r.solde) return null;
+  if (f.annuelle === true) return f.attendu === null && f.lignes === 1 && f.ecrites === 1 && f.ecartees === 0 && f.paiements === 0 && f.autres_mouvements === 0 && ent(f.ttc_ecrit) && f.ttc_ecrit > 0 ? (r.solde === -f.ttc_ecrit ? { vu: ANNUELLE } : { ecart: true }) : null;
+  const ls = [f.paiements_sans_facture, f.factures_sans_paiement];
+  if (!ent(f.attendu) || r.attendu !== f.attendu || !ls.every((l) => Array.isArray(l) && l.every((x) => ent(champDe(x, 'montant'))))) return null;
+  const [p, s] = ls.map((l) => l.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x.montant, 0));
+  return p - s !== f.attendu ? null : r.solde === f.attendu ? { vu: CONCIERGERIE } : { ecart: true };
+}
+
+/** ce qui n'existe que dans le journal de la location meublée @param {any} v @param {any} cfg @param {any} R @param {any} an @param {Set<string>} comptes @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non @param {(vu: string, montant: number) => void} ajouter */
+function locationMeublee(v, cfg, R, an, comptes, non, ajouter) {
   const ecarts = (/** @type {string} */ champ, /** @type {string} */ exige, /** @type {string[]} */ vues, /** @type {string[]} */ voulues) => { for (const [vu, n] of Object.entries(comparer(vues, voulues))) non(champ, exige, vu, n); };
   const cb = champDe(v.journal, 'controles_banque'), dates = liste(champDe(cb, 'soldes')).map((s) => champDe(s, 'date'));
   non('.journal.controles_banque.soldes[].date', 'dernier jour de l\'exercice', 'absent', dates.filter((d) => d === undefined || d === null).length);
@@ -235,20 +285,23 @@ function locationMeublee(v, cfg, R, an, comptes, non) {
   // plateforme : la somme due lue sur ses papiers égale le solde du compte ; autre intermédiaire : rien de rangé ne compare le solde au papier
   const estPlateforme = (/** @type {any} */ r) => JEUX_PLATEFORMES.includes(champDe(r, 'famille')), pf = restes.filter(estPlateforme);
   for (const r of pf) {
-    const s = champDe(r, 'du_statut'), e = champDe(r, 'ecart');
-    if (s !== 'lue') non('.plateformes.restes[].du_statut', 'somme due lue sur les papiers de la plateforme', s === undefined ? 'absent' : s === 'a-prouver' || s === 'inconnue' ? s : 'hors liste', 1);
-    if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
+    const s = champDe(r, 'du_statut'), e = champDe(r, 'ecart'), papiers = s === 'a-prouver' ? reservesPapier(r) : null, causes = s === 'lue' || papiers ? ecartExplique(r, v) : null;
+    if (papiers) papiers.forEach((c) => ajouter(DU(c), 0)); else if (s !== 'lue') non('.plateformes.restes[].du_statut', 'somme due lue sur les papiers de la plateforme', s === undefined ? 'absent' : s === 'a-prouver' || s === 'inconnue' ? s : 'hors liste', 1);
+    if (causes && Number.isSafeInteger(e)) causes.forEach((c) => ajouter(ECART(c), 0));
+    else if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
+    // écart nul : deux erreurs contraires peuvent s'annuler ; journal d'avant ce lot, sans causes : jugé comme avant
+    else if (papiers || champDe(r, 'ecart_causes') !== undefined) non('.plateformes.restes[].ecart', 'causes connues qui refont l\'écart', 'écart nul par compensation, causes non expliquées', 1);
   }
   non('.plateformes.restes[].egal', 'jamais faux', 'false', pf.filter((r) => r.egal === false).length);
   // autre intermédiaire : seul un gérant rapproché de ses comptes rendus est comparé au papier (lot intermediaires-papier-1, règle
-  // lmnp-gerant-solde-papier) ; conciergerie, famille absente ou inconnue : rien de rangé ne compare le solde au papier
+  // lmnp-gerant-solde-papier) ; conciergerie : refaite depuis ses factures, en attente (lot restes-plateformes-1) ; famille absente ou inconnue : rien
   const autres = restes.filter((r) => !estPlateforme(r)), parCompte = Object.values(inter);
   let pasCompare = 0;
   // solde imprimé rempli hors d'un gérant comparé : à trancher, comme la liste des champs le dit (config/forme-journaux.json)
   non('.plateformes.restes[].imprime', 'à trancher : bloque dès qu\'il est rempli, s\'il est présent', 'à trancher', restes.filter((r) => champDe(r, 'imprime') !== undefined && champDe(r, 'imprime') !== null && !(autres.includes(r) && gerantCompare(r, v, parCompte))).length);
   for (const r of autres) {
-    const c = gerantCompare(r, v, parCompte);
-    if (!c) pasCompare++;
+    const c = gerantCompare(r, v, parCompte), k = c ? null : conciergerieRefaite(r, v, parCompte);
+    if (k) { if (k.vu) ajouter(k.vu, 0); else non('.plateformes.restes[].egal', 'solde égal aux factures de la conciergerie', 'écart entre le solde du compte et les factures de la conciergerie', 1); } else if (!c) pasCompare++;
     else if (r.egal !== true || r.solde !== r.attendu) non('.plateformes.restes[].egal', 'solde égal au papier du gérant', 'écart entre le solde du compte et le papier du gérant', 1);
   }
   non('.plateformes.restes[].egal', 'solde comparé au papier de l\'intermédiaire', 'solde pas comparé au papier de l\'intermédiaire', pasCompare, true);
@@ -320,7 +373,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
       const enFace = lmnp ? enFaceRangee(v.lettrage, liste(j.ecritures)) : new Set(), comptes = lignesEtDates(j, racine, cfg, an, non, enFace, lmnp ? { rech, ajouter } : null), S = lmnp ? '.journal.controles_banque.soldes' : '.controles.soldes_banque', soldes = liste(lmnp ? champDe(j.controles_banque, 'soldes') : champDe(j.controles, 'soldes_banque'));
       if (!suivis.length) non('comptes suivis', 'dits dans les réglages', 'attendu non fourni', 1);
       for (const [vu, n] of Object.entries(comparer(soldes.map((s) => cle(champDe(s, 'compte'), champDe(s, 'num'))), suivis.map(([c, num]) => cle(c, num))))) non(`${S}[].compte`, 'chaque compte suivi, une fois, avec son numéro', vu, n);
-      if (lmnp) locationMeublee(v, cfg, R, an, comptes, non);
+      if (lmnp) locationMeublee(v, cfg, R, an, comptes, non, ajouter);
       // lot hors-suivis-a-prouver-1 : la limite est en attente (jamais prouvée) ; ni elle ni l'ancien code : signal absent = bloque
       if (lmnp) { const rs = liste(champDe(j, 'raisons')).map((x) => champDe(x, 'code')); if (rs.includes(HORS_CODES.nouveau)) ajouter(HORS, 0); else if (!rs.includes(HORS_CODES.ancien)) non('.journal.raisons[].code', 'opérations hors comptes suivis dites (à prouver)', 'opérations hors comptes suivis non dites', 1); limitesAchats(j, (vu, n) => ajouter(vu, 0, n), non); leverPapiers(j, cfg, rech, enFace, (vu) => { const k = cle('journal', '.journal.raisons[].code', vu), x = m.get(k); if (x && x.nombre === 1) m.delete(k); }, ajouter); }
     }

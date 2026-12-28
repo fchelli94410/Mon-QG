@@ -1,0 +1,202 @@
+{
+ "lot": "restes-plateformes-1",
+ "objet": "LMNP : somme due de Booking, écarts des plateformes expliqués et comptes des conciergeries refaits ; un papier manquant ne bloque plus",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a2129c8fd8f296862 (tout le lot, après abe2ee0ccbe429264)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "14435295cbef1619f5d6a4a67fe03589afeb2c85",
+ "relu": "158634771ae945cd9a11c4cfb9c3e4f74a4a4a90",
+ "rapport": "docs/lots/LOT-restes-plateformes-1-relecture.md",
+ "rapport_sha256": "a229c110494e218689b9c7ac1f872e299a26689f6f4a02f804aaae5a5ced8533",
+ "refus": [
+  {
+   "relecteur": "agent abe2ee0ccbe429264",
+   "raison": "écart nul par compensation passé « en attente » au lieu de bloquer",
+   "corrige": "4c5ed7aa4d15b58694c5bc59d218ce81183992f8"
+  }
+ ],
+ "regles_comptables": [
+  "lmnp-somme-due-plateforme",
+  "lmnp-gerant-solde-papier"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun ; tests/compta-lotA77se.test.js : la phrase « Booking pas encore calculée » devient « facture d'une autre version du lecteur, inconnue », Booking étant maintenant calculé",
+ "changements_methode": [
+  {
+   "id": "lmnp-somme-due-plateforme",
+   "raison": "Booking est calculé sur ses versements imprimés ; un écart refait au centime par des causes lues ailleurs est dit expliqué, à prouver",
+   "effet": "aucune écriture ni solde changé ; causes et montants rangés dans le journal en base, à côté de chaque plateforme"
+  },
+  {
+   "id": "lmnp-gerant-solde-papier",
+   "raison": "une conciergerie n'envoie pas de relevé de compte : son compte est refait depuis ses factures et ses paiements, en attente de sa confirmation",
+   "effet": "aucune écriture ni solde changé ; seule la raison de validation passe de bloquante à en attente, jamais à validé"
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 : les plateformes (raisons non calculées, somme due inconnue, solde pas comparé) sont à ce fil ; petits lots, le plus grand nombre de raisons levées d'abord",
+    "fait": true,
+    "preuve": "compta/preuves/booking-cloture.js, somme-due-plateformes.js et journal-validable.js ; tests/restes-plateformes-1.test.js, 24 essais verts ; vrais papiers Booking de l'année fermée rejoués hors ligne : somme due calculée, écart refait au centime par deux causes"
+   },
+   {
+    "demande": "Règle 2 du projet : un papier manquant ne bloque pas, il est « à prouver » ; tout ce qui vient du code continue de bloquer",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : somme due à prouver pour des papiers manquants » et « juge : conciergerie refaite », verts : en attente, jamais validable ; contradiction : bloque"
+   },
+   {
+    "demande": "Aucune écriture, aucun solde ni aucune case ne change ; rien n'est soldé",
+    "fait": true,
+    "preuve": "journal rejoué hors ligne avant et après sur les vraies lignes de l'année fermée : 0 ligne changée, 0 solde changé ; aucun module qui écrit n'est touché"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Booking : toutes les factures égales à leurs séjours, tous les versements reçus en banque",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : factures égales à leurs séjours », vert"
+   },
+   {
+    "cas": "Booking : solde différent de 0, part des nuits d'avant d'un séjour de l'autre profil et deux centimes entre commission des factures et retenues",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert ; vrais papiers de 2025 rejoués hors ligne : somme due nulle, deux causes, reste zéro"
+   },
+   {
+    "cas": "Airbnb : quatre crédits d'un centime sans versement imprimé, solde = moins leur somme",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Airbnb : crédits d’un centime », vert et « juge : écart refait par ses causes »"
+   },
+   {
+    "cas": "Abritel : solde 0, seule réserve la date de tirage de l'export non imprimée",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : somme due à prouver », vert"
+   },
+   {
+    "cas": "Conciergerie : un paiement de janvier sans facture de l'exercice, toutes les autres factures payées, solde = ce paiement",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : conciergerie refaite », vert ; la raison du paiement sans facture reste"
+   },
+   {
+    "cas": "Booking : relevés de janvier suivant lus et facturés, deux établissements présents, aucun séjour arrivé avant le 1er janvier",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « aucun séjour à cheval », vert ; tests/compta-lot-arles-brut-1.test.js : robot, vert"
+   },
+   {
+    "cas": "PIÈGE : séjour Booking arrivé le 30 décembre et parti le 1er janvier : il n'a aucune nuit dans l'année suivante",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « PIÈGE : séjour arrivé en décembre », vert"
+   },
+   {
+    "cas": "PIÈGE : relevé de janvier sans aucune ligne d'un des établissements, ou pas encore facturé, ou en deux versions, ou jeu des nuits suivant absent",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « PIÈGE : relevé de janvier sans un établissement », vert et « panne donnée absente : jeu des nuits »"
+   },
+   {
+    "cas": "PIÈGE : plus long séjour lu de 45 nuits et relevé de février absent",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « PIÈGE : plus long séjour lu de 45 nuits », vert"
+   },
+   {
+    "cas": "Séjour à cheval annulé",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « PIÈGE : séjour arrivé en décembre », vert"
+   },
+   {
+    "cas": "Séjour Booking parti fin décembre, versement daté de janvier, imprimé sur un récapitulatif lu",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : séjour parti fin décembre », vert et « juge : somme due à prouver »"
+   },
+   {
+    "cas": "PIÈGE : commission d'une facture mal lue : deux centimes d'écart pour un seul séjour, ou plusieurs euros",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : commission d’une facture à plus d’un centime », vert"
+   },
+   {
+    "cas": "PIÈGE : janvier et février requis, un établissement présent en février seulement",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « PIÈGE : plus long séjour lu de 45 nuits », vert"
+   },
+   {
+    "cas": "PIÈGE : jeu taxe-tva d'une autre version ou fait depuis d'autres factures",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « panne donnée absente : jeu taxe-tva », vert"
+   },
+   {
+    "cas": "PIÈGE : crédit d'un centime dans les premiers jours de janvier, sans versement imprimé",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Airbnb : crédits d’un centime », vert"
+   },
+   {
+    "cas": "PIÈGE : séjour partagé dont le versement est daté d'avant l'exercice",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « nuits d’avant : séjour partagé », vert"
+   },
+   {
+    "cas": "Facture Booking dont les ventes diffèrent des séjours imprimés, même d'un centime",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : ventes d’une facture différentes », vert"
+   },
+   {
+    "cas": "Versement Booking de l'exercice introuvable en banque, délai fini",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : versement introuvable », vert"
+   },
+   {
+    "cas": "Écart d'un centime de plus que la somme des causes",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert et juge ; écart nul par compensation : essais neufs, verts"
+   },
+   {
+    "cas": "PIÈGE : nuits-avant rangé différent des familles, même si une autre cause le compense ; cause inconnue, montant non entier, cause en double, ou écart rangé différent de solde moins somme due",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : écart refait par ses causes », vert"
+   },
+   {
+    "cas": "Journal rangé avant ce lot (ni du_codes ni ecart_causes)",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : journal rangé avant ce lot », vert"
+   },
+   {
+    "cas": "Somme due Airbnb avec un versement de fin décembre en attente",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js : « versement de fin décembre que rien ne paie », vert ; tests/restes-plateformes-1.test.js : « juge : somme due à prouver », vert"
+   },
+   {
+    "cas": "Conciergerie : solde différent d'un centime du reste attendu, ou attendu rangé différent de ses listes",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : conciergerie refaite », vert"
+   },
+   {
+    "cas": "Conciergerie à facture annuelle, une facture écrite au 31 décembre, rien en banque, solde = moins son total",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : conciergerie à facture annuelle », vert"
+   },
+   {
+    "cas": "Conciergerie annuelle : solde différent du total écrit, ou paiement en banque, ou deux factures, ou ouverture du compte",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « juge : conciergerie à facture annuelle », vert ; ouverture : tests/conciergerie-annuelle-1.test.js, vert"
+   },
+   {
+    "cas": "Séjour Booking parti l'année d'avant et versé en janvier de l'exercice",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : séjour fini avant l’exercice », vert"
+   },
+   {
+    "cas": "Même versement Booking sous deux biens, ou versement avec dépôt de garantie",
+    "fait": true,
+    "preuve": "tests/restes-plateformes-1.test.js : « Booking : même versement sous deux biens », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/restes-plateformes-1.test.js : « panne réponse illisible » et « PIÈGE : relevé de janvier sans un établissement », verts",
+   "service_sature": "tests/compta-lot-arles-brut-1.test.js : « robot, lot restes-plateformes-1 », vert : lecture ratée, la phrase reste et le journal s'écrit ; ratée seulement au contrôle de fin de passage : rien n'est rangé, comme les autres sources",
+   "donnee_absente": "tests/restes-plateformes-1.test.js : « panne donnée absente » (deux essais), verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; les raisons bloquantes reviennent au passage suivant, aucune écriture touchée",
+  "controle_en_ligne": "Après la mise en ligne et le Classement LMNP de l'année fermée, sans rien modifier : plus de raison bloquante « du_statut », « ecart », « egal » ni « non_calculees » pour les plateformes et les conciergeries ; ces points sont en attente ; soldes des comptes 467 et écritures inchangés."
+ }
+}
