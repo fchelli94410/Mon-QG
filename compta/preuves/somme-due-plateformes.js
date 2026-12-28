@@ -4,14 +4,17 @@
 //  - versement reçu : payé en banque au 31/12 ou relié à un reçu PayPal, par la règle de versements-banque.js ; versement en attente : rien ne
 //    le paie au 31/12 et son délai de banque dépasse la clôture ; tout le reste est « non expliqué » ;
 //  - un seul versement non expliqué, un document ou une banque incomplets : somme inconnue (null), jamais zéro par défaut ;
-//  - Booking (facture mensuelle) : pas encore calculée, donc inconnue.
+//  - Booking (facture mensuelle) : versements imprimés de ses récapitulatifs (booking-cloture.js), lot restes-plateformes-1 ;
+//  - écart : dit « expliqué » (ecart_causes) seulement si des causes lues ailleurs le refont au centime ; il reste au compte, à prouver.
 // Limites : un versement d'un exercice d'avant jamais arrivé n'est vu que dans l'écart ; Abritel reste inconnue tant qu'un de ses exports,
 // même celui de l'an d'avant, est daté d'avant la clôture. Cas : docs/lancements/LOT-A77se.json.
 import { createRequire } from 'node:module';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
 import { VERSION_PAYPAL } from '../faits/paypal.js';
+import { lireBooking } from './booking-cloture.js';
 import { JEUX_PLATEFORMES, motifDe } from './journal-plateformes.js';
+import { PART_PAYEE_AVANT } from './partage-nuits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { dateOk } from './ligne-fec.js';
 import { versementsAbritel } from './versements-abritel-booking.js';
@@ -30,7 +33,12 @@ const PAS_RETROUVE = /^pas retrouvé sur PayPal/;
 const LIMITES = 'séjour versé après le 31/12 : compté au 418, pas ici ; versement d\'un exercice d\'avant jamais arrivé : visible seulement dans l\'écart';
 
 /** somme inconnue, avec ses raisons @param {string[]} raisons */
-const inconnue = (raisons) => ({ du: null, ecart: null, du_statut: 'inconnue', du_raisons: raisons, du_attente: [], du_dit: 'somme due inconnue' });
+const inconnue = (raisons) => ({ du: null, ecart: null, du_statut: 'inconnue', du_raisons: raisons, du_attente: [], du_dit: 'somme due inconnue', du_codes: [], ecart_causes: null });
+/** codes des réserves d'une somme due « à prouver », même ordre que les phrases ; les quatre premiers sont des papiers manquants */
+export const CODES_PAPIER = Object.freeze(['tirage-non-imprime', 'completude', 'credits-sans-bien', 'credits-sans-versement']);
+const PHRASES = { 'tirage-non-imprime': 'date de tirage de l\'export non imprimée', completude: 'factures de la plateforme : liste des mois attendus non lue' };
+/** causes d'un écart entre le solde et la somme due */
+export const CAUSES_ECART = Object.freeze(['nuits-avant', 'commission-facture', 'credits-sans-versement']);
 
 /** reçus PayPal reliés, un par un ; trou = pourquoi un versement absent du relevé peut quand même y être arrivé
  * @param {any} paypal @param {any} jeu jeu « airbnb » @param {number} an @returns {{ recus: Map<string, number>, trou: string | null }} */
@@ -73,7 +81,7 @@ function lireAbritel(jeu, e) {
   if (v.docs_sans_fait) return { raison: 'export sans aucune ligne lue' };
   const { versements } = versementsAbritel(v.lignes);
   if (!versements.some((x) => dateOk(x.date) && x.date.startsWith(`${e.an}-`))) return { raison: 'aucun versement de l\'exercice lu' };
-  return { tous: versements, reserves: ['date de tirage de l\'export non imprimée'], avantNonLus: true, recus: new Map(), trou: null, sansPaypal: true };
+  return { tous: versements, reserves: ['tirage-non-imprime'], avantNonLus: true, recus: new Map(), trou: null, sansPaypal: true };
 }
 
 /** crédits de la plateforme en banque qu'aucun versement reçu n'explique : chaque versement prend le premier crédit de son montant
@@ -84,18 +92,32 @@ function sansVersement(credits, preneurs, delai) {
   return [...libres];
 }
 
+/** part nette des nuits d'avant laissée au compte par le partage par nuits, plateformes et autres profils ; null = pas sûre @param {string} id @param {any[]} familles */
+export function nuitsAvant(id, familles) {
+  const siennes = familles.filter((f) => f && String(f.famille).split('-')[0] === id.split('-')[0]), nuits = siennes.flatMap((f) => f.nuits_avant || []);
+  if (nuits.length && siennes.some((f) => (f.raisons || []).some((/** @type {any} */ r) => r === PART_PAYEE_AVANT || /versement hors de l'exercice/.test(String(r))))) return null;
+  return nuits.every((x) => entier(x.net)) ? { montant: -nuits.reduce((t, x) => t + x.net, 0), nombre: nuits.length } : null;
+}
+/** causes de l'écart, chacune lue ailleurs que dans l'écart ; null si elles ne le refont pas au centime, même nul (deux erreurs contraires s'annulent)
+ * @param {string} id @param {any} e @param {number} ecart @param {{ montant: number, sejours: number } | null | undefined} commission @param {any[]} orphelins */
+function causesDe(id, e, ecart, commission, orphelins) {
+  const nuits = nuitsAvant(id, e.familles || []);
+  if (!nuits || commission === null) return null;
+  const causes = [{ cause: 'nuits-avant', ...nuits }, { cause: 'commission-facture', montant: commission ? commission.montant : 0, nombre: commission ? commission.sejours : 0 }, { cause: 'credits-sans-versement', montant: -orphelins.reduce((t, c) => t + c.montant, 0), nombre: orphelins.length }].filter((x) => x.montant);
+  return causes.reduce((t, x) => t + x.montant, 0) === ecart ? causes : null;
+}
+
 /** @param {string} id @param {any} e @param {number} solde */
 function sommeDue(id, e, solde) {
   const { an, classement, banque } = e, debut = `${an}-01-01`, fin = `${an}-12-31`, source = sourceDe(id), jeu = (e.jeux || {})[id];
-  if (id !== 'airbnb' && id !== 'abritel') return inconnue(['pas encore calculée pour cette plateforme']);
   if (!jeu) return inconnue(['aucun document lu']);
   if (!jeu.valeur || !Array.isArray(jeu.valeur.lignes) || !Array.isArray(jeu.valeur.a_prouver)) return inconnue(['export illisible']);
   if (!e.journal || !Array.isArray(e.journal.raisons) || !Array.isArray(classement) || !Array.isArray(banque) || e.journal.raisons.some((/** @type {any} */ r) => BANQUE_INCOMPLETE.includes(r.code))) return inconnue(['banque de l\'exercice incomplète ou non contrôlée']);
-  /** @type {any} */ const lu = id === 'airbnb' ? lireAirbnb(jeu, e) : lireAbritel(jeu, e);
+  /** @type {any} */ const lu = id === 'airbnb' ? lireAirbnb(jeu, e) : id === 'abritel' ? lireAbritel(jeu, e) : lireBooking(jeu, e);
   if (lu.raison) return inconnue([lu.raison]);
 
   // un crédit d'après la clôture ne rend pas le versement reçu au 31/12
-  const delai = source.banque.apresJours, motif = motifDe(id), regles = reglesCredits(id), avant = banque.filter((l) => l && l.montant > 0 && dateOk(l.date) && l.date >= debut && l.date <= fin);
+  const delai = lu.delai || source.banque.apresJours, motif = motifDe(id), regles = reglesCredits(id), avant = banque.filter((l) => l && l.montant > 0 && dateOk(l.date) && l.date >= debut && l.date <= fin);
   const credits = creditsDe(classement, regles).filter((c) => c.date <= fin), rejets = rejetsDe(banque, motif);
   // versement d'un bien (Abritel) : un crédit d'un autre bien ne le paie pas ; un crédit sans bien du même montant est réclamé par les versements de tous les biens
   const juge = (/** @type {any} */ v) => jugePaiements({ an, tous: !v.bien || credits.some((c) => !c.bien && c.montant === v.montant) ? lu.tous : lu.tous.filter((/** @type {any} */ y) => memeBien(y.bien, v.bien)), credits: credits.filter((c) => !v.bien || !c.bien || memeBien(c.bien, v.bien)), rejets, delai, recus: lu.recus, avantNonLus: lu.avantNonLus })(v);
@@ -104,7 +126,7 @@ function sommeDue(id, e, solde) {
   const preneurs = [...juges.filter((/** @type {any} */ x) => !x.non && !lu.recus.has(x.v.cle)).map((/** @type {any} */ x) => x.v), ...lu.tous.filter((/** @type {any} */ v) => dateOk(v.date) && v.date < debut)];
   const libres = sansVersement(avant.filter((l) => motif.test(String(l.libelle || '')) || ids.has(`${l.compte}|${l.releve}|${l.rang}`)), preneurs, delai);
 
-  /** @type {any[]} */ const attente = [];
+  /** @type {any[]} */ const attente = [...(lu.apres || [])];
   /** @type {Map<string, number>} */ const nonExpliques = new Map();
   for (const { v, non } of juges) {
     const entre = (/** @type {any} */ l) => l.date >= v.date && l.date <= plusJours(v.date, delai);
@@ -116,17 +138,20 @@ function sommeDue(id, e, solde) {
   }
   if (nonExpliques.size) return inconnue([...nonExpliques].map(([r, n]) => `${r} (${n})`).sort());
   // crédit des premiers jours : il peut payer un versement de l'exercice d'avant
-  const orphelins = libres.filter((c) => c.date > plusJours(`${an - 1}-12-31`, delai)).length, du = attente.reduce((t, x) => t + x.montant, 0);
+  const orphelins = libres.filter((c) => c.date > plusJours(`${an - 1}-12-31`, delai)), du = attente.reduce((t, x) => t + x.montant, 0);
   const sansBien = siens.some((/** @type {any} */ v) => v.bien) && credits.some((c) => !c.bien);
-  const raisons = [...lu.reserves, ...(sansBien ? ['crédits de la plateforme sans bien lu : rapprochés au montant et à la date seulement'] : []), ...(orphelins ? [`crédits de la plateforme en banque sans versement en face (${orphelins})`] : []), ...(attente.length ? ['versement en attente : réception en janvier non lue', ...(lu.sansPaypal ? ['aucun relevé PayPal lu pour cette plateforme : le versement a pu y arriver'] : [])] : [])];
-  return { du, ecart: solde - du, du_statut: raisons.length ? 'a-prouver' : 'lue', du_raisons: raisons, du_attente: attente.sort(parDate), du_dit: `${attente.length ? `versements imprimés et pas arrivés au 31/12 : ${attente.length}` : 'aucun versement imprimé en attente'} ; ${LIMITES}` };
+  const codes = [...lu.reserves, ...(sansBien ? ['credits-sans-bien'] : []), ...(orphelins.length ? ['credits-sans-versement'] : []), ...(attente.length ? ['versement-en-attente', ...(lu.sansPaypal ? ['paypal-non-lu'] : [])] : [])];
+  const raisons = [...lu.reserves.map((/** @type {keyof typeof PHRASES} */ c) => PHRASES[c]), ...(sansBien ? ['crédits de la plateforme sans bien lu : rapprochés au montant et à la date seulement'] : []), ...(orphelins.length ? [`crédits de la plateforme en banque sans versement en face (${orphelins.length})`] : []), ...(attente.length ? ['versement en attente : réception en janvier non lue', ...(lu.sansPaypal ? ['aucun relevé PayPal lu pour cette plateforme : le versement a pu y arriver'] : [])] : [])];
+  return { du, ecart: solde - du, du_statut: raisons.length ? 'a-prouver' : 'lue', du_raisons: raisons, du_attente: attente.sort(parDate), du_dit: `${attente.length ? `versements imprimés et pas arrivés au 31/12 : ${attente.length}` : 'aucun versement imprimé en attente'} ; ${LIMITES}`, du_codes: codes, ecart_causes: causesDe(id, e, solde - du, lu.commission, orphelins) };
 }
 
 /**
  * Ajoute à chaque plateforme la somme qu'elle doit au 31/12 et l'écart avec le solde de son compte ; les autres intermédiaires ne changent pas.
- * @param {any[]} restes journal-plateformes.js › restesIntermediaires @param {{ an: number, journal: any, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, classement: any[], banque: any[] }} e
- *   journal : résultat de journalLmnp ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes
- * @returns {any[]} champs ajoutés : du (centimes, null = inconnue), ecart (solde − du, null = inconnu), du_statut (lue, a-prouver, inconnue), du_raisons, du_attente, du_dit
+ * @param {any[]} restes journal-plateformes.js › restesIntermediaires @param {{ an: number, journal: any, jeux: Record<string, { cle: string, valeur: any } | null>, airbnbPrincipal: [string, any][] | null, airbnbAutres: [string, any][][] | null, paypal: any, classement: any[], banque: any[], taxeTva?: any, versementsBooking?: any[] | null, familles?: any[] }} e
+ *   journal : résultat de journalLmnp ; les autres champs : mêmes entrées que journal-plateformes.js › ecrituresPlateformes ;
+ *   familles : celles des journaux des plateformes et des autres profils (nuits d'avant)
+ * @returns {any[]} champs ajoutés : du (centimes, null = inconnue), ecart (solde − du, null = inconnu), du_statut (lue, a-prouver, inconnue), du_raisons, du_attente, du_dit,
+ *   du_codes (réserves, liste fermée), ecart_causes (causes qui refont l'écart au centime, [] sans écart ni cause, null = non expliqué, même si l'écart est nul)
  */
 export function avecSommesDues(restes, e) {
   return restes.map((r) => {
@@ -134,5 +159,5 @@ export function avecSommesDues(restes, e) {
     try { return { ...r, ...sommeDue(r.famille, e, r.solde) }; } catch { return { ...r, ...inconnue(['calcul impossible']) }; }
   });
 }
-/** plateformes dont le solde du compte diffère de la somme due lue @param {any[]} restes */
-export const soldesDifferents = (restes) => restes.filter((r) => JEUX_PLATEFORMES.includes(r.famille) && entier(r.ecart) && r.ecart !== 0).length;
+/** plateformes dont le solde du compte diffère de la somme due lue, ou l'égale par compensation, sans causes qui refont l'écart @param {any[]} restes */
+export const soldesDifferents = (restes) => restes.filter((r) => JEUX_PLATEFORMES.includes(r.famille) && entier(r.ecart) && (r.ecart !== 0 ? !(r.ecart_causes || []).length : r.ecart_causes === null)).length;

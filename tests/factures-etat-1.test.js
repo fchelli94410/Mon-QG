@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { facturesEtat, finDuDelai } from '../compta/preuves/factures-etat.js';
 import { joindre } from '../compta/preuves/joindre.js';
 import { avecCodes } from '../compta/preuves/raisons.js';
-import { BIENS_GERES, CLE_FACTURES, INTERMEDIAIRES, PLATEFORMES, avecFactures, rangerFacturesEtat } from '../api/_compta_factures_etat.js';
+import { BIENS_GERES, CLE_FACTURES, INTERMEDIAIRES, PLATEFORMES, facturesDuPassage } from '../api/_compta_factures_etat.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { messageJournalLmnp } from '../compta/preuves/journal-message.js';
 
@@ -26,7 +26,7 @@ const dit = (/** @type {any} */ p, /** @type {any} */ lien, /** @type {any[]} */
 
 test('facture reliée à un débit de l’année : payée, avec sa date et sa ligne', () => {
   const p = P('2031-05-02'), l = L('2031-05-04', -1200, 'CB ZORBEK'), r = liste([p], [lie(p, [l])], [l]);
-  assert.deepEqual(r.lignes[0], { cle: p.cle, vendeur: 'Zorbek', type: 'facture', date: '2031-05-02', montant: 1200, etat: 'payee', code: 'banque', raison: 'payée le 04/05/2031', paiement: { date: '2031-05-04', montant: 1200, lignes: [l.id], regle: 'unique' } });
+  assert.deepEqual(r.lignes[0], { cle: p.cle, vendeur: 'Zorbek', type: 'facture', date: '2031-05-02', montant: 1200, etat: 'payee', code: 'banque', raison: 'payée le 04/05/2031', cles: [p.cle], montant_sur: true, paiement: { date: '2031-05-04', montant: 1200, lignes: [l.id], regle: 'unique' } });
   assert.deepEqual(r.etats, { payee: 1, 'payee-ensuite': 0, 'non-payee': 0, 'a-prouver': 0 });
 });
 
@@ -240,23 +240,23 @@ async function base() {
 }
 
 test('rangement : la facture de décembre rangée en janvier est dans la liste de l’année ; nombres seulement au robot', async () => {
-  const { depot, b } = await base(), r = await rangerFacturesEtat(AN, { depot, le: 't1' });
+  const { depot, b } = await base(), r = (await facturesDuPassage(AN, { depot, le: 't1' })).reponse;
   assert.deepEqual(r, { ok: true, etats: { payee: 0, 'payee-ensuite': 1, 'non-payee': 1, 'a-prouver': 0 }, doublons: 0 });
   const x = await depot.etatLire(CLE_FACTURES(AN)); assert.equal(x.le, 't1'); assert.equal(x.lignes.find((/** @type {any} */ y) => y.cle === b.cle).etat, 'payee-ensuite');
   assert.deepEqual(x.sources, { liens: 'l1', liens_suivants: 'l2', banques: [`m${AN - 1}`, `m${AN}`, `m${AN + 1}`] });
 });
 
 test('pannes : ancienne liste gardée, raison rendue, le journal garde son résultat', async () => {
-  const essai = async (/** @type {(d: any) => any} */ casse) => { const { depot } = await base(); await depot.etatEcrire(CLE_FACTURES(AN), { le: 'ancienne' }); await casse(depot); const r = await avecFactures({ ok: true, ecritures: 3 }, AN, { depot }); assert.equal((await depotLu(depot)).le, 'ancienne'); assert.equal(r.ok, true); assert.equal(r.ecritures, 3); return r.factures; };
+  const essai = async (/** @type {(d: any) => any} */ casse) => { const { depot } = await base(); await depot.etatEcrire(CLE_FACTURES(AN), { le: 'ancienne' }); await casse(depot); const r = await facturesDuPassage(AN, { depot }); assert.equal((await depotLu(depot)).le, 'ancienne'); assert.equal(r.valeur, null); return r.reponse; };
   const depotLu = async (/** @type {any} */ d) => d.etat.get(CLE_FACTURES(AN));
   assert.deepEqual(await essai((d) => { d.etat.delete(`base-liens:${AN}`); }), { ok: false, code: 'liens-absents' });
   assert.deepEqual(await essai((d) => { d.etat.delete(`base-banque:${AN}`); }), { ok: false, code: 'banque-absente' });
   assert.deepEqual(await essai((d) => d.etatEcrire(`base-liens:${AN}`, { liens: 'x' })), { ok: false, code: 'forme' });
   assert.deepEqual(await essai((d) => { d.etatLire = async () => { throw new Error('503'); }; }), { ok: false, code: 'lecture-ratee' });
-  const lent = await avecFactures({ ok: true }, AN, { attente: 5, depot: { ...depotMemoire(), etatLire: () => new Promise(() => {}) } }); assert.deepEqual(lent, { ok: true, factures: { ok: false, code: 'trop-long' } });
+  const lent = await facturesDuPassage(AN, { attente: 5, depot: { ...depotMemoire(), etatLire: () => new Promise(() => {}) } }); assert.deepEqual(lent, { reponse: { ok: false, code: 'trop-long' }, valeur: null });
   // année suivante absente : liste faite, facture à voir
   const { depot } = await base(); for (const c of [`base-liens:${AN + 1}`, `base-banque:${AN + 1}`]) depot.etat.delete(c);
-  const r = await rangerFacturesEtat(AN, { depot }); assert.equal(r.ok, true); assert.deepEqual((await depotLu(depot)).lignes.map((/** @type {any} */ x) => x.code), ['banque-suivante-absente', 'sans-lien']);
+  const r = (await facturesDuPassage(AN, { depot })).reponse; assert.equal(r.ok, true); assert.deepEqual((await depotLu(depot)).lignes.map((/** @type {any} */ x) => x.code), ['banque-suivante-absente', 'sans-lien']);
 });
 
 test('robot : une ligne de nombres ; une liste non faite est dite sans arrêter le passage', () => {

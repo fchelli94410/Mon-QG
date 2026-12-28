@@ -23,7 +23,7 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise;
-export const VERSION_PLATEFORMES = 'journal-plateformes-12'; // lot conciergerie-annuelle-1 : facture annuelle de conciergerie calculée, sortie de la liste (12) ; lot listes-fixes-1 : liste des sujets non calculés réduite (11)
+export const VERSION_PLATEFORMES = 'journal-plateformes-13'; // lot restes-plateformes-1 : phrase du séjour Booking à cheval levée si prouvée (13) ; lot conciergerie-annuelle-1 : facture annuelle de conciergerie calculée, sortie de la liste (12) ; lot listes-fixes-1 : liste des sujets non calculés réduite (11)
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 // lot listes-fixes-1 : TVA des commissions dite par tva_commissions (tva-commissions-incompletes) ; séjour versé avant la clôture et fini après
@@ -242,18 +242,19 @@ function famille(p, e, connus) {
  * Écritures de loyers et commissions des plateformes ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, exploitant?: string, biensConnus: any[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, nuits: { cle: string, valeur: any } | null, faits: Map<string, any>,
  *   liasseFraiche: boolean, sejoursARecevoir: any, od: any[] | null, classement: any[], banque: any[], piecesDebits: { cle: string, vendeur: any }[] | null, ouvertures: any[] | null, ecritsAilleurs?: string[],
- *   airbnbPrincipal?: [string, any][] | null, airbnbAutres?: [string, any][][] | null, paypal?: { cle: string, valeur: any } | null, taxeTva?: { cle: string, valeur: any } | null, versementsBooking?: any[] | null }} e
+ *   airbnbPrincipal?: [string, any][] | null, airbnbAutres?: [string, any][][] | null, paypal?: { cle: string, valeur: any } | null, taxeTva?: { cle: string, valeur: any } | null, versementsBooking?: any[] | null, sansBookingACheval?: boolean }} e
  *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : lmnp.exploitant (108) ; faits : clé → fait des lignes airbnb et abritel ; sejoursARecevoir : fin_lmnp.sejours_a_recevoir ; od : écritures de
  *   fin d'année gardées ; classement, banque : jeu « classement » et lignes de banque ; piecesDebits : pièces reliées à un débit de l'exercice (null = non lues) ; ouvertures : à-nouveaux ;
  *   ecritsAilleurs : séjours « plateforme|numéro » écrits par journal-autre-profil.js ;
  *   airbnbPrincipal : tous les faits de l'export du jeu « airbnb » ; airbnbAutres : ceux de l'export de chaque autre profil déclaré (null = non lus) ; paypal, taxeTva : jeux actifs ;
+ *   sansBookingACheval : aucun séjour Booking ne passe la clôture, prouvé (booking-cloture.js) ;
  *   versementsBooking : récapitulatifs de versements Booking du jeu « taxe-tva », tous biens, avec leurs faits
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], non_calculees: string[], erreur?: string }}
  */
 export function ecrituresPlateformes(e) {
   try {
     const n = e.nuits && e.nuits.valeur, connus = n && Array.isArray(n.biens) ? sejoursConnus(n) : [], r = PLATEFORMES.map((p) => famille(p, e, connus));
-    return { version: VERSION_PLATEFORMES, od: r.flatMap((x) => x.od).sort((a, b) => parTexte(a.source, b.source)), familles: r.map((x) => x.f), ecartees: r.flatMap((x) => x.ecartees), non_calculees: NON_CALCULEES };
+    return { version: VERSION_PLATEFORMES, od: r.flatMap((x) => x.od).sort((a, b) => parTexte(a.source, b.source)), familles: r.map((x) => x.f), ecartees: r.flatMap((x) => x.ecartees), non_calculees: e.sansBookingACheval === true ? [] : NON_CALCULEES };
   } catch (x) { return { version: VERSION_PLATEFORMES, od: [], familles: [], ecartees: [], non_calculees: NON_CALCULEES, erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }
 

@@ -161,9 +161,9 @@ test('crédit du même montant classé ailleurs dans le délai : inconnue ; au-d
   assert.equal(R({ air: [MAI, DEC], banque: [CMAI(), CR('2031-12-28', 6000, null), CR('2032-01-02', 6000, null)] }).du, 6000); // inventé
 });
 
-test('sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés', () => {
+test('sans cette plateforme : « aucun document lu », aucun code ; Booking : facture d\'une autre version du lecteur, inconnue ; gérants et conciergerie inchangés', () => {
   const t = TOUS({ air: null, sejoursDe: { cle: 'jK', valeur: { lignes: [], a_prouver: [] } } }, { [BK]: 700 }), avant = restesIntermediaires(COMPTES, { [COMPTES[BK]]: { solde: 700 } }, []); // inventé
-  for (const f of ['airbnb', 'abritel']) inconnue(t.find((r) => r.famille === f), /^aucun document lu$/); inconnue(t.find((r) => r.famille === BK), /^pas encore calculée pour cette plateforme$/); assert.equal(soldesDifferents(t), 0);
+  for (const f of ['airbnb', 'abritel']) inconnue(t.find((r) => r.famille === f), /^aucun document lu$/); inconnue(t.find((r) => r.famille === BK), /^factures lues par une autre version du lecteur$/); assert.equal(soldesDifferents(t), 0);
   assert.equal(t.length, avant.length); t.forEach((r, i) => { for (const k of Object.keys(avant[i])) assert.deepEqual(r[k], avant[i][k]); assert.equal(Object.hasOwn(r, 'du'), ['airbnb', 'abritel', BK].includes(r.famille)); });
 });
 

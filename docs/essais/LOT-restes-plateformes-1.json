@@ -1,0 +1,141 @@
+{
+ "lot": "restes-plateformes-1",
+ "code": "4c5ed7aa4d15b58694c5bc59d218ce81183992f8",
+ "cas": [
+  {
+   "cas": "Booking : toutes les factures égales à leurs séjours, tous les versements reçus en banque",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : factures égales à leurs séjours », vert"
+  },
+  {
+   "cas": "Booking : solde différent de 0, part des nuits d'avant d'un séjour de l'autre profil et deux centimes entre commission des factures et retenues",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert ; vrais papiers de 2025 rejoués hors ligne : somme due nulle, deux causes, reste zéro"
+  },
+  {
+   "cas": "Airbnb : quatre crédits d'un centime sans versement imprimé, solde = moins leur somme",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Airbnb : crédits d’un centime », vert et « juge : écart refait par ses causes »"
+  },
+  {
+   "cas": "Abritel : solde 0, seule réserve la date de tirage de l'export non imprimée",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : somme due à prouver », vert"
+  },
+  {
+   "cas": "Conciergerie : un paiement de janvier sans facture de l'exercice, toutes les autres factures payées, solde = ce paiement",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : conciergerie refaite », vert ; la raison du paiement sans facture reste"
+  },
+  {
+   "cas": "Booking : relevés de janvier suivant lus et facturés, deux établissements présents, aucun séjour arrivé avant le 1er janvier",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « aucun séjour à cheval », vert ; tests/compta-lot-arles-brut-1.test.js : robot, vert"
+  },
+  {
+   "cas": "PIÈGE : séjour Booking arrivé le 30 décembre et parti le 1er janvier : il n'a aucune nuit dans l'année suivante",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « PIÈGE : séjour arrivé en décembre », vert"
+  },
+  {
+   "cas": "PIÈGE : relevé de janvier sans aucune ligne d'un des établissements, ou pas encore facturé, ou en deux versions, ou jeu des nuits suivant absent",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « PIÈGE : relevé de janvier sans un établissement », vert et « panne donnée absente : jeu des nuits »"
+  },
+  {
+   "cas": "PIÈGE : plus long séjour lu de 45 nuits et relevé de février absent",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « PIÈGE : plus long séjour lu de 45 nuits », vert"
+  },
+  {
+   "cas": "Séjour à cheval annulé",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « PIÈGE : séjour arrivé en décembre », vert"
+  },
+  {
+   "cas": "Séjour Booking parti fin décembre, versement daté de janvier, imprimé sur un récapitulatif lu",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : séjour parti fin décembre », vert et « juge : somme due à prouver »"
+  },
+  {
+   "cas": "PIÈGE : commission d'une facture mal lue : deux centimes d'écart pour un seul séjour, ou plusieurs euros",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : commission d’une facture à plus d’un centime », vert"
+  },
+  {
+   "cas": "PIÈGE : janvier et février requis, un établissement présent en février seulement",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « PIÈGE : plus long séjour lu de 45 nuits », vert"
+  },
+  {
+   "cas": "PIÈGE : jeu taxe-tva d'une autre version ou fait depuis d'autres factures",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « panne donnée absente : jeu taxe-tva », vert"
+  },
+  {
+   "cas": "PIÈGE : crédit d'un centime dans les premiers jours de janvier, sans versement imprimé",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Airbnb : crédits d’un centime », vert"
+  },
+  {
+   "cas": "PIÈGE : séjour partagé dont le versement est daté d'avant l'exercice",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « nuits d’avant : séjour partagé », vert"
+  },
+  {
+   "cas": "Facture Booking dont les ventes diffèrent des séjours imprimés, même d'un centime",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : ventes d’une facture différentes », vert"
+  },
+  {
+   "cas": "Versement Booking de l'exercice introuvable en banque, délai fini",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : versement introuvable », vert"
+  },
+  {
+   "cas": "Écart d'un centime de plus que la somme des causes",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : écart refait au centime », vert et juge ; écart nul par compensation : essais neufs, verts"
+  },
+  {
+   "cas": "PIÈGE : nuits-avant rangé différent des familles, même si une autre cause le compense ; cause inconnue, montant non entier, cause en double, ou écart rangé différent de solde moins somme due",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : écart refait par ses causes », vert"
+  },
+  {
+   "cas": "Journal rangé avant ce lot (ni du_codes ni ecart_causes)",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : journal rangé avant ce lot », vert"
+  },
+  {
+   "cas": "Somme due Airbnb avec un versement de fin décembre en attente",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77se.test.js : « versement de fin décembre que rien ne paie », vert ; tests/restes-plateformes-1.test.js : « juge : somme due à prouver », vert"
+  },
+  {
+   "cas": "Conciergerie : solde différent d'un centime du reste attendu, ou attendu rangé différent de ses listes",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : conciergerie refaite », vert"
+  },
+  {
+   "cas": "Conciergerie à facture annuelle, une facture écrite au 31 décembre, rien en banque, solde = moins son total",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : conciergerie à facture annuelle », vert"
+  },
+  {
+   "cas": "Conciergerie annuelle : solde différent du total écrit, ou paiement en banque, ou deux factures, ou ouverture du compte",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « juge : conciergerie à facture annuelle », vert ; ouverture : tests/conciergerie-annuelle-1.test.js, vert"
+  },
+  {
+   "cas": "Séjour Booking parti l'année d'avant et versé en janvier de l'exercice",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : séjour fini avant l’exercice », vert"
+  },
+  {
+   "cas": "Même versement Booking sous deux biens, ou versement avec dépôt de garantie",
+   "conforme": true,
+   "resultat": "tests/restes-plateformes-1.test.js : « Booking : même versement sous deux biens », vert"
+  }
+ ]
+}

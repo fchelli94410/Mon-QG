@@ -34,9 +34,9 @@ Mode d'emploi et champs : `docs/lancements/MODELE.json` ; critères : `docs/lanc
 - Recevoir main : fusionner, jamais rebaser ; fusion automatique seulement (hors `.md` de `docs/`), deux parents au plus. Un `git revert` est du code. Lot déjà commencé : élargir sa fiche, pas de fiche « -bis ».
 
 ## Mise en ligne
-- Commits et envois sur sa branche `claude/...`. Une fois par lot, `npm test` à 0 échec et relecture faite : `git push origin HEAD:recette`, jamais main. Aucun « validé » à demander à Franck. Si la recette bloque : fusionner origin/main et repousser.
+- Commits et envois sur sa branche `claude/...`. Une fois par lot, `npm test` à 0 échec et relecture faite : `git push origin HEAD:recette`, jamais main. Aucun « validé » à demander à Franck. Si la recette bloque : fusionner origin/main et repousser ; envoi refusé, un lot y attend : fusionner origin/recette.
 - Avant : vérifier que `recette` ne porte aucun commit d'un fil arrêté ; sinon `git revert`, jamais d'écrasement.
-- La recette (`.github/workflows/recette.yml`) relance tout, attend l'heure et regroupe les lots prêts : une construction par heure, une toutes les deux heures de 23 h à 7 h (`scripts/cadence.mjs`). Panne en ligne : ligne « Urgence: <raison> » dans un commit du correctif, jamais pour un lot ordinaire.
+- La recette (`.github/workflows/recette.yml`) relance tout ; les lots prêts partent ensemble, une fois par jour, la nuit (`scripts/cadence.mjs`). Panne en ligne : ligne « Urgence: <raison> » dans un commit du correctif, jamais pour un lot ordinaire.
 - Vercel est gratuit : 4 h de calcul et 10 Go envoyés par 30 jours, sinon l'appli est coupée. Aucun gros fichier ni lecture en masse par l'appli : relais Supabase ou lien direct OneDrive.
 - Documents, tests, fiches et scripts seuls ne construisent rien, sauf `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md` et `docs/PROMPT-CADRAGE-COMPTA.md`, lus par l'appli. Le projet Vercel « product-builder » est un doublon coupé : ne pas le rallumer.
 - Après : regarder les points de `controle_en_ligne` sur les vraies données, journaux lus.

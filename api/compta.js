@@ -49,6 +49,7 @@
 //                                      { mode: 'lire', genre, cles } → valeurs rangées ; { mode: 'ecrire', genre, entrees } → comptes seulement
 //   GET, POST ?op=archive              lot 74a-archive : copies de sécurité des pièces notées de l'exercice (api/_compta_archive.js)
 //   POST ?op=recherchepapier           lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js), schéma fermé
+//   POST ?op=rechercheimmo             lot recherche-immo-2 : papiers d'achat par bien (api/_compta_recherche.js), schéma fermé
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 import { avecMesure } from './_octets.js';
@@ -140,14 +141,20 @@ async function repondre(req, res) {
       const { rangerRecherche } = await import('./_compta_recherche.js');
       return send(res, 200, await rangerRecherche(await corps(req)));
     }
+    if (op === 'rechercheimmo' && req.method === 'POST') {
+      // lot recherche-immo-2 : papiers d'achat par bien (chemin et nom, fichiers non ouverts) ; comptes et codes seulement
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, code: 'refuse' });
+      const { rangerRechercheImmo } = await import('./_compta_recherche.js');
+      return send(res, 200, await rangerRechercheImmo(await corps(req)));
+    }
     // lot recalcul-base : trois ops sans OneDrive, donc avant la demande de jeton (robot « Classement », vérifié par opAutorisee)
     if (op === 'recalculbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_recalcul.js')).recalculerBase(await corps(req)));
     if (op === 'facturesbase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).relireFacturesBase(Number(u.get('an'))));
     if (op === 'taxefaits' && req.method === 'POST' && u.get('base') === '1') return send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')), { base: true }));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') {
-      const an = Number(u.get('an')), journal = await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(an);
-      return send(res, 200, await import('./_compta_factures_etat.js').then((m) => m.avecFactures(journal, an)).catch(() => journal)); // lot factures-etat-1 : puis l'état des factures, jamais au prix du journal
+      // lot factures-dites-1 : état des factures demandé par le journal, dans son passage
+      return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an')), undefined, (await import('./_compta_factures_etat.js')).facturesDuPassage));
     }
     // lot societes-base : calculs d'une société qui lisent seulement la base, donc avant la demande de jeton ; un passage depuis la base envoie
     // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)
