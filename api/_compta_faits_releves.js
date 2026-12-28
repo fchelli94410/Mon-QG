@@ -173,7 +173,7 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   const fecN1 = await faits.jeuActif(`fec-${String(entite).toLowerCase()}`, an - 1);
   const fecLus = fecN1 && fecN1.valeur && fecN1.valeur.doc ? (await faits.faitsDuDoc('fec', fecN1.valeur.doc, { max: 200000 })).map((/** @type {[string, any]} */ [, v]) => v) : null;
   // relecture 2 du 28/12/2026 (FAIBLE 3) : même garde que api/_compta_journal_entite.js : nombre de faits lus ≠ « lignes » du jeu = FEC N-1 non lu
-  const fecFaits = fecLus && Number.isInteger(fecN1.valeur.lignes) && fecLus.length === fecN1.valeur.lignes ? fecLus : null;
+  const fecFaits = fecLus && fecN1 && Number.isInteger(fecN1.valeur.lignes) && fecLus.length === fecN1.valeur.lignes ? fecLus : null;
   const ventesC = { ...(await ventesEtapeC(an, entite, faits)), fecN1: soldesClientsN1(fecFaits), fecN1Cle: fecN1 ? fecN1.cle : null };
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
