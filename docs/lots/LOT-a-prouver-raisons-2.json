@@ -10,7 +10,7 @@
  "rapport": "docs/lots/LOT-a-prouver-raisons-2-relecture.md",
  "rapport_sha256": "53b3dc8c12715f3d3d76d69752742774d9deef632caa090b52dea49a67be06cc",
  "refus": [],
- "regles_comptables": "aucune règle de config/decisions-compta.json créée ni changée ; jugement d'un journal rangé seulement, aucune écriture, aucun statut.",
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; jugement d'un journal rangé seulement, aucune écriture, aucun statut.",
  "regles_en_attente": [],
  "sans_test": "",
  "tests_retires": "aucun retiré ni sauté. Recalés : tests/attente-raisons-1.test.js (2 deepEqual de en_attente reçoivent le champ lignes) ; tests/monde-journaux-justes.js › sansLimite garde en_attente.lignes.",
@@ -39,7 +39,7 @@
    {
     "demande": "Limite 3 : « La validation reste un clic de Franck, et une ligne à part empêche tout envoi aux impôts. »",
     "fait": false,
-    "preuve": "Limite 3 : validable reste faux tant qu'une ligne est en attente (essai « limites 1 à 3 ») ; mais aucun appelant de jugerJournal n'existe en ligne : ni clic de validation ni envoi aux impôts ne le lisent encore."
+    "raison": "Limite 3 : validable reste faux tant qu'une ligne est en attente (essai « limites 1 à 3 ») ; mais aucun appelant de jugerJournal n'existe en ligne : ni clic de validation ni envoi aux impôts ne le lisent encore."
    },
    {
     "demande": "Limite 4 : « Quand le papier arrive, la ligne redevient à juger et la validation est à refaire si un chiffre bouge. »",
@@ -49,7 +49,7 @@
    {
     "demande": "Limite 5 : « Pas de nouvel écran. Un seul mécanisme pour LMNP, FCI et Chelsy. Un test bloquant pour chaque limite. La relecture porte d'abord sur les fausses raisons « papier ». »",
     "fait": false,
-    "preuve": "Limite 5 : pas d'écran, un seul mécanisme (en_attente), un essai par limite, relecture d'abord sur les fausses raisons papier ; FCI et Chelsy hors de ce lot (leurs lignes à prouver restent bloquantes, essai cas 16)."
+    "raison": "Limite 5 : pas d'écran, un seul mécanisme (en_attente), un essai par limite, relecture d'abord sur les fausses raisons papier ; FCI et Chelsy hors de ce lot (leurs lignes à prouver restent bloquantes, essai cas 16)."
    },
    {
     "demande": "Fil « Planifier la livraison », 28/12 12 h 17 UTC : « Entre les deux, lance le lot V corrigé si B attend un relecteur. »",
