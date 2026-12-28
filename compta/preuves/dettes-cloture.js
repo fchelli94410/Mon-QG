@@ -23,12 +23,25 @@ const SUIVIS = /** @type {any[]} */ (req('../../config/comptes-suivis.json').com
 /** la banque de l'exercice écrit le nom de la banque, celle de l'année suivante l'identifiant du compte : même identifiant si l'entité n'a qu'un compte à cette banque @param {any} c */
 const idCompte = (c) => { const m = SUIVIS.filter((x) => x.banque === c); return m.length === 1 ? m[0].id : String(c); };
 const COMPTES = ['401', '408'], TRANSFERT = new RegExp(CFG.transfert);
+/** jours de relevés à lire après un paiement pour y voir son rejet */
+export const CFG_RECUL = /** @type {number} */ (CFG.recul);
 export const VERSION_DETTES_CLOTURE = 'dettes-cloture-3';
 const [COMPTE_B, BANQUE_B, NOM_B] = [CFG.beneficiaire.compte, CFG.beneficiaire.banque, CFG.beneficiaire.nom].map((x) => new RegExp(x, 'g'));
 /** valeur imprimée une seule fois dans le libellé, sinon null @param {RegExp} re @param {any} libelle */
 const seule = (re, libelle) => { const v = [...String(libelle || '').matchAll(re)].map((m) => m[1]); return v.length === 1 ? v[0] : null; };
 /** compte et banque du bénéficiaire d'un virement émis, sinon null @param {any} l */
 const beneficiaire = (l) => { const c = seule(COMPTE_B, l.libelle), b = seule(BANQUE_B, l.libelle); return c && b && c.replace(/\D/g, '').length >= 8 ? `${c}|${b}` : null; };
+/** tous les mots, en mots entiers, dans un texte */
+export const tousDans = (/** @type {string[]} */ mots, /** @type {any} */ texte) => { const t = ` ${net(texte)} `; return mots.length > 0 && mots.every((m) => t.includes(` ${m} `)); };
+/**
+ * débit de référence qui prouve le nom du bénéficiaire de l (lot A24h), sinon null ; un compte qui sert aussi à un autre nom ne prouve rien
+ * @param {any[]} debits tous les débits lus @returns {(p: any, l: any) => any}
+ */
+export const prouveurDeNom = (debits) => (p, l) => {
+  const mots = motsDuVendeur(p.vendeur), qui = beneficiaire(l), memes = qui ? debits.filter((x) => beneficiaire(x) === qui) : [];
+  if (memes.some((x) => !vendeurDans(mots, seule(NOM_B, x.libelle) || ''))) return null;
+  return memes.find((x) => x.id !== l.id && idCompte(x.compte) === idCompte(l.compte) && tousDans(mots, seule(NOM_B, x.libelle))) || null;
+};
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 
 /** écritures créditrices de l'exercice encore ouvertes : un débit de même montant en solde une, la plus ancienne d'abord ; l'ouverture est soldée
@@ -77,14 +90,7 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
   /** @type {Record<string, string>} */ const lusJusquau = {};
   for (const l of apres) if (!lusJusquau[l.compte] || l.date > lusJusquau[l.compte]) lusJusquau[l.compte] = l.date;
   const debitsDe = (/** @type {any[] | null} */ ls, /** @type {any} */ p) => (ls || []).filter((l) => l && l.montant === -p.montant && vendeurDans(motsDuVendeur(p.vendeur), l.libelle));
-  const tousDans = (/** @type {string[]} */ mots, /** @type {any} */ texte) => { const t = ` ${net(texte)} `; return mots.length > 0 && mots.every((m) => t.includes(` ${m} `)); };
-  const debits = [...(lignes || []), ...apres].filter((l) => l && l.montant < 0);
-  /** débit de référence qui prouve le nom du bénéficiaire de l (lot A24h), sinon null ; un compte qui sert aussi à un autre nom ne prouve rien @param {any} p @param {any} l */
-  const nomProuve = (p, l) => {
-    const mots = motsDuVendeur(p.vendeur), qui = beneficiaire(l), memes = qui ? debits.filter((x) => beneficiaire(x) === qui) : [];
-    if (memes.some((x) => !vendeurDans(mots, seule(NOM_B, x.libelle) || ''))) return null;
-    return memes.find((x) => x.id !== l.id && idCompte(x.compte) === idCompte(l.compte) && tousDans(mots, seule(NOM_B, x.libelle))) || null;
-  };
+  const nomProuve = prouveurDeNom([...(lignes || []), ...apres].filter((l) => l && l.montant < 0));
   const pareil = (/** @type {any} */ a, /** @type {any} */ b) => a.cle !== b.cle && a.montant === b.montant && motsDuVendeur(a.vendeur).some((m) => motsDuVendeur(b.vendeur).includes(m));
 
   /** facture de l'exercice : raisons qui l'écartent (vide = dette prouvée) et ligne de banque trouvée après la clôture @param {any} p @param {any} b */

@@ -53,7 +53,7 @@ export function messageJournalLmnp(r) {
   if (!r || r.ok !== true) textes.push(`ÉCART journal LMNP : ${code}`);
   // lot factures-etat-1 : état des factures de l'année, nombres seulement ; une liste non faite n'arrête rien
   const x = r && r.factures;
-  if (x) textes.push(x.ok === true ? `factures LMNP : ${entier(x.etats.payee)} payées, ${entier(x.etats['payee-ensuite'])} payées l'année suivante, ${entier(x.etats['non-payee'])} non payées, ${entier(x.etats['a-voir'])} à voir`
+  if (x) textes.push(x.ok === true ? `factures LMNP : ${entier(x.etats.payee)} payées, ${entier(x.etats['payee-ensuite'])} payées l'année suivante, ${entier(x.etats['non-payee'])} non payées, ${entier(x.etats['a-prouver'])} à prouver`
     : `factures LMNP : liste non faite (${/^[a-z-]{1,30}$/.test(String(x.code)) ? x.code : 'autre'})`);
   return { ecart: !r || r.ok !== true, textes };
 }
