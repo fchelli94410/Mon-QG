@@ -937,6 +937,19 @@
       "relecteur": "expert-comptable indépendant expert ameliorations-2 28/12",
       "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
       "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "entite-grand-livre",
+      "date": "2026-12-28",
+      "choix": "Le grand livre d'une société (SC à l'IS, SARL) reprend chaque ligne de chaque écriture du journal de l'entité, sans en ajouter ni en retirer, rangée par compte. Dans un compte, les à-nouveaux viennent d'abord, puis les lignes suivent la date, puis le numéro d'écriture ; chaque ligne donne la date, la pièce, le libellé, le débit, le crédit et le solde après la ligne. Il n'est rendu que si le débit, le crédit et le solde de chaque compte sont ceux de la balance du même journal, au centime. Une ligne reprise des comptes N-1 est marquée « repris », jamais « prouvé » ; une ligne à prouver garde sa raison. Il reste un brouillon tant que le journal n'est pas validé",
+      "source": "PCG (règlement ANC n° 2014-03, version au 1er janvier 2025), art. 1021-1 (toute entité tient un livre-journal et un grand livre), art. 1021-2 (écritures du livre-journal portées sur le grand livre), art. 1031-3 (validation), art. 1032-1 (origine, contenu, imputation, pièce) ; C. com. art. R123-173, R123-174 et R123-175 (Légifrance, version en vigueur depuis le 27/03/2007, R123-173 modifié par le décret n° 2015-903). C. com. art. L123-12 à L123-14 : non vérifié",
+      "date_texte": "2025-01-01",
+      "passage": "Les écritures du livre-journal sont portées sur le grand livre, ventilées selon le plan de comptes de l'entité.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert grand livre 28/12",
+      "rapport": "docs/lots/LOT-grand-livre-entite-1-regle.md",
+      "auteur": "agent codeur du lot grand-livre-entite-1"
     }
   ]
 }
