@@ -1,0 +1,129 @@
+{
+ "lot": "prets-2026-3",
+ "demande": [
+  "Étape 43 : les échéances de prêt de 2026 reliées à leur tableau d'amortissement au centime, par les tableaux déjà lus pour 2025",
+  "Une année sans liasse déposée ne fait chercher aucune liasse",
+  "2025 inchangé : réglages, tableaux rangés, écritures, statuts"
+ ],
+ "existant": "Reprise de prets-2026-1 et prets-2026-2 (mis de côté, aucun code), remarques traitées. config/liasses-deposees.json › lmnp n'a que 2025, donc pretsPourLiasse (api/_compta_liasse_juge.js) ne rend aucun tableau en 2026 et chaque échéance du journal dit « échéancier du prêt non déclaré » (journal-prets.js › echeancesDuPret). Moteur du partage inchangé (journal-prets-7, règle lmnp-echeance-pret). À faire : 1) entrée lmnp.2026 = { prets } avec cinq tableaux : arles-ca, courbevoie-ca-1, courbevoie-ca-2, le-havre-lcl, montevrain-lcl-nouveau (pretDe montevrain-lcl) ; champs en liste fermée : pret, pretDe, lecteur, item, document, quotePart, periode, égaux à 2025 sauf « document » d'Arles, réécrit sans nom de personne ; aucune cause, raison, sens, source, attestation, fichier, precedente, accuse_cherche ni horsBilan ; 2) rangerJugeLiasse, doc « plaquette » : entrée sans « fichier » = { ok, absent, raison } avant tout appel OneDrive ; 2025 lit son réglage privé comme avant (non lu = même erreur) ; 3) rangerJugeLiasse, doc « pret », demande sans texte : si le tableau n'est pas à jour pour l'année et que base-juge-prets de l'année précédente porte ce prêt avec la même référence OneDrive, la même empreinte des octets, un texte non vide de deux cent mille caractères au plus et ni lecteur d'attestation ni lecteur « lcl-avenant » (texte d'une autre source), le texte est recopié (date du jour, signature recalculée, autres documents gardés, écriture relue) et la réponse est { ok, deja: true } : le robot dit déjà « déjà rangé, rien relu », donc classement.mjs ne change pas ; sinon PDF renvoyé comme avant ; 4) tests/regles-choix.json, choix lmnp-pret-hors-bilan : la panne « déclaration de l'année d'avant reprise » reprend le champ horsBilan lui-même, car elle ne se verrait plus avec une entrée 2026 ; test 27c inchangé. Hors du lot : Saint-Maurice (prêt sans compte d'emprunt, tenu hors bilan : ses deux lignes restent au 108 « prêt hors bilan ») ; assurance et première échéance du 661, qui gardent leur raison.",
+ "preuve_de_fin": "Essai fait avant le code, sur les vrais tableaux et les vrais débits 2026, par la vraie fonction partagePrets, avec la forme des vrais libellés (juillet compris) ; en base, aucun crédit 2026 du même montant qu'une échéance, donc aucune « peut-être rendue » : 59 débits sur 59 reliés, chacun égal à l'échéance imprimée au centime (12 Arles, 13 Courbevoie 1, 12 Courbevoie 2, 11 Le Havre, 11 Montévrain). Puis tests sur données inventées. En ligne, après « Classement » 2026 : base-juge-prets:2026 porte cinq documents aux empreintes de 2025 ; au journal 2026, les 59 lignes de banque des prêts « reliee » à leur compte 164 ; Le Havre et Montévrain « incomplet » pour la seule échéance de décembre.",
+ "cas_reels": [
+  {
+   "cas": "Arles et Courbevoie 2 : douze débits le 5 du mois, égaux à l'échéance imprimée ; tableaux édités le 26/10/2026, déjà rangés pour 2025",
+   "attendu": "Prêts « partage », complets ; douze débits reliés chacun ; capital et intérêts lus, jamais calculés par différence",
+   "piege": false
+  },
+  {
+   "cas": "Courbevoie 1 (seul prêt avec un délai de retard) : en juillet, l'échéance est débitée le même jour en deux lignes dont la somme égale l'échéance imprimée",
+   "attendu": "Les deux lignes reliées à la même échéance ; prêt complet ; treize débits reliés",
+   "piege": true
+  },
+  {
+   "cas": "Courbevoie 1 : intérêts différés de la pause de 2025 ; janvier 2026 n'imprime aucun capital et rembourse une partie du stock, le reste part en février",
+   "attendu": "Lus par le lecteur ca ; différés dans le restant dû, aucun à-nouveau 1648 demandé ; la charge de 2026 ne reprend pas les différés de 2025",
+   "piege": true
+  },
+  {
+   "cas": "Le Havre : lignes « ECH » jusqu'en octobre puis numérotées en novembre et décembre ; aucun différé dû au 01/01/2026",
+   "attendu": "Onze débits reliés ; aucun à-nouveau 1648 exigé",
+   "piege": true
+  },
+  {
+   "cas": "Montévrain, nouveau prêt : franchise jusqu'au 07/11/2026 inclus, seule l'assurance est débitée ; première échéance avec capital et intérêts le 07/12/2026 ; quote-part du studio",
+   "attendu": "Onze débits reliés ; assurance partagée entre 616 (« à prouver » : offre de prêt à lire) et part privée au 108 ; aucun intérêt inventé pendant la franchise",
+   "piege": true
+  },
+  {
+   "cas": "Le Havre et Montévrain : l'échéance de décembre est imprimée, le relevé de banque de décembre n'est pas encore reçu",
+   "attendu": "Échéance dite « non débitée dans l'exercice », prêt « incomplet », restant dû non comparé ; les débits déjà vus restent reliés ; l'échéance se relie quand le relevé arrive",
+   "piege": true
+  },
+  {
+   "cas": "Prêt complet dont l'ouverture du 01/01/2026, reprise du bilan déposé, ignore la pause ou l'arrondi de 2025 (Arles ; Le Havre et Montévrain une fois complets)",
+   "attendu": "Restant dû différent du tableau : écart chiffré et raison en place « capital-restant-du-different » ; rien ajusté ; traité avec l'ouverture (étapes 64 et 66), les lignes de banque restent reliées",
+   "piege": true
+  },
+  {
+   "cas": "Dette d'ouverture autre qu'un fournisseur non soldée",
+   "attendu": "Tous les intérêts 661 gardent leur doute (règle en place, inchangée) ; les lignes de banque restent reliées",
+   "piege": true
+  },
+  {
+   "cas": "Montévrain : trois anciens tableaux finis en 2025 et attestations d'intérêts de 2025",
+   "attendu": "Jamais déclarés en 2026",
+   "piege": true
+  },
+  {
+   "cas": "Saint-Maurice : un débit et un crédit de janvier 2026, prêt sans compte d'emprunt",
+   "attendu": "Inchangé : 108, « à prouver », « prêt hors bilan » ; aucun tableau déclaré en 2026",
+   "piege": true
+  },
+  {
+   "cas": "Première échéance de chaque prêt en 2026 : elle couvre aussi des jours de 2025",
+   "attendu": "Intérêts « à prouver » avec la raison en place ; la ligne de banque, elle, est reliée",
+   "piege": true
+  },
+  {
+   "cas": "Entrée 2026 sans liasse déposée",
+   "attendu": "Plaquette, plaquette de l'an dernier et accusé « absents », aucun appel à OneDrive, aucun faux « introuvable »",
+   "piege": true
+  },
+  {
+   "cas": "Même tableau déclaré en 2025 et 2026, même document et mêmes octets",
+   "attendu": "Texte recopié de l'an dernier, PDF pas renvoyé au robot, réponse « deja » ; deuxième demande : rien d'écrit",
+   "piege": false
+  },
+  {
+   "cas": "Tableau réédité par la banque sous le même document (octets différents), ou autre document pour le même prêt",
+   "attendu": "Pas de recopie : PDF renvoyé au robot et relu",
+   "piege": true
+  },
+  {
+   "cas": "Texte de l'an dernier vide, trop long, ou lu par le lecteur d'attestation ou d'avenant",
+   "attendu": "Pas de recopie : PDF renvoyé au robot",
+   "piege": true
+  },
+  {
+   "cas": "Réglage 2025 et rangement 2025",
+   "attendu": "Identiques octet pour octet ; une demande 2025 ne lit rien en 2024 qui change sa réponse (aucun document 2024 rangé)",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2027 sans entrée",
+   "attendu": "Comme avant : « aucune liasse déposée déclarée », aucun tableau",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Tableau illisible : refusé en entier par lireEcheances avec sa raison, le prêt reste « à prouver » ; texte de l'an dernier inutilisable : document relu depuis OneDrive.",
+  "service_sature": "OneDrive en erreur : « tableau de prêt non rangé » au journal du robot, jamais bloquant, rien d'écrit ; base injoignable ou écriture non relue : erreur remontée, rien dit « rangé ».",
+  "donnee_absente": "Tableau pas encore rangé pour 2026 : le prêt reste « à prouver » avec sa raison ; relevé de décembre absent : échéance « non débitée », prêt « incomplet », jamais un partage deviné."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4052b7b2e46a4a49",
+  "verdict": "pro",
+  "avis": "Aucun grave. Corrigé dans la fiche avant de la figer : panne du choix « prêt hors bilan » à réécrire (elle ne se verrait plus sur 2026) ; restant dû différent de l'ouverture dit, sans rien ajuster ; essai refait avec la forme des vrais libellés et les crédits de la base ; avenant exclu de la recopie ; doute général sur les 661 quand une dette d'ouverture n'est pas soldée. Relier la ligne de banque quand l'intérêt reste à prouver est juste : le doute reste sur sa jambe. 2025 et réglage privé inchangés."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Tableaux rangés en base (base-juge-prets:2025, les cinq du lot) ; ouverture 2026 égale au bilan déposé ; banque 2026 en base."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches distantes regardées le 28/12 : aucune branche ouverte ne change config/liasses-deposees.json ni api/_compta_liasse_juge.js."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Identifiants OneDrive déjà dans le réglage 2025 ; aucun accès nouveau ; aucun nom, numéro ni montant ajouté au dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cause d'écart de 2025 reprise par erreur : liste fermée de champs, testée. Texte périmé recopié : référence et empreinte des octets exigées. Fausse liasse cherchée : garde testée. Le journal 2026 change de contenu, celui de 2025 non."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, puis un passage 2026 : l'entrée 2026 disparaît, base-juge-prets:2026 n'est plus lue ; aucune donnée 2025 touchée."
+  }
+ }
+}

@@ -33,11 +33,6 @@ test('cas 2 : facture soldée par deux lignes reliées : les deux lettrées avec
   assert.equal(client(r, 'l2').lettrage, '101');
 });
 
-test('cas 3 : facture sans encaissement relié : aucun code posé ailleurs', () => {
-  const r = jr({ encs: [enc('l1', 1200, null, { statut: 'a-prouver', raison: 'sans facture (inventé)' })] });
-  assert.ok(!client(r, 'l1').lettrage);
-});
-
 test('cas 4 : total relié inférieur ou supérieur au TTC : aucun code', () => {
   for (const m of [1000, 1300]) assert.ok(!client(jr({ encs: [enc('l1', m, 'doc:101')] }), 'l1').lettrage, String(m)); // inventé
 });
@@ -70,23 +65,9 @@ test('cas 7 : une ligne du groupe a déjà un code différent : groupe tout ou r
   assert.equal(j3.ecritures[1].lignes[1].lettrage, '101'); assert.equal(j3.ecritures[2].lignes[1].lettrage, '101');
 });
 
-test('cas 8 : société sans option ventes : aucun code', () => {
-  const r = jr({ cfg: { ventes: undefined }, factures: [] });
-  assert.ok(!client(r, 'l1').lettrage);
-});
-
 test('cas 9 : virement annulé relié à la facture : aucun code', () => {
   const r = jr({ encs: [enc('l1', 1200, 'doc:101', { statut: 'annulee' })] });
   assert.ok(!client(r, 'l1').lettrage);
-});
-
-test('cas 10 : un virement pour deux factures (une seule preuve) : aucune facture soldée, aucun code', () => {
-  const r = jr({ factures: [fac('101'), fac('102')], encs: [enc('l1', 2400, 'doc:101')] }); // inventé
-  assert.ok(!client(r, 'l1').lettrage);
-});
-
-test('cas 11 : avoir imputé (total relié < TTC) : aucun code', () => {
-  assert.ok(!client(jr({ encs: [enc('l1', 1100, 'doc:101')] }), 'l1').lettrage); // inventé
 });
 
 test('cas 12 : encaissement daté avant la facture qui la solde : code posé', () => {

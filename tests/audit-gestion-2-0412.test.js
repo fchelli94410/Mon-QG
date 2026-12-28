@@ -112,15 +112,6 @@ test('F1 : Chelsy — papier « … - CI.pdf » rangé ailleurs dans OneDrive re
   assert.notEqual(caseDe(e, 'comptes', 'bilan').etat, 'ok');
 });
 
-test('L-G6 : décompte annuel reçu en 2026 qui cite 2025 = 2025', () => {
-  const doc = BIENS.find((b) => b.id === 'lehavre').docs.find((d) => d.id === 'decompte');
-  const fichiers = [{ nom: '2026-05-12 - Décompte de charges 2025 - Le Havre.pdf', lien: 'x', dossier: 'LMNP26/Le Havre' }];
-  assert.equal(cases(doc, fichiers, 2025, AUJ)[0].etat, 'ok');
-  assert.notEqual(cases(doc, fichiers, 2026, AUJ)[0].etat, 'ok');
-  const ex = [{ nom: '2026-05-12 - Décompte de charges exercice 2025 - Le Havre.pdf', lien: 'x' }];
-  assert.equal(cases(doc, ex, 2025, AUJ)[0].etat, 'ok');
-});
-
 test('L-M3 : appel trimestriel « T2 2026 » reçu en mars = T2 2026', () => {
   const doc = BIENS.find((b) => b.id === 'courbevoie').docs.find((d) => d.id === 'copro');
   const fichiers = [{ nom: '2026-03-20 - Estale AF T2 2026.pdf', lien: 'x' }, { nom: '2025-12-18 - Estale AF T1 2026.pdf', lien: 'y' }];

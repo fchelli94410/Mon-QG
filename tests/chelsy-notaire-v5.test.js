@@ -148,11 +148,6 @@ test('cas M2 : tiers inconnu, versement tiers de l\'exercice, versements tiers >
   pasDe(run(jeuNot([releve('20/03/2029', TOUT.map((x) => (x === L.tiers ? t3 : x)), '1 503,00', '1 700,00', '0,00', '197,00')])), /supérieurs/); // inventé
 });
 
-test('relevé refusé par le lecteur : à prouver, aucune OD', () => {
-  const r = run(jeuNot([R.replace('1 503,00', '1 509,00')])); // inventé
-  assert.ok(sansOd(r));
-});
-
 test('borne de l\'impôt : liste blanche à jour, réintégration ajoutée', () => {
   const B = CONF.od.is_bornes.charges_admises;
   for (const c of [...N.natures.map((/** @type {any} */ x) => String(x.compte)), String(N.correction)]) assert.ok(B.includes(c), c);

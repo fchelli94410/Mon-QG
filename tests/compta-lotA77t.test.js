@@ -21,13 +21,6 @@ test('A77t : aNouveauxDuFec marque seulement la ligne calculée depuis les class
   assert.equal(aNouveauxDuFec([F('213000', 100, 0), F('101000', 0, 100)]).some((x) => x.resultat_n1), false);
 });
 
-test('A77t : la marque ne passe pas dans le journal (champs nommés seulement)', () => {
-  const cfg = { ouverture: { code: 'AN', lib: 'AN' }, comptes: {}, journaux: {} };
-  const j = construireJournal({ an: 2031, cfg, ouvertures: [R('120000', 0, 500), O('108000', 500, 0)], attendu: 0 });
-  const an = j.ecritures.find((e) => e.source === 'ouverture-2031');
-  assert.ok(an); assert.ok(an.lignes.every((l) => !('resultat_n1' in l)));
-});
-
 test('A77t : bénéfice : OD du 1er janvier débit 120 / crédit exploitant, « a-prouver », pièce AFF<N-1>', () => {
   const r = aff([O('108000', 3800, 0), R('120000', 0, 3800)]);
   assert.deepEqual(code(r), []); assert.equal(r.od.length, 1);

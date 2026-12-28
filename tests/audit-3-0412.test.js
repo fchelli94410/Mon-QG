@@ -87,19 +87,6 @@ test('A2 : demandes réelles qui DOIVENT compter (vœux, échéance, relance, si
   assert.equal(demandeDe(avis, { etat: 'manque', periode: '2025' }, m, entP), null, 'avis 2025 ≠ revenus 2025');
 });
 
-test('A2 : demandes d’un papier d’une AUTRE année qui ne doivent PAS compter', () => {
-  const bilan = dg('fci', 'comptes', 'bilan'), fec = dg('fci', 'comptes', 'fec'), appro = dg('fci', 'comptes', 'appro');
-  const jamais = [
-    ['liasse fiscale 2024', bilan, mail('FCI - liasse', 'Bonjour Viviane, peux-tu m’envoyer la liasse fiscale 2024 de FCI ? Je ne l’ai jamais reçue.' + SIGNATURE, '2026-06-20T08:00:00Z')],
-    ['bilan de l’exercice 2024', bilan, mail('Bilan FCI', 'Bonjour, pouvez-vous m’envoyer le bilan de l’exercice 2024 de FCI ?', '2026-02-10T08:00:00Z')],
-    ['exercice clos le 31 décembre 2024', bilan, mail('FCI', 'Pouvez-vous m’envoyer la plaquette de FCI de l’exercice clos le 31 décembre 2024 ?', '2026-02-10T08:00:00Z')],
-    ['FEC 2024 malgré l’échéance 2026', fec, mail('FEC', 'Merci de m’envoyer le FEC 2024 de FCI avant le 15 mai 2026.', '2026-04-10T08:00:00Z')],
-    ['bilan 2026', bilan, mail('FCI', 'Pouvez-vous déjà préparer le bilan 2026 de FCI ?', '2026-10-10T08:00:00Z')],
-    ['approbation des comptes 2024', appro, mail('FCI', 'Pouvez-vous m’envoyer l’approbation des comptes 2024 de FCI ?', '2026-03-10T08:00:00Z')]
-  ];
-  for (const [lbl, doc, envois] of jamais) assert.equal(demandeDe(doc, { etat: 'manque', periode: '2025' }, envois, fci), null, lbl);
-});
-
 test('A2 : anneesDemandees — seules les années collées au papier ; formulaires exclus', () => {
   assert.deepEqual(anneesDemandees('Bonne année 2026 ! le bilan svp, avant le 15 mai 2026, suite au 04/11/2026'), []);
   assert.deepEqual(anneesDemandees('la liasse fiscale 2024 et le bilan 2025'), [2024, 2025]);

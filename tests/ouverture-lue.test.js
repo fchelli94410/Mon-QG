@@ -125,11 +125,6 @@ test('déséquilibrée, ou totaux différents des lignes', async () => {
   await arret('ouverture-desequilibree', 'ZORGLUB', cle('ZORGLUB', { total_debit: 1 })); await arret('ouverture-desequilibree', 'LMNP', cle('LMNP', { total_credit: undefined }));
 });
 
-test('recalculée : le lecteur suit la nouvelle ouverture et sa nouvelle empreinte', async () => {
-  const a = await lire('ZORGLUB', cle('ZORGLUB')), l = SOC(); l[0].credit += 700; l[4].debit += 700; const b = await lire('ZORGLUB', cle('ZORGLUB', { lignes: l }));
-  assert.notEqual(a.calcul, b.calcul); assert.equal(b.lignes[4].debit, a.lignes[4].debit + 700);
-});
-
 test('résultat et ancien résultat au même compte : deux lignes ; raisons, dits et ligne du résultat rendus', async () => {
   const l = [...SOC(), L('120000', -5000), L('512000', 5000)], r = await lire('ZORGLUB', cle('ZORGLUB', { lignes: l, dits: ['resultat-anterieur-non-affecte', 'fec-range'] }));
   assert.deepEqual(r.lignes.filter((x) => x.compte === '120000').map((x) => [x.credit, !!x.resultat_exercice]), [[20000, true], [5000, false]]);

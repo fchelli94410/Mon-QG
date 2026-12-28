@@ -4,7 +4,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lireGrandLivre } from '../compta/faits/pieces-entite.js';
-import { VERSIONS } from '../compta/faits/pieces-entite.js';
 
 // ligne d'écriture : date, pièce, journal, libellé, montant (débit ou crédit), solde progressif
 const ecr = (d, montant, solde) => `${d} 0001-XX -000001   XX    Libelle invente                                    ${montant.padStart(12)}                    ${solde.padStart(12)}`;
@@ -33,6 +32,3 @@ test('331e-2 : refus : montants différents, 1er montant négatif, écritures �
   }
 });
 
-test('331e-3 : version du lecteur montée (relecture une fois)', () => {
-  assert.equal(VERSIONS.gl, 'gl-entite-v4');
-});

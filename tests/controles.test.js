@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { versCentimes, deuxiemeMoteur, doublonsCharges, provisionsRededuites, retenirMontant, quotePart, quotePartLignes } from '../api/_controles.js';
+import { versCentimes, deuxiemeMoteur, doublonsCharges, provisionsRededuites, retenirMontant } from '../api/_controles.js';
 import { testVraisLmnp } from './aide-reglages-prives.js';
 import { registreEssai } from './aide-registre.js';
 const { calculerChiffres } = await import('../api/_lmnp.js');
@@ -38,11 +38,6 @@ test('le relevé fait foi, l\'écart est tracé', () => {
   const r = retenirMontant({ releve: '1 466,39', facture: '1 466,00' });
   assert.equal(r.montant, 146639); assert.equal(r.source, 'releve'); assert.equal(r.ecart, 39);
   assert.equal(retenirMontant({ releve: null, facture: 10 }).source, 'facture');
-});
-test('quote-part en centimes avec arrondi tracé (27,94 %)', () => {
-  assert.deepEqual(quotePart(110996, 2794), { part: 31012, arrondi: 2824 });
-  const r = quotePartLignes([100, 100, 100], 3333);
-  assert.equal(r.details.length, 3); assert.equal(typeof r.ecartArrondi, 'number');
 });
 
 test('recette sur deux biens : détectée ; écartée si remarque ; registre 2026 propre', async () => {

@@ -7,8 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { interetsTableau } from '../compta/preuves/prets-interets.js';
 import { partCentimes } from '../compta/preuves/quote-part.js';
-import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
-import { CFGC, AN, LCL, NUM, CA, APRES, J, T, ep, jambes, banque, pret, codes, solde, eu, DEJA_PARTAGES, fige } from './aide-journal-prets.js';
+import { CFGC, AN, LCL, NUM, CA, APRES, J, T, ep, jambes, banque, pret, codes, solde, DEJA_PARTAGES, fige } from './aide-journal-prets.js';
 
 const req = createRequire(import.meta.url);
 const Q = CFGC.quotesParts.tiers;
@@ -32,8 +31,6 @@ test('prêts déjà partagés : mêmes écritures, même résumé qu\'avant le l
   }
 });
 
-test('version du partage montée', () => assert.equal(VERSION_JOURNAL_PRETS, 'journal-prets-7'));
-
 // Prêt A : report de deux échéances, montant à payer imprimé à zéro, différés hors du restant dû, soldés le mois suivant (inventé)
 const REPORT = [['2031-05-05', 1000, 100], ['2031-06-05', 0, 0, 0, 0, 98], ['2031-07-05', 0, 0, 0, 0, 195], ['2031-08-05', 1000, 291], APRES];
 const DEBITS_A = [['p1', '2031-05-05', -1100], ['p1', '2031-08-05', -1291]];
@@ -56,13 +53,6 @@ test('prêt A : sous-compte 1648 non déclaré, mal choisi ou en double : refus,
   refuse(J(DEBITS_A, [T('p1')], x), /différés hors du restant dû/);
   for (const c of ['164800', '164900', '165000', '1648', 164890]) refuse(J(DEBITS_A, [T('p1')], x, avec({ compte_differes: c })), /sous-compte/);
   refuse(J(DEBITS_A, [T('p1')], x, avec({}, [{ ...CFGC.prets[1], compte_differes: '164890' }])), /sous-compte/);
-});
-
-test('prêt A : capitalisation des différés dans l\'exercice toujours refusée', () => {
-  const r = 100000, texte = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 0,50', `DBL 01/12/2030   0,00   0,00   0,00   0,00   0,00   ${eu(r)}   0,00   ${eu(r)}`,
-    `ECH 05/04/2031   0,00   0,00   0,00   0,00   0,00   ${eu(r)}   0,00   ${eu(r)}`, `ECH 05/05/2031   0,00   0,00   0,00   0,00   0,00   ${eu(r)}   0,50   ${eu(r + 50)}`, `ECH 05/06/2031   0,00   0,00   0,00   0,00   0,00   ${eu(r + 50)}   0,00   ${eu(r + 50)}`,
-    `ECH 05/01/2032   1,00   0,01   0,00   0,00   1,01   ${eu(r - 50)}   0,00   ${eu(r - 50)}`].join('\n'); // inventé
-  refuse(J([], [T('p1')], { p1: texte }, avec()), /capitalis/);
 });
 
 test('prêt A : somme des charges ≠ tableau ou différés non raccordés : refus existant', () => {

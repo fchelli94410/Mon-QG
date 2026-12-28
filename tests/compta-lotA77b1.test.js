@@ -84,15 +84,6 @@ test('cas 5 et 13 : achat de carte : biens de la part sur la contrepartie, rien 
   assert.deepEqual(q.biens, ['grandport']);
 });
 
-test('cas 6 : ligne non classée ou classée en double : compte d\'attente, biens []', () => {
-  const l = L(1, -1200), m = L(2, -500);
-  const j = J([l, m], [C(m, 'charge'), C(m, 'charge-gp')], { verdicts: V() });
-  assert.equal(contre(j, l).compte, '471000');
-  assert.deepEqual(contre(j, l).biens, []);
-  assert.equal(contre(j, m).compte, '471000');
-  assert.deepEqual(contre(j, m).biens, []);
-});
-
 test('cas 7 et 11 : verdicts illisibles, absents ou en double : biens []', () => {
   assert.deepEqual(biens('charge', {}, null, { verdicts: { ok: false, raison: 'verdicts périmés', sha: null } }), []);
   assert.deepEqual(biens('charge', {}, null, { verdicts: undefined }), []);

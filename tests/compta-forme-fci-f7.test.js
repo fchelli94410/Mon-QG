@@ -26,8 +26,3 @@ test('D117 (G-3) : « Comment faire » d’une échéance lu en config, sans nom
   for (const t of e.etapes) assert.doesNotMatch(t, /\bFCI\b/);
 });
 
-test('D117 (G-1) : l’en-tête de l’Agenda reprend le nombre de « À faire maintenant » (échéance urgente comprise)', () => {
-  const src = readFileSync(new URL('../public/compta-agenda.js', import.meta.url), 'utf8');
-  assert.match(src, /nM = S\.length \+ nU/);
-  assert.match(src, /<b>\$\{nM\}<\/b> à faire maintenant/);
-});

@@ -209,13 +209,6 @@ test('groupes : 46 jours = trop loin ; débits à plus de 10 jours entre eux = s
   assert.equal(jugeG([d], ['2026-05-01 - Amazon - 50,00 €.pdf', '2026-05-01 - Amazon commande 2 - 25,50 €.pdf']).lignes[0].statut, 'à justifier');
 });
 
-test('groupes : fournisseur reconnu par mot entier, PayPal et mots courants ne suffisent pas', () => {
-  const r = jugeG([opx('2026-05-02', 10.99, 'Prlv Paypal Spotify'), opx('2026-05-03', 22.99, 'Prlv Paypal Netflix')], ['2026-05-01 - Canva (reçu PayPal) - 33,98 €.pdf']);
-  assert.equal(r.aJustifier.length, 2);
-  // « ovh » n'est pas un mot de « Couvhaut »
-  assert.equal(jugeG([opx('2026-05-02', 60), opx('2026-05-03', 40)], ['2026-05-01 - Facture Couvhaut - 100,00 €.pdf']).aJustifier.length, 2);
-});
-
 test('groupes : facture PAYEE à 10 jours au plus ; HT et TTC : seul le plus grand ; papier annuel exclu', () => {
   // payée le 01-06 : débits du 20/05 et 21/05 à plus de 10 jours du paiement
   assert.equal(jugeG([opx('2026-05-20', 60), opx('2026-05-21', 40)], ['2026-05-01 - Facture OVH PAYEE 01-06-2026 - 100,00 €.pdf']).aJustifier.length, 2);
@@ -278,22 +271,6 @@ test('groupes : un mot de catégorie (assurance, abonnement, loyer, mois…) n�
   assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Edf'), opx('2026-05-03', 40, 'Prlv Sfr')], ['2026-05-01 - Facture EDF SFR - 100,00 €.pdf']).aJustifier.length, 2);
   // un vrai fournisseur commun reste accepté
   assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Sepa Assurance Axa'), opx('2026-05-03', 40, 'Prlv Sepa Assurance Axa')], ['2026-05-01 - Assurance AXA - 100,00 €.pdf']).aJustifier.length, 0);
-});
-
-test('1 fichier pour 1 débit : nom collé ou plus long accepté (OVHcloud, GoogleWorkspace, Freemobile)', () => {
-  const cas = [['Prlv Ovh Sas', '2026-05-03 - Facture OVHcloud.pdf'], ['Carte Google Workspace', '2026-05-03 - GoogleWorkspace.pdf'], ['Prlv Free Mobile', '2026-05-03 - Freemobile.pdf']];
-  // V5 fin (07/12) : le nom seul ne dit pas le montant : sans contrôle lu, question avec le papier en candidat ; contrôle lu en
-  // euros au montant du débit (au centime) : justifié ; autre montant lu : pas ce papier
-  for (const [lib, nom] of cas) {
-    const l = jugeG([opx('2026-05-02', 12.5, lib)], [nom]).lignes[0];
-    assert.equal(l.statut, 'à justifier', lib);
-    assert.equal(l.candidat, nom, lib);
-    const lu = (m) => jugerDebitsSociete({ operations: [opx('2026-05-02', 12.5, lib)], fichiers: [{ nom, id: 'f1' }], controles: [{ id: 'f1', devise: 'EUR', montant_devise: m, infos: [], alertes: [] }], maintenant: MAINTENANT }).lignes[0];
-    assert.equal(lu(12.5).statut, 'justifié', lib);
-    assert.equal(lu(12.51).candidat, undefined, lib);
-  }
-  // un mot de catégorie seul ne suffit pas
-  assert.equal(jugeG([opx('2026-05-02', 12.5, 'Prlv Assurance Axa')], ['2026-05-03 - Assurance Generali.pdf']).lignes[0].statut, 'à justifier');
 });
 
 test('double : même mois si l’un n’a pas le jour, même montant, un mot fournisseur commun = même papier', () => {

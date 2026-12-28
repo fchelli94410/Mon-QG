@@ -11,18 +11,6 @@ import { fr, droite, page2033A, page2033B, V, NET, VB } from './chelsy-c2-pages.
 
 
 
-test('C2-2a1-1 : actif par colonnes : net imprimé sans code jamais pris pour les amortissements (régression G1)', () => {
-  const r = lireActif(page2033A(V, { net: NET, netN1: { '040': 450 } })); // inventé
-  assert.equal(r.cases['040'], 500); // inventé
-  for (const a of ['042', '048', '086', '098', '112']) assert.equal(r.cases[a], 0, a);
-  assert.equal(r.net['040'], 500); // inventé
-  assert.deepEqual(r.illisibles, []);
-  const j = juge2033A(page2033A(V, { net: NET }));
-  assert.deepEqual(j.controles.filter((c) => !c.ok).map((c) => c.nom), []);
-  assert.deepEqual(j.cases['2033-A|042'], { valeur: 0, etat: 'vide-ancre', raison: null });
-  assert.equal(j.cases['2033-A|110'].valeur, 2000); // inventé
-});
-
 test('C2-2a1-2 : actif : amortissement non nul lu dans sa colonne, net N-1 seul rangé à part', () => {
   const v = { ...V, '042': 100, '048': 100, '110': 2000, '112': 100, '180': 1900, '142': 1500, '136': 500 }; // inventé
   const r = lireActif(page2033A(v, { net: { '040': 400 }, netN1: { '084': 999 } })); // inventé

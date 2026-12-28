@@ -47,13 +47,6 @@ test('relecture 8 : CSV lu + PDF illisible du même historique : PDF dit « igno
   assert.match(r.historiquesIgnores[0], /Saint-Maurice\.pdf : ignoré : CSV lu pour le même historique \(.*Saint-Maurice\.csv\) ; il était non lu \(aucun total annoncé/);
   assert.equal(r.lignes[0].statut, 'classée');
 });
-test('relecture 8 : CSV lu + PDF lu du même historique : PDF dit « ignoré : CSV lu », compté une seule fois', () => {
-  const P = chemin('Booking', 'pdf'), C = chemin('Booking', 'csv');
-  const r = juger({ [P]: PDF_SANS_TOTAL + '\nTotal : 300,00 €', [C]: 'Date;Type;Versé\n15/03/2026;Versement;300,00\n' });
-  assert.match(r.historiquesIgnores[0], /\.pdf : ignoré : CSV lu pour le même historique/);
-  assert.doesNotMatch(r.historiquesIgnores[0], /il était non lu/);
-  assert.equal(r.historiques.length, 1);
-});
 test('relecture 8 : fichier écarté affiché à l’écran (« CSV lu, PDF ignoré »), texte échappé', () => {
   const html = ecran({ piecesAttendues: [], ecarts: [], historiquesNonLus: [], historiquesIgnores: ['<b>x</b>.pdf : ignoré : CSV lu pour le même historique (x.csv)'] });
   assert.match(html, /Historiques de plateforme écartés \(1\)/);

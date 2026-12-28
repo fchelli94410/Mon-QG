@@ -101,16 +101,6 @@ test('2c7-8 : config CHELSY : entrée « loyer » de famille 6, couverture contr
   assert.ok(!new RegExp(e.motif).test('2015 - Avenant convention loyer X.doc'));
 });
 
-test('2c7-9 (relecture, MOYEN 1) : un loyer annulé (famille 9) ou d\'un groupe d\'annulation ambigu n\'est jamais rejugé « reliée »', () => {
-  const cfg = { regles: [{ id: 'annul-x', sens: 'credit', libelle: '^annul', famille: 9, categorie: { type: 'interne' } }, ...CFG.regles] };
-  const lig = [ligne('v', '2029-01-10', -32100, 'Virement Jean Dupont Loyer X'), ligne('a', '2029-01-12', 32100, 'Annul. Virement Jean Dupont Loyer X')];
-  const j = Object.fromEntries(jugerBanqueEntite({ an: 2029, lignes: lig, cfg, annuels: [ENTREE(LU)] }).lignes.map((l) => [l.id, l]));
-  assert.equal(j.a.statut, 'annulee'); assert.equal(j.v.statut, 'annulee');
-  const amb = [ligne('v1', '2029-01-10', -32100, 'Virement Jean Dupont Loyer X'), ligne('v2', '2029-01-11', -32100, 'Virement Jean Dupont Loyer X'), ligne('a1', '2029-01-12', 32100, 'Annul. Virement Jean Dupont Loyer X')];
-  const k = Object.fromEntries(jugerBanqueEntite({ an: 2029, lignes: amb, cfg, annuels: [ENTREE(LU)] }).lignes.map((l) => [l.id, l]));
-  for (const id of ['v1', 'v2']) assert.notEqual(k[id].statut, 'reliee', id);
-});
-
 test('2c7-10 (relecture, MOYEN 2) : prêteur = seule personne imprimée avant « PRETEUR » ; « Madame … représentée par Monsieur … » : à prouver', () => {
   const t = TEXTE.replace('e Monsieur Jean DUPONT, 1 rue de la Paix, 75000 Paris', 'e Madame Anne-Marie DURAND, représentée par Monsieur Jean DUPONT, 1 rue de la Paix');
   const r = lireConventionLoyer(t, CFGDOC, SHA);

@@ -69,7 +69,19 @@
   {"id": "sncf-rmbt", "sens": "credit", "comptes": "toutes", "effet": {"type": "perso"}, "exemples": 1, "motif": "8d51560635446426"},
   {"id": "paypal-compte", "sens": "credit", "comptes": "toutes", "effet": {"type": "piece"}, "exemples": 3, "motif": "70dac815566a005d"},
   {"id": "interne", "sens": "les deux", "comptes": "toutes", "effet": {"type": "interne"}, "exemples": 29, "motif": "5f2348ea0115d41e"},
-  {"id": "proches", "sens": "les deux", "comptes": "toutes", "effet": {"type": "piece"}, "exemples": 25, "motif": "42f45e9d35519ec6"}
+  {"id": "proches", "sens": "les deux", "comptes": "toutes", "effet": {"type": "piece"}, "exemples": 25, "motif": "42f45e9d35519ec6"},
+  {"id":"frais-banque-2","sens":"les deux","comptes":"toutes","effet":{"type":"perso"},"exemples":15,"motif":"8e94fcf03130f7bc"},
+  {"id":"frais-attestation","sens":"debit","comptes":"toutes","effet":{"type":"piece"},"exemples":4,"motif":"2d30b667fa180f83"},
+  {"id":"dab-2","sens":"debit","comptes":"toutes","effet":{"type":"perso"},"exemples":1,"motif":"f980f89e8973a544"},
+  {"id":"paypal-prlv-2","sens":"debit","comptes":"toutes","effet":{"type":"piece"},"exemples":2,"motif":"9cbaaa915f49196c"},
+  {"id":"energie-a-lire","sens":"debit","comptes":"toutes","effet":{"type":"piece"},"exemples":3,"motif":"32f5c4ff61f19dac"},
+  {"id":"orange-fibre","sens":"debit","comptes":["CA"],"effet":{"type":"piece"},"exemples":1,"motif":"406e8c5eb9135e3c"},
+  {"id":"equipement-2","sens":"debit","comptes":"toutes","effet":{"type":"piece"},"exemples":10,"motif":"85b689bbdc828033"},
+  {"id":"outils-en-ligne","sens":"les deux","comptes":"toutes","effet":{"type":"piece"},"exemples":10,"motif":"999d9dafe36e1dca"},
+  {"id":"virements-autre-compte","sens":"les deux","comptes":"toutes","effet":{"type":"piece"},"exemples":11,"motif":"0ad1e0dfc0b57e60"},
+  {"id":"remboursements-2","sens":"credit","comptes":"toutes","effet":{"type":"piece"},"exemples":3,"motif":"fc947d3561f9d1da"},
+  {"id":"vie-cartes-3","sens":"debit","comptes":"toutes","effet":{"type":"perso"},"exemples":57,"motif":"a3b7e527b8d11706"},
+  {"id":"commercants-muets","sens":"debit","comptes":"toutes","effet":{"type":"piece"},"exemples":103,"motif":"ca6f0c268678ea3a"}
  ],
  "contextes": [
   {"regle": "vie-cartes", "rang": 3, "apres": "xyz", "raison": "« asf- » finit par un tiret : la limite de mot demande une lettre derrière"},

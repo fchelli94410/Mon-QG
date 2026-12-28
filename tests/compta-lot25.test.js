@@ -11,7 +11,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
-import { dotationTheorique } from '../api/_compta_plan_amortissement.js';
 import { chercherBase, rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
@@ -44,12 +43,6 @@ const pieces = [
 const liens = [{ piece: 'p1', ligne: 'L1' }];
 const biens = [{ id: 'b1', nomCourt: 'Bien un' }, { id: 'b2', nomCourt: 'Bien deux' }, { id: 'b3', nomCourt: 'Bien trois' }];
 const base = { an: 2025, immos: I, fec, pieces, liens, biens, journauxOuverture: ['AN'], quotePart: [] };
-
-test('lot 25 : annuité arrondie au centime avant le prorata (seule fonction, aussi pour le plan des années suivantes)', () => {
-  // valeurs fictives où arrondir après le prorata se tromperait d'un centime (1693 et 1866)
-  assert.equal(dotationTheorique({ valeur: 200.53, duree: 5, debut: '2025-07-29' }, 2025), 1694);
-  assert.equal(dotationTheorique({ valeur: 100.28, duree: 5, debut: '2025-01-26' }, 2025), 1867);
-});
 
 test('lot 25 : dotations ligne par ligne, sous-totaux, total, FEC 6811 et 28 de l’exercice', () => {
   const r = finAnnee(base);

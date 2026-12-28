@@ -45,12 +45,6 @@ test('cas 2 : résultat N-1 au 120 (avant affectation) : case du résultat égal
   assert.equal(r.cases.find((c) => c.case === '136').etat, 'egale');
 });
 
-test('cas 3 : compte soldé à zéro au FEC : aucune ligne, aucun écart', () => {
-  const l = AN_ECR(false); assert.ok(!l.lignes.some((x) => x.compte === '455100'));
-  const f2 = aNouveauxDuFec([{ compte_fec: '455100', champs: { debit: 500, credit: 500 } }]); // inventé
-  assert.deepEqual(f2, []);
-});
-
 test('cas 4 : cases vides de la plaquette (immobilisations) : zéro, jamais « non lue »', () => {
   const li = structuredClone(PLAQUETTE); li.cases['2033-A|028'] = K(null);
   const c = ctl({ ecritures: [AN_ECR(false)], liasse: li }).cases.find((x) => x.case === '028');

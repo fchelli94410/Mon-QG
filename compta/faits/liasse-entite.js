@@ -13,11 +13,12 @@ import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 import { conditionsPme } from './pme.js';
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
+import { motifsCadreB } from './lignes-cadre-b.js';
 
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-23'; // 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-24'; // 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -25,7 +26,12 @@ export const PHRASE_REPRIS_DEPOSE = 'montant de la plaquette du cabinet repris �
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
-const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
+const CORR_SCI = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
+// lot rf-lignes-1 : motifs des lignes du cadre B (config/liasse_is.json › cadre_b, une seule source) ajoutés aux motifs permis ; une
+// ligne sans case (journal des SCI absent ou sur un autre jeu) ne touche que les cases d'origine (330, 350) ; « dont » d'une case mère
+// lu dans resultat_fiscal_classement (« dont 2033-B|<mère> ») : la case « dont » somme les lignes qui la nomment, la mère toutes les siennes
+const CORR = /** @type {Record<string, string[]>} */ ((() => { const m = { ...CORR_SCI }; for (const [id, l] of Object.entries(motifsCadreB())) m[id] = [...new Set([...(m[id] || []), ...l])]; return m; })());
+const MERE = /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(DEP.resultat_fiscal_classement || {}).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string' && v.startsWith('dont ')).map(([k, v]) => [k, v.slice(5).split('|')[1]])));
 // lot C2-3a2 : taux de la réduction mécénat (BOI-BIC-RICI-20-30-20 § 1) et plafond fixe des versements (CGI art. 238 bis, 1 ;
 // BOI-BIC-RICI-20-30-20 § 10), en centimes : seulement pour dire une cause POSSIBLE d'écart, jamais pour calculer un montant.
 // Valeurs : config/fiscalite.json › mecenat.
@@ -319,9 +325,11 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
     for (const [id, motifs] of Object.entries(CORR)) {
       const k = id.split('|')[1], x = cases[id];
       if (!x) continue;
-      const ls = corrections.lignes.filter((l) => l.case === k || (l.case === null && l.centimes === null));
-      const hors = corrections.lignes.filter((l) => l.case === k && !motifs.includes(l.motif));
-      const dela = corrections.lignes.filter((l) => l.case === k), inconnues = ls.filter((l) => l.case === null);
+      const mere = MERE[id] || null; // lot rf-lignes-1 : case « dont » : lignes de la mère qui la nomment
+      const siens = (/** @type {any} */ l) => (mere ? l.case === mere && l.dont === k : l.case === k && !l.hors_mere); // « hors_mere » : dont entre parenthèses (249), hors de la somme de la mère
+      const ls = corrections.lignes.filter((l) => siens(l) || (id in CORR_SCI && l.case === null && l.centimes === null));
+      const hors = corrections.lignes.filter((l) => siens(l) && !motifs.includes(l.motif));
+      const dela = corrections.lignes.filter((l) => siens(l)), inconnues = ls.filter((l) => l.case === null);
       const nonChiffree = dela.some((l) => !Number.isInteger(l.centimes) || /** @type {number} */ (l.centimes) < 0);
       const pas = !dela.length ? 'aucune ligne pour la case' : nonChiffree ? 'ligne sans montant ou montant négatif' : inconnues.length ? 'ligne de case inconnue' : hors.length ? 'motif non permis' : null;
       const appli = pas ? null : arrondiEuro(dela.reduce((s, l) => s + /** @type {number} */ (l.centimes), 0));
@@ -329,7 +337,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
       const D = dons.length === 1 ? /** @type {number} */ (dons[0].centimes) : null;
       const possible = k === '350' && appli !== null && x.imprime !== null && x.imprime > appli && D !== null && D <= plafondMecenat() && (D * tauxMecenat()) % 100 === 0 && x.imprime - appli === arrondiEuro(D * tauxMecenat() / 100);
       const ecartTxt = possible ? `appli ${appli} €, plaquette ${x.imprime} € : écart égal, à l'euro, à ${tauxMecenat()} % du don (taux de la réduction mécénat, BOI-BIC-RICI-20-30-20 § 1 et 10) : cause possible, non prouvée (écriture du cabinet non lue ; plafond seulement contrôlé sous le seuil fixe, reports de versements antérieurs et reçus non lus non vus) ; vérification à l'euro (double arrondi), pas au centime` : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`;
-      const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${DIVERS[/** @type {'330' | '350'} */ (k)] || 'autres lignes diverses non recherchées'} ; ${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : ecartTxt}`;
+      const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${k in DIVERS ? `${DIVERS[/** @type {'330' | '350'} */ (k)]} ; ` : ''}${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : ecartTxt}`;
       const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), cmp];
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }

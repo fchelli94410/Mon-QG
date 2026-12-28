@@ -61,11 +61,12 @@ test('C2-2b3b2-3 : garde du journal : journal absent ou sur un autre jeu sci (m�
 test('C2-2b3b2-4 : serveur : chercher_base rend le montant de la case puis la marque périmée si le jeu sci change', async () => {
   const faits = creerFaits(stockageMemoire()), m = new Date('2026-01-02T00:00:00Z');
   const sci = { sci: [{ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 0, affectation_lue: true, rf_associe: 100, raison_rf: null }], a_prouver: [] }; // rf_associe : ligne 28 en euros (lot rf28)
-  const ksci = cleJeu('sci-chelsy', AN, sci), jr = { ...JOURNAL, sources: { sci: ksci }, ecritures: [] }, kj = cleJeu('journal-chelsy', AN, jr);
+  const ksci = cleJeu('sci-chelsy', AN, sci), jr = { ...JOURNAL, sources: { sci: ksci }, ecritures: [], comparaison: { lignes: [{ gl: '1013', gl_debit: 0, gl_credit: 1 }] } }, kj = cleJeu('journal-chelsy', AN, jr);
   await faits.ajouter([[ksci, sci], [cleFin('sci-chelsy', AN, m), { jeu: ksci }], [kj, jr], [cleFin('journal-chelsy', AN, m), { jeu: kj }]]);
   assert.equal((await rangerLiasseEntite(AN, 'CHELSY', { faits, cfg: CFG, maintenant: new Date('2026-01-03T00:00:00Z') })).ok, true);
   const c = await chercherLiasseEntite(AN, 'CHELSY', {}, '330', faits);
-  assert.equal(c.enPlus.a_jour, true); assert.deepEqual(c.lignes.filter((/** @type {any} */ l) => l.case === '2033-B|330').map((/** @type {any} */ l) => l.appli), [100]);
+  assert.equal(c.enPlus.a_jour, true); assert.deepEqual(c.lignes.filter((/** @type {any} */ l) => l.case === '2033-B|330').map((/** @type {any} */ l) => l.appli), [null]); // lot rf-lignes-2 : 330 porte toujours la ligne « dépenses somptuaires » sans montant
+  assert.ok(c.enPlus.corrections.some((/** @type {any} */ l) => l.case === '330' && l.appli === 100)); // la ligne de la SCI garde son montant
   const sci2 = { ...sci, a_prouver: ['x'] }, k2 = cleJeu('sci-chelsy', AN, sci2);
   await faits.ajouter([[k2, sci2], [cleFin('sci-chelsy', AN, new Date('2026-01-04T00:00:00Z')), { jeu: k2 }]]);
   assert.equal((await chercherLiasseEntite(AN, 'CHELSY', {}, '330', faits)).enPlus.a_jour, false);

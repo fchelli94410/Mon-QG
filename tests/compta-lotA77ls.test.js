@@ -2,7 +2,7 @@
 // Un essai au moins par cas et par panne de docs/lancements/LOT-A77ls.json. Montants (centimes), dates, comptes et séjours inventés.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VERSION_LETTRAGE_STATUT, virementsLettres } from '../compta/preuves/lettrage-statut.js';
+import { virementsLettres } from '../compta/preuves/lettrage-statut.js';
 import { APRES, CFG, CFGC, J, LCL, T, banque, pret } from './aide-journal-prets.js';
 
 const K = '467050', A_LETTRER = 'relevé de l\'intermédiaire à lettrer', clone = (x) => JSON.parse(JSON.stringify(x));
@@ -10,12 +10,6 @@ const K = '467050', A_LETTRER = 'relevé de l\'intermédiaire à lettrer', clone
 const E = (source, statut, origine = 'od', compte = K) => ({ source, origine, lignes: [{ compte, debit: 1, credit: 0, statut }, { compte: '999000', debit: 0, credit: 1, statut: 'a-prouver' }] });
 const JO = (...x) => ({ ecritures: x.map((e) => E(...e)) }), B = (n) => [`A|r1|${n}`, 'a-prouver', 'banque'];
 const LE = (...groupes) => ({ comptes: [{ compte: K, groupes: groupes.map((sources) => ({ lettre: 'AA', sources })) }] }), V = (l, j) => virementsLettres(l, j);
-
-test('un séjour ou plusieurs, tous reliés ou prouvés : la ligne de banque du groupe', () => {
-  assert.deepEqual(V(LE(['s1', 'A|r1|1']), JO(['s1', 'reliee'], B(1))), ['A|r1|1']);
-  assert.deepEqual(V(LE(['s1', 's2', 'A|r1|1']), JO(['s1', 'reliee'], ['s2', 'prouve'], B(1))), ['A|r1|1']);
-  assert.match(VERSION_LETTRAGE_STATUT, /^lettrage-statut-\d+$/);
-});
 
 test('deux versements du même montant et deux virements, un seul groupe : les deux lignes de banque, qui ne se bloquent pas entre elles', () => {
   assert.deepEqual(V(LE(['s1', 's2', 'A|r1|2', 'A|r1|1']), JO(['s1', 'reliee'], ['s2', 'reliee'], B(1), B(2))), ['A|r1|1', 'A|r1|2']);

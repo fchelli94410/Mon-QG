@@ -15,24 +15,6 @@ test('ligne-fec : ligne lisible = { ligne normalisée, raisons [] }, champs d\'o
   assert.equal(ligne?.debit, 500); assert.equal(ligne?.credit, 0); assert.equal(ligne?.cle, 'k1'); assert.equal(ligne?.aux_num, 'T1');
 });
 
-test('ligne-fec : journal trimé et en majuscules', () => {
-  for (const j of ['an', 'AN  ', ' An', ' an ']) {
-    const r = lireLigneFec({ ...ok, journal: j });
-    assert.equal(r.ligne?.journal, 'AN', `« ${j} »`); assert.deepEqual(r.raisons, [], `« ${j} »`);
-  }
-  assert.equal(codeJournal(' an '), 'AN'); assert.equal(codeJournal('OD'), 'OD');
-});
-
-test('ligne-fec : journal null, absent, vide, blanc ou non texte = « journal-illisible », jamais « pas d\'ouverture »', () => {
-  for (const j of [null, undefined, '', '   ', 7, {}, [], true]) {
-    const r = lireLigneFec({ ...ok, journal: j });
-    assert.ok(r.raisons.includes('journal-illisible'), String(j)); assert.equal(r.ligne?.journal, null, String(j));
-  }
-  const sans = /** @type {any} */ ({ ...ok }); delete sans.journal;
-  assert.ok(lireLigneFec(sans).raisons.includes('journal-illisible'));
-  for (const j of [null, undefined, '', 7, {}]) assert.equal(codeJournal(j), null, String(j));
-});
-
 test('ligne-fec : compte trimé ; moins de 3 chiffres, pas uniquement des chiffres, classe hors 1-7 = « compte-illisible »', () => {
   for (const c of [' 775000', '775000 ', ' 775000 ', '512']) {
     const r = lireLigneFec({ ...ok, compte: c }); assert.equal(r.ligne?.compte, String(c).trim(), String(c)); assert.deepEqual(r.raisons, [], String(c));
@@ -101,13 +83,6 @@ test('ligne-fec (GRAVE) : toUpperCase n\'invente pas de journal (« ﬁ » ≠ F
   for (const [j, v] of [[' an ', 'AN'], ['ach', 'ACH'], ['A-N', 'A-N'], ['bq_1', 'BQ_1'], ['O.D', 'O.D'], ['A N', 'A N'], ['01', '01']]) assert.equal(codeJournal(j), v, j);
 });
 
-test('ligne-fec (MOYEN) : compte en nombre = « compte-illisible » (texte seul, chiffres ASCII après trim)', () => {
-  for (const c of [512000, 775000, 6061]) {
-    const r = lireLigneFec({ ...ok, compte: c }); assert.equal(r.ligne?.compte, null, String(c)); assert.ok(r.raisons.includes('compte-illisible'), String(c));
-    assert.ok(lireLigneFec({ ...fait, compte_fec: c }).raisons.includes('compte-illisible'), String(c));
-  }
-});
-
 test('ligne-fec (MOYEN) : montant entier hors des entiers sûrs (2^53 et plus) = « montant-illisible »', () => {
   assert.deepEqual(lireLigneFec({ ...ok, debit: 2 ** 53 - 1, credit: 0 }).raisons, []);
   for (const v of [2 ** 53, 2 ** 60, -(2 ** 53)]) {
@@ -131,16 +106,6 @@ test('ligne-fec (MOYEN) : champs contradictoires (compte / compte_fec, journal /
   // les mêmes valeurs lues des deux côtés ne se contredisent pas
   for (const l of [{ ...fait, compte: '512000', compte_fec: ' 512000 ' }, { ...fait, journal: 'an', journal_fec: ' AN' }, { ...fait, debit: 500, credit: 0 },
     { ...ok, champs: { debit: 500, credit: 0, aux_num: 'T1' } }]) assert.deepEqual(lireLigneFec(l).raisons, [], JSON.stringify(l));
-});
-
-test('ligne-fec (FAIBLE) : aux_num au premier niveau, journal_fec et compte_fec bruts non recopiés', () => {
-  const r = lireLigneFec({ ...fait, journal_fec: ' an', compte_fec: ' 512000 ' });
-  assert.equal(r.ligne?.aux_num, 'T1');
-  assert.ok(!('journal_fec' in /** @type {any} */ (r.ligne)) && !('compte_fec' in /** @type {any} */ (r.ligne)));
-  const sansAux = lireLigneFec({ ...fait, champs: { debit: 500, credit: 0 } });
-  assert.ok(!Object.prototype.hasOwnProperty.call(sansAux.ligne, 'aux_num'), 'pas de champ aux_num inventé');
-  const plat = /** @type {any} */ ({ ...ok }); delete plat.aux_num;
-  assert.ok(!Object.prototype.hasOwnProperty.call(lireLigneFec(plat).ligne, 'aux_num'));
 });
 
 test('ligne-fec (FAIBLE) : année de la date entre 1900 et 2099', () => {

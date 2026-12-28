@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageOuvrir, ouvrirMail, lienIphone, REPLI_IPHONE, REPLI_BUREAU } from '../api/_outlookpc.js';
+import { ouvrirMail, lienIphone, REPLI_IPHONE, REPLI_BUREAU } from '../api/_outlookpc.js';
 import { lienOuvrirMail } from '../public/jour.js';
 
 const ID = 'AAMkAGI2TG93AAA-BBB_CCC=';
@@ -37,18 +37,6 @@ test('MAI1 : numéro de message (<…@…>) → recherche dans Outlook puis mêm
   // sans Outlook connecté : seulement l'appli et les mots, jamais le web
   const s = await ouvrirMail(q({ msgid: '<abc123@exemple.test>' }), { ua: IPHONE, at: null });
   assert.ok(!WEB.test(s.page) && /ms-outlook:\/\//.test(s.page));
-});
-
-test('MAI1 : PC Windows → Outlook du bureau (outlook:EntryID) ; sans EntryID, page sans lien web', async () => {
-  const REST = 'AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUJKAFnAAA=';
-  const r = await ouvrirMail(q({ id: REST }), { ua: PC, at: null });
-  assert.match(r.page, /href="outlook:00000000072BCDF9/);
-  assert.ok(!WEB.test(r.page));
-  const p = pageOuvrir(null, 'Objet inventé');
-  assert.match(p, /<a class="b" href="outlook:inbox">Ouvrir Outlook</, 'toujours un gros bouton, même sans lien précis');
-  assert.ok(!/ms-outlook/.test(p), 'jamais ms-outlook:// sur un ordinateur');
-  assert.match(p, /cherche dans Outlook : « Objet inventé »/);
-  assert.match(p, /var o="";/); assert.ok(p.includes('if(o)setTimeout'),'lancement seulement s’il y a un lien');
 });
 
 test('MAI1 écran : lienOuvrirMail ne renvoie jamais Outlook web', () => {

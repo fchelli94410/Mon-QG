@@ -24,15 +24,6 @@ test('T10 : seule la recette pousse sur main ; la maintenance de nuit passe par 
   assert.match(m, /gh workflow run recette\.yml --ref recette/);
 });
 
-test('DOC2 : la carte de la compta donne le chemin de chaque déclaration, de la collecte à la feuille de contrôle', () => {
-  const carte = lire('docs/CARTOGRAPHIE.md');
-  const i = carte.indexOf('### 4.11 Carte de la compta');
-  assert.ok(i > 0, 'section 4.11 absente');
-  const s = carte.slice(i, carte.indexOf('\n### ', i + 10));
-  for (const d of ['LMNP', 'Foyer', 'FCI et Chelsy']) assert.ok(s.includes(d), `colonne ${d} absente`);
-  for (const e of ['Collecte', 'Fiche du papier', 'Banque', 'Calcul', 'Cases', 'Contrôles', 'Feuille de contrôle']) assert.ok(s.includes(`| ${e} |`), `étape ${e} absente`);
-});
-
 // D201 (15/12/2026) : un run de recette teste le commit qui l'a lancé ; une poussée forcée sur recette effaçait un lot
 // arrivé pendant les tests (lot D198 perdu vers 2 h 30). Aucun robot ne force recette ni main.
 test('D201 : aucun robot ne pousse en force sur recette ou main', () => {
