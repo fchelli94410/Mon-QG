@@ -1,6 +1,6 @@
 {
  "lot": "achats-decembre-carte-1",
- "code": "2128cbac381c89d73055bc839d16021882d4cd0f",
+ "code": "afd501dfe3ee7e036d21994f16cfb72ccac02c14",
  "cas": [
   {
    "cas": "LMNP 2025 : janvier 2026 entièrement lu (relevés couverts, équilibrés, enchaînés, toutes leurs lignes), des débits de carte de janvier imprimant une date de décembre, sans facture vue ou avec plusieurs pièces du même vendeur",
@@ -30,7 +30,7 @@
   {
    "cas": "Liens illisibles (hors forme « banque|empreinte|rang(#n) »), lien groupé (champ lignes), pièce reliée à un autre paiement, pièces de an ou an+1 non lues",
    "conforme": true,
-   "resultat": "tests/achats-decembre-carte-1.test.js « cas 6 » et « appelant : liens au format du module » : liens absents ou hors forme = inconnu (non-lus) ; lien groupé relie chacune de ses lignes ; pièce reliée à un autre paiement = à prouver avec son motif ; jamais « aucune facture »."
+   "resultat": "tests/achats-decembre-carte-1.test.js « cas 6 » et « appelant : liens au format du module » : liens absents ou hors forme = inconnu (non-lus) ; lien groupé relie chacune de ses lignes ; pièce reliée à un autre paiement = à prouver avec son motif ; jamais « aucune facture ». Facture déjà payée par un gérant (lien à ligne null, champ gerant) = « pièce reliée à un autre paiement », à prouver (relecture 1, MOYEN 1, même essai « cas 6 »)."
   },
   {
    "cas": "Entrée illisible de la dette de carte (compte non objet ou absent) — MOYEN 1 de veille-cloture-3",
@@ -115,5 +115,5 @@
    "resultat": "tests/achats-decembre-carte-1.test.js « cas 4 », « cas 6 », « cas 7 » : relevés, liens ou dette absents = inconnu, bloquant ; tests/compta-lotA77n.test.js et compta-lotA77g1.test.js : version journal-lmnp-24 et branchement journal-lmnp-base-45 (recalcul exigé)."
   }
  ],
- "essais": "TZ=Europe/Paris node --test sur 90 fichiers voisins (journal LMNP, veille, jugement, forme, règles, inventaire) : 2210 réussis, 0 échec ; npx eslint et npx tsc sans erreur ; réglages privés inventés (scripts/reglages-prives.mjs --essais)."
+ "essais": "TZ=Europe/Paris node --test sur 90 fichiers voisins (journal LMNP, veille, jugement, forme, règles, inventaire) : 2210 réussis, 0 échec ; npx eslint et npx tsc sans erreur ; réglages privés inventés (scripts/reglages-prives.mjs --essais). Après les 2 MOYEN de la relecture 1 : 10 fichiers voisins relancés, 248 réussis, 0 échec ; eslint et tsc sans erreur."
 }
