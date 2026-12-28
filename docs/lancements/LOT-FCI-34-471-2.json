@@ -1,0 +1,161 @@
+{
+  "lot": "FCI-34-471-2",
+  "demande": [
+    "471000, règle Madelin (646 ou 455) : c'est un choix de compte, pas une question pour Franck.",
+    "Tranche en expert-comptable : qui a souscrit le contrat (société ou gérant), qui est assuré, ce que dit le contrat ou l'attestation en base, puis le texte (PCG, CGI art. 154 bis, BOFiP).",
+    "Fais juger par un expert neuf.",
+    "Si le souscripteur n'est écrit nulle part, nomme le papier : « en attente ».",
+    "Il n'y a que si le document contredit le cabinet qu'on avertit Franck, sans lui poser de question."
+  ],
+  "existant": "Examen hors dépôt du 28/12 (/mnt/project-files/refaire-zero/fci/causes-471-bred-examen.md, sections A et « Pièces lues 28/12 ») et contre-examen d'un expert-comptable neuf, rangé tel quel dans /mnt/project-files/refaire-zero/fci/contre-examen-471-bred.md. Textes : BOI-RSA-GER-10-20 (version du 02/03/2016) § 10, relu par le contre-examen (https://bofip.impots.gouv.fr/bofip/6343-PGP) : sont des rémunérations de l'art. 62 les avantages en espèces, c'est-à-dire la prise en charge de dépenses personnelles du dirigeant, « telles que, notamment, impôts, cotisations sociales obligatoires ou facultatives, primes d'assurances » ; CGI art. 62, 154 bis, 39-1-1° NON relus (Légifrance refusé). Décision : (1) prévoyance du contrat dont l'adhérent imprimé est la société (assuré : le gérant) : 646, comme le cabinet ; (2) prévoyance du contrat dont l'adhérent imprimé est le gérant, payée par la société : 646 défendable (rémunération en espèces, § 10 ci-dessus), 455 défendable aussi : les deux tiennent, pas de contradiction avec le cabinet, Franck n'est pas averti ; (3) l'OD de réintégration du cabinet (crédit du 646 de prévoyance, débit du compte courant 455 du gérant, libellé « … Madelin non déductible ») montre que le cabinet n'a pas tout laissé en 646 : elle n'a aucune pièce et sa logique est douteuse (la limite de l'art. 154 bis se calcule chez le gérant) ; (4) virement à l'assureur sans n° de contrat dans le libellé : nature NON prouvée (retraite, prévoyance, versement personnel du gérant ou placement possibles) : reste au 471000 ; (5) virement « solde dette » : reste au 471000 dans ce lot (le nom du créancier est porté par deux comptes, le 467 d'ouverture ET un auxiliaire client du collectif 411 ; le contre-examen ajoute que l'à-nouveau n'est pas une pièce et qu'une dette de l'exercice toucherait le résultat) ; tout rattachement au 467 est HORS de ce lot (lot ultérieur s'il le faut). Faits lus le 28/12 sur les pièces (OneDrive, base) : attestation fiscale du contrat société = 7 échéances mensuelles datées du 1er (janvier à juillet), toutes du même montant, total imprimé = leur somme ; banque : 8 prélèvements de ce contrat, le libellé porte le n° suivi de l'année et du mois de l'échéance ; 7 égaux aux échéances, celui de l'échéance d'août absent de l'attestation ; relevé annuel de situation au 25/07 de ce contrat : garanties au 01/07, aucune échéance, aucune date de fin (ne prouve rien sur août) ; attestation fiscale du contrat au nom du gérant = 5 échéances (août à décembre) de même montant et total imprimé, période imprimée « du 01/08 au 31/12 » ; en base, rangée « format non lu » parce que le lecteur n'accepte que « période du 01/01 au 31/12 » (compta/faits/releve-assureur.js l. 32 et 39) ; banque : 3 prélèvements de ce contrat (septembre, novembre, décembre ; les autres échéances ne passent pas par le compte de la société), 2 égaux à l'échéance de leur mois, celui de novembre d'un montant différent. Code réutilisé, cherché par grep « 471 », « attente », « compte_libelle », « famille 4 », « releve-assureur » : compta/faits/banque-entite.js (famille 4, l. 383-414 : n° de contrat imprimé dans le libellé = n° LU dans un document contrôlé en base (lecture.contrat), groupe du contrat relié seulement si −Σ des lignes = total imprimé au centime, sinon tout le groupe à prouver : c'est cette règle qui met aujourd'hui les 8 lignes du contrat société à prouver à cause de la seule échéance d'août) ; compta/faits/releve-assureur.js (lecteur releve-assureur-v3 : n° 2 lettres + 12 chiffres, total, versements datés, contrôle de la période l. 32) ; compta/faits/journal-entite.js (l. 154-182 : compte choisi par un nom imprimé du libellé via compte_libelle, sinon compte d'attente « à prouver » ; statuts avec comptes → cause par case) ; compta/faits/journal.js (validation de config, VERSION_JOURNAL) ; config/journal-entites.json › FCI (contreparties fci-prevoyance = 471000, od.a_prouver, leve_attente 471000) ; config/classement-entites.json › FCI (règle fci-prevoyance, famille 4 ; règle fci-avances pour le virement « solde dette ») ; compta/faits/liasse-entite.js (VERSION_LIASSE_ENTITE = liasse-entite-32 sur la branche de base ; tout compte 47 non soldé ou non prouvé → cause globale « compte d'attente <n> : nature inconnue » avec la pièce qui la lève ; contaminer() / casesPossibles() pour une cause par case) ; config/decisions-compta.json et tests/regles-choix.json ; config/lecteurs.json (releveassureur). Reprise de FCI-34-471-1, mis de côté après deux « non » avant code (note /mnt/project-files/refaire-zero/lots-de-cote/LOT-FCI-34-471-1.md). Libellés lus en base le 28/12 (jeu classement-fci:2025:2bf12678…, SELECT) : contrat société : la suite « n° + année de l'exercice + mois » apparaît une fois (la référence de mandat porte le n° suivi d'une autre année) ; contrat au nom du gérant : la suite apparaît deux fois (référence d'échéance, puis référence de mandat datée du mois de souscription) : concordante pour un prélèvement, discordante pour deux. Mécanisme existant des pièces d'inventaire : compta/faits/journal-entite.js l. 400-402 (option od.inventaire, config/journal-entites.json l. 387) : toute pièce de l'exercice du cabinet sans écriture de l'appli = statut « à prouver » avec ses comptes ; testé par tests/fci-b3-78a2a1.test.js (78a-2a-1-4). Lecture d'une attestation : api/_compta_faits_documents.js l. 95-96 (releve-assureur : annee = lu.annee, couvre = lu.annee === an, cle = lu.contrat). F1 (avis avant code) : la phrase leve_attente 471000 (config/journal-entites.json l. 375) dit encore « règle à valider » pour le 646/455 : elle est réécrite dans le lot (choix fait : 646), et ne nomme plus que les pièces des deux lignes qui restent (contrat du virement à l'assureur sans n°, décompte ou lettre de l'administrateur pour le virement de solde de dette). Lignes de famille 4 lues en base le 28/12 (jeu classement-fci:2025:2bf12678…, SELECT) : en plus des 11 lignes du 471000, 18 lignes de deux contrats de retraite reliées par le total de leur relevé annuel (doc d143cdf7… et 82b897f9…, forme « releve », versements datés imprimés, dont 1 crédit de trop-perçu) et des lignes d'un contrat collectif d'un autre assureur (attestation de paiement, forme « paiement ») à prouver. PV du 23/06/2025 fouillé en base avant le code (M3) : voir (d).",
+  "preuve_de_fin": "(a) Lecteur d'attestation (compta/faits/releve-assureur.js, version de config/lecteurs.json › releveassureur montée de 1) : accepte une période imprimée « du jj/mm/AAAA au 31/12/AAAA » de la même année (contrat commencé en cours d'année), versements tous datés dans cette période, somme = total au centime ; la période lue (du, au) et la forme lue (« releve », « attestation » ou « paiement ») sont rangées dans le fait du total (champs.du, champs.au, champs.forme), lues par lectureAssureur ; un fait d'une ancienne version sans forme = forme null ; lu.annee = année de la période lue (du et au de la même année, sinon « à prouver ») ; api/_compta_faits_documents.js l. 95-96 inchangé : couvre = lu.annee === an et cle = lu.contrat valent pour une période partielle, testé ; test avec texte inventé et sa panne (période 01/01 seule acceptée → le test échoue). (b) Classement famille 4 (compta/faits/banque-entite.js, VERSION_BANQUE_ENTITE montée de 1) : la règle « −Σ des lignes du contrat = total imprimé, sinon tout le groupe à prouver » est REMPLACÉE, SEULEMENT pour un document de forme « attestation » (forme lue sur le document, M1 de l'avis avant code : les relevés annuels de situation et les attestations de paiement impriment aussi des versements datés, ce sont des dates d'effet ou de versement chez l'assureur, et gardent l'ancienne règle par total), par un appariement ligne à ligne : mois lu dans le libellé : TOUTES les occurrences de la suite « n° du contrat lu en base, suivi immédiatement de l'année de l'exercice et du mois (2 chiffres) » doivent donner le même mois ; occurrences discordantes (ex. référence de mandat datée d'un autre mois de l'exercice) : ligne « à prouver », raison « mois de l'échéance ambigu dans le libellé » ; une occurrence suivie d'une autre année ne compte pas ; « aucune occurrence » = aucune suite « n° + année de l'exercice + mois de 01 à 12 » dans le libellé (le n° n'y est reconnu que suivi d'un non-chiffre) : pour une attestation, ligne « à prouver », raison « mois de l'échéance non imprimé dans le libellé », jamais reliée par le total ; seuls les débits sont appariés : un crédit du contrat d'une attestation reste « à prouver », raison « remboursement non imprimé sur l'attestation » ; ce mois = mois d'une échéance datée du document ; montant de la ligne = montant de cette échéance au centime ; chaque échéance prise par une seule ligne et chaque ligne par une seule échéance (candidate unique des deux côtés) ; ligne reliée seule, les autres lignes du contrat jugées une à une ; ligne sans échéance du mois, ou montant différent, ou deux candidates : « à prouver » avec la raison et le papier nommé ; un document de forme « releve » ou « paiement », ou de forme non lue (null), garde l'ancienne règle par total, crédits compris (cas réel : les lignes de deux contrats de retraite reliées aujourd'hui par le total de leur relevé annuel, dont un crédit de trop-perçu, restent reliées : test sans régression). M2 : une ligne d'un contrat reconnu (n° lu = n° d'un document contrôlé, un seul document) restée « à prouver » porte le document dans la colonne « preuve » du classement (COLONNES de banque-entite.js), forme « contrat-lu <entrée>|<doc> <doc> » (le jeton du document est celui de la version du lecteur en vigueur) ; une ligne reliée garde « echeance <clé du fait de l'échéance> <doc> » (attestation) ou « total-annuel <entrée>|<doc> <doc> » (ancienne règle). (c) Journal (compta/faits/journal-entite.js, version du journal FCI montée de 1) : une ligne de la famille 4 reliée à un document dont la nature imprimée est « prévoyance » (lecture.nature) prend le compte de prévoyance de config/journal-entites.json › FCI (par nature, jamais par n° de contrat) ; une ligne du contrat reconnu mais à prouver (preuve « contrat-lu … », M2) prend aussi le compte de sa nature, statut « à prouver » ; la cause est posée sur les autres créances par un statut du journal par ligne (journal.statuts : { quoi, statut « a-prouver », raison, comptes : [compte de la nature, comptes de config/journal-entites.json › FCI › compte_libelle (règle fci-prevoyance) › creances, ici le 467 des autres débiteurs] }) que la liasse pose sur les cases de chaque compte cité et leurs totaux (liasse-entite.js, boucle des statuts du journal, contaminer) : c'est le mécanisme des statuts, pas comptes_a_prouver/alternatives (liasse-entite.js l. 280-284), qui s'appliquent à tout l'exercice même quand toutes les lignes sont prouvées ; une ligne sans n° de contrat lu garde le compte trouvé par un nom imprimé (compte_libelle › noms, ex. un nom d'assureur ou « RETRAITE SUPPLEMENTA »), sinon le 471000 (F2 : une ligne sans n° n'est pas toujours au 471000) ; une ligne reliée à un document dont la nature lue est null ou hors liste reste au 471000, « à prouver », raison « nature du contrat non lue ». Aucun n° de contrat, aucune empreinte de n°, aucun nom ni montant en config ou dans le code. (d) Règle comptable ajoutée à config/decisions-compta.json (BOI-RSA-GER-10-20 § 10, passage recopié tel que lu par le contre-examen, CGI art. 62, 154 bis et 39-1-1° marqués « non relu », première année 2025 ; elle écrit les deux conditions de déductibilité posées par le contre-examen : montant déclaré dans la rémunération du gérant (art. 62) et rémunération non excessive (art. 39-1-1°), avec leurs pièces : décision de rémunération 2025 de l'associé unique et déclaration 2042 2025 du gérant ; M3 : « lue » = un fait rangé en base par un lecteur contrôlé, jamais un drapeau ni une valeur en config : décision de rémunération = fait du lecteur jur-entite (PV des décisions de l'associé unique, compta/faits/juridique.js l. 335, lirePvDecisions) qui imprime la rémunération du gérant de l'exercice, 2042 = fait d'un lecteur de la déclaration 2042 du gérant ; ni l'un ni l'autre n'existe aujourd'hui (fouille en base du 28/12, SELECT sur qg_etat : le seul PV de 2025, celui du 23/06/2025, doc de56fb6b… jur-entite-v4, ne porte que l'approbation des comptes 2024 et l'affectation du résultat, aucun fait ni citation de rémunération ; aucune 2042 2025 rangée) : le journal reçoit ces deux clés de fait (e.remuneration { decision, declaration }, motif « fait:… ») et, tant que l'une manque, pose dès qu'une ligne a pris le compte de la nature « prévoyance » un statut « conditions de déduction de la prévoyance du gérant (CGI art. 62 et 39-1-1°) » avec le champ neuf « cases » (forme-journaux) : 2033-B 316 (rémunérations et avantages personnels non déductibles), 352 et 354 (résultat fiscal avant imputation des déficits), 370 et 372 (après imputation), 306 (impôt sur les bénéfices), 2065 C1-normal, C1-15 et C1-deficit (bénéfice imposable et déficit), liste lue en config (journal-entites.json › FCI › remuneration_gerant.cases) ; la liasse marque chacune avec le papier nommé, leurs totaux suivent par le graphe des dépendances ; une case inconnue de la liasse = cause globale ; même si toutes les lignes sont reliées ; le compte comptable 646 reste celui de la règle ; rapport d'un expert-comptable qui n'est ni l'auteur ni le relecteur du code) avec sa ligne dans tests/regles-choix.json. (e) Tests écrits avant le code, données inventées : un par cause, chacun avec sa panne, un jumeau conforme pour chaque piège ; aucune case qui dépend d'une ligne à prouver ou d'une ligne au 471000 ne sort « juste », total, résultat et IS compris. (f) VERSION_LIASSE_ENTITE montée de 1 (liasse-entite-33 sur la base ; numéro réglé à la fusion avec le lot du fil Chelsy). (g) npm test complet 0 échec. (h) Essai hors dépôt sur les vrais jeux FCI 2025, nombre attendu tiré des faits et libellés lus le 28/12 : 13 lignes au 471000 avant ; après : 8 lignes reliées au compte de prévoyance et prouvées (7 du contrat société ; 1 du contrat au nom du gérant, celle dont les deux occurrences du mois concordent, seulement si l'attestation est relue par le lecteur corrigé au passage ET si sa nature « prévoyance » est lue (F3 : « contrat de prévoyance » imprimé une seule fois comme type, compta/faits/releve-assureur.js l. 45-46), sinon elle reste au 471000 « à prouver » raison « nature du contrat non lue »), 3 au compte de prévoyance « à prouver » (échéance d'août du contrat société ; deux prélèvements du contrat au nom du gérant au mois ambigu dans le libellé, dont un aussi de montant différent), 2 restent au 471000 (virement sans n° de contrat ; virement « solde dette ») : la cause globale « compte d'attente 471000 » RESTE, avec les pièces qui la lèvent ; 360/360 cases « à prouver » inchangé ; M1 : les lignes de famille 4 hors 471000 ne bougent pas, en particulier les 18 lignes des deux contrats de retraite reliées aujourd'hui par le total de leur relevé annuel (forme « releve »), dont 1 crédit de trop-perçu, restent reliées au compte de retraite ; les lignes d'attestation de paiement gardent leur statut d'aujourd'hui. M4 : après la montée du lecteur et avant le classement, le robot relit le jeu documents-fci-assureur pour 2024, 2025 et 2026 (même ordre que le passage complet de (j)) ; sinon le classement trouve des documents d'une ancienne version et met toutes les lignes de famille 4 « à prouver » (aucune ligne reliée à tort). La règle du jeu documents de cette entrée (api/_compta_faits_documents.js l. 325, texte « couvre l'exercice du 01/01 au 31/12 ») est remplacée par une règle propre à l'entrée (config/classement-entites.json › FCI › documents › assureur.regle) qui dit la période partielle (F3). (i) Relecture du code « pro » par un autre agent. (j) Envoi après les calculs de l'après-midi ; passage complet classement + journal + liasse FCI 2025 après mise en ligne. (k) OD de réintégration du cabinet : aucun code nouveau ; le mécanisme existant des pièces d'inventaire (journal-entite.js l. 400-402, od.inventaire) la met déjà « à prouver » avec ses comptes (646, 455) ; test 78a-2a-1-4 de tests/fci-b3-78a2a1.test.js inchangé et vert, et un test du lot vérifie que cette pièce garde ce statut après le lot. Limite écrite : le compte de prévoyance est choisi par la nature lue sur le document ; l'assuré imprimé n'est pas vérifié (une prévoyance d'un salarié irait aussi à ce compte) : limite connue, aucun cas réel.",
+  "cas_reels": [
+    {
+      "cas": "Sept prélèvements mensuels du contrat de prévoyance dont l'adhérent imprimé est la société (assuré : le gérant), chacun portant dans son libellé le n° du contrat suivi de l'année et du mois de l'échéance, égaux au centime aux sept échéances datées de l'attestation fiscale lue en base.",
+      "attendu": "Classement : chaque ligne reliée à son échéance (appariement ligne à ligne, M1) ; journal : compte de prévoyance (nature « prévoyance » lue sur le document), statut prouvé (pièce + banque) ; règle citée avec sa source ; aucun 471000.",
+      "piege": false
+    },
+    {
+      "cas": "Huitième prélèvement du même contrat, échéance d'août imprimée dans le libellé, absente de l'attestation (dernière échéance imprimée : juillet) ; le relevé annuel de situation au 25/07 ne donne ni échéance ni date de fin.",
+      "attendu": "Classement : à prouver, raison « aucune échéance du mois sur le document » et papier nommé (avis d'échéance d'août, avis de résiliation ou relevé de compte de l'assureur) ; journal : compte de prévoyance, statut « à prouver », cause posée sur les cases du 646, des autres créances (trop-perçu possible), du résultat, de l'IS et de leurs totaux ; les sept autres lignes restent reliées (l'ancienne règle par total les mettait toutes à prouver).",
+      "piege": true
+    },
+    {
+      "cas": "Jumeau du cas précédent : même contrat, huit prélèvements, l'attestation imprime aussi l'échéance d'août du même montant.",
+      "attendu": "Les huit lignes reliées, compte de prévoyance, prouvées.",
+      "piege": false
+    },
+    {
+      "cas": "Prélèvement du contrat de prévoyance dont l'adhérent imprimé est le gérant, payé par la société, dont le libellé porte deux fois la suite « n° + année de l'exercice + mois » avec le même mois, égal au centime à l'échéance de ce mois sur l'attestation, dont la période imprimée commence le 01/08.",
+      "attendu": "Lecteur : attestation lue (période d'un contrat commencé en cours d'année) ; classement : reliées ligne à ligne ; journal : compte de prévoyance (646, comme le cabinet : rémunération en espèces, BOI-RSA-GER-10-20 § 10), prouvée ; aucun avertissement à Franck (646 et 455 défendables, pas de contradiction).",
+      "piege": false
+    },
+    {
+      "cas": "Attestation dont la période imprimée commence en cours d'année et dont un versement est daté avant le début de la période, ou dont la somme des versements diffère du total, ou dont la période finit avant le 31/12.",
+      "attendu": "Document « à prouver » avec la raison, aucune ligne reliée par lui ; jumeau : même attestation cohérente → lue.",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement du contrat au nom du gérant dont le libellé porte la suite « n° + année de l'exercice + mois » deux fois avec deux mois différents (référence d'échéance d'un mois, référence de mandat datée d'un autre mois de l'exercice), d'un montant égal ou différent de l'échéance.",
+      "attendu": "Classement : à prouver, raison « mois de l'échéance ambigu dans le libellé » (et « montant différent » s'il y a lieu) ; journal : compte de prévoyance (le contrat est lu), « à prouver », cases du 646, des autres créances, du résultat, de l'IS et de leurs totaux ; jamais « juste » ; jumeau : même libellé où la référence de mandat porte le même mois (ou une autre année) → reliée.",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes du même contrat portent la même échéance (même année-mois) et le même montant, une seule échéance imprimée.",
+      "attendu": "Les deux à prouver (deux candidates pour une échéance) ; jumeau : deux échéances imprimées du même mois et du même montant, deux lignes → reliées une à une.",
+      "piege": true
+    },
+    {
+      "cas": "Libellé abîmé par la lecture (lettre O à la place d'un zéro dans le n°, n° coupé) : le n° du contrat n'est plus reconnu au motif « 2 lettres + 12 chiffres ».",
+      "attendu": "Aucun contrat reconnu : la ligne reste au 471000, cause globale, raison de la famille ; jumeau : même libellé non abîmé → reliée.",
+      "piege": true
+    },
+    {
+      "cas": "Libellé qui porte deux n° de contrats différents lus en base (par exemple le n° d'un ancien mandat d'un autre contrat).",
+      "attendu": "À prouver « plusieurs n° de contrat » (raison existante), reste au 471000 ; jumeau : le n° du contrat répété dans la référence de mandat (même n°) → un seul contrat, reliée.",
+      "piege": true
+    },
+    {
+      "cas": "Virement à l'assureur sans n° de contrat dans le libellé (aucune pièce lue).",
+      "attendu": "Reste au 471000, cause globale « compte d'attente 471000 » avec la pièce qui la lève (appel de cotisation ou relevé détaillé de l'assureur pour ce virement) : la nature n'est pas prouvée (retraite, prévoyance, versement personnel du gérant ou placement possibles), aucune limitation aux cases du 646.",
+      "piege": true
+    },
+    {
+      "cas": "Virement « solde dette » dont le libellé nomme un créancier, montant égal au centime au solde d'ouverture créditeur d'un 467 (le même nom est aussi le libellé d'un auxiliaire client du collectif 411).",
+      "attendu": "Hors périmètre : aucun rattachement au 467 dans ce lot ; la ligne reste au 471000, cause globale avec la pièce qui la lève (décompte ou lettre de l'administrateur) ; test : la ligne est toujours au 471000 après le lot.",
+      "piege": true
+    },
+    {
+      "cas": "Jumeau du cas précédent : le nom n'est porté que par le 467 d'ouverture, montant égal au solde.",
+      "attendu": "Reste aussi au 471000 dans ce lot (une égalité de montant et un nom ne suffisent pas ; l'à-nouveau n'est pas une pièce ; une dette de l'exercice toucherait le résultat) : test identique, aucune case juste.",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau débit au 471000 sans contrat ni règle, à côté des lignes rattachées.",
+      "attendu": "La cause globale « compte d'attente 471000 » reste pour ce débit : toutes les cases calculées restent « à prouver » ; les lignes rattachées ne la lèvent pas.",
+      "piege": true
+    },
+    {
+      "cas": "Crédit au 471000 (remboursement d'un assureur ou ligne en sens inverse).",
+      "attendu": "Jamais rattaché par l'appariement des échéances (débits seulement) : reste au 471000, cause globale ; jumeau : le même montant au débit, échéance imprimée → relié.",
+      "piege": true
+    },
+    {
+      "cas": "OD de réintégration du cabinet (crédit du 646 de prévoyance, débit du compte courant 455 du gérant, libellé « … Madelin non déductible ») sans pièce.",
+      "attendu": "Mécanisme existant (journal-entite.js l. 400-402, od.inventaire) : statut « à prouver » avec ses comptes (646, 455), cause sur leurs cases, celles du résultat, de l'IS et de leurs totaux ; papier nommé : explication écrite du cabinet ; aucun code nouveau, test 78a-2a-1-4 inchangé ; jumeau : même pièce avec une écriture de l'appli construite depuis une pièce lue → écriture OD prouvée (comportement existant).",
+      "piege": true
+    },
+    {
+      "cas": "Config mal formée (compte de prévoyance non numérique, nature inconnue) ou jeu journal d'une ancienne version sans le champ de rattachement.",
+      "attendu": "Erreur de validation de la config (journal.js), aucune ligne rattachée, cause globale conservée ; ancienne version du journal : la liasse garde la cause globale ; jumeau : config valide et journal de la nouvelle version → rattachement.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'un contrat reconnu, reliée à un document dont la nature lue est null ou hors de la liste (ni prévoyance ni retraite).",
+      "attendu": "Reste au 471000, « à prouver », raison « nature du contrat non lue » ; cause globale conservée ; jumeau : même document avec nature « prévoyance » lue → compte de prévoyance.",
+      "piege": true
+    },
+    {
+      "cas": "Toutes les lignes des deux contrats reliées, mais la décision de rémunération 2025 et la 2042 du gérant ne sont pas lues.",
+      "attendu": "Cases du 646 prouvées par pièce + banque, mais cases du résultat fiscal et de l'IS (et leurs totaux) « à prouver » avec le papier nommé (conditions art. 62 et 39-1-1°) ; jumeau : jeu de test où ces deux pièces sont lues → ces cases ne portent plus cette cause.",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de deux contrats de retraite reliées aujourd'hui par le total imprimé de leur relevé annuel de situation (forme « releve », versements datés imprimés, dont trois du même jour), dont un crédit de trop-perçu.",
+      "attendu": "Ancienne règle par total gardée (forme « releve ») : toutes reliées, crédit compris, compte de retraite par la nature lue ; jamais jugées ligne à ligne ; jumeau : la même somme différente du total → tout le groupe à prouver comme aujourd'hui.",
+      "piege": true
+    },
+    {
+      "cas": "Attestation de paiement de cotisation (forme « paiement », dates d'effet imprimées) d'un contrat reconnu par « CONTRAT » suivi du n° d'adhésion.",
+      "attendu": "Ancienne règle par total gardée, aucun appariement ligne à ligne ; statuts d'aujourd'hui inchangés ; jumeau : même document en forme « attestation » → appariement ligne à ligne.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'un contrat dont l'attestation (forme « attestation ») est lue, n° suivi d'un non-chiffre seulement (aucune suite n° + année de l'exercice + mois).",
+      "attendu": "À prouver, raison « mois de l'échéance non imprimé dans le libellé », document porté dans la preuve (« contrat-lu … »), compte de la nature ; jamais reliée par le total ; jumeau : même ligne avec la suite n° + année + mois de l'échéance → reliée.",
+      "piege": true
+    },
+    {
+      "cas": "Crédit d'un contrat dont l'attestation est de forme « attestation ».",
+      "attendu": "À prouver, raison « remboursement non imprimé sur l'attestation » ; jamais compté dans l'appariement ; jumeau : forme « releve » → ancienne règle par total.",
+      "piege": true
+    },
+    {
+      "cas": "Décision de rémunération et 2042 données au journal par un drapeau de config ou une valeur sans clé de fait.",
+      "attendu": "Ignorées : seule une clé « fait:… » compte ; cases 2033-B 316, 352, 354, 370, 372, 306 et 2065 C1-normal, C1-15, C1-deficit à prouver avec le papier nommé ; jumeau : deux clés de fait → plus cette cause.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Libellé de banque vide, tronqué ou n° de contrat illisible (lettre à la place d'un chiffre) ; texte d'attestation illisible ou OCR douteux : aucun contrat reconnu ou document « à prouver », la ligne reste au 471000 et la cause reste globale ; jamais présenté comme rattaché.",
+    "service_sature": "Base injoignable ou lecture du jeu en échec pendant le calcul : aucun jeu partiel n'est écrit (comportement existant du robot), le dernier jeu complet reste ; la liasse ne retire rien que si le journal lu porte la version qui rattache.",
+    "donnee_absente": "Attestation non rangée, échéance du mois absente, solde d'ouverture du 467 absent, règle de config absente : la ligne reste au 471000 ou « à prouver » avec le papier nommé ; une case qui en dépend ne sort jamais « juste »."
+  },
+  "avis_avant_code": {
+    "relecteur": "expert-comptable indépendant, neuf sur le lot (relecture avant code du 28/12/2026)",
+    "verdict": "pro",
+    "avis": "Avis 1 et 2 de FCI-34-471-1 réglés (467 hors lot, mois sur toutes les occurrences, (h) 8/3/2 recompté et confirmé sur les jeux en base, art. 62 et 39-1-1°, inventaire cité, période partielle, nature null, limite sur l'assuré). Aucun GRAVE. MOYEN à intégrer avant le commit de la fiche : M1 borner l'appareillement ligne à ligne à la forme attestation (les relevés annuels et les attestations de paiement impriment aussi des versements datés ; les lignes de retraite reliées aujourd'hui par le total, crédit compris, sont à compter dans (h) et à tester sans régression) et définir « aucune occurrence » ; M2 nommer le champ du classement qui porte le document d'une ligne à prouver, la forme de la preuve et le mécanisme qui pose la cause sur les autres créances (journal-entite.js:164-165) ; M3 « lue » = fait rangé par un lecteur contrôlé (PV de l'associé unique, 2042), jamais un drapeau en config, cases du résultat fiscal et de l'IS nommées ; M4 relire le jeu documents-assureur après la montée du lecteur, avant le classement. FAIBLE : leve_attente 471000 à réécrire, noms de compte_libelle (une ligne sans n° n'est pas toujours au 471000), nature de l'attestation du contrat au nom du gérant comme condition de (h), texte de la règle du jeu documents."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Base : branche claude/lot-fci-34-causes-1 (95619ac3f33353ce9ca3d4874967d98fefc9e140, poussée aussi sous claude/lot-fci-34-causes-1-relu), relue « pro », qui porte la cause globale 471000 avec sa pièce ; examen, contre-examen (/mnt/project-files/refaire-zero/fci/contre-examen-471-bred.md) et pièces lues le 28/12 (note « Pièces lues 28/12 »). Reprise de FCI-34-471-1 mis de côté (deux « non ») : /mnt/project-files/refaire-zero/lots-de-cote/LOT-FCI-34-471-1.md."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/liasse-entite.js est aussi modifié par le fil Chelsy (lot parti de la recette 217a9680) : accord écrit du 28/12 entre les deux fils, le premier relu part en recette, l'autre fusionne la recette et monte la version de 1. Fichiers du classement touchés : compta/faits/banque-entite.js (famille 4) et compta/faits/releve-assureur.js (lecteur) ; config/classement-entites.json et config/journal-entites.json › FCI, compta/faits/journal-entite.js : aucun autre fil connu, revérifié par git log origin/recette avant le code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux classement-fci:2025, journal-fci:2025 (clé jeu:journal-fci:2025:<empreinte>), documents-fci-assureur:2025, gl-fci:2025, liasse-appli-fci:2025 lisibles en SELECT ; attestations et relevé annuel lus sur OneDrive le 28/12 (dossier rémunération et social de la société) ; aucun n° de contrat ni empreinte de n° en config : le n° est lu dans le libellé et comparé au n° lu dans le document en base (lecture.contrat), comme la famille 4 existante."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Rattacher une ligne à tort ferait sortir une case « juste » : évité par l'appariement ligne à ligne (mois imprimé + montant au centime + candidate unique), la nature lue sur le document (jamais déduite du libellé), aucun rattachement au 467 dans ce lot, et le 471000 gardé pour toute ligne sans contrat lu ; dépôt public : aucune donnée réelle (ni n°, ni empreinte de n°, ni nom, ni montant) ; clés de classement FCI changées : passage complet classement + journal + liasse FCI 2025 après mise en ligne."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits du lot (fiche à part) ; la version du journal et de la liasse redescend, le prochain passage réécrit les jeux FCI 2025 avec le 471000 comme avant."
+    }
+  }
+}
