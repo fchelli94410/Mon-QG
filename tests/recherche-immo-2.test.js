@@ -16,7 +16,7 @@ const AUTRES = INTER.piecesBiens.autres;
 const ACHAT = '1 - Achat, prêt et gros travaux';
 const AN = 2031;
 const porte = async () => ({ ok: true });
-const NOW = () => '2031-12-01T08:00:00.000Z';
+const NOW = () => '2031-12-01T08:00:00Z';
 
 let n = 0;
 /** un fichier listé (pieces) ou hors motif (horsNom) @param {string} bien @param {string} chemin @param {string} nom */
