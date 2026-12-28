@@ -1,5 +1,7 @@
 // Lot C2-2b3b-1 : lignes du don (330), de la réduction mécénat et des produits d'impôt (350), plan refaire-zero/chelsy/plan-c2-2b3b1.md
 // relu « pro ». Données inventées.
+import { CADRE_B } from '../compta/faits/lignes-cadre-b.js';
+const CB = new Set(CADRE_B.cases.flatMap((/** @type {any} */ c) => c.regles.map((/** @type {any} */ r) => r.motif)));
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -79,16 +81,16 @@ test('C2-2b3b1-5 : serveur : entité avec don sans SCI = lignes rangées et rend
   const jeu = await faits.jeuActif('liasse-appli-chelsy', AN);
   assert.ok(jeu && !('sci' in jeu.valeur.sources));
   const c = await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits);
-  assert.deepEqual(c.enPlus.corrections.map((/** @type {any} */ l) => [l.motif, l.case, l.appli, 'sci' in l]), [['don', '330', 300, false], ['reduction-mecenat', '350', 0, false]]);
+  assert.deepEqual(c.enPlus.corrections.filter((/** @type {any} */ l) => !String(l.motif).match(/^(cadre-b|regime-)/) && !CB.has(l.motif)).map((/** @type {any} */ l) => [l.motif, l.case, l.appli, 'sci' in l]), [['don', '330', 300, false], ['reduction-mecenat', '350', 0, false]]);
   const f2 = creerFaits(stockageMemoire());
   await f2.ajouter([[kj, jr], [cleFin('journal-chelsy', AN, t), { jeu: kj }]]);
   await rangerLiasseEntite(AN, 'CHELSY', { faits: f2, cfg: { ...CFG, od: {} }, maintenant: new Date('2026-01-03T00:00:00Z') });
   const j2 = await f2.jeuActif('liasse-appli-chelsy', AN);
-  assert.ok(j2 && !('corrections' in j2.valeur));
+  assert.ok(j2 && j2.valeur.corrections.filter((/** @type {any} */ l) => !String(l.motif).match(/^(cadre-b|regime-)/) && !CB.has(l.motif)).length === 0); // lot rf-lignes-1 : seules les lignes du cadre B
   // entité sans SCI ni don mais avec un produit d'impôt au journal : lignes rangées
   const f3 = creerFaits(stockageMemoire()), j3 = { ...jr, balance: { ...jr.balance, '699000': b(0, 50) } }, k3 = cleJeu('journal-chelsy', AN, j3);
   await f3.ajouter([[k3, j3], [cleFin('journal-chelsy', AN, t), { jeu: k3 }]]);
   await rangerLiasseEntite(AN, 'CHELSY', { faits: f3, cfg: { ...CFG, od: {} }, maintenant: new Date('2026-01-03T00:00:00Z') });
   const g3 = await f3.jeuActif('liasse-appli-chelsy', AN);
-  assert.deepEqual(g3 && g3.valeur.corrections.map((/** @type {any} */ l) => l.motif), ['produit-impot']);
+  assert.deepEqual(g3 && g3.valeur.corrections.filter((/** @type {any} */ l) => !String(l.motif).match(/^(cadre-b|regime-)/) && !CB.has(l.motif)).map((/** @type {any} */ l) => l.motif), ['produit-impot']);
 });
