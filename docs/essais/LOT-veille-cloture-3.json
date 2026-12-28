@@ -1,0 +1,166 @@
+{
+  "lot": "veille-cloture-3",
+  "code": "1f4c549ed00e35157a70637ae80360159b5ba3aa",
+  "cas": [
+    {
+      "cas": "Débit de carte de début janvier dont le libellé imprime « 31/12 », avec une seule facture de la location au même montant au centime, datée du 31/12, dont le texte imprime une livraison au 31/12.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 1 » réussi (facture de l'exercice citée, statut facture-de-l-exercice, a_prouver vrai, aucune charge). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Les débits datés 31/12 du compte « jour imprimé » qui ont une facture à égalité au centime la citent, mais sortent « a-prouver » car d'autres pièces du même vendeur (place de marché) sont dans la fenêtre : règle des cas 6 et 24, aucun choix."
+    },
+    {
+      "cas": "Débit de carte de début janvier imprimé « 31/12 », facture de la location datée du 2 janvier suivant.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 2 » réussi (facture-annee-suivante, citée, ni charge ni exclusion). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). La facture de l'année suivante à égalité est citée, statut « a-prouver » (autres pièces du même vendeur, cas 6)."
+    },
+    {
+      "cas": "Un débit égal à la somme de deux factures du même vendeur datées de début janvier.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 3 » réussi (somme de deux factures : a-prouver, les deux citées). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Un débit égal à la somme de deux factures du même vendeur : a-prouver, toutes les pièces du vendeur citées."
+    },
+    {
+      "cas": "Débit de carte imprimé « 31/12 » sans facture de la location parmi les pièces fournies.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 4 » réussi (aucune-facture-trouvee ; pièce sans montant, non vérifiée, autre devise ou sans devise : a-prouver, citée). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Les débits datés 31/12 sans pièce du vendeur sortent « aucune-facture-trouvee ». Pièce du vendeur à date ou vendeur illisible : citée, a-prouver (essai « relecture (MOYEN 2) »)."
+    },
+    {
+      "cas": "Facture candidate : définition.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 5 » réussi : vendeur sans mot commun = non cité ; pièce reliée à une autre ligne = a-prouver ; lien sans ligne (forme réelle de base-liens, « ligne » nulle) = non reliée ; identifiant comparé en texte ; liens non lus = a-prouver « liens non lus » ; ticket accepté. Lien illisible ou sans champ « ligne » : a-prouver « liens illisibles » (essai « relecture (MOYEN 1) »)."
+    },
+    {
+      "cas": "Deux factures candidates, ou deux débits du même montant pour une facture, ou une facture ancienne au même montant hors fenêtre.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 6 » réussi : deux candidates = a-prouver, deux citées ; deux débits pour une facture = a-prouver chacun ; pièces du 20/12 et du 11/01 jamais citées."
+    },
+    {
+      "cas": "Date « jj/mm » sans année sur un débit de janvier.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 7 » réussi : année par la règle du lecteur (annee « regle-du-lecteur »), année imprimée prime (« imprimee ») ; 31/02 et date à plus de 31 jours : a-prouver, date nulle."
+    },
+    {
+      "cas": "Date imprimée sous une autre forme (« 3112 », « 31.12 », « 31/12/25 », « 31DEC »), deux dates, libellé tronqué ou sans date, sur un débit des du 1er au 31 janvier d'un compte « jour imprimé ».",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 8 » réussi : « 3112 », « 31.12 », « 31DEC », deux dates, sans date, « CARTE » seul : listés a-prouver ; carte datée de janvier non listée."
+    },
+    {
+      "cas": "Avoir ou remboursement de carte (crédit) imprimé en décembre, reçu en janvier.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 9 » réussi : crédit de carte daté de décembre listé, sens « credit », a_prouver vrai."
+    },
+    {
+      "cas": "Ligne d'intérêts débiteurs préfixée « [date imprimée : 31/12/aaaa] » par releves.js, débitée en janvier.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 10 » réussi : ligne « [date imprimée : …] | INTERETS DEBITEURS » hors des opérations, comptée dans « interets »."
+    },
+    {
+      "cas": "Prélèvement, virement ou échéance qui imprime une date ou une période de décembre.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 11 » réussi : virement reconnu « pas une carte » non listé ; échéance sans forme écrite listée a-prouver."
+    },
+    {
+      "cas": "Compte réglé « jour non imprimé ».",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 12 » réussi : compte « jour non imprimé » : débits et crédits non reconnus listés a-prouver, date nulle ; virement réglé non listé."
+    },
+    {
+      "cas": "Compte réglé « sans carte » qui montre une forme de carte, ou compte suivi LMNP absent des réglages, ou compte vu dans les lignes et absent de comptes-suivis.json.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 13 » réussi : forme de carte sur un compte « sans carte » = compte inconnu, nommé ; banque absente des réglages = inconnu (raison « réglages ») ; compte des lignes absent des comptes suivis = inconnu, nommé. Entités d'un compte suivi illisibles : inconnu ; banque au nom réservé : inconnu sans exception (essai « relecture (MOYEN 3 et FAIBLE 4) »)."
+    },
+    {
+      "cas": "Couverture des relevés de janvier d'un compte suivi : relevés absents, trou, dernier relevé finissant avant le 31/01, relevé non équilibré, ou relevé « à prouver » pour une autre raison que la fin d'année non couverte.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 14 » réussi : relevés absents, fin avant le 31/01, début après le 1er, équilibre non vrai, chaîne fausse, trou entre deux relevés : inconnu ; relevés qui se suivent : lu ; les trois textes de NORMAL_EN_COURS admis en raison du compte de l'année suivante, inconnu s'ils nomment le relevé de janvier ; « lignes du journal de banque incomplètes » et autre raison du compte : inconnu ; raison d'un relevé d'un autre mois ou d'un autre compte : sans effet."
+    },
+    {
+      "cas": "Lignes reçues vides, tronquées ou d'une autre version du lecteur pour un compte couvert.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 15 » réussi : lignes vides (relevé nommé), une ligne en moins, rang hors 1..n, autre version du lecteur, autre version du jeu (suivant ou clos), montant non entier : inconnu."
+    },
+    {
+      "cas": "Compte ouvert après le 31/12 de l'exercice clos ou fermé avant le 1er janvier suivant (dates debut / fin de comptes-suivis.json).",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 16 » réussi : compte ouvert après le 31/12 ou fermé avant janvier : « hors-controle », état global lu ; compte d'une autre entité ignoré."
+    },
+    {
+      "cas": "Module appelé avant le 31/01 de l'année suivante, ou avant la fin de l'exercice.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 17 » réussi : 15/12 de l'exercice, 15/01 et 31/01 suivants : inconnu, raison « janvier pas fini »."
+    },
+    {
+      "cas": "Achat de décembre débité en février.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 18 » réussi : periode { du : 1er janvier, au : 31 janvier } ; ligne de février datée 31/12 non lue."
+    },
+    {
+      "cas": "Carte à débit différé.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 19 et 23 » réussi : résultat de dette-carte absent, non défini, « inconnue », d'un autre exercice ou illisible = inconnu ; « nulle » = lu ; « a-ecrire » = un achat listé par achat, source dette-carte, a-prouver."
+    },
+    {
+      "cas": "Appel du module : exercice et effet.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 20 et 22 » réussi : aucun champ charges ni écritures dans la réponse ; module non branché (journal-lmnp.js inchangé, git diff)."
+    },
+    {
+      "cas": "État et nombre rendus pour le branchement futur.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 21 » réussi : signalAchatsDecembre : inconnu → non-lus ; lu et 3 → a-prouver (3) ; lu et 0 → null ; entrées illisibles (indéfini, négatif, décimal, texte, autre état) → non-lus ; branché sur une réponse réelle du module."
+    },
+    {
+      "cas": "Données privées dans la réponse.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 20 et 22 » réussi : réponse sans montant, libellé ni vendeur (texte JSON cherché) ; tests en données inventées."
+    },
+    {
+      "cas": "Achat de carte à débit différé daté de décembre, compris dans le prélèvement mensuel de janvier.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 19 et 23 » réussi : prélèvement mensuel de carte différée reconnu « pas une carte » (non listé), achats comptés par dette-carte, un par achat."
+    },
+    {
+      "cas": "Pièce du même vendeur dans la fenêtre, montant différent du débit.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 24 » réussi : pièce du même vendeur au montant différent : a-prouver, citée."
+    },
+    {
+      "cas": "Pièces de l'exercice clos ou de l'année suivante non fournies (jeu absent), ou date du jour illisible.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 25 » réussi : pièces non fournies (les trois formes), date du jour illisible, exercice en texte, réglages faux ou forme illisible, entrées nulles : inconnu, jamais aucune-facture-trouvee."
+    },
+    {
+      "cas": "Relevé à cheval sur deux années (du 15/12 au 14/01), rangé dans le jeu « releves » de l'exercice clos.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 26 » réussi : relevé à cheval présent dans les deux jeux pris une fois, ses lignes de janvier lues, celles de décembre non ; jeu clos absent alors que janvier commence après le 1er : inconnu, compte nommé ; raison du compte dans le jeu clos quand le relevé à cheval en vient : inconnu. Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Les relevés à cheval réels (cinq comptes) sont pris une fois."
+    },
+    {
+      "cas": "Même ligne présente sous deux version_code (même relevé, même rang).",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 27 » réussi : même relevé, même rang sous deux lignes : inconnu, relevé nommé."
+    },
+    {
+      "cas": "Achat en devise étrangère daté de décembre, avec les frais de change sur une ligne à part.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 28 » réussi : achat en devise et ligne de frais (forme écrite en réglage) : les deux listés à prouver, motif « frais-de-change », aucun montant."
+    },
+    {
+      "cas": "Ligne dont le relevé est absent des deux jeux, ou dont releve est vide.",
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 29 » réussi : relevé inconnu, vide ou nul : inconnu, raison qui nomme le relevé."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": {
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 15 », « cas 25 », « cas 19 et 23 » : ligne, pièce, réglage, jeu ou dette de carte illisible = inconnu, jamais lu, aucune exception ; signal non-lus (« cas 21 »). Liens, pièce, entités illisibles et banque au nom réservé : essais « relecture (MOYEN 1) », « (MOYEN 2) », « (MOYEN 3 et FAIBLE 4) »."
+    },
+    "service_sature": {
+      "conforme": true,
+      "resultat": "Sans objet : fonction pure sans réseau ; données nulles = inconnu (« cas 25 », « cas 19 et 23 » de tests/veille-cloture.test.js)."
+    },
+    "donnee_absente": {
+      "conforme": true,
+      "resultat": "tests/veille-cloture.test.js « cas 14 », « cas 25 », « cas 26 », « cas 29 » : relevés, lignes, pièces, jeu clos ou dette de carte absents = inconnu, compte ou relevé nommé."
+    }
+  },
+  "tests": "TZ=Europe/Paris node --test tests/veille-cloture.test.js : 31 tests, 31 réussis (28/12/2026) ; voisins (335 fichiers : dette-carte, inventaire, index, valeurs) : 4 échecs connus du poste (pdfjs-dist absent, PDF), aucun lié au lot ; eslint et tsc sans erreur sur les fichiers du lot ; vrai jeu 2025 relancé après le correctif : même résultat."
+}

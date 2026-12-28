@@ -679,6 +679,7 @@
   "compta/preuves/fec-causes.js": "moteur",
   "compta/preuves/fec-causes-ecrites.js": "moteur",
   "compta/preuves/dette-carte.js": "moteur",
+  "compta/preuves/veille-cloture.js": "moteur",
   "compta/preuves/ouverture-source.js": "moteur",
   "compta/preuves/reprise-n1.js": "moteur",
   "compta/preuves/fec-comptes.js": "moteur",
