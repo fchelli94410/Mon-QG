@@ -1,0 +1,121 @@
+{
+  "lot": "imprimes-81-7",
+  "auteur": "Claude (fil Vérifier FCI 2025)",
+  "relecteur": "agent aca28e56e40e70346, indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b1ac02ea9711b51a5b5877282cd7dcd758d3ea19",
+  "relu": "17d0bd7054df49ba1a1995e81adeef17ff7bdb66",
+  "rapport": "docs/lots/LOT-imprimes-81-7-relecture.md",
+  "rapport_sha256": "f9a6e31a7026065daa00b8355627ea010448020e01aa92afc6f16f7669b3c3d0",
+  "refus": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 81, reprise RÉDUITE de imprimes-81-6 après deux avis « non » (a8b79db3f0206091a : 2027 lu dans un seul fichier, forme des écarts DRI ; ade417eb6e6407d04 : 2027 cherché dans cinq fichiers écrits en dur, règle d'empreinte 2026 contraire aux DAS2, garde-fou aveugle aux PDF rangés), elle-même reprise de imprimes-81-5 (deux « non »). Règle 2 des 8 règles du 28/12 : « Un papier manquant ne bloque la fin d'aucune étape : il est mis en attente et cherché plus tard. »",
+        "fait": true,
+        "preuve": "controle-cases.py (empreinte f43e6d9e…f5b6) « TOUT ÉGAL » ; config/imprimes-2026.json bloc millesime2027 ; tests/imprimes-81.test.js IMP81-7 ; docs/essais/LOT-imprimes-81-7.json ; relecture pro aca28e56e40e70346"
+      },
+      {
+        "demande": "controle-cases.py (hors dépôt, /mnt/project-files/refaire-zero/imprimes-2026/) compare les cases de DAS2-T-SD et de DAS2-I de config/imprimes-2026.json à leur PDF rangé (édition 01-2027), dans les deux sens, BLOC PAR BLOC, avec le repère DAS2 décrit dans conception.repere_das2 (cases_traits du lot 81-4 et cinq règles générales écrites avant la mesure), sans aucune exception ni coordonnée réglée sur la liste ; la ligne de sortie est recopiée dans les essais et la fiche de fin.",
+        "fait": true,
+        "preuve": "controle-cases.py (empreinte f43e6d9e…f5b6) « TOUT ÉGAL » ; config/imprimes-2026.json bloc millesime2027 ; tests/imprimes-81.test.js IMP81-7 ; docs/essais/LOT-imprimes-81-7.json ; relecture pro aca28e56e40e70346"
+      },
+      {
+        "demande": "Bloc millesime2027 dans config/imprimes-2026.json (« millésime 2027 » = imprimé qui sert aux revenus ou aux exercices 2026 et se dépose en 2027 ; il est reconnu par l'édition lue (sur le PDF quand elle y est imprimée, sinon en config), jamais par le nom du fichier) : chaque imprimé de la liste lue dans config (declarations[].cases.formulaires de config/mesures-2026.json, clés de imprimes et clés de statuts_81 de config/imprimes-2026.json ; jamais une liste en dur) a une entrée au statut fermé : « paru, relu » (nombre, empreinte égale à imprimes[n].empreintePdf, ligne de controle-cases.py et différences tirées de cette ligne), « paru, comparaison à refaire » ou « en attente : parution non vérifiable » (raison « accès refusé depuis le poste du lot (proxy 403) le 28/12/2026 ; maintenance du site signalée dans /mnt/project-files/refaire-zero/imprimes-2026/81-reste.md », date). DAS2-T-SD et DAS2-I reçoivent « paru, relu » seulement si la ligne de comparaison des deux sens existe ; sinon « paru, comparaison à refaire ».",
+        "fait": true,
+        "preuve": "controle-cases.py (empreinte f43e6d9e…f5b6) « TOUT ÉGAL » ; config/imprimes-2026.json bloc millesime2027 ; tests/imprimes-81.test.js IMP81-7 ; docs/essais/LOT-imprimes-81-7.json ; relecture pro aca28e56e40e70346"
+      },
+      {
+        "demande": "Test IMP81-7 dans tests/imprimes-81.test.js : chaque imprimé de la liste lue a une entrée, statut dans la liste fermée, raison et date ; une clé hors liste est refusée ; un imprimé dont imprimes[n].edition (config/imprimes-2026.json) contient 2027 n'est jamais « en attente » et porte nombre et empreinte égaux à ceux de imprimes[n] ; le statut et les différences sont liés au contenu de ligne_controle : une ligne sans « ÉGAL » ou dont « manquent » ou « en trop » n'est pas vide donne differences non vide, chaque élément de differences figurant dans la ligne, et interdit « paru, relu » ; une ligne « ÉGAL » donne differences vide. IMP81-1 à IMP81-6 inchangés.",
+        "fait": false,
+        "raison": "partiel : IMP81-7 écrit et vert (refuse clé hors liste, édition 2027 mise en attente, nombre ou empreinte différents, ligne en écarts avec différences vides) ; mais la ligne de contrôle n’est rattachée ni à son imprimé ni à la sortie du script (MOYEN de la relecture : une ligne copiée d’un autre imprimé ou inventée passe) ; correction au lot suivant (chaque morceau commence par le nom de l’imprimé, « TOUT ÉGAL » exact, « paru » refusé pour une clé de statuts_81)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "DAS2-T-SD : 7 cases en config, PDF 01-2027 rangé (2 pages) : totaux des zones 4, 5, 6, 7 et 9 (zone 8 sans total) et les deux cases de feuillet (n° de feuillet, nombre total de feuillets) ; 3 blocs bénéficiaire au verso",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 1 : mesuré : hors bloc 7 lus / 7 liste ÉGAL ; 3 blocs 29/29 ÉGAL contre le modèle DAS2-I ; millesime2027 « paru, relu », nombre 7, empreinte de config, différences vides (IMP81-7 vert)"
+      },
+      {
+        "cas": "DAS2-I : 29 cases, 6 blocs bénéficiaire répétés (même modèle listé une fois)",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 2 : mesuré bloc par bloc : 6 × 29/29 ÉGAL, k = 6 dans la ligne ; « paru, relu », nombre 29, différences vides"
+      },
+      {
+        "cas": "Verso du DAS2-T-SD : 3 blocs bénéficiaire listés dans DAS2-I (« listés là-bas »)",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 3 : verso du DAS2-T : 3 blocs comparés au modèle DAS2-I, ni comptés deux fois ni oubliés (ligne « DAS2-T-SD p.2 bloc 1 à 3 »)"
+      },
+      {
+        "cas": "Codes imprimés lus sur le PDF (NP, DN, RS, AR…) absents de la liste",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 4 : aucun code hors liste : la comparaison est par cadres dessinés, sortie « TOUT ÉGAL » ; aucune exception ajoutée (script inchangé, empreinte f43e6d9e…f5b6)"
+      },
+      {
+        "cas": "PDF DAS2 rangé sous un nom « 2026 - … »",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 5 : édition prise en config « 01-2027 » (aussi imprimée sur le PDF) ; le nom du fichier n'est pas lu"
+      },
+      {
+        "cas": "Autres imprimés de la liste lue (2031, 2033-A à G, 2042 et annexes, 2044, 2065, 2065-bis, 2572-SD, 2777-SD, 3310-CA3-SD, 2086, 3916, 3916-bis, DRI)",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 6 : 22 imprimés « en attente : parution non vérifiable », raison d'accès (proxy 403) + maintenance citée de 81-reste.md, date 28/12/2026 ; 2777-SD avec sa raison précisée"
+      },
+      {
+        "cas": "Clé de millesime2027 hors de la liste lue",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 7 : essai sur copie « clé inventée » : IMP81-7 rouge"
+      },
+      {
+        "cas": "DAS2 mis « en attente » alors que son édition lue est 01-2027",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 8 : essai sur copie « édition 2027 mise en attente » : IMP81-7 rouge"
+      },
+      {
+        "cas": "DAS2 « paru, relu » avec nombre ou empreinte différents de imprimes[n]",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 9 : essais sur copies « nombre différent » et « empreinte différente » : IMP81-7 rouge"
+      },
+      {
+        "cas": "Liste lue vide ou mesures-2026 absent",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 10 : essai « liste lue vide » : erreur « liste lue vide » ; bloc absent : rouge"
+      },
+      {
+        "cas": "Lettre imprimée sur le trait d'une case (« M » de la zone 7, dernier bloc du verso du DAS2-T)",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 11 : règle générale (1) du script : la cellule est un libellé ; bloc 3 du verso DAS2-T 29/29 ÉGAL ; aucune exception"
+      },
+      {
+        "cas": "Peignes (date de naissance, code postal, SIRET) découpés en cellules de 12 à 20 points",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 12 : règle générale (2) : un peigne = une case ; blocs 29/29 ÉGAL"
+      },
+      {
+        "cas": "DAS2 « paru, relu » avec une ligne_controle en écarts et differences vide",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 13 : essai sur copie « ligne en écarts, différences vides » : IMP81-7 rouge"
+      },
+      {
+        "cas": "DAS2 « paru, relu » avec une ligne « ÉGAL » et differences non vide",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 14 : essai sur copie « ligne ÉGAL avec différences » : IMP81-7 rouge"
+      },
+      {
+        "cas": "2561 rangé imprimé « 2026 », SIRET demandé au 31-12-2025 et au 31-12-2026",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-7.json, cas 15 : 2561, 2561 bis, 2561 ter « paru, relu » avec les lignes 85/85 + 31/31, 94/94 + 21/21, 34/34 « TOUT ÉGAL » et différences vides ; raison citant « N° SIRET au 31-12-2026 » et la notice"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "PDF DAS2 illisible : le script s’arrête sur une erreur (assert), jamais « TOUT ÉGAL » ; statut « paru, comparaison à refaire » ; pas survenu (sortie « TOUT ÉGAL » relancée par le relecteur)",
+      "service_sature": "accès refusé depuis le poste du lot (proxy 403) le 28/12/2026, maintenance signalée dans 81-reste.md : 22 imprimés « en attente : parution non vérifiable » avec la date (cas 6 conforme)",
+      "donnee_absente": "PDF DAS2 absent : arrêt du script sur erreur, jamais « TOUT ÉGAL » ; liste lue vide ou mesures-2026 absent : IMP81-7 rouge (cas 10 conforme)"
+    },
+    "tests": "npm test complet le 28/12 : 11 239 tests, 0 échec, 252 sautés ; ciblés imprimes-81, imprimes-2026, mesures-2026 : 24 réussis, 0 échec (relecteur)",
+    "retour_arriere": "git revert du lot : config/imprimes-2026.json perd le bloc millesime2027, tests/imprimes-81.test.js perd IMP81-7 ; aucun calcul ne lit ce bloc",
+    "controle_en_ligne": "Après mise en ligne : config/imprimes-2026.json servi contient millesime2027 (29 imprimés, 5 « paru, relu ») ; controle-cases.py relancé « TOUT ÉGAL » avec l’empreinte f43e6d9e…f5b6 ; étape 81 jugée par un relecteur neuf"
+  }
+}
