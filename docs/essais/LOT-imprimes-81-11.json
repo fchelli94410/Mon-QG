@@ -1,0 +1,56 @@
+{
+  "lot": "imprimes-81-11",
+  "code": "78d37dce2c8dd10b1a1376cda156d2ef202e89af",
+  "cas": [
+    {
+      "cas": "DSAE : ligne imprimée « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » sur les déclarations déposées des revenus 2024 et 2025.",
+      "conforme": true,
+      "resultat": "déclarations déposées des revenus 2024 (lue dans OneDrive) et 2025 (faits en base) : ligne DSAE imprimée ; source écrite dans DRI.ecarts avec « non vu dans la notice » ; feuille avec DSAE : aucune raison ajoutée (tests/imprimes-81-11.test.js)"
+    },
+    {
+      "cas": "DSCA « Cotisations sociales obligatoires à réintégrer » et DSEA « Cotisations facultatives » : imprimées sur la déclaration des revenus 2024 seulement.",
+      "conforme": true,
+      "resultat": "jusqu_aux_revenus 2024 sur ces deux lignes et aucune autre ; libellés imprimés écrits dans DRI.ecarts ; DSTA et suivantes inchangées, 74 sûres et 7 à relire"
+    },
+    {
+      "cas": "Feuille perso des revenus 2024, avec DSCA et DSEA.",
+      "conforme": true,
+      "resultat": "lignes DSAE, DSAA, DSCA, DSEA dans cet ordre ; empreinte et raisons égales à celles de la même feuille sans le nouveau champ"
+    },
+    {
+      "cas": "Feuille perso des revenus 2025 déposée, sans DSCA ni DSEA.",
+      "conforme": true,
+      "resultat": "empreinte et raisons égales à celles de la même feuille sans le nouveau champ"
+    },
+    {
+      "cas": "Déclaration 2026 préparée (feuillePreparee), chiffre DSCA fourni et daté.",
+      "conforme": true,
+      "resultat": "feuillePerso 2026, chiffre fourni : ligne DSCA montrée avec sa source, une raison qui nomme DSCA et 2024, signable faux"
+    },
+    {
+      "cas": "DSEA fourni seul en 2026 ; fourni sans date.",
+      "conforme": true,
+      "resultat": "DSEA seule nommée ; sans date : « chiffre fourni sans date », case manquante, montant non repris"
+    },
+    {
+      "cas": "DSCA ajouté par une déclaration corrective des revenus 2025.",
+      "conforme": true,
+      "resultat": "feuillePerso 2025 avec corrective : une raison qui nomme DSCA et 2024, signable faux"
+    },
+    {
+      "cas": "DSCA négatif en 2026 ; DSCA en texte « 1200 ».",
+      "conforme": true,
+      "resultat": "-20, « 1200 », vrai, 0,4 et NaN : une raison chacun, ligne montrée, signable faux"
+    },
+    {
+      "cas": "DSCA à zéro, faux ou absent en 2026.",
+      "conforme": true,
+      "resultat": "0, faux, null, absent et texte vide : aucune ligne, aucune raison"
+    },
+    {
+      "cas": "Comparaison avec l'an dernier (n1) où DSCA avait un montant ; essai de la fonction seule, la feuille perso ne reçoit jamais n1.",
+      "conforme": true,
+      "resultat": "ligne DSCA absente en 2025, sans raison ; DSEC de l'an dernier toujours montrée ; en 2024 la ligne DSCA reste"
+    }
+  ]
+}
