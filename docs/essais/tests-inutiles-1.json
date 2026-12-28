@@ -1,5 +1,5 @@
 {
- "mode_emploi": "Essais retirés par le lot tests-inutiles-1 (28/12/2026), récupérables par git revert. « remplacants » : les essais gardés qui attrapent le plus des mêmes erreurs ; ensemble, les essais gardés les attrapent toutes (sur les erreurs essayées).",
+ "mode_emploi": "Essais retirés par le lot tests-inutiles-1 (28/12/2026), récupérables par git revert. « remplacants » : les essais gardés qui attrapent le plus des mêmes erreurs ; ensemble, les essais gardés les attrapent toutes (sur les erreurs essayées). Les montants inventés cités dans un nom d’essai ont leurs centimes remplacés par « xx » ; pourcentages arrondis à l’entier inférieur.",
  "nombre": {
   "texte d’écran": 28,
   "doublon": 192,
@@ -31,7 +31,7 @@
     "calendrier-obligations-2027.test.js › action 75 : une commune sans date publiée reste « à confirmer », sans date",
     "echeances-oubliees-82.test.js › lot 82 : périodes échues et numéro de TVA : sans date inventée, dits à régler"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ajouter-idee.test.js",
@@ -42,7 +42,7 @@
     "ajouter-idee.test.js › F3 : « idée » écrite en lettres décomposées (e + accent) est reconnue",
     "ajouter-idee.test.js › I-1 : « Idée : ouvrir un salon de thé sur la lune (essai) » → idee, titre sans le préfixe, sans IA"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/annee-close.test.js",
@@ -58,7 +58,7 @@
     "coeur.test.js › Relance : un mail de la même personne hors du fil = question Oui/Non, pas de fermeture",
     "doublons-taches.test.js › Relecture G1, puis C85 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion, 0 juge, 0 question"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-11-0512.test.js",
@@ -69,7 +69,7 @@
     "audit-10-0412.test.js › M2 : Chelsy 2024, FEC en panne et pas de balance → « FEC non lu », jamais « pas de FEC »",
     "ecart-n1.test.js › sociétés : sans N-1 un point le dit ; FEC N-1 illisible → « FEC N-1 non lu (raison) » ; année en cours → à la clôture"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-13-dates-0512.test.js",
@@ -80,7 +80,7 @@
     "audit-10-dates-0512.test.js › M1 — tête « AAAA-MM-JJ - » (date de réception), même du 24 au 31 : mois précédent",
     "audit-15-0512.test.js › M1 : date dans la fenêtre d’émission → mois précédent, avant la règle d’arrêté"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-3-0412.test.js",
@@ -91,7 +91,7 @@
     "audit-gestion-2-0412.test.js › G3 : un mail qui cite une autre année que celle de la période n’est pas la demande",
     "audit-chaine-5-0412.test.js › m1 : réponse dont la demande est à l’impératif : comptée"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-calculs-0412.test.js",
@@ -107,7 +107,7 @@
     "participations.test.js › bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)",
     "audit-gestion-2-0412.test.js › G3 : un mail qui cite une autre année que celle de la période n’est pas la demande"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-docs.test.js",
@@ -118,7 +118,7 @@
     "audit-5-0412.test.js › M1 : PV d’AGO et greffe : même exercice quelle que soit la source de la date ; certificat reçu après juillet compté",
     "participations.test.js › bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-docs.test.js",
@@ -129,7 +129,7 @@
     "participations.test.js › bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)",
     "audit-11-dates-0512.test.js › G1 — date nue = date propre : exercice, reçu en N+1, revenus « apres » → 2025, jamais 2026 lu comme année citée"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-donnees-entree-0712.test.js",
@@ -140,7 +140,7 @@
     "audit-gestion-2-0412.test.js › G3 : un mail qui cite une autre année que celle de la période n’est pas la demande",
     "audit-donnees-entree-0712.test.js › S6 : Chelsy (société civile) : aucune case « dépôt au greffe », comme la règle greffe ; FCI : infogreffe, puis dépôt par toi"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-donnees-entree-0712.test.js",
@@ -151,7 +151,7 @@
     "audit-donnees-entree-0712.test.js › S6 : Chelsy (société civile) : aucune case « dépôt au greffe », comme la règle greffe ; FCI : infogreffe, puis dépôt par toi",
     "audit-donnees-entree-0712.test.js › S5 : bilan, approbation, affectation : exercice 2025 = mails et impots.gouv / greffe (pas de brouillon à Fideliance) ; exercice 2026 = Mon QG"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/audit-gestion-2-0412.test.js",
@@ -160,9 +160,9 @@
    "erreurs_attrapees": 92,
    "remplacants": [
     "audit-5-0412.test.js › M1 : PV d’AGO et greffe : même exercice quelle que soit la source de la date ; certificat reçu après juillet compté",
-    "audit-3-0412.test.js › A1 : « Taxe foncière - 2025,00 € » datée de 2026 = taxe 2026, pas 2025 (cases et recherche partout)"
+    "audit-3-0412.test.js › A1 : « Taxe foncière - 2025,xx € » datée de 2026 = taxe 2026, pas 2025 (cases et recherche partout)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/b9-transit-avance-1.test.js",
@@ -173,7 +173,7 @@
     "b9-transit-avance-1.test.js › séjour versé seulement après le 31/12 : reste au 418, jamais en 487 ni en transit",
     "compta-lotA24d.test.js › A24d : appel de fonds avec travaux, ALUR, solde, report, arriéré, trop-perçu, avoir ou régularisation : à part ; sans mention : retenu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/banque-juge-entrees.test.js",
@@ -184,7 +184,7 @@
     "banque-societe.test.js › décision banque| acceptée pour FCI et Chelsy seulement, avec une raison",
     "banque-juge-entrees.test.js › G1 : clé d’entrée avec le sens et le rang : jamais confondue avec un débit, deux entrées identiques tranchées une par une"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/banque-lmnp-plusieurs.test.js",
@@ -195,7 +195,7 @@
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
     "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/banque-perso.test.js",
@@ -211,7 +211,7 @@
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
     "col21-devise-pointage.test.js › MOYEN 3 : la copie .msg d’une facture en devise ne justifie jamais par son nom un débit en euros ; deux copies contrôlées = une facture"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/banque-societe.test.js",
@@ -222,7 +222,7 @@
     "col21-devise-pointage.test.js › MOYEN 3 : la copie .msg d’une facture en devise ne justifie jamais par son nom un débit en euros ; deux copies contrôlées = une facture",
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/boite.test.js",
@@ -233,7 +233,7 @@
     "boite.test.js › « Repas S. Montrel - Panda Services FCI » → frais FCI du mois (FRAIS 2026/1126)",
     "ind1-non-regression.test.js › IND1 non-régression : nature d’une pièce identique à l’ancien code (réglages réels, 27 cas)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/calendrier-obligations-2027.test.js",
@@ -244,7 +244,7 @@
     "agenda-societes.test.js › T12 : périodicité connue → dates de TVA (estimées) et plus d’alerte",
     "calendrier-obligations-2027.test.js › action 75 : une commune sans date publiée reste « à confirmer », sans date"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/carte.test.js",
@@ -255,7 +255,7 @@
     "carte.test.js › mots de la demande ≠ mots du rangement : « bilans holdings » trouve le thème pro grâce à la ligne Sujets liés",
     "carte.test.js › « bilans FCI » : la carte envoie droit dans 21.FCI"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/cca-ouverture.test.js",
@@ -266,7 +266,7 @@
     "reprise-n1-branche.test.js › extourne des charges constatées d’avance tirée du FEC : reste à prouver",
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy-an-controle-1.test.js",
@@ -277,7 +277,7 @@
     "chelsy-c1-journal.test.js › C2-S31 : solde au 31/12 prouvé par le jeu des relevés (règle 7) = contrôle daté du 31/12 ; sans lui, dernier relevé arrêté avant",
     "compta-lotA57.test.js › A-57 : FEC et bilan déposé de l'an dernier lus tous les deux : comptes au centime ET cases à l'euro"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy-c2-2a1-juge.test.js",
@@ -288,7 +288,7 @@
     "fci-32ter-2.test.js › 32ter-2-1 : net N-1 qui finit par un code (colonne N-1) : jamais pris pour ce code",
     "chelsy-c2-2a1-juge.test.js › C2-2a1-13 : contrôles net N et actif net = passif : chacun seul faux est détecté"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy-c2-2c6.test.js",
@@ -304,7 +304,7 @@
     "tableau-nuit.test.js › 51f : empreinte masquée dans l’identifiant du jeu = la ligne annulée est quand même retrouvée",
     "frais-motif.test.js › motif en face : relevé en face absent, société sans réglage, autres lignes : identiques"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy-c2-rf28.test.js",
@@ -320,7 +320,7 @@
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché",
     "sans-justificatif-1.test.js › comparaison au FEC : l'écart d'une dépense validée n'est jamais prouvé ni expliqué"
    ],
-   "part_essayee": 0.961
+   "part_essayee_pour_cent": 96
   },
   {
    "fichier": "tests/chelsy-notaire-v5.test.js",
@@ -331,7 +331,7 @@
     "chelsy-notaire-v5.test.js › cas 8 : dépôt, provision, restitution reliés à la banque, jamais une charge",
     "chelsy-regl.test.js › REGL-9 : config CHELSY reglements → paiement relié à l'à-nouveau ; FEC absent → à prouver"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy-rf-formules.test.js",
@@ -342,7 +342,7 @@
     "chelsy-rf-formules.test.js › rf-formules-1 : bénéfice → 352, déficit → 354, l'autre à 0 ; somme nulle → 0 et 0",
     "chelsy-rf-formules.test.js › rf-formules-3 : entrée à prouver chiffrée → montant calculé, statut à prouver, raison qui la nomme"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/chelsy35-releves.test.js",
@@ -353,7 +353,7 @@
     "compta-lotA77vl1.test.js › A77vl1-12 : une phrase qui contient les mots Débit et Crédit n'est pas l'en-tête du total",
     "chelsy35-releves.test.js › DAT : capital changé sans mouvement imprimé → juge refuse (ancien + 0 − 0 ≠ nouveau)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/coeur.test.js",
@@ -364,7 +364,7 @@
     "doublons-taches.test.js › Relecture G1, puis C85 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion, 0 juge, 0 question",
     "coeur.test.js › Relance : un mail de la même personne hors du fil = question Oui/Non, pas de fermeture"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-historique-versements.test.js",
@@ -375,7 +375,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
@@ -384,9 +384,9 @@
    "erreurs_attrapees": 302,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
@@ -397,7 +397,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
@@ -406,9 +406,9 @@
    "erreurs_attrapees": 218,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
@@ -417,9 +417,9 @@
    "erreurs_attrapees": 307,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
@@ -428,42 +428,42 @@
    "erreurs_attrapees": 87,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
-   "essai": "relecture 5 : « 15/03/2026 450,00 € Versement » sans total = non lu, avec le message « range le CSV »",
+   "essai": "relecture 5 : « 15/03/2026 450,xx € Versement » sans total = non lu, avec le message « range le CSV »",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 219,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
-   "essai": "relecture 5 : « Total 1.740,50 € » (espace ordinaire après « Total ») accepté comme total",
+   "essai": "relecture 5 : « Total 1.740,xx € » (espace ordinaire après « Total ») accepté comme total",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 311,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture5.test.js",
-   "essai": "relecture 5 : « Versement du 15/03/2026 : 450,00 € » sans total = non lu",
+   "essai": "relecture 5 : « Versement du 15/03/2026 : 450,xx € » sans total = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 213,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
@@ -474,40 +474,40 @@
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé",
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : colonne Nuits avec total du mois « Total mars 2026 5 300,00 » = non lu",
+   "essai": "relecture 6 : colonne Nuits avec total du mois « Total mars 2026 5 300,xx » = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 133,
    "remplacants": [
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu",
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu",
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : colonne Nuits avec € collé « 2 100,00€ » = non lu",
+   "essai": "relecture 6 : colonne Nuits avec € collé « 2 100,xx€ » = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 126,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : colonne Nuits « 2 100,00 » + « 3 200,00 », « Total 5 300,00 » qui additionne les nuits = non lu",
+   "essai": "relecture 6 : colonne Nuits « 2 100,xx » + « 3 200,xx », « Total 5 300,xx » qui additionne les nuits = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 129,
    "remplacants": [
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu",
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu",
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
@@ -516,64 +516,64 @@
    "erreurs_attrapees": 170,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : « 2.450,00 » sans total = toujours non lu (le total reste exigé)",
+   "essai": "relecture 6 : « 2.450,xx » sans total = toujours non lu (le total reste exigé)",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 225,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture6.test.js",
-   "essai": "relecture 6 : « Total Saint-Maurice 300,00 » (le bien du fichier) = total accepté",
+   "essai": "relecture 6 : « Total Saint-Maurice 300,xx » (le bien du fichier) = total accepté",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 302,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
-   "essai": "relecture 7 : PDF total « 1300,00 » sans point = non lu",
+   "essai": "relecture 7 : PDF total « 1300,xx » sans point = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 185,
    "remplacants": [
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu",
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu",
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
-   "essai": "relecture 7 : PDF « 1450,00 € » collé = non lu",
+   "essai": "relecture 7 : PDF « 1450,xx € » collé = non lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 141,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
-   "essai": "relecture 7 : PDF « 999,99 € » sous 1 000 = lu",
+   "essai": "relecture 7 : PDF « 999,xx € » sous 1 000 = lu",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 300,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -584,7 +584,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -595,7 +595,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé",
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -606,7 +606,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -617,7 +617,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -628,7 +628,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture7.test.js",
@@ -639,7 +639,7 @@
     "col12-relecture6.test.js › relecture 6 : CSV sans Type, description « Versement échoué » = ignorée avec mention",
     "col12-relecture6.test.js › relecture 6 : CSV avec ligne de total égale aux versements = lu, total annoncé gardé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/col12-relecture8.test.js",
@@ -648,9 +648,9 @@
    "erreurs_attrapees": 545,
    "remplacants": [
     "col12-relecture5.test.js › relecture 5 : Cleerz « Reversement propriétaire » = mot de versement",
-    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,00 » + « 2.200,00 », « Total 3.300,00 » = lu"
+    "col12-relecture7.test.js › relecture 7 : PDF « 1.100,xx » + « 2.200,xx », « Total 3.300,xx » = lu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-faits-gerant.test.js",
@@ -661,7 +661,7 @@
     "compta-faits-gerant.test.js › lot 3d ter : étiquette suivie d'un texte, au pluriel, entre parenthèses ou inconnue jusqu'ici : 3 lignes suivantes masquées",
     "compta-lotA77cg.test.js › les faits du vrai lecteur : la position dite par la clé retrouve le montant"
    ],
-   "part_essayee": 0.925
+   "part_essayee_pour_cent": 92
   },
   {
    "fichier": "tests/compta-forme-chelsy-c4.test.js",
@@ -682,7 +682,7 @@
     "compta-lotA5a1c3.test.js › D3 (FAIBLE) : compte illisible d'une ligne d'ouverture (« 101 000 ») : aucun compte ne reste « egal-* », tous « a-prouver » compte-illisible",
     "compta-lotA57.test.js › A-57 : FEC et bilan déposé de l'an dernier lus tous les deux : comptes au centime ET cases à l'euro"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-ligne-fec.test.js",
@@ -693,7 +693,7 @@
     "compta-lotA5a1c3.test.js › D3 (FAIBLE) : compte illisible d'une ligne d'ouverture (« 101 000 ») : aucun compte ne reste « egal-* », tous « a-prouver » compte-illisible",
     "compta-lotA57.test.js › A-57 : FEC et bilan déposé de l'an dernier lus tous les deux : comptes au centime ET cases à l'euro"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-ligne-fec.test.js",
@@ -704,7 +704,7 @@
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien",
     "compta-ligne-fec.test.js › ligne-fec : ligne lisible = { ligne normalisée, raisons [] }, champs d'origine gardés"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-ligne-fec.test.js",
@@ -715,7 +715,7 @@
     "compta-lotA5a2-acquisitions.test.js › A-5a-2a1 (23) : bien à quote-part non prouvée (par id ou par nom), liste illisible",
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot-cleerz-recu-1.test.js",
@@ -726,7 +726,7 @@
     "compta-lot51e.test.js › 51e : chaque règle FCI et Chelsy a sa ligne, dans l'ordre, et son exemple la rend",
     "compta-lot51e.test.js › 51e : règle de société ajoutée, retirée, changée, déplacée ou cachée : vue, sans jamais montrer le motif"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot-export-booking-2026-1.test.js",
@@ -737,7 +737,7 @@
     "compta-lot-export-booking-2026-2.test.js › un fichier illisible ou sans ligne à côté d'un bon : aucun retenu, sa raison et l'autre fichier dits",
     "compta-lot-export-booking-2026-1.test.js › réservation annulée payée, taxe « - » : lues, à prouver ; la taxe absente reste vide, jamais 0"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot17.test.js",
@@ -748,7 +748,7 @@
     "compta-lot17.test.js › mensuel : abonnement dont le nombre de pièces ≠ lignes : chaque pièce à SA ligne si elle est seule dans sa fenêtre −10/+35 jours et à personne d’autre",
     "compta-lot18.test.js › OCR : abonnement mêlant pièces OCR et vérifiées : règle suffixée seulement pour les pièces OCR"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot17.test.js",
@@ -759,7 +759,7 @@
     "compta-lot17.test.js › mensuel : abonnement dont le nombre de pièces ≠ lignes : chaque pièce à SA ligne si elle est seule dans sa fenêtre −10/+35 jours et à personne d’autre",
     "compta-lot18.test.js › OCR : abonnement mêlant pièces OCR et vérifiées : règle suffixée seulement pour les pièces OCR"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot17.test.js",
@@ -775,7 +775,7 @@
     "compta-lot17.test.js › mensuel : abonnement dont le nombre de pièces ≠ lignes : chaque pièce à SA ligne si elle est seule dans sa fenêtre −10/+35 jours et à personne d’autre",
     "compta-lot18.test.js › OCR : abonnement mêlant pièces OCR et vérifiées : règle suffixée seulement pour les pièces OCR"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot18.test.js",
@@ -786,7 +786,7 @@
     "compta-lot17.test.js › mensuel : abonnement dont le nombre de pièces ≠ lignes : chaque pièce à SA ligne si elle est seule dans sa fenêtre −10/+35 jours et à personne d’autre",
     "compta-lot18.test.js › OCR : abonnement mêlant pièces OCR et vérifiées : règle suffixée seulement pour les pièces OCR"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot18.test.js",
@@ -812,7 +812,7 @@
     "plan-amortissement-l19.test.js › L19 + lot 25 : la règle (annuité arrondie au centime, puis 360 jours, jour de début compris) redonne chaque dotation du cabinet AU CENTIME",
     "plan-amortissement-l19.test.js › L19 : prorata"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot30.test.js",
@@ -823,7 +823,7 @@
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute",
     "compta-lot51v-echeance.test.js › pause : intérêts reportés à prouver, des frais peuvent y être compris"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot34.test.js",
@@ -834,7 +834,7 @@
     "compta-lot34.test.js › relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul",
     "compta-lot34.test.js › relecture 3 : une ligne du FEC hors de l’année civile (exercice décalé) = aucune preuve « sans écriture »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lot34.test.js",
@@ -845,7 +845,7 @@
     "compta-lot34.test.js › relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul",
     "compta-lot34.test.js › relecture 3 : une ligne du FEC hors de l’année civile (exercice décalé) = aucune preuve « sans écriture »"
    ],
-   "part_essayee": 0.985
+   "part_essayee_pour_cent": 98
   },
   {
    "fichier": "tests/compta-lot34.test.js",
@@ -856,7 +856,7 @@
     "compta-lot34.test.js › relecture 3 : une ligne du FEC hors de l’année civile (exercice décalé) = aucune preuve « sans écriture »",
     "compta-lot34.test.js › relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA22a.test.js",
@@ -872,7 +872,7 @@
     "compta-lotA26-impots.test.js › bien à usage mixte : à prouver, même avec une fraction ; liste absente = tous à prouver",
     "compta-lotA26-impots.test.js › taxe foncière d'un bien loué en entier, débit égal : prouvée, case prouvée"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA26c.test.js",
@@ -888,7 +888,7 @@
     "compta-lotA26c.test.js › ligne « lmnp » illisible : verdict à prouver, jamais oubliée ; pièce d'un autre domaine : perso",
     "compta-lot21.test.js › verdicts : chaque ligne d’un contrat relié est « reliee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA26d.test.js",
@@ -904,7 +904,7 @@
     "dette-carte.test.js › aucune carte : sans-carte ; un compte sans carte ne gêne pas celui qui en a une",
     "compta-lotA26e.test.js › relecture : pied après « Solde précédent » jamais pris pour le livret ; 2e livret sans nom = aucune mention"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA26e.test.js",
@@ -920,7 +920,7 @@
     "compta-lotA26j-3.test.js › Abritel, plusieurs lignes payées ensemble : la somme compte les lignes écartées du journal",
     "compta-lotA77rb.test.js › même réservation reprise puis reversée : une écriture et une source par ligne"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA4-relecture.test.js",
@@ -941,7 +941,7 @@
     "compta-lotA5a1c2.test.js › C2 (FAIBLE) : 269 / 279 créditeurs ne sont pas des sorties ; liste d'exclusion en config avec sa source (numéro d'article non vérifié)",
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a1c2.test.js",
@@ -957,7 +957,7 @@
     "compta-lotA5a1c2.test.js › C2 (FAIBLE) : 269 / 279 créditeurs ne sont pas des sorties ; liste d'exclusion en config avec sa source (numéro d'article non vérifié)",
     "compta-lotA5a1c2.test.js › C2 (FAIBLE) : ligne 675/775 ou crédit d'immobilisation dans un journal d'ouverture = sortie « sortie-en-ouverture »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a1c3.test.js",
@@ -973,7 +973,7 @@
     "compta-lotA5a1e.test.js › A5e-1 : BOM U+FEFF et autres invisibles en tête ou en fin refusés (jamais retirés par trim) ; espaces ASCII seuls retirés",
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a1e.test.js",
@@ -984,7 +984,7 @@
     "compta-lotA5a1c2.test.js › C2 (FAIBLE) : 269 / 279 créditeurs ne sont pas des sorties ; liste d'exclusion en config avec sa source (numéro d'article non vérifié)",
     "compta-lotA5a1c2.test.js › C2 (FAIBLE) : ligne 675/775 ou crédit d'immobilisation dans un journal d'ouverture = sortie « sortie-en-ouverture »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a1e.test.js",
@@ -995,7 +995,7 @@
     "compta-lotA57.test.js › A-57 : FEC et bilan déposé de l'an dernier lus tous les deux : comptes au centime ET cases à l'euro",
     "compta-lotA5a1c3.test.js › D3 (FAIBLE) : compte illisible d'une ligne d'ouverture (« 101 000 ») : aucun compte ne reste « egal-* », tous « a-prouver » compte-illisible"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a2-acquisitions.test.js",
@@ -1006,7 +1006,7 @@
     "compta-lotA5a2-acquisitions.test.js › A-5a-2a1 (23) : bien à quote-part non prouvée (par id ou par nom), liste illisible",
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a2a2c-prudence.test.js",
@@ -1017,7 +1017,7 @@
     "compta-lotA5a2a2c-prudence.test.js › A-5a-2a2c prudence : crédit FEC 20/21 partiel d'un autre sous-compte sans bien ni vendeur, ou crédit de charge sans bien",
     "compta-lotA5a2-acquisitions.test.js › A-5a-2a1 (23) : bien à quote-part non prouvée (par id ou par nom), liste illisible"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a2b1.test.js",
@@ -1028,7 +1028,7 @@
     "b9-transit-avance-1.test.js › séjour versé seulement après le 31/12 : reste au 418, jamais en 487 ni en transit",
     "compta-lotA24d.test.js › A24d : appel de fonds avec travaux, ALUR, solde, report, arriéré, trop-perçu, avoir ou régularisation : à part ; sans mention : retenu"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA5a5c-sans-suivant.test.js",
@@ -1039,7 +1039,7 @@
     "compta-lotA5a4b-corrections.test.js › M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque jeu de gérant une seule fois",
     "compta-lotA5a5c-sans-suivant.test.js › A-5a-5c : comptes rendus — un jeu N+1 chaîné passé en plus ne change rien (31/12)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA63a.test.js",
@@ -1050,7 +1050,7 @@
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché",
     "compta-lotA63f.test.js › commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA63f.test.js",
@@ -1061,7 +1061,7 @@
     "compta-lotA63f.test.js › commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit",
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA63f.test.js",
@@ -1072,7 +1072,7 @@
     "compta-lotA63f.test.js › commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit",
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77a.test.js",
@@ -1083,7 +1083,7 @@
     "compta-lotA77b.test.js › M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver",
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77b1.test.js",
@@ -1094,7 +1094,7 @@
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute",
     "compta-lotA77a.test.js › deux lignes annulées l'une par l'autre : 471 prouvées, effet nul ; si l'une manque : à prouver"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77d.test.js",
@@ -1105,7 +1105,7 @@
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché",
     "compta-lotA63f.test.js › commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77e.test.js",
@@ -1116,7 +1116,7 @@
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché",
     "sans-justificatif-1.test.js › comparaison au FEC : l'écart d'une dépense validée n'est jamais prouvé ni expliqué"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77e.test.js",
@@ -1127,7 +1127,7 @@
     "compta-lotA63a.test.js › charge ou immobilisation : effet sur le résultat affiché",
     "compta-lotA63f.test.js › commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c'est dit"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77ep.test.js",
@@ -1138,7 +1138,7 @@
     "compta-lot51e.test.js › 51e : chaque règle FCI et Chelsy a sa ligne, dans l'ordre, et son exemple la rend",
     "compta-lot51e.test.js › 51e : règle de société ajoutée, retirée, changée, déplacée ou cachée : vue, sans jamais montrer le motif"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77ep.test.js",
@@ -1149,7 +1149,7 @@
     "compta-lot51e.test.js › 51e : chaque règle FCI et Chelsy a sa ligne, dans l'ordre, et son exemple la rend",
     "compta-lot51e.test.js › 51e : règle de société ajoutée, retirée, changée, déplacée ou cachée : vue, sans jamais montrer le motif"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77f.test.js",
@@ -1160,7 +1160,7 @@
     "sans-justificatif-2.test.js › deux parts d'un même paiement de carte ne se confondent pas ; crédit absent de la liste ; code d'abord, sans refus de compter",
     "compta-lot-cleerz-recu-1.test.js › jeu de classement : les virements deviennent « classée » et sortent du repli ; au journal, au 467, à prouver, jamais en recette ni en charge"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77j.test.js",
@@ -1171,7 +1171,7 @@
     "compta-lotA77k.test.js › ligne du lot différente de son compte rendu, ou compte rendu du mois absent : rien pour ce mois",
     "compta-lotA77lh.test.js › réponse illisible, classement ou banque absents, personne sans gérant : aucune ligne reliée, jamais une exception"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77k.test.js",
@@ -1182,7 +1182,7 @@
     "compta-lotA77k.test.js › ligne du lot différente de son compte rendu, ou compte rendu du mois absent : rien pour ce mois",
     "compta-lotA77lh.test.js › réponse illisible, classement ou banque absents, personne sans gérant : aucune ligne reliée, jamais une exception"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77ls.test.js",
@@ -1193,7 +1193,7 @@
     "compta-lotA77ls.test.js › deux versements du même montant et deux virements, un seul groupe : les deux lignes de banque, qui ne se bloquent pas entre elles",
     "compta-lotA77ls.test.js › groupe payé sur PayPal : aucune ligne de banque, rien à dire ; groupe à prouver à côté d'un bon : seul le bon"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77m.test.js",
@@ -1204,7 +1204,7 @@
     "compta-lotA77m.test.js › prêt B : remplacement avec différés non soldés : refus « différés non raccordés », aucun déblocage écrit",
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77m.test.js",
@@ -1220,7 +1220,7 @@
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute",
     "compta-lotPP4.test.js › crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77se.test.js",
@@ -1231,7 +1231,7 @@
     "compta-lotA77lg.test.js › autre exercice, autre personne : année et comptes viennent de l'entrée",
     "compta-lotA26j-2.test.js › du module aux cases : loyer et commission prouvés comptés dans 218 et 242, le reste à prouver, mêmes soldes qu'avant"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77t.test.js",
@@ -1242,7 +1242,7 @@
     "compta-lotA77b1.test.js › cas 8 : écritures hors banque et carte (à-nouveaux, OD…) : aucun champ biens ; ligne de banque 512 : aucun champ",
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77v.test.js",
@@ -1253,7 +1253,7 @@
     "compta-lotA77v.test.js › date et libellé changés ensemble : comptable, les deux champs nommés",
     "compta-lotA77b1.test.js › validation commune (après fusion de journal-corrections-2) : biens connu, son changement classé « preuve », jamais comptable"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77vi.test.js",
@@ -1264,7 +1264,7 @@
     "compta-lotA77vi.test.js › A77vi-9 : l'annulation passe avant la paire entre deux comptes : le débit annulé n'est pas pris par l'arrivée d'un autre virement",
     "compta-lotA77vi.test.js › A77vi-8 : virement annulé puis refait, arrivé sur l'autre compte suivi : une annulation et une paire"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77vi.test.js",
@@ -1275,7 +1275,7 @@
     "compta-lotA77vi.test.js › A77vi-9 : l'annulation passe avant la paire entre deux comptes : le débit annulé n'est pas pris par l'arrivée d'un autre virement",
     "compta-lotA77vi.test.js › A77vi-8 : virement annulé puis refait, arrivé sur l'autre compte suivi : une annulation et une paire"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77vl1.test.js",
@@ -1286,7 +1286,7 @@
     "compta-lotA77vl1.test.js › A77vl1-12 : une phrase qui contient les mots Débit et Crédit n'est pas l'en-tête du total",
     "compta-lotA77vl1.test.js › A77vl1-13 : fins de ligne de Windows : même lecture"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotA77vl1.test.js",
@@ -1297,7 +1297,7 @@
     "compta-lotA77vl1.test.js › A77vl1-12 : une phrase qui contient les mots Débit et Crédit n'est pas l'en-tête du total",
     "compta-lotA77vl1.test.js › A77vl1-13 : fins de ligne de Windows : même lecture"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-lotPP4.test.js",
@@ -1308,7 +1308,7 @@
     "compta-lotPP4.test.js › retrait « à prouver », par sa raison ou par la liste du jeu : pas relié, raison d'aujourd'hui",
     "compta-lotPP4.test.js › débits PayPal et achats du jeu : jamais touchés"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compta-perso-p2.test.js",
@@ -1389,7 +1389,7 @@
     "compta-relier-pieces.test.js › un 2e indice est exigé : sans mot du libellé dans la pièce, seulement « candidat » (jamais relié)",
     "compta-relier-pieces.test.js › deux dossiers différents contiennent le montant = ambiguë"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compteur-nuits.test.js",
@@ -1400,7 +1400,7 @@
     "bilan-nuit.test.js › SUI2 : relancé la même nuit, la nuit n’est pas comptée deux fois ; historique de 60 nuits",
     "compteur-nuits.test.js › fausse cause : ancien registre absent, vide ou trop lent, la raison reste écrite"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/compteur-nuits.test.js",
@@ -1411,7 +1411,7 @@
     "compteur-nuits.test.js › fausse cause : ancien registre absent, vide ou trop lent, la raison reste écrite",
     "bilan-nuit.test.js › SUI2 : relancé la même nuit, la nuit n’est pas comptée deux fois ; historique de 60 nuits"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/contre-audit.test.js",
@@ -1422,7 +1422,7 @@
     "audit-mails.test.js › les autres mails de ces expéditeurs ne sont pas pris pour des factures",
     "contre-audit.test.js › R2 : « facturation », « upcoming invoice », impayés reformulés ne sont pas des factures FCI"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/contre-audit.test.js",
@@ -1433,29 +1433,29 @@
     "participations.test.js › bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)",
     "gestion-fiches.test.js › fiche sûre (CP3) : le relevé mal nommé remplit mars dans FCI"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/contre-audit.test.js",
-   "essai": "m6 : « 1,234.56 » (anglais) et « 1 234,56 » → 1234,56 EUR",
+   "essai": "m6 : « 1,234.xx » (anglais) et « 1 234,xx » → 1234,xx EUR",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 36,
    "remplacants": [
     "audit-mails.test.js › les autres mails de ces expéditeurs ne sont pas pris pour des factures",
     "contre-audit.test.js › montant payé : le TTC passe avant le HT"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/controles.test.js",
-   "essai": "quote-part en centimes avec arrondi tracé (27,94 %)",
+   "essai": "quote-part en centimes avec arrondi tracé (27,xx %)",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 9,
    "remplacants": [
     "mutation-renfort.test.js › quotePart : arrondi à la plus proche, reste tracé (pas vers le bas)",
     "proprietes.test.js › propriété : quotePart — |part − exact| ≤ ½ centime, et reste tracé = exact − part"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/copie-ecran-0912.test.js",
@@ -1476,7 +1476,7 @@
     "d369-ecart-gerant.test.js › BLOQUANT D369 : payeur hors liste ecartGerant, ou aucun crédit qui le nomme → rien prouvé (inchangé)",
     "loyers-releves.test.js › D248 : compte attitré au bien sans nom du payeur → prouvé ; compte attitré à un autre bien → non"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/d400-banque-reliee.test.js",
@@ -1487,7 +1487,7 @@
     "tresorerie-releves.test.js › somme des lignes = chiffre, familles = dépenses, et le résultat garde la ligne sortie de la trésorerie",
     "compta-cashflow.test.js › DC41 : année ouverte, familles limitées aux mois finis (comme les dépenses) ; lignes sans mois exclues tant que l’année n’est pas close"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/d6-ouverture-havre-1.test.js",
@@ -1498,7 +1498,7 @@
     "compta-lotA77k.test.js › ligne du lot différente de son compte rendu, ou compte rendu du mois absent : rien pour ce mois",
     "compta-lotA77lh.test.js › réponse illisible, classement ou banque absents, personne sans gérant : aucune ligne reliée, jamais une exception"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/declaration-archives.test.js",
@@ -1509,7 +1509,7 @@
     "declaration-archives.test.js › point 22 : vrais noms du dossier « Déclarations et avis IR 2021-2026 » (relevés le 07/12) : 2021 à 2025 complets ; un accusé de réception n’est jamais la déclaration",
     "declaration-archives.test.js › P9 : nature et année des vrais noms de fichiers"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/declaration-lmnp.test.js",
@@ -1520,7 +1520,7 @@
     "repartition-39c-d98.test.js › D98 : reports par bien lus (onglet ou registre) passent avant la décision ; sans rien = prorata des dotations, non décidé",
     "registre39c.test.js › L5 : stock au 31/12 = total de l’état 39 C ; date de mise en location gardée ou « à renseigner »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/depenses.test.js",
@@ -1531,7 +1531,7 @@
     "depenses.test.js › carte perso : un mois déjà fait dans le tableur ne pose plus de question",
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/dossiers-introuvables.test.js",
@@ -1542,7 +1542,7 @@
     "fci-b3-344.test.js › 344-9b : garde abrégée « Rapp. », « conv. » : jamais « autre »",
     "dossiers-introuvables.test.js › op=releves : chaque dossier introuvable est dit, les autres restent listés, aucun appel de plus"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ecarts-constates-ecran.test.js",
@@ -1553,7 +1553,7 @@
     "ecarts-constates-ecran.test.js › entité de l’adresse : « zorg » trouve « ZORG » ; inconnue = aucun écart pour elle, jamais tout",
     "ecarts-constates.test.js › changer d'avis, annuler : dernier choix seul, historique complet ; annuler deux fois ou sans choix = rien écrit"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/echeances-oubliees-82.test.js",
@@ -1564,7 +1564,7 @@
     "calendrier-obligations-2027.test.js › action 75 : une commune sans date publiée reste « à confirmer », sans date",
     "echeances-oubliees-82.test.js › lot 82 : périodes échues et numéro de TVA : sans date inventée, dits à régler"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ecriture-base.test.js",
@@ -1575,7 +1575,7 @@
     "ecriture-base.test.js › disques : libre et total par point de montage ; plein = 0 dit ; mémoire vive et total zéro écartés ; absent = null",
     "surveillance.test.js › D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la raison, jamais « bon »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/factures-electroniques.test.js",
@@ -1586,7 +1586,7 @@
     "factures-electroniques.test.js › G2 : bombe de décompression dans un PDF : XML ignoré au-delà de 5 Mo, jamais tout décompressé",
     "factures-electroniques.test.js › plafond de 10 Mo décompressés pour tout le PDF : les XML suivants sont ignorés"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71a-date-piece.test.js",
@@ -1597,7 +1597,7 @@
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71a-date-piece.test.js",
@@ -1608,7 +1608,7 @@
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »",
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71a-date-piece.test.js",
@@ -1619,7 +1619,7 @@
     "compta-lmnp-date-piece.test.js › cas 8, 9 et 10 : carte, conciergerie, gérant, plateforme, autre profil, source inconnue ou faux ami : date-piece-non-rangee",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71b-libelles.test.js",
@@ -1630,7 +1630,7 @@
     "fci-71b-libelles.test.js › cas 5 et 6 : libellé vide au grand livre, ou compte sans aucune source et non créé par la config : « compte-sans-libelle »",
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71c-tiers.test.js",
@@ -1641,7 +1641,7 @@
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant",
     "fci-71c-tiers.test.js › cas 13 : comparer_aux absent ou pas une liste : aucun nom emprunté"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71c-tiers.test.js",
@@ -1657,7 +1657,7 @@
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71f-lettrage-ventes.test.js",
@@ -1668,7 +1668,7 @@
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71f-lettrage-ventes.test.js",
@@ -1679,7 +1679,7 @@
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71f-lettrage-ventes.test.js",
@@ -1690,7 +1690,7 @@
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71f-lettrage-ventes.test.js",
@@ -1701,7 +1701,7 @@
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée",
     "fci-71a-date-piece.test.js › chaîne complète : journal → rangement → forme : ces trois sources en « date-piece-lue », les autres restent « date-piece-non-rangee »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71g-date-lettrage.test.js",
@@ -1712,7 +1712,7 @@
     "fci-71g-date-lettrage.test.js › cas « même date » : DateLet = cette date",
     "fci-71g-date-lettrage.test.js › cas 6 et « à cheval sur deux exercices » : écriture hors exercice non écrite : groupe rejugé sans elle, vidé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71g-date-lettrage.test.js",
@@ -1723,7 +1723,7 @@
     "fci-71g-date-lettrage.test.js › cas 6 et « à cheval sur deux exercices » : écriture hors exercice non écrite : groupe rejugé sans elle, vidé",
     "journal-moteur.test.js › JRN-7 : FEC de contrôle relu par le lecteur commun (colonnes, auxiliaire, équilibre)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71g-date-lettrage.test.js",
@@ -1734,7 +1734,7 @@
     "fci-71g-date-lettrage.test.js › cas 6 et « à cheval sur deux exercices » : écriture hors exercice non écrite : groupe rejugé sans elle, vidé",
     "journal-moteur.test.js › JRN-7 : FEC de contrôle relu par le lecteur commun (colonnes, auxiliaire, équilibre)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71h-pcg-notaire.test.js",
@@ -1745,7 +1745,7 @@
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant",
     "fci-71b-libelles.test.js › cas 5 et 6 : libellé vide au grand livre, ou compte sans aucune source et non créé par la config : « compte-sans-libelle »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71h-pcg-notaire.test.js",
@@ -1756,7 +1756,7 @@
     "fci-71b-libelles.test.js › cas 5 et 6 : libellé vide au grand livre, ou compte sans aucune source et non créé par la config : « compte-sans-libelle »",
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71h-pcg-notaire.test.js",
@@ -1767,7 +1767,7 @@
     "fci-71c-tiers.test.js › cas 8 : grand livre absent ou ignoré : comportement d'avant",
     "fci-71b-libelles.test.js › cas 5 et 6 : libellé vide au grand livre, ou compte sans aucune source et non créé par la config : « compte-sans-libelle »"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-71h-pcg-notaire.test.js",
@@ -1783,7 +1783,7 @@
     "fci-b3-78a2b2.test.js › 78a-2b-2-2 : deux achats candidats (frais différents) → à prouver, jamais un choix ; preuve du solde aussi",
     "fci-b22-ouverture.test.js › B23-2 : montant différent, même sens, autre date, autre journal, écriture N-1 en trop, sans FEC → non conforme"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-b235a-interets.test.js",
@@ -1794,7 +1794,7 @@
     "fci-b235a-interets.test.js › B35a-2 : phrases non lues → à prouver, avec ou sans titulaire, une entrée par titulaire",
     "fci-b235a-interets.test.js › B35a-3 : associé rémunéré sans phrase d'intérêts (daté ou non) → « sans montant lu » ; non rémunéré sans phrase → rien"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-b3-331c.test.js",
@@ -1805,7 +1805,7 @@
     "fci-b3-78a1b.test.js › 78a-1b-2 : FCI : prêt, impôts, titres, prévoyance, avances choisis par le nom imprimé (formes du relevé), sinon 471 à prouver",
     "fci-b3-78a1a-moteur.test.js › 78a-1a-2 : annulation : paire annulée → compte de config, prouvée, soldé à 0 ; prioritaire sur compte_libelle ; absente = règle"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-b3-331e.test.js",
@@ -1821,7 +1821,7 @@
     "journal-moteur.test.js › JRN-7 : FEC de contrôle relu par le lecteur commun (colonnes, auxiliaire, équilibre)",
     "fci-72a-version-payee.test.js › 72a-9 : journal : facture sans double : inchangée"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-b3-78a2c.test.js",
@@ -1832,7 +1832,7 @@
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)",
     "chelsy-regl.test.js › REGL-9 : config CHELSY reglements → paiement relié à l'à-nouveau ; FEC absent → à prouver"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-b3-78a2c.test.js",
@@ -1843,7 +1843,7 @@
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)",
     "chelsy-regl.test.js › REGL-9 : config CHELSY reglements → paiement relié à l'à-nouveau ; FEC absent → à prouver"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/fci-repris-depose.test.js",
@@ -1859,7 +1859,7 @@
     "frais-motif.test.js › motif en face : relevé en face absent, société sans réglage, autres lignes : identiques",
     "fci31e1-assureur.test.js › FCI31e1-8 : relecture 1 : autre référence « 2 lettres + 12 chiffres » sans document = ignorée ; milliers en espace fine"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/gestion-fiches.test.js",
@@ -1870,7 +1870,7 @@
     "gestion-fiches.test.js › fiche sûre (CP3) : le relevé mal nommé remplit mars dans FCI",
     "audit-gestion-2-0412.test.js › G3 : un mail qui cite une autre année que celle de la période n’est pas la demande"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/gl-entite-2.test.js",
@@ -1881,7 +1881,7 @@
     "deux-grands-livres.test.js › un des deux retiré : le jeu du restant revient, même clé, ses refus et seulement les siens",
     "chelsy-notaire-v5.test.js › cas 8 : dépôt, provision, restitution reliés à la banque, jamais une charge"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/huit-jours.test.js",
@@ -1907,7 +1907,7 @@
     "inventaire-docs.test.js › DON2 / M2 : bouton « Préparer la relance » : porte la mention ; date lue une seule fois par geste",
     "inventaire-docs.test.js › DON2 / F5 : une date de plus d’1 h dans le futur compte comme inconnue"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/inventaire-docs.test.js",
@@ -1918,7 +1918,7 @@
     "inventaire-docs.test.js › DON2 / F5 : une date de plus d’1 h dans le futur compte comme inconnue",
     "inventaire-docs.test.js › DON2 / M1 : la carte de la question porte « Documents non vérifiés … » dans un champ à part ; rien si l’inventaire est frais"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/liens-outlook.test.js",
@@ -1929,7 +1929,7 @@
     "liens-outlook.test.js › MAI1 (relecture) : un Mac reçoit la page de l’ordinateur (outlook:), jamais ms-outlook:// ; PC sans EntryID : bouton « Ouvrir Outlook »",
     "age3-appareil.test.js › AGE3 mails inchangés : PC → Outlook du bureau, iPhone → appli Outlook (même choix serveur)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/liens.test.js",
@@ -1940,7 +1940,7 @@
     "liens.test.js › « TR: » ou « RE: RE: » devant l’objet ne change rien ; un objet trop court ne compte pas",
     "liens.test.js › cas DNI : réponse au même objet et à la même personne, autre conversation -> cochée (95 %)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lmnp-attente-en-face-1.test.js",
@@ -1951,7 +1951,7 @@
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute",
     "compta-lotPP4.test.js › crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lmnp-attente-en-face-1.test.js",
@@ -1962,7 +1962,7 @@
     "compta-lotA77b.test.js › M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver",
     "compta-lot-prets-credit-tiers-1.test.js › échéance en un seul débit, virement d'un tiers le même jour : partagée ; le lendemain : doute"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lmnp-attente-en-face-1.test.js",
@@ -1973,7 +1973,7 @@
     "compta-lotA77a.test.js › deux lignes annulées l'une par l'autre : 471 prouvées, effet nul ; si l'une manque : à prouver",
     "compta-lotPP4.test.js › crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lmnp-attente-en-face-1.test.js",
@@ -1982,14 +1982,14 @@
   },
   {
    "fichier": "tests/lmnp-relecture2-0612.test.js",
-   "essai": "G1 : une pièce de 80 € face au composant de 52 € ou de 42,30 € → pas d’alerte",
+   "essai": "G1 : une pièce de 80 € face au composant de 52 € ou de 42,xx € → pas d’alerte",
    "raison": "doublon : chaque erreur qu’il attrape est attrapée par un autre test gardé",
    "erreurs_attrapees": 32,
    "remplacants": [
     "lmnp-relecture-0612.test.js › L9 : pièce remplacée d’un composant (petit montant) = pas d’alerte ; montant proche = alerte",
     "lmnp-relecture-0612.test.js › L9 : « déjà compté » éteint aussi le cas charge + à amortir"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lmnp-relecture2-0612.test.js",
@@ -2000,7 +2000,7 @@
     "lmnp-relecture-0612.test.js › G1 : une ligne comptée du bien sans ses nuits = à renseigner (null), jamais un total partiel",
     "lmnp-relecture-0612.test.js › G1 : nuits au singulier, « nuits : N », plusieurs nombres sur une ligne"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lot2-fiche.test.js",
@@ -2011,7 +2011,7 @@
     "lot2-tout.test.js › T-U1 TAC8 : Aujourd’hui dans le même ordre que l’accueil ; l’échéance due reste dans le top 3",
     "liste-afaire.test.js › Serveur : heure et nom du dossier sur chaque ligne, sans lire Notion (DOS1) ; nom inconnu = pas de nom"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lot2-tout.test.js",
@@ -2022,7 +2022,7 @@
     "don1-ecrans.test.js › DON1 critère 4 : D3 entièrement illisible sur chaque page v4 → 503 « Je n’arrive pas à lire tes données » avec Réessayer, jamais une liste vide",
     "don1-ecrans.test.js › C90 (F2) : « À savoir » lit la vue de la page qui l’ouvre : même nombre que sa ligne bleue (Tout voir)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/lot7.test.js",
@@ -2063,7 +2063,7 @@
     "reglees.test.js › un point réglé (même empreinte) ne ressort pas, et on sait pourquoi",
     "mutation-renfort-reglees.test.js › filtrerConstats : même sujet réglé mais autre période = affiché + rouvert avec raison"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/mutation-renfort.test.js",
@@ -2074,7 +2074,7 @@
     "proprietes.test.js › propriété : quotePartLignes — écart d'arrondi = somme des parts − part du total, borné par ½ centime × nb de lignes",
     "mutation-renfort.test.js › quotePart : arrondi à la plus proche, reste tracé (pas vers le bas)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/mutation-renfort.test.js",
@@ -2085,7 +2085,7 @@
     "autocontrole.test.js › somme en centimes : écart zéro exigé",
     "mutation-renfort.test.js › autocontroleChiffres : ok vrai si zéro anomalie, faux dès qu'une ligne est illisible"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/orga-retraits-journal.test.js",
@@ -2096,7 +2096,7 @@
     "orga-retraits-journal.test.js › RET7 : variantes du mot (« objectif », « OBJECTIF », « Objectif  », « Objectifs ») et type inconnu refusés, rien écrit",
     "orga-retraits-journal.test.js › RET7 : Décision et Activité créent leur ligne ; Coach passe par le guichet (pas de ligne au journal)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/outlookpc.test.js",
@@ -2106,7 +2106,7 @@
    "remplacants": [
     "outlookpc.test.js › lien PC = page Mon QG qui ouvre Outlook"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ouverture-lue.test.js",
@@ -2117,7 +2117,7 @@
     "chelsy-an-controle-1.test.js › cas 8 (serveur) : à-nouveaux pris à l'ouverture rangée : aucun contrôle, même avec la plaquette N-1 en base",
     "ouverture-lue.test.js › résultat et ancien résultat au même compte : deux lignes ; raisons, dits et ligne du résultat rendus"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ouverture-societes.test.js",
@@ -2128,7 +2128,7 @@
     "reprise-n1-branche.test.js › extourne des charges constatées d’avance tirée du FEC : reste à prouver",
     "fci-b3-78a2c.test.js › 78a-2c-3 : opération datée le jour d'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/papiers-d315-d316.test.js",
@@ -2137,9 +2137,9 @@
    "erreurs_attrapees": 121,
    "remplacants": [
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
-    "pointage-d101.test.js › D101 R6 : échéancier « 47,91 € par mois » : octobre et novembre justifiés, août (avant l’échéancier) non"
+    "pointage-d101.test.js › D101 R6 : échéancier « 47,xx € par mois » : octobre et novembre justifiés, août (avant l’échéancier) non"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/participations.test.js",
@@ -2150,7 +2150,7 @@
     "participations.test.js › bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)",
     "audit-gestion-2-0412.test.js › G3 : un mail qui cite une autre année que celle de la période n’est pas la demande"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/phrases-prouvees.test.js",
@@ -2161,7 +2161,7 @@
     "phrases-prouvees.test.js › statut LMNP : dépassement seulement prévu = dit comme une prévision",
     "phrases-prouvees.test.js › statut LMNP : recettes lues au-dessus du seuil = dit, avec leur montant"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/plan-tests.test.js",
@@ -2177,7 +2177,7 @@
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
     "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/pointage-d101.test.js",
@@ -2188,7 +2188,7 @@
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
     "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/pointage-tickets.test.js",
@@ -2199,7 +2199,7 @@
     "v5-fin.test.js › plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais",
     "pointage-d101.test.js › relecture D101 M5 : deux avis annuels possibles = pas de choix"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/ranger.test.js",
@@ -2209,7 +2209,7 @@
    "remplacants": [
     "ranger.test.js › date : période « du … au … » (LCL, e-relevé CA)"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/recherche-papier.test.js",
@@ -2220,7 +2220,7 @@
     "groupes-depenses.test.js › même lot deux fois : déjà fait ; en partie déjà enregistré : seul le reste s'écrit ; choix seul identique : le groupe est gardé",
     "recherche-papier.test.js › résultat fini : toutes les listes lues, aucun mail au montant"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/relances-recherche.test.js",
@@ -2231,7 +2231,7 @@
     "relances-recherche.test.js › 5. document rangé daté après l’envoi : coché à l’étape 3",
     "relances-recherche.test.js › 4. adresse gmail ou orange hors du fil : pas reconnue (F2), rien coché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/relances-recherche.test.js",
@@ -2242,7 +2242,7 @@
     "relances-recherche.test.js › 5. document rangé daté après l’envoi : coché à l’étape 3",
     "relances-recherche.test.js › 4. adresse gmail ou orange hors du fil : pas reconnue (F2), rien coché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/relances-recherche.test.js",
@@ -2253,7 +2253,7 @@
     "relances-recherche.test.js › 5. document rangé daté après l’envoi : coché à l’étape 3",
     "relances-recherche.test.js › 4. adresse gmail ou orange hors du fil : pas reconnue (F2), rien coché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/reprise-n1.test.js",
@@ -2264,7 +2264,7 @@
     "reprise-n1-branche.test.js › extourne des charges constatées d’avance tirée du FEC : reste à prouver",
     "reprise-n1.test.js › tiers unique : libellé collectif au pluriel, avec son sens ; un autre mot est refusé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/rien-en-trop-ecran.test.js",
@@ -2275,7 +2275,7 @@
     "rien-en-trop-ecran.test.js › D168 : bilan par destination, factures à voir listées (les payées et récentes seulement comptées)",
     "rien-en-trop-ecran.test.js › D168 (prod 14/12) : liste bornée à 60, nombre vrai affiché"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/sans-justificatif-2.test.js",
@@ -2286,7 +2286,7 @@
     "sans-justificatif-2.test.js › deux parts d'un même paiement de carte ne se confondent pas ; crédit absent de la liste ; code d'abord, sans refus de compter",
     "compta-lotA77b1.test.js › cas 12 : décision « sans justificatif » : biens de l'unité, jamais le bien déclaré par l'utilisateur"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/sans-justificatif-2.test.js",
@@ -2297,7 +2297,7 @@
     "sans-justificatif-2.test.js › deux parts d'un même paiement de carte ne se confondent pas ; crédit absent de la liste ; code d'abord, sans refus de compter",
     "compta-lot-cleerz-recu-1.test.js › jeu de classement : les virements deviennent « classée » et sortent du repli ; au journal, au 467, à prouver, jamais en recette ni en charge"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/seance-code.test.js",
@@ -2313,7 +2313,7 @@
     "sejour-compte-bien.test.js › bien absent, inconnu, sans compte de loyer, à deux comptes, ou biens non fournis : écriture gardée au compte général, à prouver",
     "sejour-compte-bien.test.js › séjour introuvable, en double, au numéro voisin, d'une autre plateforme, liste illisible : rien de deviné"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/sejour-compte-bien.test.js",
@@ -2324,7 +2324,7 @@
     "sejour-compte-bien.test.js › bien absent, inconnu, sans compte de loyer, à deux comptes, ou biens non fournis : écriture gardée au compte général, à prouver",
     "compta-lotA77c.test.js › tableau absent ou d'un autre exercice : famille absente avec sa raison, jamais complète ni zéro"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/sites-factures.test.js",
@@ -2335,7 +2335,7 @@
     "sites-factures.test.js › mineur 1 : liens interdits élargis, liens anglais de facture permis",
     "sites-factures.test.js › filtre des liens : garde les PDF, refuse Payer, Valider, Virement, Signer, Modifier, Supprimer"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/societes-annuel.test.js",
@@ -2346,7 +2346,7 @@
     "etat-liste.test.js › état : une liste relue garde ses éléments, dans l’ordre, sans _maj ; une clé absente vaut [] ou null",
     "etat-liste.test.js › noterDefaut : la liste relue (forme réelle) s’allonge, plus de TypeError"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/statuts-cases.test.js",
@@ -2357,7 +2357,7 @@
     "statuts-cases.test.js › case reçue avec sa pièce lue dans le dossier = vérifié ; manquante = à revérifier",
     "statuts-cases.test.js › relecture : source de l'écran non lue = contrôle impossible ; sans objet posé par le code (relevé lu) n'est pas une décision de Franck"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/total-classe.test.js",
@@ -2368,7 +2368,7 @@
     "total-classe.test.js › total du compte absent avant le total de classe : refusé, jamais pris dans la classe ni perdu",
     "total-classe.test.js › « Total Classe » dans un libellé de compte ou d’écriture : sans effet"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/verite-date-montant.test.js",
@@ -2379,7 +2379,7 @@
     "verite-4.test.js › 4e relecture 3 : code postal sur la même ligne seulement ; libellé de la ligne au-dessus (tableau)",
     "verite-date-montant.test.js › nombre à milliers sans date devant : inchangé"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   },
   {
    "fichier": "tests/verite.test.js",
@@ -2390,7 +2390,7 @@
     "tableau-sites.test.js › 07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeur, lecture de site datée, date, méthode) ; Bolt vide avec sa raison",
     "fiche-passage.test.js › V7 fiche : connexion via Google, Apple, Facebook, Microsoft ou FranceConnect = à faire par Franck, et la fiche le dit"
    ],
-   "part_essayee": 1.0
+   "part_essayee_pour_cent": 100
   }
  ],
  "fichiers_supprimes": [
