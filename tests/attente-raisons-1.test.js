@@ -117,6 +117,14 @@ test('cas 4 : un code « code » l\'emporte sur un choix', () => {
   assert.deepEqual(vus(seul(['charge-ou-immobilisation', 'controle-non-fait'], R([RL(`${SRC(1)}#0`)]))), [`${CODE}(1)P`]);
 });
 
+test('relecture du code : source hors banque, causes papier mêlées ou juges contradictoires l\'emportent sur un choix', () => {
+  const id = `${SRC(1)}#0`;
+  assert.deepEqual(vus(seul(['bien-non-lu'], R([RL(id)]), { source: 'gerant|2031|x|1' })), [`${CODE}(1)P`], 'gérant avec un choix'); // inventé
+  assert.deepEqual(vus(seul(['bien-non-lu', 'nature-non-lue', 'montant-incertain'], R([RL(id)]))), [`${CODE}(1)P`], 'choix et deux causes papier');
+  assert.deepEqual(vus(seul(['bien-non-lu', 'montant-incertain'], R([RL(id)]))), [`${CODE}(1)P`], 'choix, montant non vérifié, aucune pièce');
+  assert.deepEqual(vus(seul(['bien-non-lu', 'nature-non-lue'], R([RL(id)]))), [`${CHOIX}(1)`], 'choix et nature non lue sans contradiction : choix');
+});
+
 test('cas 5 : chaque code de choix seul : « choix à faire », bloquante, non permanente', () => {
   for (const c of CODES_ATTENTE.choix) assert.deepEqual(vus(seul([c], R([RL(`${SRC(1)}#0`)]))), [`${CHOIX}(1)`], c);
   assert.ok(CODES_ATTENTE.choix.includes('paiement-non-trouve') && CODES_ATTENTE.choix.includes('ouverture-non-soldee'));
