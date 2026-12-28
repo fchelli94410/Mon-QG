@@ -1,0 +1,79 @@
+{
+ "lot": "raisons-veille-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 13 h 06 UTC : « « Raison trop large quand un vendeur a plusieurs pièces » : une raison fausse fait refuser l'étape par le relecteur, c'est arrivé aujourd'hui pour la 32 et la 79. Corrige-la avec le lot B, pas plus tard. »",
+  "Même fil, 28/12 13 h 21 UTC : « 1. La raison trop large de la veille, seule, en petit lot, maintenant : elle est petite et doit partir avec l'envoi du soir (au fil Chelsy avant 19 h). »"
+ ],
+ "existant": "Base f1a810af1caaf442da2523bac84c63dadf3b7591 = tête du lot A achats-decembre-carte-1 (relu « pro », envoi du soir par le fil Chelsy ; ce lot part avec lui). Cherché : compta/preuves/veille-cloture.js:226 donne la seule raison « pièces du même vendeur sans égalité unique au centime » dès que exactes() ne rend pas une pièce unique OU qu'il y a plus d'une pièce vue ; elle est donc fausse quand une seule pièce est égale parmi plusieurs (vu sur l'essai réel du lot A, 4 opérations), et quand la seule pièce vue est écartée pour une autre cause que le montant (exactes(), l. 206 : type hors facture et ticket, montant non vérifié par pieceVerifiee, devise autre que EUR, montant non entier). La raison n'existe que dans le résultat de veilleCloture (opération, champ raison) et dans son empreinte veille_sha (api/_compta_veille.js:55) ; listeAchats (journal-lmnp.js:525) ne la range pas dans le journal (config/forme-journaux.json:855-862 sans champ raison) ; elle se lit dans la sortie de l'essai réel et c'est elle que le relecteur a jugée fausse. Le motif (achat-date, motifAchat défini à veille-cloture.js:72, appelé à journal-lmnp.js:528) et le statut à prouver n'en dépendent pas. Aucun test ni tests/regles-choix.json ne cite ce texte (grep). Ce lot remplace ce texte par des raisons exactes calculées par une petite fonction du même module, sans changer aucun statut, motif, nombre ni écriture. VERSION_VEILLE veille-cloture-2 → veille-cloture-3 (veille_sha change et fait recalculer ; le journal rangé ne change pas : ni journal-lmnp ni base montés ; config/veille-cloture.json « veille-cloture-1 » = version des règles, inchangée). Une seule fonction causes(p, ligne) dit pourquoi une pièce n'est pas retenue ; exactes() devient « aucune cause » (même condition qu'avant, écrite une fois). Le mot « même vendeur » garde son sens actuel (mots du vendeur dans le libellé, vendeurDans). Fichiers : compta/preuves/veille-cloture.js, tests/achats-decembre-carte-1.test.js (version), nouveau tests/raisons-veille-1.test.js.",
+ "preuve_de_fin": "tests/raisons-veille-1.test.js écrit avant le code (données inventées) : un essai par branche de raison et par cause (dont illisibles et deux écartées aux causes différentes), un essai « statut, motif et nombre inchangés », un essai de non-régression « une seule pièce vue et retenue » ; voisins (achats-decembre-carte-1, compta-lotA77n-branchement, journal-validable, forme-journaux, compta-lot-piece-verifiee-2) à 0 échec ; tsc et eslint propres ; relecture indépendante « pro ».",
+ "cas_reels": [
+  {
+   "cas": "Débit de carte de décembre, plusieurs pièces du même vendeur dans la fenêtre, une seule retenue égale au centime (forme vue 4 fois sur le vrai LMNP 2025)",
+   "attendu": "raison « plusieurs pièces du même vendeur : une seule retenue égale au centime » ; si d'autres ont le même montant mais sont écartées : « ; dont N au même chiffre écartée(s) : <causes sans doublon, ordre fixe> » ; statut à prouver, motif achat-date inchangés",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs pièces retenues égales au centime",
+   "attendu": "« plusieurs pièces retenues égales au centime » (+ même suffixe des écartées au même montant)",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs pièces du même vendeur, aucune retenue égale au centime, dont une ou plusieurs au même chiffre écartées pour des causes différentes (facture non vérifiée, ticket en autre devise)",
+   "attendu": "« pièces du même vendeur : aucune retenue égale au centime ; dont 2 au même chiffre écartées : montant non vérifié, devise autre que EUR » ; sans pièce au même chiffre : sans suffixe ; « au même chiffre » = montant entier sûr égal au débit, une pièce au montant illisible n'y est jamais comptée",
+   "piege": true
+  },
+  {
+   "cas": "Une seule pièce vue, non retenue, une ou plusieurs causes",
+   "attendu": "« une seule pièce du vendeur dans la fenêtre : » puis TOUTES ses causes, ordre fixe, séparées par « , » : type illisible | type hors facture et ticket ; montant non vérifié ; devise absente | devise autre que EUR ; montant illisible (pas un entier sûr : absent, texte, non entier) | montant différent (entier ≠ débit). Un essai par cause",
+   "piege": true
+  },
+  {
+   "cas": "Une seule pièce vue et retenue",
+   "attendu": "pas de raison ; suite du jugement inchangée (lien, gérant, une facture pour plusieurs débits, facture de l'exercice) : essai de non-régression",
+   "piege": true
+  },
+  {
+   "cas": "Pièce à date ou vendeur illisible parmi les vues",
+   "attendu": "inchangé : « pièce à date ou vendeur illisible » (jugé avant)",
+   "piege": true
+  },
+  {
+   "cas": "Journal de société",
+   "attendu": "inchangé (la veille ne vaut que pour le LMNP)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Pièce au montant, à la devise ou au type illisible : cause « montant illisible », « devise absente » ou « type illisible », jamais « différent » ni « autre » ; jamais retenue ; statut à prouver inchangé.",
+  "service_sature": "Sans objet : fonction pure, aucune lecture nouvelle.",
+  "donnee_absente": "Aucune pièce vue : inchangé (« aucune-facture-trouvee »)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ae5d142e5a5d1c58f (neuf, ni auteur ni 1er relecteur)",
+  "verdict": "pro",
+  "avis": "2e avis avant code, 0 GRAVE : existant vérifié (raison seulement l. 226, non rangée au journal, motif et nombre indépendants, veille_sha change) ; les quatre branches vraies si la condition de la l. 226 reste la même. MOYEN repris dans cette fiche avant son commit : (1) exactes() = « aucune cause » : causes définies paire par paire sur les conditions d'origine, toutes rendues, grille de test comparant l'ancien filtre recopié au nouveau (type null, '', 'Facture', 'avoir' ; montant_verifie 'true', 1 ; devise null, '', 'eur', 'USD' ; montant 1.5, '100', NaN, -0, négatif) ; (2) « une seule pièce du vendeur dans la fenêtre » ; (3) « au même chiffre » défini et testé. FAIBLE repris : « devise autre que EUR » ; essai d'égalité ancien module (git show f1a810af) / nouveau, raison et version retirées ; commentaire sur le sens de « même vendeur » ; essais « plusieurs retenues + écartées au même chiffre » et « une pièce aux quatre causes ». 1er avis « non » : voir avis_1."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A achats-decembre-carte-1 fini et relu « pro » (f1a810af, base de ce lot)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "veille-cloture.js : seul le lot A (même fil) y touche ; lot B mis de côté sans code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée lue ; valeurs inventées dans les essais."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Texte seulement : statut, motif, nombre, écritures inchangés (essai dédié) ; une seule fonction de raison ; veille-cloture.js 250 lignes, sous 700."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'ancien texte revient, journal recalculé (veille_sha)."
+  }
+ },
+ "avis_1": "1er avis avant code « non » (agent ae85028cd17eb657b) : GRAVE 1 montant illisible dit « différent » (et devise, type) → causes à part ; GRAVE 2 « une seule égale » faux si d'autres au même montant sont écartées → « retenue » + « dont N au même chiffre écartées : causes » ; MOYEN où la raison est rangée → corrigé ; FAIBLE lignes et non-régression → repris."
+}

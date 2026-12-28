@@ -1,0 +1,120 @@
+{
+ "lot": "causes-rangees-2",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 14 h 06 UTC : « Pendant que B1 avance chez le fil Recettes : prends les OD sans cause qui bloquent encore, par ordre de nombre de lignes levées. »",
+  "Même fil, 28/12 14 h 10 UTC : « Ensuite les causes rangées sur chaque jambe (ton lot 1, D1 compris : un seul lot), puis D2, puis D3. […] Enchaîne sans attendre de réponse, et écris-moi seulement pour un blocage ou quand tout ce groupe est fini. »",
+  "Même fil, 28/12 14 h 19 UTC : « Accord, reprends-le maintenant sous un nouveau nom : fiche réécrite en entier, relue par toi point par point contre les deux refus, puis relecteur neuf. Si un troisième « non » porte sur le fond, coupe : d'abord seulement les dotations reprises. »"
+ ],
+ "existant": "Reprise de causes-rangees-1 (mis de côté le 28/12, 2 « non » avant code, aucun code ; refaire-zero/preparation/lot-causes-rangees-1-mis-de-cote.md), fiche réécrite. Base : tête de a-prouver-raisons-2 (cf18ee12d817297b6c6c87936d91c5bef9119e2e). Mesure 28/12 (qg_etat base-journal-lmnp:2025, lecture seule, refaire-zero/preparation/od-sans-cause-mesure-2812.md) : environ 400 jambes à prouver sans champ causes ; elles ne peuvent qu'aller en code (classerAttente, lot V). Les causes (config/causes.json, liste fermée) sont posées aujourd'hui seulement : gérants, conciergerie, lots des gérants (causes.js › causesDe, texte exact d'une raison avant jointure) et la ligne « pièce attendue » (journal-lmnp.js:174, codePieceAttendue). Les autres chemins de compta/preuves/journal-lmnp.js › contrepartie (l. 157-223) et achatCarte (l. 262-271) rendent { contre, prouve, raison } sans codes ; les codes d'une ligne de banque sont posés après le moteur (l. 404, codesParSource). journal-fin-annee.js:105-123 (dotations) pose raison sans causes. CE LOT, principe : aucune cause « papier » (nature-non-lue, montant-incertain : listes PAPIER de journal-validable.js) n'est posée dans ce lot ; tout code papier qu'une correspondance donnerait est remplacé (nature-non-lue → compte-a-confirmer si une pièce est reliée, sinon cause-inconnue ; montant-incertain → controle-non-fait) ; donc aucune ligne ne passe en attente. (1) chaque retour non prouvé de contrepartie, unitesDe et achatCarte porte codes, posés dans le chemin, jamais tirés d'un texte déjà joint : statut a-prouver du classement (u.raison peut être jointe, compta/faits/classement.js:113, 128) → controle-non-fait fixe ; raisons de unitesDe (ligne absente du classement, identifiant en double, classement différent, journal-lmnp.js:401) → controle-non-fait ; annulation à cheval → periode-a-prouver ; autre ligne d'annulation absente → remboursement-possible ; recette à justifier (108, crédit) → cause-inconnue (aucun code décidé : recette, apport ou remboursement, à dire par Franck) ; pièce reliée sans compte → causeDe(p.raison) puis remplacement papier (montant non vérifié, autre devise → controle-non-fait) ; réserves de la pièce reliée et raisons du chemin à règle fixe, une cause par texte avant jointure : CHOISI → compte-a-confirmer, CHARGE_EXTOURNEE → double-possible, « à-nouveaux non fournis… » → controle-non-fait, « dette ou créance des à-nouveaux pas encore soldée » → ouverture-non-soldee, « devise non lue » → controle-non-fait, « remboursement possible : crédit… » → remboursement-possible, bien non lu (deux textes) → bien-non-lu, part privée → part-privee, biens à quote-part non fournis, verdicts absents ou en double → controle-non-fait, OCR seulement → controle-non-fait (lecture ratée), aucune pièce reliée → cause-inconnue ; classement différent des règles, règle sans compte, prêt inconnu, comptes du prêt illisibles ou multiples, intermédiaire sans compte, relevé de l'intermédiaire à lettrer, virement interne sans compte en face → controle-non-fait ; prêt hors bilan → autre-regime ; échéance entière → detail-a-sortir ; achatCarte : date d'achat absente → codes de la contrepartie, ou cause-inconnue si la contrepartie est non prouvée, avec une raison et sans codes (décision « ne-pas-compter », sans-justificatif.js:156), puis periode-a-prouver ; achat de l'exercice précédent → periode-a-prouver. Pièce reliée avec compte (l. 177-183) : APRES_CLOTURE « remboursement après le 31/12 non vérifié » → remboursement-possible ; « taxe foncière : ${non} » (texte composé) → cause-inconnue fixe, jamais causeDe(non) ; p.reserves de compte-piece (c.reserve, c.raison_exclus, période, devise, quote-part) passent une par une par causeDe puis par le remplacement papier (ex. « fourniture consommable à confirmer… » et « prestation ou appareil… » : nature-non-lue → compte-a-confirmer ; « bien couvert et paiement dû à vérifier » → bien-non-lu). Textes restés sans code (comptePiece l. 104-125 : prêt ou assurance, pièces absentes ou en double, verdict différent, comptes différents, somme différente, « avoir ou remboursement relié : jamais une charge négative » ; réserve propre ou illisible de reserves_regles ; refus d'abonnement) → cause-inconnue, bloquante. (2) D1 : journal-fin-annee.js:99-123 dotations : causes posées depuis les CODES du tableau (l.raisons de dotations-jours.js, avant traduction par enClair) et les textes fixes ajoutés à la ligne, jamais depuis le texte joint : mise-en-service-a-prouver, duree-non-sourcee → date-ou-duree-sans-source ; autre code du tableau → cause-inconnue ; raisons illisibles (« raisons de la dotation non lues ») → controle-non-fait ; egal-cabinet (« base reprise du cabinet, non prouvée par ses pièces ») → reprise-cabinet (bloquante, hors listes papier) ; « dotation à prouver selon son calcul » → cause-inconnue ; « biens à quote-part non fournis » → controle-non-fait ; « bien non lu : part privée possible », « bien de la ligne différent de celui de son compte » → bien-non-lu ; « part privée à répartir » → part-privee. (3) causes.js : TEXTES complétés seulement pour ces textes, sans doublon. Aucun statut, montant, compte ni raison ne change ; seul le champ causes s'ajoute. Effet sur jugerJournal : une ligne au compte d'attente qui reçoit une cause de choix passe de « référence non rangée » (code, permanente) à « choix comptable à faire » (bloquante) ; en_attente, validable et pret inchangés. Versions : journal-lmnp et journal-fin-annee +1 (prises sur la recette à l'envoi). Hors lot : chemin « ne-pas-compter » des décisions (sans-justificatif.js:156, x.decisions.contrepartie), tva-commissions, plateformes, échéances (OD), courus, 418, extournes, affectation, dette ; aucun lèvement (D2, D3 ensuite). Précisions de l'avis avant code (MOYEN) : (a) le chemin « pièce attendue » (codePieceAttendue, journal-lmnp.js:174) garde ses codes tels quels, remplacement papier jamais appliqué, et le balayage l'exclut ; (b) les deux chemins des décisions (« comptée » et « ne-pas-compter », sans-justificatif.js:156-164) sont hors lot, essai qui le montre ; (c) causes.js et TEXTES ne changent pas : les codes nouveaux sont posés par une table fixe dans journal-lmnp.js et journal-fin-annee.js, par chemin ; causeDe n'est appelé que sur p.raison et chaque p.reserves de compte-piece (textes déjà codés), suivi du remplacement papier ; gérants, lots des gérants et conciergerie inchangés ; (d) textes variables (verdicts.raison l. 212, virements.raison l. 193) : code posé selon le chemin (controle-non-fait), jamais selon le texte ; (e) OCR seul → controle-non-fait est provisoire jusqu'à D2/D3 (le sens de montant-incertain le couvrirait, mais il est papier) ; les causes des dotations vont sur les deux jambes (681 et 28x) ; l'empreinte du journal change, couverte par la hausse des versions.",
+ "preuve_de_fin": "tests/causes-rangees-2.test.js écrit avant le code : un essai par chemin (cause exacte) ; aucune cause nature-non-lue ni montant-incertain posée par les chemins de ce lot (balayage de tous les chemins sauf « pièce attendue », inchangé) ; statut, montant, compte et raison inchangés (égalité avant/après hors causes) ; jugerJournal avec une recherche finie inventée (aucune-piece et règle du juge) : en_attente, validable et pret égaux avant et après, seules des raisons du compte d'attente passent de code à choix ; dotations egal-cabinet → reprise-cabinet ; voisins sans échec ; tsc, eslint ; relecture « pro » d'abord sur une cause papier posée.",
+ "cas_reels": [
+  {
+   "cas": "Ligne de banque reliée à une pièce de nature hors liste (usage à trancher)",
+   "attendu": "cause compte-a-confirmer ; au compte d'attente : « choix comptable à faire », bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée sans compte : montant non vérifié, ou autre devise",
+   "attendu": "controle-non-fait ; jamais en attente",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée avec réserves : remboursement après clôture non vérifié, taxe foncière refusée, fourniture consommable à confirmer",
+   "attendu": "remboursement-possible ; cause-inconnue ; compte-a-confirmer (jamais nature-non-lue)",
+   "piege": true
+  },
+  {
+   "cas": "Ligne a-prouver du classement dont la raison est un texte de TEXTES (ex. « recette de nature non lue »)",
+   "attendu": "controle-non-fait fixe, jamais causeDe : jamais nature-non-lue",
+   "piege": true
+  },
+  {
+   "cas": "Recette au compte de l'exploitant « recette à justifier » (crédit)",
+   "attendu": "cause-inconnue ; bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Charge à règle fixe sans pièce reliée selon le juge",
+   "attendu": "cause-inconnue : bloquante, jamais papier",
+   "piege": true
+  },
+  {
+   "cas": "Charge à règle fixe, pièce au montant lu par OCR seulement, bien non lu, à-nouveaux non soldés",
+   "attendu": "ouverture-non-soldee, bien-non-lu, controle-non-fait, dans l'ordre des raisons, sans doublon",
+   "piege": false
+  },
+  {
+   "cas": "Virement interne sans compte en face ; intermédiaire à lettrer",
+   "attendu": "controle-non-fait",
+   "piege": false
+  },
+  {
+   "cas": "Prêt hors bilan ; échéance entière d'un prêt au bilan",
+   "attendu": "autre-regime ; detail-a-sortir",
+   "piege": false
+  },
+  {
+   "cas": "Achat de carte de l'exercice précédent ; date d'achat absente avec ou sans codes de la contrepartie, ou contrepartie d'une décision sans codes",
+   "attendu": "periode-a-prouver ; codes de la contrepartie gardés ; décision sans codes : cause-inconnue puis periode-a-prouver",
+   "piege": true
+  },
+  {
+   "cas": "Unité absente du classement, identifiant en double, classement différent",
+   "attendu": "controle-non-fait",
+   "piege": false
+  },
+  {
+   "cas": "Dotation egal-cabinet sans autre raison ; avec part privée à répartir ; bien non lu ; mise en service à prouver",
+   "attendu": "[reprise-cabinet] ; [reprise-cabinet, part-privee] ; bien-non-lu présent ; date-ou-duree-sans-source",
+   "piege": true
+  },
+  {
+   "cas": "Texte resté sans code (prêt ou assurance, réserve propre, refus d'abonnement)",
+   "attendu": "cause-inconnue, bloquante",
+   "piege": false
+  },
+  {
+   "cas": "Ligne prouvée ou reliée",
+   "attendu": "aucun champ causes",
+   "piege": false
+  },
+  {
+   "cas": "Journal complet avant et après le lot, jugé avec une recherche finie",
+   "attendu": "mêmes écritures, montants, comptes, statuts, raisons ; en_attente, validable, pret égaux ; seules des raisons du compte d'attente passent de code à choix",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Raison illisible ou non texte : cause-inconnue ; jamais d'exception.",
+  "service_sature": "Sans objet : fonctions pures, aucune lecture ajoutée.",
+  "donnee_absente": "Verdicts, pièces ou règles absents : chemins existants (controle-non-fait) ; aucune cause papier."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a0043aba78aaea84f (neuf, ni auteur ni relecteur des avis précédents)",
+  "verdict": "pro",
+  "avis": "0 GRAVE : aucune cause papier posée par les nouveaux chemins, aucun texte joint passé à causeDe, principe, risques et cas cohérents, correctifs des avis 1 et 2 présents ; effet sur jugerJournal vérifié (choix seulement si toutes les causes sont des choix ; validable, pret, en_attente inchangés). MOYEN repris dans la fiche avant commit : pièce attendue exclue du balayage et inchangée ; deux chemins des décisions hors lot ; TEXTES inchangé, table fixe par chemin ; textes variables codés par chemin. FAIBLE repris : OCR provisoire, deux jambes des dotations, empreinte, nom du fichier d'essais."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot V (a-prouver-raisons-2) fini et relu, base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-lmnp.js, journal-fin-annee.js, causes.js : aucun autre fil annoncé dessus aujourd'hui (fil Recettes : B1, liste des factures) ; versions reprises à l'envoi."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Mesure par agrégats SQL en lecture seule ; essais inventés."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucune cause papier (nature-non-lue, montant-incertain) posée par ce lot : recette à justifier → cause-inconnue ; pièce reliée jamais nature-non-lue (→ compte-a-confirmer) ni montant-incertain (→ controle-non-fait) ; u.raison du classement → controle-non-fait fixe ; essai de balayage de tous les chemins et essai de jugerJournal avant/après (en_attente, validable, pret égaux)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le journal est recalculé au passage suivant."
+  }
+ },
+ "refus_precedents": "Avis 1 (a11d137ef393a92e8, « non ») intégré : aucune cause papier dans ce lot (montant non vérifié, devise : controle-non-fait) ; u.raison du classement jamais passée à causeDe ; unitesDe couvert, décisions « ne-pas-compter » dites hors lot ; achatCarte sans c.codes ; deux textes de blocage séparés ; blocage et extourne aussi sur le chemin à règle fixe ; « devise non lue » controle-non-fait ; effet sur jugerJournal dit (code → choix) et essayé ; textes sans code listés ; recette à justifier cause-inconnue ; virement en face absent controle-non-fait (prudent : la mesure disait papier, la levée viendra avec sa recherche). Avis 2 (a16bd70c9456ac6c2, « non ») intégré : risques.preuve récrit sans aucune cause papier ; achatCarte avec décision sans codes → cause-inconnue ; APRES_CLOTURE → remboursement-possible ; taxe foncière composée → cause-inconnue fixe ; p.reserves de compte-piece par causeDe puis remplacement papier, essai dédié ; « avoir ou remboursement relié » → cause-inconnue ; dotations depuis les codes du tableau (date-ou-duree-sans-source) ; repères de lignes corrigés."
+}

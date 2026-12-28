@@ -1,0 +1,59 @@
+{
+ "lot": "raisons-veille-1",
+ "code": "469f8b33ac364d414cd5b84679dbdf82a540d8da",
+ "cas": [
+  {
+   "cas": "Débit de carte de décembre, plusieurs pièces du même vendeur dans la fenêtre, une seule retenue égale au centime (forme vue 4 fois sur le vrai LMNP 2025)",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 1 » : « plusieurs pièces du même vendeur : une seule retenue égale au centime » ; avec deux écartées au même chiffre : « ; dont 2 au même chiffre écartées : type hors facture et ticket, montant non vérifié » ; statut a-prouver, motif achat-date, pièces citées."
+  },
+  {
+   "cas": "Plusieurs pièces retenues égales au centime",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 2 » : facture + ticket retenus ; avec une pièce en USD au même chiffre : suffixe « dont 1 au même chiffre écartée : devise autre que EUR »."
+  },
+  {
+   "cas": "Plusieurs pièces du même vendeur, aucune retenue égale au centime, dont une ou plusieurs au même chiffre écartées pour des causes différentes (facture non vérifiée, ticket en autre devise)",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 3 » : sans pièce au même chiffre : pas de suffixe ; deux écartées aux causes différentes : les deux causes, sans doublon, ordre fixe ; pièce au montant en texte jamais comptée au même chiffre."
+  },
+  {
+   "cas": "Une seule pièce vue, non retenue, une ou plusieurs causes",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 4 » : un essai par cause (type null et vide = illisible, avoir = hors facture et ticket, non vérifié, devise null et vide = absente, USD = autre que EUR, montant null, 1.5 et texte = illisible, 990 = différent) ; une pièce aux quatre causes : les quatre, ordre fixe."
+  },
+  {
+   "cas": "Une seule pièce vue et retenue",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 5 » : statut facture-de-l-exercice, aucune raison ; tests/achats-decembre-carte-1.test.js « cas 2 », « cas 6 » (liens, gérant) inchangés et verts."
+  },
+  {
+   "cas": "Pièce à date ou vendeur illisible parmi les vues",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 6 » : « pièce à date ou vendeur illisible », jugé avant."
+  },
+  {
+   "cas": "Journal de société",
+   "conforme": true,
+   "resultat": "Aucun fichier de société touché (diff : veille-cloture.js et deux fichiers de tests) ; npm test complet sans échec lié."
+  }
+ ],
+ "pannes": [
+  {
+   "panne": "reponse_illisible",
+   "conforme": true,
+   "resultat": "tests/raisons-veille-1.test.js « cas 4 » et « grille » : type, devise ou montant illisibles donnent leur cause « illisible »/« absente », jamais retenus ; grille de 7×5×6×9 pièces : causesPiece vide exactement quand l'ancien filtre recopié retient la pièce."
+  },
+  {
+   "panne": "service_sature",
+   "conforme": true,
+   "resultat": "Sans objet : fonction pure, aucune lecture ajoutée (diff)."
+  },
+  {
+   "panne": "donnee_absente",
+   "conforme": true,
+   "resultat": "tests/achats-decembre-carte-1.test.js « cas 1 » : aucune pièce vue = aucune-facture-trouvee, inchangé."
+  }
+ ],
+ "essais": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test sur raisons-veille-1, achats-decembre-carte-1, compta-lotA77n-branchement, journal-validable, forme-journaux, compta-lot-piece-verifiee-2, veille-cloture*, hors-suivis-a-prouver-1 : 129 réussis, 0 échec. npm test complet : 11260 réussis, 4 échecs, 252 sautés ; les 4 échecs sont les essais d'image et de polices PDF (pdfjs-dist absent de ce poste, déjà vus avant ce lot, aucun fichier PDF touché). eslint et tsc sans erreur. « statut, motif et pièces inchangés » : vert. Aucun essai sur les vraies données (texte seulement ; l'essai réel du lot A a montré 4 opérations de la forme du cas 1)."
+}

@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { faitsPiece, jeuPieces } from '../compta/faits/pieces-entite.js';
 import { journalEntite, comparer } from '../compta/faits/journal-entite.js';
-import { journalDe } from '../compta/faits/journal.js';
+import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { borneIs } from '../compta/faits/is-bornes.js';
-import { demandeTiers, preuveTiers, RAISONS_TIERS, LIMITE_TIERS } from '../compta/faits/notaire-tiers.js';
+import { demandeTiers, preuveTiers, RAISONS_TIERS, LIMITE_TIERS, cleNom } from '../compta/faits/notaire-tiers.js';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
@@ -235,7 +235,7 @@ test('cas 21 (2) : comparaison au grand livre : cabinet sans cette jambe ⇒ cau
 
 test('cas 21 (3) : borne de l\'impôt : jambe 455 prouvée ⇒ borne chiffrée = résultat avant IS + réintégration du notaire, raison sans 455100', () => {
   const cfg = { od: { is_bornes: CONF.od.is_bornes } };
-  const J = (/** @type {any} */ r) => ({ version_code: 'journal-2', controles: { ok: true, a_prouver: r.journal.controles.a_prouver }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => /notaire/.test(x.quoi)), ecritures: r.journal.ecritures }); // inventé
+  const J = (/** @type {any} */ r) => ({ version_code: VERSION_JOURNAL, controles: { ok: true, a_prouver: r.journal.controles.a_prouver }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => /notaire/.test(x.quoi)), ecritures: r.journal.ecritures }); // inventé
   const b = borneIs({ an: AN, cfg, journal: J(run()), sci: null, sciCle: null });
   assert.equal(b.raison, null);
   assert.equal(b.borne, (-50000 + 41500 + 7000) / 100); // inventé : résultat avant IS + 678 + frais transférés
@@ -360,4 +360,115 @@ test('relecture f1 : un crédit du notaire à date illisible à côté d\'un cr�
   const r = preuveTiers({ N, tiers, lu: TIERS(UNE), jur: JUR() });
   assert.equal(r.statut, 'a-prouver');
   assert.equal(r.raison, RAISONS_TIERS.aucune(BT.delai_jours));
+});
+
+// Lot chelsy-notaire-ordre-2 (28/12/2026, fiche docs/lancements/LOT-chelsy-notaire-ordre-2.json, avis avant code « pro ») : le payeur
+// imprimé par le notaire (nom puis prénom) est comparé aux associés personnes physiques par le multiensemble COMPLET de leurs mots
+// (après normaliserNom, civilité de tête retirée par liste fermée), ordre libre ; jamais un nom partiel, jamais une inclusion. Noms inventés.
+const ABS = RAISONS_TIERS.ABSENT, AMB = RAISONS_TIERS.AMBIGU, QUAL = RAISONS_TIERS.QUALITE;
+const notAvec = (/** @type {string} */ qui) => jeuNot([releve('20/03/2025', TOUT.map((x) => (x === L.tiers ? tiersLg('20/12/2024', qui, '300,00') : x)), '1 503,00', '1 500,00', '3,00', '0,00')]); // inventé
+/** attestation et statuts avec l'associé personne physique nommé (statuts : même nom sauf avis), associés en plus des deux côtés */
+const jurNoms = (/** @type {any} */ nomAtt, /** @type {any} */ nomSt = nomAtt, /** @type {any[]} */ plus = []) => JUR({
+  attestation: { ...JUR().attestation, associes: [{ ...PH, nom: nomAtt, pct: 600 }, { ...MO, pct: 400 }, ...plus.map((x) => ({ ...x, pct: 0 }))] },
+  statuts: { ...JUR().statuts, associes: [{ ...PH, nom: nomSt }, MO, ...plus] } });
+const ordre = (/** @type {string} */ payeur, /** @type {any} */ nomAtt, /** @type {any} */ nomSt = nomAtt, /** @type {any[]} */ plus = []) => {
+  const not = notAvec(payeur), jur = jurNoms(nomAtt, nomSt, plus);
+  return { r: run({ not, jur }), demande: demandeTiers({ N, not, jur, an: AN }) };
+};
+const prouve = (/** @type {any} */ o, /** @type {string} */ m) => { assert.equal(j455(o.r).statut, 'prouve', m); assert.ok(o.demande, `${m} : requête des lignes du tiers`); };
+const refus = (/** @type {any} */ o, /** @type {string} */ raison) => { pas(o.r, raison); if (raison !== QUAL) assert.equal(o.demande, null, 'aucune requête des lignes du tiers'); };
+
+test('ordre-1 (cas réel 2e OD) : notaire « NOM Prénom », attestation « Prénom Nom » : payeur reconnu, jambe 4551 prouvée, plus la raison absent', () => {
+  const o = ordre('DURAND Alice', 'Alice Durand'); // inventé
+  prouve(o, 'ordre inversé');
+  assert.notEqual(j455(o.r).raison, ABS);
+  assert.equal(j455(o.r).raison, RAISONS_TIERS.PROUVE);
+  assert.equal(cleNom('DURAND Alice'), cleNom('Alice Durand')); // inventé
+});
+
+test('ordre-2 : accents, majuscules, traits d\'union, apostrophes : même multiensemble de mots', () => {
+  prouve(ordre('LÉVÊQUE Jean-Marc', 'Jean Marc Leveque'), 'accents et trait d\'union'); // inventé
+  prouve(ordre('D\'ARC Jeanne', 'Jeanne d’Arc'), 'apostrophes'); // inventé
+  assert.equal(cleNom('LÉVÊQUE Jean-Marc'), 'jean leveque marc'); // inventé
+});
+
+test('ordre-3 : civilité de tête retirée par liste fermée, des deux côtés, premier mot seulement ; nom réduit à une civilité = absent', () => {
+  for (const p of ['M. DURAND Alice', 'Mme Alice Durand', 'MONSIEUR DURAND Alice', 'Mademoiselle Alice DURAND', 'MR DURAND Alice', 'Mlle DURAND Alice', 'Madame DURAND Alice']) prouve(ordre(p, 'Alice Durand'), p); // inventé
+  prouve(ordre('DURAND Alice', 'Mme Alice Durand', 'M. DURAND Alice'), 'civilité côté attestation et statuts'); // inventé
+  refus(ordre('DURAND Mme Alice', 'Alice Durand'), ABS); // inventé : civilité hors du premier mot gardée
+  refus(ordre('MONSIEUR', 'Monsieur'), ABS); // nom réduit à une civilité : vide, jamais égal
+  refus(ordre('M.', 'Alice Durand'), ABS); // inventé
+  for (const c of ['m', 'mr', 'mme', 'mlle', 'monsieur', 'madame', 'mademoiselle']) assert.equal(cleNom(`${c} Alice`), 'alice', c); // inventé
+  assert.equal(cleNom('Madame'), '');
+});
+
+test('ordre-3b (MOYEN 3 de l\'avis) : initiales : « M. J. Durand » garde « j durand » ; « M J Durand » sans points, initiales collées « mj » : civilité non retirée, absent', () => {
+  assert.equal(cleNom('M. J. Durand'), 'durand j'); // inventé
+  prouve(ordre('M. J. DURAND', 'J. Durand'), 'civilité puis initiale séparée'); // inventé
+  assert.equal(cleNom('M J Durand'), 'durand mj'); // inventé : normaliserNom colle les initiales
+  refus(ordre('M J DURAND', 'J. Durand'), ABS); // inventé : sûr, jamais un « prouve » faux
+  refus(ordre('M. J. DURAND', 'Jean Durand'), ABS); // inventé : une initiale n'est pas un prénom
+});
+
+test('ordre-4 : nom composé : mêmes trois mots reconnus ; un mot manquant : absent', () => {
+  prouve(ordre('DURAND MARTIN Alice', 'Alice Durand Martin'), 'nom composé'); // inventé
+  refus(ordre('DURAND Alice', 'Alice Durand Martin'), ABS); // inventé
+});
+
+test('ordre-5 : nom partiel : un seul mot commun, sous-ensemble, associé avec moins de mots que le payeur : jamais reconnu', () => {
+  refus(ordre('DURAND', 'Alice Durand'), ABS); // inventé
+  refus(ordre('ALICE', 'Alice Durand'), ABS); // inventé
+  refus(ordre('DURAND Alice Paule', 'Alice Durand'), ABS); // inventé : l'associé a moins de mots
+  refus(ordre('DURAND Alice', 'Alice Paule Durand'), ABS); // inventé : le payeur a moins de mots
+});
+
+test('ordre-6 : deux associés personnes physiques au même multiensemble de mots : ambigu, aucune requête de banque', () => {
+  const o = ordre('DURAND Alice', 'Alice Durand', 'Alice Durand', [{ forme: 'physique', nom: 'Durand Alice', parts: 0 }]); // inventé
+  refus(o, AMB);
+});
+
+test('ordre-7 : homonyme non associé (même nom de famille, autre prénom) : absent', () => {
+  refus(ordre('DURAND Paul', 'Alice Durand'), ABS); // inventé
+});
+
+test('ordre-8 : mots en double : multiensemble, doublons gardés ; nombre de mots différent : absent', () => {
+  refus(ordre('DURAND DURAND Alice', 'Alice Durand'), ABS); // inventé
+  refus(ordre('DURAND Alice', 'Alice Durand Durand'), ABS); // inventé
+  prouve(ordre('DURAND DURAND Alice', 'Alice Durand Durand'), 'mêmes doublons'); // inventé
+  assert.equal(cleNom('Durand Alice Durand'), 'alice durand durand'); // inventé
+});
+
+test('ordre-9 : associé personne morale dont la dénomination contient les mots du payeur : ignoré, absent', () => {
+  const sci = { forme: 'morale', nom: 'SCI Durand Alice', parts: 0 }; // inventé
+  refus(ordre('DURAND Alice', 'Paul Martin', 'Paul Martin', [sci]), ABS); // inventé
+  refus(ordre('SCI DURAND Alice', 'Paul Martin', 'Paul Martin', [sci]), ABS); // inventé : même ensemble que la personne morale
+});
+
+test('ordre-10 : qualité à la date du débit : statuts « NOM Prénom », attestation « Prénom Nom » : mêmes associés ; parts ou forme différentes : qualité', () => {
+  prouve(ordre('DURAND Alice', 'Alice Durand', 'DURAND Alice'), 'statuts à l\'ordre inversé'); // inventé
+  prouve(ordre('Alice DURAND', 'Alice Durand', 'M. DURAND Alice'), 'statuts avec civilité'); // inventé
+  const st = (/** @type {any[]} */ associes) => run({ not: notAvec('DURAND Alice'), jur: JUR({ attestation: jurNoms('Alice Durand').attestation, statuts: { ...JUR().statuts, associes } }) }); // inventé
+  pas(st([{ ...PH, nom: 'DURAND Alice', parts: 59 }, { ...MO, parts: 41 }]), QUAL); // inventé
+  pas(st([{ ...PH, nom: 'DURAND Alice', forme: 'morale' }, MO]), QUAL); // inventé
+  pas(st([{ ...PH, nom: 'DURAND Paul' }, MO]), QUAL); // inventé
+  pas(st([{ ...PH, nom: 'DURAND Alice Paule' }, MO]), QUAL); // inventé : mot en plus
+  // MOYEN 2 de l'avis : la clé triée ne vaut que pour les personnes physiques ; dénomination aux mots permutés = autre associé
+  pas(st([{ ...PH, nom: 'DURAND Alice' }, { ...MO, nom: 'INVENTEE ASSOCIEE SAS' }]), QUAL); // inventé
+  assert.equal(j455(st([{ ...PH, nom: 'DURAND Alice' }, { ...MO, nom: 'S.A.S. Associée Inventée' }])).statut, 'prouve', 'personne morale : même chaîne normalisée'); // inventé
+});
+
+test('ordre-11 : payeur non extrait ou blanc, nom d\'associé non texte, vide ou réduit à une civilité : jamais égal, absent', () => {
+  refus(ordre('   ', ''), ABS);
+  refus(ordre('   ', null), ABS);
+  refus(ordre('   ', 'Madame'), ABS);
+  refus(ordre('42', /** @type {any} */ (42)), ABS); // inventé : nom non texte
+  for (const x of [null, undefined, 42, {}, '', '  ', '.-', 'M.']) assert.equal(cleNom(/** @type {any} */ (x)), '', String(x));
+  // libellé du notaire sans « Reçu de … (CPTE DE …) » : aucun crédit du tiers, aucune requête
+  const not = jeuNot([releve('20/03/2025', TOUT.filter((x) => x !== L.tiers), '1 503,00', '1 200,00', '303,00', '0,00')]); // inventé
+  assert.equal(demandeTiers({ N, not, jur: jurNoms('Alice Durand'), an: AN }), null); // inventé
+});
+
+test('ordre-12 : anciens noms du lot tiers-2 (même ordre) toujours reconnus ; liste illisible : raison inchangée', () => {
+  assert.equal(j455(run()).statut, 'prouve');
+  pas(run({ jur: JUR({ attestation: { ...JUR().attestation, signature_vue_le: null } }) }), RAISONS_TIERS.LISTE);
 });

@@ -1,0 +1,37 @@
+{
+  "_source": "Lot veille-cloture-3 (28/12/2026), fiche docs/lancements/LOT-veille-cloture-3.json : achats de carte de l'exercice clos débités en janvier. Formes en liste fermée par banque, relevées sur les libellés de janvier rangés (compta_lignes, lecteur releves-3, lecture du 28/12) ; aucune forme devinée : une forme absente d'ici laisse la ligne « à prouver ». carte : « jour-imprime » (le libellé de carte imprime le jour d'achat, groupes j, m, a), « jour-non-imprime » (aucune date d'achat imprimée : toute ligne non reconnue « pas une carte » est listée), « sans-carte » (une forme de carte y rend le compte « inconnu »). Les prélèvements mensuels d'une carte à débit différé sont « pas une carte » : leurs achats viennent de dette-carte.js.",
+  "version": "veille-cloture-1",
+  "interets": "^\\[date imprimée : \\d{2}/\\d{2}/\\d{4}\\] \\| INTERETS DEBITEURS\\b",
+  "banques": {
+    "LCL": {
+      "carte": "sans-carte",
+      "forme_carte": "(?:^|\\s)(?:CB|CARTE)\\s",
+      "pas_carte": ["^PRLV SEPA ", "^VIREMENT ", "^VIR INST ", "^PRET IMMOBILIER ECH "],
+      "frais_change": []
+    },
+    "BRED": {
+      "carte": "sans-carte",
+      "forme_carte": "(?:^|\\s)(?:CB|Carte|CARTE|Paiement par carte)\\s",
+      "pas_carte": ["^Prélèvement SEPA ", "^Prelevement echeance ", "^Restitution echeance ", "^Virement SEPA (?:reçu|émis) ", "^Virement instantané (?:reçu|émis) ", "^Abonnement BREDConnect "],
+      "frais_change": []
+    },
+    "CA": {
+      "carte": "sans-carte",
+      "forme_carte": "(?:^|\\s)(?:CB|Paiement Par Carte|Carte X\\d+ \\d{2}/\\d{2})\\s",
+      "pas_carte": ["^\\d{2}\\.\\d{2} (?:Virement|Prlv|Ech Prêt|Règlement Assu\\.|Intérêts Dat|Cotis|Ristourne) "],
+      "frais_change": []
+    },
+    "SG": {
+      "carte": "jour-imprime",
+      "forme_carte": "^CARTE X\\d{4} (?:REMBT )?(?<j>\\d{2})/(?<m>\\d{2})(?:/(?<a>\\d{2}|\\d{4}))? ",
+      "dates": "(?<!\\d)\\d{2}/\\d{2}(?:/\\d{2}(?:\\d{2})?)?(?!\\d)",
+      "pas_carte": ["^VIR RECU ", "^VIR INST RE ", "^\\d+ VIR (?:EUROPEEN|INSTANTANE) ", "^PRELEVEMENT EUROPEEN ", "^COTISATION JAZZ\\b", "^OPTION TRANQUILLITE\\b"],
+      "frais_change": []
+    },
+    "N26": {
+      "carte": "jour-non-imprime",
+      "pas_carte": ["^(?:De|Vers) Épargne Express$"],
+      "frais_change": []
+    }
+  }
+}

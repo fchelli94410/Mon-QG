@@ -113,6 +113,8 @@ export function paiementsGroupes(cfg) {
     .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) }));
 }
 
+/** raisons d'une pièce dont le paiement est attendu après les lignes lues : reprises pour l'année suivante (pieces-reportees.js) */
+export const AU_DELA = 'fenêtre de paiement au-delà de la dernière ligne lue de l’année', APRES_LA_FIN = 'paiement attendu après la fin des lignes lues de l’année';
 /** lot A-15 : types de papier qui ne demandent aucun paiement (la dépense a sa propre facture ou sa ligne de prêt) */
 export const TYPES_SANS_DEMANDE = ['devis', 'attestation', 'tableau-pret'];
 /** lot A-15 : mots d'un moyen de paiement : « carte bancaire », « cb sans contact » ne sont pas des références de paiement */
@@ -132,7 +134,7 @@ function raisonFine(p, raison, fin, retenues) {
   const aucune = raison === AUCUNE_LIGNE || raison === REF_AUCUNE_LIGNE, preleve = raison.startsWith('prélèvement imprimé') && raison.includes(' : aucune ligne du vendeur à ');
   if (TYPES_SANS_DEMANDE.includes(String(p.type)) && (aucune || raison === REF_NON_CONFIGUREE)) return 'document sans demande de paiement (devis, attestation ou tableau de prêt)';
   if (aucune && p.type === 'facture' && retenues.some((v) => motsDuVendeur(p.vendeur).includes(v))) return 'commission retenue par la plateforme sur ses versements : aucun paiement séparé en banque';
-  if ((aucune && jour(p.date) + apresDe(p) > fin) || (preleve && jour(p.preleve_le) + PRELEVE_APRES_J > fin)) return 'fenêtre de paiement au-delà de la dernière ligne lue de l’année';
+  if ((aucune && jour(p.date) + apresDe(p) > fin) || (preleve && jour(p.preleve_le) + PRELEVE_APRES_J > fin)) return AU_DELA;
   return raison;
 }
 
@@ -266,7 +268,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [], retenues = [
     const couvert = debut <= jour(tous[0].date) - APRES_J;
     const horsFin = !duVendeur.length || !couvert ? [] : tous.filter((p) => jour(p.date) + apresDe(p) > fin
       && !duVendeur.some((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= apresDe(p); }));
-    for (const p of horsFin) sans(p, `paiement attendu après la fin des lignes lues de l’année sur les comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
+    for (const p of horsFin) sans(p, `${APRES_LA_FIN} sur les comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
     const ps = tous.filter((p) => !horsFin.includes(p));
     const c = ps.length ? duVendeur.filter((l) => dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).sort((a, b) => parDate(a, b, dateLigne)) : [];
     // relecture 2 du lot 18 (GRAVE) : retrait permis seulement si aucune ligne du vendeur au montant ne reste sans pièce hors de

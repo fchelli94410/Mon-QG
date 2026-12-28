@@ -5,6 +5,7 @@
   "lmnp": {
    "dictionnaires": [
     ".sources",
+    ".journal.listes.achats_decembre.motifs",
     ".journal.balance",
     ".journal.compteurs.pieces_reliees.attente",
     ".journal.compteurs.pieces_reliees.comptes",
@@ -125,13 +126,18 @@
       "solde-fourni-different-du-releve": "B",
       "virements-non-soldes": "B",
       "sans-justificatif": "N",
-      "validation-dans-un-autre-lot": "N"
+      "validation-dans-un-autre-lot": "N",
+      "achats-de-decembre-a-prouver": "N",
+      "achats-de-decembre-carte-lus": "N",
+      "achats-de-decembre-a-ecrire": "B",
+      "factures-de-decembre-non-payees-non-lues": "B"
      },
      "permanent": [
       "achats-de-decembre-non-lus",
-      "operations-hors-comptes-suivis-non-lues"
+      "operations-hors-comptes-suivis-non-lues",
+      "factures-de-decembre-non-payees-non-lues"
      ],
-     "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve"
+     "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve ; lot achats-decembre-carte-1 : achats de carte de décembre lus par veille-cloture.js (à prouver N, à écrire B) ; factures-de-decembre-non-payees-non-lues posée d'office jusqu'au lot B"
     },
     ".journal.ecritures": {
      "plein": true
@@ -841,6 +847,21 @@
     ".journal.ecritures[].piece_ref.type",
     ".journal.ecritures[].source",
     ".journal.listes",
+    ".journal.listes.achats_decembre",
+    ".journal.listes.achats_decembre.etat",
+    ".journal.listes.achats_decembre.pas_carte",
+    ".journal.listes.achats_decembre.motifs",
+    ".journal.listes.achats_decembre.motifs.*",
+    ".journal.listes.achats_decembre.operations",
+    ".journal.listes.achats_decembre.operations[]",
+    ".journal.listes.achats_decembre.operations[].id",
+    ".journal.listes.achats_decembre.operations[].compte",
+    ".journal.listes.achats_decembre.operations[].motif",
+    ".journal.listes.achats_decembre.operations[].statut",
+    ".journal.listes.achats_decembre.operations[].pieces",
+    ".journal.listes.achats_decembre.operations[].pieces[]",
+    ".journal.listes.achats_decembre.raisons",
+    ".journal.listes.achats_decembre.raisons[]",
     ".journal.listes.classement_en_trop[]",
     ".journal.listes.details_illisibles[]",
     ".journal.listes.dettes_ouvertes[]",

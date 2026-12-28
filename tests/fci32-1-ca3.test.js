@@ -39,7 +39,8 @@ test('FCI32-1-3 : périodicité trimestrielle sourcée = « prouvée » possible
   assert.ok(T(r, 3).collectee.raisons.includes(RAISONS_CA3.option));
   assert.equal(T(r, 3).base_ht.statut, 'a-comparer');
   assert.equal(T(r, 3).nette_due.statut, 'a-comparer', 'arrondi non sourcé : jamais prouvée');
-  assert.equal(T(calculerCa3(base({ societe: soc, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })), 1).deductible.statut, 'prouvee', 'déductible : non concernée par l\'option'); // inventé
+  // lot FCI-32-6, relecture 2 du 28/12/2026 (GRAVE 2) : déductible au plus « a-comparer » (CA3 introuvable), même périodicité sourcée
+  assert.equal(T(calculerCa3(base({ societe: soc, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })), 1).deductible.statut, 'a-comparer', 'déductible : jamais « prouvée » sans CA3'); // inventé
 });
 
 test('FCI32-1-4 : encaissement partiel ou sur deux trimestres = à prouver', () => {
@@ -190,7 +191,7 @@ const CI = { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] };
 
 test('FCI32-2-1 (lot FCI-32-4) : 7 cases ; sans périodicité lue, périodicité reconstituée ; janvier = exercice précédent ; remboursement soustrait', () => {
   const r = calculerCa3(base({ tvaCfg: TVA2, lignes: [P('p1', '2025-01-13', -51100, 'TVA1-012025-3310CA3'), P('p2', '2025-04-14', -33300, 'TVA1-042025-3310CA3'), P('p3', '2025-04-15', 33300, 'TVA1-042025-3310CA3'), { ...P('p4', '2025-05-02', -100, 'TVA1-042025-3310CA3'), statut: 'annulee' }] })); // inventé
-  assert.equal(VERSION_CA3, 'ca3-entite-6');
+  assert.equal(VERSION_CA3, 'ca3-entite-7');
   assert.equal(r.periodicite.statut, 'a-comparer');
   for (const q of r.trimestres) assert.ok('paiement' in q.cases);
   assert.equal(T(r, 1).paiement.valeur, 0);

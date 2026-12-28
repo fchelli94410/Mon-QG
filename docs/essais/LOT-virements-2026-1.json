@@ -1,0 +1,136 @@
+{
+ "lot": "virements-2026-1",
+ "code": "f872741baea8b9d2118481923e57e8f688eb8294",
+ "cas": [
+  {
+   "cas": "Virement instantané émis le même jour que deux crédits de même montant sur deux autres comptes, un seul porte la même référence européenne",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « la référence commune choisit », vert ; vraies lignes 2026 : le bon crédit relié, l'autre à prouver"
+  },
+  {
+   "cas": "Virement émis sans référence imprimée, banque destinataire nommée (nom, code banque ou code BIC), reçu le lendemain sur ce compte",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « banque destinataire nommée sans référence », vert ; vraies lignes 2025 et 2026 : aucune paire d'avant perdue"
+  },
+  {
+   "cas": "Virement émis dont le libellé nomme une banque, seul crédit de même montant sur un autre compte suivi",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « seul crédit sur un autre compte : jamais une paire », vert"
+  },
+  {
+   "cas": "Virement reçu qui nomme la banque émettrice par son BIC, débit de même montant sur un troisième compte",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « banque émettrice nommée au crédit », vert"
+  },
+  {
+   "cas": "Deux lignes portant chacune une référence européenne, références différentes, même montant, même jour",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « références différentes », vert"
+  },
+  {
+   "cas": "Un débit sans banque nommée et deux crédits de même montant à même distance de jours sur deux comptes",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « égalité que rien ne départage : rien de prouvé, raison dite », vert, et raison lue au journal"
+  },
+  {
+   "cas": "Deux débits et deux crédits de même montant qui se correspondent un à un (deux virements identiques le même jour)",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « groupe complet : toutes les lignes reliées », vert"
+  },
+  {
+   "cas": "Motif du virement qui cite le nom d'une autre banque que la banque destinataire",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « le motif du virement ne nomme jamais la banque », vert, avec et sans le mot « motif » (forme de trois banques)"
+  },
+  {
+   "cas": "Virement vers un second compte de la même banque, non suivi",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « le motif du virement … » (second compte de la même banque), vert"
+  },
+  {
+   "cas": "Virement instantané vers un proche, annulé le même jour : le débit attend une pièce, le crédit est classé interne",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « au journal : les deux lignes d'un virement rendu », vert ; vraies lignes de juillet 2026 : annulées"
+  },
+  {
+   "cas": "Virement ordinaire rejeté trois jours après, nom du bénéficiaire coupé par la banque à la largeur de sa colonne",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « largeur de colonne », vert ; vraies lignes de juillet 2026 : annulées"
+  },
+  {
+   "cas": "Le même jour, un virement instantané et un virement ordinaire de même montant vers la même personne, l'un annulé, l'autre rejeté",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « même jour, instantané annulé et ordinaire rejeté », vert"
+  },
+  {
+   "cas": "Annulation dont le débit de même montant est déjà relié à une pièce ou déjà remboursé",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « débit déjà relié à sa pièce » et « débit déjà remboursé », verts"
+  },
+  {
+   "cas": "Facture de fin d'année payée en janvier par carte, par prélèvement et en plusieurs pièces pour un seul paiement",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier … par prélèvement, par carte, deux pièces pour un paiement », « au journal : facture de l'année d'avant » et « au journal, règle à compte fixe », verts ; vraies lignes de janvier 2026 : six débits reliés, trois non reliés avec leur raison, compte d'attente"
+  },
+  {
+   "cas": "Facture datée de l'année et rangée dans le dossier de l'année d'avant",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « facture de l'année rangée en N-1 » et « facture de l'année : jugée comme les autres », verts"
+  },
+  {
+   "cas": "Facture de l'année d'avant déjà payée l'année d'avant ou par un gérant, ou écartée pour une autre raison (devis, sans montant)",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « déjà payée, payée par un gérant, écartée pour une autre raison », vert"
+  },
+  {
+   "cas": "La même facture rangée dans les deux années",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « même facture dans les deux années », vert"
+  },
+  {
+   "cas": "Ligne qui a déjà une pièce de l'année au même montant, reliée ou non",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « ligne qui a déjà une pièce de l'année au montant », vert"
+  },
+  {
+   "cas": "Facture proposée, non reliée, au montant d'une ligne de l'année",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « facture proposée mais non reliée », vert ; vraies lignes 2026 : une raison nomme sa facture"
+  },
+  {
+   "cas": "Année 2025 recalculée : aucune base de l'année 2024",
+   "conforme": true,
+   "resultat": "toutes les lignes 2025 rejouées hors ligne avant et après : aucune ligne, aucun solde changé ; « sans liens rangés », vert"
+  },
+  {
+   "cas": "Référence passe-partout (NOTPROVIDED, vide) ou identique sur plusieurs virements (permanent, rejet)",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « références … passe-partout … répétées », vert"
+  },
+  {
+   "cas": "Banque ou BIC nommé, absent du réglage",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « banque absente du réglage = non suivie », vert"
+  },
+  {
+   "cas": "Même référence des deux côtés mais banque nommée contraire",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « communes à banque contraire », vert"
+  },
+  {
+   "cas": "Débit « pièce attendue » sans annulation, crédit interne de même montant sur un autre compte",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « jamais dans une paire », vert"
+  },
+  {
+   "cas": "Débit de fin décembre rejeté en janvier : une seule des deux lignes dans l'année",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « rejet de janvier » (même essai que l'annulation du même jour), vert"
+  },
+  {
+   "cas": "Abonnement mensuel : facture de décembre sans ligne, débit de janvier de même montant, facture de janvier pas encore rangée",
+   "conforme": true,
+   "resultat": "tests/virements-2026-1.test.js : « abonnement au même prix à cheval sur deux années », vert : tout débit égal des deux années compte, quels que soient son compte et sa règle ; banque de l'année d'avant absente : non reliée"
+  }
+ ]
+}

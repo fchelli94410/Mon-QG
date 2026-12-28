@@ -101,6 +101,8 @@ export function trancherPieces(lignes, ctx, biensQuotePart = []) {
       if (sc.v && sc.v.verdict === 'annule' && String(sc.v.contrepartie) === String(l.id) && c.montant === -l.montant) { out.set(l.id, { statut: 'annulee', repli: null, raison: `annulée avec ${c.id} : solde nul, ni dépense ni recette (${v.raison})`, verdict: v.verdict, pieces, entite: null }); continue; }
       reste(`annulation dont la contrepartie ${c.id} n'est pas annulée vers cette ligne`, v); continue;
     }
+    // lot virements-2026-1 : la banque a rendu le virement ; le crédit est classé « interne » par sa règle et n'a pas de verdict
+    if (v.virement_rendu === true && c.statut === 'classee' && c.type === 'interne' && c.montant === -l.montant) { out.set(l.id, { statut: 'annulee', repli: null, raison: `annulée avec ${c.id} : solde nul, ni dépense ni recette (${v.raison})`, verdict: v.verdict, pieces, entite: null }); continue; }
     if (c.statut === 'classee' && c.type === 'perso' && c.montant === -l.montant) { out.set(l.id, { statut: 'perso', repli: null, raison: `annule ${c.id}, classée perso par la règle ${c.regle} : hors LMNP, les deux ensemble (${v.raison})`, verdict: v.verdict, pieces, entite: null }); continue; }
     reste(c.statut === 'classee' ? `à prouver : annule ${c.id}, classée ${c.type} (charge ou autre) par la règle ${c.regle} ; gardée en repli, jamais une charge déduite avec son remboursement ignoré` : `annulation dont la contrepartie ${c.id} est à prouver`, v);
   }

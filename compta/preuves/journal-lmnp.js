@@ -18,14 +18,16 @@ import { impotsPayes } from './impots-payes.js';
 import { creditsPaypal } from './paypal-lien.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
-import { jugeVirements } from './virements-internes.js';
+import { jugeVirements, PLUSIEURS } from './virements-internes.js';
 import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 import { codePieceAttendue } from './causes-pieces.js';
+import { causeDe } from './causes.js';
+import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-23'; // lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-26'; // fusion causes-rangees-2 + virements-2026-1 (26) ; lot causes-rangees-2 : causes posées par chemin ; lot virements-2026-1 : référence, banque nommée, virements rendus ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -142,6 +144,13 @@ function unitesDe(/** @type {any} */ l, /** @type {any[] | undefined} */ g) {
 const coherent = (/** @type {any} */ u, /** @type {any} */ r) => !!r && !!r.categorie && u.statut === 'classee' && r.categorie.type === u.type && (r.categorie.compte || null) === (u.pcg || null);
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
+// lot causes-rangees-2 : codes posés par chemin, jamais tirés d'un texte déjà joint ; aucune cause « papier » posée ici (rien ne passe en attente)
+const SANS_PAPIER = Object.freeze(/** @type {Record<string, string>} */ ({ 'nature-non-lue': 'compte-a-confirmer', 'montant-incertain': 'controle-non-fait' }));
+/** code d'un texte entier venu de la pièce reliée (déjà codé dans causes.js), cause papier remplacée @param {any} t */
+const codePiece = (t) => (typeof t !== 'string' ? 'cause-inconnue' : t === APRES_CLOTURE ? 'remboursement-possible' : t === CHOISI ? 'compte-a-confirmer' : t === CHARGE_EXTOURNEE ? 'double-possible' : codeBlocage(t) || SANS_PAPIER[causeDe(t)] || causeDe(t));
+/** code des deux textes de blocage des à-nouveaux @param {any} t */
+const codeBlocage = (t) => (t === 'dette ou créance des à-nouveaux pas encore soldée' ? 'ouverture-non-soldee' : typeof t === 'string' && t.startsWith('à-nouveaux non fournis') ? 'controle-non-fait' : null);
+const uniques = (/** @type {string[]} */ l) => [...new Set(l)];
 /** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
 function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
   if (liste === undefined) return null;
@@ -152,21 +161,38 @@ function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
   return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
 }
 
-/** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
+/** virements internes jugés avec les débits « pièce attendue » qu'une annulation peut rendre ; paire gardée seulement si le verdict du débit la dit aussi, sinon aucune des deux lignes */
+function virementsDuJournal(/** @type {any} */ { internes, attendus, verdicts, cfg, regles }) {
+  const v = jugeVirements({ lignes: [...internes, ...attendus.map((/** @type {any} */ y) => ({ ...y, statut: undefined }))], delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }), rendus = new Set(), refuses = new Set();
+  for (const d of attendus) {
+    const c = v.couples.get(d.id); if (c === undefined) continue;
+    const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(`${d.id}#0`) || [] : [];
+    if (d.statut === 'annulee' && vs.length === 1 && vs[0].virement_rendu === true && String(vs[0].contrepartie) === `${c}#0`) { rendus.add(d.id); rendus.add(c); } else { refuses.add(d.id); refuses.add(c); }
+  }
+  return { ...v, sort: new Map([...v.sort].filter(([id]) => !refuses.has(id))), rendus };
+}
+
+/** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib, codes? } @returns {any} */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, virements, blocage, extournees } = x, debit = u.montant < 0;
-  const aJustifier = (/** @type {string} */ raison) => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER });
+  const aJustifier = (/** @type {string} */ raison, code = 'controle-non-fait') => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER, codes: [code] });
   const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(String(u.id)) || [] : [], v = vs.length === 1 ? vs[0] : null;
   if (u.statut === 'a-prouver') return aJustifier(u.raison || 'à prouver selon le classement');
+  // lot virements-2026-1 : pièce venue de l'année d'avant, de la location ou privée ; reprise depuis en N-1, elle ne prouve plus cette ligne
+  const avantDe = (/** @type {any} */ c) => (x.pieces.parCle && x.pieces.parCle.get(String(c))) || [];
+  if (v && Array.isArray(v.reportees) && v.reportees.some((/** @type {any} */ c) => avantDe(c).length !== 1)) return aJustifier('facture de l\'année d\'avant introuvable ou en double : pièce à relier');
+  // lot virements-2026-1 : virement rendu par la banque ; les deux lignes au compte d'attente, ou aucune (paire refaite ici, égale au verdict)
+  const face = virements.couples.get(String(u.id).replace(/#0$/, '')), rendu = virements.rendus.has(String(u.id).replace(/#0$/, ''));
+  if (rendu && u.statut === 'annulee') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée', annule: `${face}#0` };
   if (u.statut === 'annulee') {
     const o = v && v.verdict === 'annule' ? unites.get(String(v.contrepartie)) : null;
     const os = o ? verdicts.parLigne.get(String(o.id)) || [] : [];
     const ok = !!o && o.id !== u.id && o.statut === 'annulee' && o.montant === -u.montant && os.length === 1 && String(os[0].contrepartie) === String(u.id);
-    if ([u, o].some((y) => y && dateOk(y.date_achat) && y.date_achat < `${x.an}-01-01`)) return { contre: cfg.exploitant, prouve: false, raison: 'annulation à cheval sur l\'exercice précédent', lib: 'Opération annulée' };
+    if ([u, o].some((y) => y && dateOk(y.date_achat) && y.date_achat < `${x.an}-01-01`)) return { contre: cfg.exploitant, prouve: false, raison: 'annulation à cheval sur l\'exercice précédent', lib: 'Opération annulée', codes: ['periode-a-prouver'] };
     // lot lmnp-attente-en-face-1 : l'autre ligne de la paire, pour la liste des annulations (seule source de la paire)
-    return { contre: cfg.attente, prouve: ok, raison: ok ? null : 'annulation dont l\'autre ligne manque dans l\'exercice', lib: 'Opération annulée', ...(ok ? { annule: String(/** @type {any} */ (o).id) } : {}) };
+    return { contre: cfg.attente, prouve: ok, raison: ok ? null : 'annulation dont l\'autre ligne manque dans l\'exercice', lib: 'Opération annulée', ...(ok ? { annule: String(/** @type {any} */ (o).id) } : { codes: ['remboursement-possible'] }) };
   }
-  const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE });
+  const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE, ...(prouve ? {} : { codes: ['cause-inconnue'] }) });
   if (u.statut === 'hors-lmnp' || u.statut === 'perso') return prive(debit);
   if (u.statut === 'piece-attendue' && x.retraitsPaypal.has(String(u.id))) return { ...prive(true), lib: `Virement du compte PayPal, opération ${x.retraitsPaypal.get(String(u.id))}` }; // lot PP4 : l'opération en face est écrite
   // lot g4-verdicts-1 : code de cause posé dans ce seul chemin (jamais tiré du statut relu après coup)
@@ -174,12 +200,12 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   if (u.statut === 'piece-reliee') {
     const p = comptePiece(u, vs, dateOk(u.date_achat) && u.date_achat <= u.date ? u.date_achat : u.date, x.pieces);
     x.comptage.push(dateOk(u.date_achat) && u.date_achat < `${x.an}-01-01` ? { raison: 'achat de l\'exercice précédent' } : p);
-    if (p.compte === undefined) return aJustifier(`pièce reliée : ${p.raison}`);
+    if (p.compte === undefined) return aJustifier(`pièce reliée : ${p.raison}`, codePiece(p.raison));
     // lot foncier-prouve-1 : avis de taxe foncière payé ; il répond à quatre réserves nommées, jamais à une autre
     const reserves = [blocage, extournees.has(String(p.compte)) ? CHARGE_EXTOURNEE : null, CHOISI, ...p.reserves].filter(Boolean), non = x.impots.get(String(u.id));
     const levees = [blocage, CHOISI, APRES_CLOTURE, ...cfg.comptes_pieces.couples.filter((/** @type {any} */ c) => c.taxe_fonciere && c.compte === p.compte).map((/** @type {any} */ c) => c.reserve)];
     if (non === null && reserves.every((r) => levees.includes(r))) return { contre: p.compte, prouve: true, raison: null, lib: null };
-    return { contre: p.compte, prouve: false, raison: [...reserves, non && `taxe foncière : ${non}`].filter(Boolean).join(' ; '), lib: null };
+    return { contre: p.compte, prouve: false, raison: [...reserves, non && `taxe foncière : ${non}`].filter(Boolean).join(' ; '), lib: null, codes: uniques([...reserves.map(codePiece), ...(non ? ['cause-inconnue'] : [])]) };
   }
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
   if (!coherent(u, r)) return aJustifier('classement différent des règles');
@@ -188,38 +214,43 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     const sort = virements.sort.get(String(u.id).replace(/#0$/, ''));
     if (sort === 'paire') return { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' };
     if (sort === 'livret') return { contre: cfg.exploitant, prouve: true, raison: null, lib: 'Virement avec un livret de l\'exploitant' };
-    if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée' };
-    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || 'virement interne : compte en face absent', lib: 'Virement interne' };
+    if (sort === 'annule') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée', ...(rendu ? { annule: `${face}#0` } : {}) };
+    return { contre: cfg.exploitant, prouve: false, raison: virements.raison || (virements.doutes.has(String(u.id).replace(/#0$/, '')) ? PLUSIEURS : 'virement interne : compte en face absent'), lib: 'Virement interne', codes: ['controle-non-fait'] };
   }
   if (k.type === 'pret') {
     const p = prets.get(k.pret);
     if (!p) return aJustifier('prêt inconnu');
     if (p.illisible) return aJustifier('comptes du prêt illisibles');
-    if (!(p.comptes || []).length) return { contre: cfg.exploitant, prouve: false, raison: 'prêt hors bilan', lib: 'Prêt hors bilan' };
+    if (!(p.comptes || []).length) return { contre: cfg.exploitant, prouve: false, raison: 'prêt hors bilan', lib: 'Prêt hors bilan', codes: ['autre-regime'] };
     if (p.comptes.length > 1) return aJustifier('prêt à plusieurs comptes');
-    return { contre: p.comptes[0], prouve: false, raison: 'échéance entière : intérêts, assurance et part privée à sortir depuis l\'échéancier', lib: null, pret: k.pret };
+    return { contre: p.comptes[0], prouve: false, raison: 'échéance entière : intérêts, assurance et part privée à sortir depuis l\'échéancier', lib: null, pret: k.pret, codes: ['detail-a-sortir'] };
   }
-  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
+  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true, codes: ['controle-non-fait'] } : aJustifier('intermédiaire sans compte');
   if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
-  /** @type {string[]} */ const raisons = [];
-  if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);
-  if (extournees.has(String(k.compte))) raisons.push(CHARGE_EXTOURNEE);
+  // lot virements-2026-1 : facture venue de l'année d'avant ; datée hors de l'exercice : jamais une charge de l'année
+  for (const c of v && Array.isArray(v.reportees) ? v.reportees : []) {
+    if (!String(avantDe(c)[0].date ?? '').startsWith(`${x.an}-`)) return aJustifier('facture datée d\'un autre exercice : charge ou dette à trancher', 'periode-a-prouver');
+  }
+  /** @type {string[]} */ const raisons = [], codes = [];
+  const ajoute = (/** @type {string} */ t, /** @type {string} */ c) => { raisons.push(t); codes.push(c); };
+  if (blocage && /^[267]/.test(k.compte)) ajoute(blocage, /** @type {string} */ (codeBlocage(blocage) || 'cause-inconnue'));
+  if (extournees.has(String(k.compte))) ajoute(CHARGE_EXTOURNEE, 'double-possible');
   const biens = [k.bien, u.bien, ...(v && Array.isArray(v.biens) ? v.biens : [])].filter(Boolean);
-  if (debit && !quotes) raisons.push('biens à quote-part non fournis');
-  else if (debit && (k.quotePart || biens.some((b) => quotes.has(net(b))))) raisons.push('part privée à retirer au 31/12');
-  else if (debit && !k.bien && !u.bien && v && Array.isArray(v.pieces) && biens.length && v.pieces.length > new Set(biens.map(net)).size) raisons.push('bien non lu sur une pièce : part privée possible');
-  else if (debit && !biens.length) raisons.push('bien non lu, ni sur la règle ni sur la pièce : part privée possible');
-  if (!verdicts || !verdicts.ok) raisons.push((verdicts && verdicts.raison) || 'verdicts des pièces non fournis');
-  else if (!v) raisons.push(vs.length ? 'verdicts en double pour la ligne' : 'aucune pièce reliée');
-  else if (v.verdict !== 'reliee') raisons.push('aucune pièce reliée selon le juge des pièces');
-  else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement');
+  if (debit && !quotes) ajoute('biens à quote-part non fournis', 'controle-non-fait');
+  else if (debit && (k.quotePart || biens.some((b) => quotes.has(net(b))))) ajoute('part privée à retirer au 31/12', 'part-privee');
+  else if (debit && !k.bien && !u.bien && v && Array.isArray(v.pieces) && biens.length && v.pieces.length > new Set(biens.map(net)).size) ajoute('bien non lu sur une pièce : part privée possible', 'bien-non-lu');
+  else if (debit && !biens.length) ajoute('bien non lu, ni sur la règle ni sur la pièce : part privée possible', 'bien-non-lu');
+  if (!verdicts || !verdicts.ok) ajoute((verdicts && verdicts.raison) || 'verdicts des pièces non fournis', 'controle-non-fait');
+  else if (!v) { if (vs.length) ajoute('verdicts en double pour la ligne', 'controle-non-fait'); else ajoute('aucune pièce reliée', 'cause-inconnue'); }
+  else if (v.verdict !== 'reliee') ajoute('aucune pièce reliée selon le juge des pièces', 'cause-inconnue');
+  else if (v.montant_ocr !== false) ajoute('pièce au montant lu par OCR seulement', 'controle-non-fait');
   // lot A26j-6 : facture mensuelle payée ; elle répond seule à la réserve des à-nouveaux, jamais à une autre
   // lot A26j-10 : la raison propre reste dite quand la réserve générale tombe ; abonnement non jugé, ou autre règle : sa réserve écrite
   const juge = debit && x.abonnements.has(String(u.id));
-  if (juge && raisons.every((r) => r === blocage)) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  if (juge && raisons.every((r) => r === blocage)) { const non = x.abonnements.get(String(u.id)); if (non) ajoute(non, 'cause-inconnue'); else { raisons.length = 0; codes.length = 0; } }
   const propre = juge ? null : reserveRegle(cfg.reserves_regles, String(u.regle));
-  if (propre) raisons.push(propre);
-  return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
+  if (propre) ajoute(propre, 'cause-inconnue');
+  return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null, ...(raisons.length ? { codes: uniques(codes) } : {}) };
 }
 
 /**
@@ -260,8 +291,8 @@ function compterPieces(/** @type {any[]} */ l) {
 /** achat de carte : son compte contre celui de la carte, à la date d'achat (exercice d'avant : 1er janvier contre 108) */
 function achatCarte(/** @type {any} */ u, /** @type {any} */ l, /** @type {any} */ x) {
   let c = x.decisions.contrepartie(u, l.date) || contrepartie(u, x), date = u.date_achat;
-  if (!dateOk(date) || date > l.date) { date = l.date; c = { ...c, prouve: false, raison: ['date d\'achat absente ou postérieure au prélèvement', c.raison].filter(Boolean).join(' ; '), ...(c.codes ? { codes: [...c.codes, 'periode-a-prouver'] } : {}) }; } else if (date < `${x.an}-01-01`) {
-    date = `${x.an}-01-01`; c = { contre: x.cfg.exploitant, prouve: false, raison: 'achat de l\'exercice précédent : jamais une charge de l\'exercice', lib: 'Achat de l\'exercice précédent' };
+  if (!dateOk(date) || date > l.date) { date = l.date; c = { ...c, prouve: false, raison: ['date d\'achat absente ou postérieure au prélèvement', c.raison].filter(Boolean).join(' ; '), codes: uniques([...(c.codes || (c.prouve ? [] : ['cause-inconnue'])), 'periode-a-prouver']) }; } else if (date < `${x.an}-01-01`) {
+    date = `${x.an}-01-01`; c = { contre: x.cfg.exploitant, prouve: false, raison: 'achat de l\'exercice précédent : jamais une charge de l\'exercice', lib: 'Achat de l\'exercice précédent', codes: ['periode-a-prouver'] };
   }
   const m = Math.abs(u.montant), d = u.montant < 0;
   return { journal: x.cfg.journal_carte.code, journalLib: x.cfg.journal_carte.lib, date, piece: u.id, source: u.id, lib: c.lib || String(l.libelle || '').slice(0, 200), lignes: [
@@ -374,6 +405,7 @@ function construire(/** @type {any} */ e) {
   const regles = new Map(cfgClassement.regles.map((/** @type {any} */ r) => [r.id, r]));
   const unites = new Map([...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : u.parts || [])).map((x) => [String(x.id), x]));
   const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l, u }) => ({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: u.entiere.regle }));
+  const virements = virementsDuJournal({ internes, attendus: jugees.filter(({ l, u }) => l.montant < 0 && u.entiere && u.entiere.type === 'piece').map(({ l, u }) => ({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, regle: u.entiere.regle, statut: u.entiere.statut, piece: true })), verdicts, cfg, regles });
   const quotes = Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null;
   // crédit qui peut rembourser un achat : tout sauf un loyer (classe 7), un prêt ou un virement classé par sa règle, ou une annulation déjà appariée
   const remboursable = (/** @type {any} */ y) => y.statut !== 'annulee' && !(coherent(y, regles.get(y.regle)) && (['interne', 'intermediaire', 'pret'].includes(y.type) || /^7/.test(String(y.pcg))));
@@ -386,7 +418,7 @@ function construire(/** @type {any} */ e) {
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
-  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements: jugeVirements({ lignes: internes, delai: cfg.delai_virement_jours, reglages: cfg.virements_internes, regles }),
+  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements,
     retraitsPaypal: creditsPaypal({ an, jeu: e.paypalBanque, classement }), quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
@@ -394,7 +426,7 @@ function construire(/** @type {any} */ e) {
   /** @type {Map<string, { autre: string, compte: string }>} */ const annulees = new Map();
   /** @type {Map<string, string[]>} */ const codesParSource = new Map();
   for (const { l, u } of jugees) {
-    const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
+    const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER, codes: ['controle-non-fait'] } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     // lot A77ls : virement d'une plateforme lettré avec son document déjà relié (lettrage-statut.js) ; aucune autre raison n'est levée
     const lettre = c0.aLettrer === true && lettres.has(cleDe(l)), c = lettre ? { ...c0, prouve: true, raison: null } : c0;
     // lot lmnp-attente-en-face-1 : ligne entière au compte d'attente par le chemin « annulée » (jamais une décision, une part de carte ni une ligne en double)
@@ -488,13 +520,17 @@ function construire(/** @type {any} */ e) {
   si(!ouvertures, 'a-nouveaux-non-fournis');
   si(dettes.length, 'dettes-ou-creances-ouvertes', dettes.length);
   si(!od, 'ecritures-de-fin-d-annee-non-fournies');
-  si(true, 'achats-de-decembre-non-lus');
+  // lot achats-decembre-carte-1 : achats de carte de décembre débités en janvier (veille-cloture.js, fourni par l'appelant ; absent = non lus) ;
+  // la partie « factures de l'exercice non payées dans l'année » (lot B) reste posée d'office, bloquante
+  const veille = e.veille ?? null, codesAchats = codesAchatsDecembre(veille);
+  for (const x of codesAchats) raisons.push(x);
+  si(true, 'factures-de-decembre-non-payees-non-lues');
   si(true, 'operations-hors-comptes-suivis-a-prouver'); // lot hors-suivis-a-prouver-1 : réponse de l'exploitant (27/12) « on ne peut pas le savoir » : limite à prouver, listée, jamais prouvée
   si(true, 'validation-dans-un-autre-lot');
   return {
     version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, annulations, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
     controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: { ...sans, attente, charges }, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
-    listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
+    listes: { achats_decembre: listeAchats(veille, codesAchats), zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees, extournes_ouverture: { ecrites: ext.gardees.map((o) => ({ source: o.source, comptes: [...new Set(o.lignes.filter((/** @type {any} */ y) => est408(y.compte)).map((/** @type {any} */ y) => String(y.compte)))], reglement: REGLEMENT })), causes: Array.isArray(e.causesExtournes) ? e.causesExtournes : [] } },
     compteurs: { imprimees: tri.imprimees, ecritures_banque: lb.ecritures, achats_carte: achats, pieces_reliees: compterPieces(comptage), a_prouver: aProuver, sans_justificatif: choisies, cloture: banqueJuste }
   };
 }
@@ -515,6 +551,15 @@ function construire(/** @type {any} */ e) {
  *   paypalBanque : jeu actif « paypal-banque » (paypal-lien.js) ; absent = aucun crédit relié à un retrait PayPal
  * @returns {any}
  */
+/** liste rangée des achats de décembre : état, nombres par motif, opérations (id, compte, motif, statut, pièces) ; ni montant, ni libellé, ni vendeur */
+function listeAchats(/** @type {any} */ v, /** @type {{ code: string }[]} */ codes) {
+  if (codes.some((x) => x.code === 'achats-de-decembre-non-lus')) return { etat: 'inconnu', pas_carte: 0, motifs: {}, operations: [], raisons: v && Array.isArray(v.raisons) ? v.raisons.map(String) : ['veille non fournie'] };
+  const ops = v.operations.map((/** @type {any} */ o) => ({ id: String(o.id), compte: String(o.compte), motif: String(o.motif), statut: String(o.statut), pieces: Array.isArray(o.pieces) ? o.pieces.map(String) : [] }));
+  /** @type {Record<string, number>} */ const motifs = {};
+  for (const o of v.operations) if (o.statut !== 'dette-deja-ecrite' && !achatAEcrire(o)) { const k = motifAchat(o); motifs[k] = (motifs[k] || 0) + 1; }
+  return { etat: 'lu', pas_carte: Number.isSafeInteger(v.pas_carte) ? v.pas_carte : 0, motifs, operations: ops, raisons: [] };
+}
+
 export function journalLmnp(e) {
   try { return construire({ ...e, cfg: e.cfg || CONFIG }); } catch (x) { return { version: VERSION_JOURNAL_LMNP, erreur: String((x && /** @type {any} */ (x).message) || x) }; }
 }
