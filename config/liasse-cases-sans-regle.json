@@ -1,0 +1,27 @@
+{
+ "_source": "Lot cases-sans-regle-1 (28/12/2026), choix cases-sans-regle : cases des tableaux 2033 (société à l'IS) sans règle de compte. Fichier à part de config/liasse_is.json, qui entre dans l'empreinte de jeux d'une autre comptabilité. « zero » : 0 seulement si aucun compte connu (balance, statuts, réglages à prouver, alternatives, comptes parents compris) ne commence par un préfixe p, sauf « sauf » ; sinon sans montant, comptes et pièce nommés. « report » : montant d'une case du 2033-C ; « zero_seulement » : jamais un autre montant que 0. « raisons » : toujours à prouver, sans montant. « effectifs » : cases nombre dont un vide contrôlé de la plaquette se lit 0. Imprimé 2033-SD et notice 2033-NOT-SD 2026 ; PCG 2025 ; CGI art. 238 bis AB, 39 octies A, 1586 ter, 223 A, 1449 à 1463 B ; BOI-BIC-CHG-70-10 § 40, 120, 240 à 280 ; BOI-CVAE-BASE-40.",
+ "zero": {
+  "2033-A|131": {"p": ["21", "23"], "quoi": "réserve d'œuvres d'artistes vivants possible (œuvre à l'actif immobilisé, BOI-BIC-CHG-70-10 § 40)", "lire": "factures des immobilisations et état de la réserve"},
+  "2033-A|193": {"p": ["267", "268", "27"], "quoi": "part des immobilisations financières à moins d'un an non lue", "lire": "contrat de prêt, convention ou dépôt : date de remboursement"},
+  "2033-A|195": {"p": ["16", "17", "269", "279", "40", "41", "42", "43", "44", "45", "46", "47", "48", "50", "519"], "quoi": "part des dettes à plus d'un an non lue", "lire": "tableau de prêt, convention de compte courant, facture, bulletin de souscription et appels de fonds : date d'exigibilité"},
+  "2033-A|197": {"p": ["40", "41", "42", "43", "44", "45", "46", "47", "48"], "quoi": "part des créances à plus d'un an non lue", "lire": "facture, convention de compte courant : date d'exigibilité"},
+  "2033-B|259": {"p": ["14", "15", "68"], "quoi": "provision pour implantation à l'étranger possible", "lire": "détail de la provision et déclaration de l'implantation"},
+  "2033-B|260": {"p": ["618", "628", "637", "65"], "sauf": ["655"], "quoi": "cotisation syndicale ou professionnelle possible", "lire": "facture ou appel de cotisation"}
+ },
+ "report": {
+  "2033-A|184": {"de": "2033-C|584"},
+  "2033-A|182": {"de": "2033-C|492", "zero_seulement": true, "p": ["72"], "quoi": "coût des immobilisations acquises non séparé des acomptes, avoirs, prêts, dépôts et réévaluations", "lire": "factures ou actes d'acquisition, avoirs, bons de livraison, fiche de coût de la production immobilisée"}
+ },
+ "raisons": {
+  "2033-E|020": "case à cocher seulement par une entreprise assujettie à la CVAE et mono-établissement (CGI art. 1586 ter) ; à lire : avis de CFE de l'exercice, extrait Kbis (établissements), statuts, déclarations sociales (lieu de travail des salariés)",
+  "2033-E|022": "report de la ligne 106, seulement par une entreprise assujettie à la CVAE (CGI art. 1586 ter) ; l'absence de ventes ne prouve pas 0 : le chiffre d'affaires d'une entreprise qui gère des titres comprend aussi des produits financiers (BOI-CVAE-BASE-40) ; à lire : avis de CFE de l'exercice et activité réelle (bilan, part des titres)",
+  "2033-E|023": "effectif au sens de la CVAE ; à lire : déclarations sociales (DSN) ou registre du personnel",
+  "2033-E|024": "début de la période de référence, cadre réservé aux entreprises assujetties à la CVAE ; à lire : statuts (exercice social) et avis de CFE de l'exercice",
+  "2033-E|160": "fin de la période de référence, cadre réservé aux entreprises assujetties à la CVAE ; à lire : statuts (exercice social) et avis de CFE de l'exercice",
+  "2033-E|026": "chiffre d'affaires du groupe économique (CGI art. 223 A, sauf l'exception de la notice sous le plafond de la somme des chiffres d'affaires) ; à lire : liste des sociétés détenues, ou détenant la société, au niveau de l'article 223 A, avec leur chiffre d'affaires",
+  "2033-E|186": "date de cessation de l'activité soumise à la CVAE ; à lire : extrait Kbis et déclaration de cessation",
+  "2033-E|117": "valeur ajoutée assujettie : ligne 137 moins les exonérations de CFE de plein droit (CGI art. 1449 à 1463 B, sauf 1459, 3° ; jamais les facultatives) ; à lire : avis de CFE de l'exercice",
+  "2033-E|128": "charges déductibles afférentes à la production immobilisée, jamais lues 0 : la valeur ajoutée d'une entreprise qui gère des titres suit d'autres règles (BOI-CVAE-BASE-40) ; à lire : fiche de coût de la production immobilisée, activité réelle et part des titres au bilan"
+ },
+ "effectifs": ["2033-E|376", "2033-E|651", "2033-E|657", "2033-E|861"]
+}

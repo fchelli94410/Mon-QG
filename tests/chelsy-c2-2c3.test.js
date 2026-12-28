@@ -69,7 +69,7 @@ test('C2-2c3-3 : chaque préfixe vu par la balance, un statut du journal ou une 
 test('C2-2c3-4 : compte parent d\'un préfixe (600000, 680000, 490000), cases retirées, compte ouvert à l\'ouverture seulement, à-nouveaux absents : à prouver', () => {
   for (const [n, id] of [['680000', '2033-B|255'], ['600000', '2033-D|601'], ['490000', '2033-A|066'], ['700000', '2033-B|209'], ['400000', '2033-A|094']]) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))[id].statut, 'a-prouver', n);
   assert.equal(run(journal([OUV, OD([L('627000', 1000, 0), L('512000', 0, 1000)])]))['2033-B|209'].statut, 'juste');
-  for (const id of ['2033-B|260', '2033-B|247', '2033-B|318', '2033-D|374', '2033-D|399', '2033-D|690', '2033-B|997']) assert.equal(run(journal([OUV]))[id].statut, 'a-prouver', id); // retirées après relecture
+  for (const id of ['2033-B|247', '2033-B|318', '2033-D|374', '2033-D|399', '2033-D|690', '2033-B|997']) assert.equal(run(journal([OUV]))[id].statut, 'a-prouver', id); // retirées après relecture ; 260 revient avec 658 et 65 vus (cases-sans-regle)
   const o = run(journal([{ ...OUV, lignes: [...OUV.lignes, L('490000', 0, 1000), L('512000', 1000, 0)] }]));
   assert.equal(o['2033-A|066'].statut, 'a-prouver');
   const sansOuv = run(journal([{ source: 'x', origine: 'banque', lignes: [L('512000', 1000, 0), L('101300', 0, 1000)] }]));

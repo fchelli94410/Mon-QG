@@ -167,7 +167,7 @@ const CALCUL = [
   /^compta\/(?:faits|preuves)\/.+\.m?js$/, /^compta\/ecarts-acceptes\.json$/, /^robots\/(?:pointage_regles|virements_internes)\.mjs$/,
   /^api\/_(?:compta|lmnp|ecritures|fec|liasse|tva|societe|societes|faits|perso|controles|gestion_debits|banque)(?:_[a-z0-9_]+)?\.js$/,
   /^api\/_(?:comptes_annuels|cloture|registre39c|regime|regles_gel|foncier|dri3916|suivi_deduits|pret_papier|simulations|annee_close|facture_controle|releves|echeanciers|historique_versements|rapprochement|comparer_cases|autocontrole|ecart_n1|declaration_controles)\.js$/,
-  /^config\/(?:fiscalite|taxe-tva|fin-lmnp|classement|classement-entites|journal-entites|intermediaires|decisions-ecarts|decisions-compta|liasse-2031|liasse-cadre-c|liasse-cases|liasse-dependances|liasse_is|plan-comptable-lmnp|plan-comptable-societe|pointage|raisons-liens|lmnp|perso)\.json$/,
+  /^config\/(?:fiscalite|taxe-tva|fin-lmnp|classement|classement-entites|journal-entites|intermediaires|decisions-ecarts|decisions-compta|liasse-2031|liasse-cadre-c|liasse-cases|liasse-cases-sans-regle|liasse-dependances|liasse_is|plan-comptable-lmnp|plan-comptable-societe|pointage|raisons-liens|lmnp|perso)\.json$/,
 ];
 const PAS_CALCUL = /^api\/_(?:compta_(?:imap|mails|scans|acces|garde|cache_robot|fraicheur|lecture_en_ligne|pieces_robot|reglages|reglages_lus)|lmnp_mails|lmnp_coffre)\.js$/;
 /** @param {string} f @param {string[]} [societes] identifiants des sociétés, lus dans config/gestion.json (jamais écrits ici) : api/_<id>….js et config/<id>.json */

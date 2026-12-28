@@ -509,6 +509,7 @@
   "api/tri-horloge.js": "organisation",
   "compta/faits/abritel.js": "moteur",
   "compta/faits/cadre-c.js": "moteur",
+  "compta/faits/cases-sans-regle.js": "moteur",
   "compta/faits/paypal-banque.js": "moteur",
   "compta/faits/paypal.js": "moteur",
   "compta/faits/affectation.js": "moteur",
