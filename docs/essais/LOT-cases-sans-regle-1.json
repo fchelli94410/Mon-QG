@@ -1,0 +1,116 @@
+{
+ "lot": "cases-sans-regle-1",
+ "code": "a7b05b394adf45fe3f373296c718dba1fcb7dfb6",
+ "cas": [
+  {
+   "cas": "Société A : à-nouveaux présents, titres, fournisseurs, comptes courants, honoraires ; aucun compte de provision, d'immobilisation corporelle, de cotisation ni de production immobilisée",
+   "conforme": true,
+   "resultat": "numéros de comptes et état des cases de 2025 lus en base par petites requêtes, sans rien écrire ; tests/cases-sans-regle.test.js : csr-1, csr-2, verts"
+  },
+  {
+   "cas": "Société B : une cause générale (banque reprise du cabinet)",
+   "conforme": true,
+   "resultat": "numéros de comptes et état des cases de 2025 lus en base par petites requêtes, sans rien écrire : cause générale présente ; tests/cases-sans-regle.test.js : csr-4, verts"
+  },
+  {
+   "cas": "Un compte de chaque préfixe présent, même soldé, ou seulement cité par un statut ou une alternative",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-2, verts"
+  },
+  {
+   "cas": "Compte parent (zéros de fin) d'un préfixe",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-2, csr-8, verts"
+  },
+  {
+   "cas": "Compte 655 (quote-part de résultat) seul ; compte 650000 ; compte 658",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-3, verts"
+  },
+  {
+   "cas": "Pas d'à-nouveaux au journal",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-5, verts"
+  },
+  {
+   "cas": "Total des prix de cession du 2033-C à 0 prouvé ; à prouver",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-6, verts"
+  },
+  {
+   "cas": "Aucun débit de l'année sur les immobilisations, à-nouveaux présents",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-7, verts"
+  },
+  {
+   "cas": "Achat ; acompte versé seul ; acompte puis livraison en deux écritures ; achat puis avoir ; prêt ou dépôt versé ; réévaluation",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-7, verts"
+  },
+  {
+   "cas": "Compte 72 connu, total des augmentations à 0",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-8, verts"
+  },
+  {
+   "cas": "Compte 512 créditeur seul ; titres 261 seuls",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-1, verts"
+  },
+  {
+   "cas": "Produits financiers sans aucune vente",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-9, verts"
+  },
+  {
+   "cas": "Pas d'à-nouveaux, aucun débit sur les immobilisations ; compte 700000 connu, total des augmentations à 0",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-5, csr-8, verts"
+  },
+  {
+   "cas": "0 prouvé par l'appli, plaquette non nulle (cotisation rangée en honoraires)",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-11, verts"
+  },
+  {
+   "cas": "Compte de rémunération ou d'organisme social connu, effectif vide sur la plaquette",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-10, verts"
+  },
+  {
+   "cas": "Compte de classe 2 cité seulement en alternative",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-8, verts"
+  },
+  {
+   "cas": "Case 023 vide sur une page contrôlée",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-10, verts"
+  },
+  {
+   "cas": "Total des augmentations du 2033-C à prouver ou appuyé sur un solde repris",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-6, csr-8, verts"
+  },
+  {
+   "cas": "Cases 020, 022, 023, 024, 026, 160, 186, 117, 128",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-9, verts"
+  },
+  {
+   "cas": "Aucun compte 72 connu",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-9, verts"
+  },
+  {
+   "cas": "Effectifs : case vide sur une page contrôlée ; un nombre imprimé différent ; un nombre à virgule ; case illisible",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-10, verts"
+  },
+  {
+   "cas": "Journal de l'exercice absent",
+   "conforme": true,
+   "resultat": "tests/cases-sans-regle.test.js : csr-4, verts"
+  }
+ ]
+}
