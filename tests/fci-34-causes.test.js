@@ -107,6 +107,13 @@ const PIEGES = [
   ['lignes illisibles', journal({ statuts: [{ ...DK(), lignes: undefined }] })], // jeu de journal sans les lignes du statut
   ['lignes illisibles', journal({ statuts: [{ ...DK(), comptes: ['CLIA', 'CLIB', 'CLIC'] }] })], // comptes cités ≠ comptes des lignes
   ['deux auxiliaires distincts attendus', journal({ statuts: [DK([LIGNE('CLIA', 10000, 0), LIGNE('CLIA', 0, 10000)])] })],
+  // relecture MOYEN 1 (garde « ligne hors auxiliaire ») : code tout en chiffres sans case (un compte du plan avec case passe par M3, causes-5),
+  // même quand une ligne d'ouverture porte ce code en auxiliaire sur le collectif ; sans la garde : limitée au collectif
+  ['ligne hors auxiliaire', journal({ statuts: [DK([LIGNE('000017', 10000, 0), LIGNE('CLIB', 0, 10000)])], ouv: [{ ...OUV[0], aux: '000017' }, OUV[1], OUV[2]] })],
+  ['ligne hors auxiliaire', journal({ statuts: [DK([LIGNE('CLIA', 10000, 0), LIGNE('000017', 0, 10000)])], ouv: [...OUV, { compte: COL, aux: '000017', debit: 1, credit: 0 }] })],
+  // relecture MOYEN 2 (garde « un seul sens par ligne ») : [A débit 100 ; B débit 50 et crédit 100], pièce non équilibrée
+  ['lignes illisibles', journal({ statuts: [DK([LIGNE('CLIA', 10000, 0), LIGNE('CLIB', 5000, 10000)])] })], // sans la garde : limitée
+  ['lignes illisibles', journal({ statuts: [DK([LIGNE('CLIA', 10000, 10000), LIGNE('CLIB', 0, 10000)])] })],
 ];
 for (const [raison, j] of PIEGES) {
   test(`causes-4 piège DK « ${raison} » : reste une cause globale, aucune case juste ; jumeau conforme limité`, () => {
