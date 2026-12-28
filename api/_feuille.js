@@ -30,11 +30,17 @@ function texteParution(nom, x, m) {
   const l = libelleParution(x);
   return l === 'paru, relu' ? null : `${nom} : parution ${m + 1} : ${l || 'statut non écrit'} : ${raisonLue(x)} ${quand(x.date)}`;
 }
-/** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81. */
-function texte81(/** @type {string} */ nom, /** @type {any} */ x, /** @type {number} */ m) {
+const LUE_SANS_PDF = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : statut fermé de statuts_81
+/** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81 ; « liste <millésime>
+ * lue : N sûres, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases. Toujours un point rouge. */
+function texte81(/** @type {string} */ nom, /** @type {any} */ st, /** @type {number} */ m) {
+  const x = Object.hasOwn(st, nom) ? st[nom] : null;
   if (!x) return null;
-  const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit';
-  return `${nom} : liste ${m} non écrite, ${s} : ${raisonLue(x)} ${quand(x.controle_le)}`;
+  const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit', fin = `${raisonLue(x)} ${quand(x.controle_le)}`;
+  if (s !== LUE_SANS_PDF) return `${nom} : liste ${m} non écrite, ${s} : ${fin}`;
+  const l = !x.meme_imprime ? x : Object.hasOwn(st, x.meme_imprime) ? st[x.meme_imprime] : null;
+  if (!l || l.statut !== LUE_SANS_PDF || !Array.isArray(l.cases) || !l.cases.length || !Array.isArray(l.a_relire)) return `${nom} : liste ${m} non écrite, cases absentes de la config : ${fin}`;
+  return `${nom} : liste ${m} lue : ${l.cases.length} sûres, ${l.a_relire.length + Object.keys(l.ecarts || {}).length} à relire : ${fin}`;
 }
 /** État d'un autre millésime passé par erreur : traité comme absent (bloque). @param {any} I @param {number} an */
 export const etatDeLAnnee = (I, an) => {
@@ -47,7 +53,7 @@ const panneImprimes = (/** @type {any} */ I) => (I && (I.erreur || I.hors) && I.
 export function imprimesDuFoyer(I) {
   if (I === undefined || (I && I.avant)) return null;
   if (!I || I.erreur || I.hors) return [panneImprimes(I)];
-  return I.foyer.flatMap((/** @type {string} */ n) => [texte81(n, I.statuts_81[n], I.millesime), texteParution(n, I.parution[n], I.millesime)]).filter(Boolean);
+  return I.foyer.flatMap((/** @type {string} */ n) => [texte81(n, I.statuts_81, I.millesime), texteParution(n, I.parution[n], I.millesime)]).filter(Boolean);
 }
 /** Raisons qui bloquent une feuille dont les formulaires sont donnés. @param {any} I état de l'année (imprimesLus) @param {string[]} formulaires */
 export function raisonsImprimes(I, formulaires) {

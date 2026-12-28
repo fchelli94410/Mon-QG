@@ -1,0 +1,171 @@
+{
+  "lot": "imprimes-81-10",
+  "demande": [
+    "config/imprimes-2026.json › statuts_81 (pas « imprimes », qui exige l'empreinte du PDF) : listes du 2086, du 3916 et de la notice DRI, statut nouveau et fermé « liste lue deux fois, non recomptée sur le PDF » ; « cases » = vu pareil aux deux lectures ; « a_relire » = numéro, libellé ou nombre de colonnes brouillé, contradictoire ou vu une seule fois, avec sa raison ; jamais complété de mémoire. Les deux lectures passent par le même outil et la même copie : la raison dit que la liste peut être incomplète.",
+    "Parution 2027 : chaque imprimé dont la page officielle a été lue et ne propose pas 2027 est écrit « pas encore paru au <date de la copie> », avec l'adresse, et la date de contrôle affichée est celle de la copie, jamais celle du jour ; un imprimé dont la page n'a pas pu être lue reste « parution inconnue », avec la raison.",
+    "Les cinq codes DRI utilisés par l'appli (DSAA, DSEC, DSAE, DSCA, DSEA) sont comparés à la notice et à la brochure pratique 2026 : lus, ou nommés en écart « non vu » avec la raison.",
+    "Les deux essais manquants du lot 81-8 : nom de feuille sans entrée dans la table mais identique au nom de la liste (2065) ; imprimé du foyer absent de la liste de parution.",
+    "Pas de nouvel écran, rien d'autre : l'écran perso « Avant dépôt » dit « liste 2026 lue : N sûres, K à relire » au lieu de « liste non écrite » pour ces imprimés ; le point reste rouge et la signature bloquée. Essais existants adaptés aux nouveaux statuts, aucun retiré ni assoupli : IMP81-2, IMP81-8, cas 1, cas 2 et la boucle « aucune raison d'aujourd'hui ne le dit », remplacée par la liste exacte des imprimés attendus par statut."
+  ],
+  "existant": "config/imprimes-2026.json (statuts_81, millesime2027), api/_feuille.js (texte81, libelleParution, raisonsImprimes), tests/imprimes-81.test.js (IMP81-1 à 7), tests/imprimes-81-8.test.js ; le test IMP81-5 accepte déjà des cases lues dans statuts_81 (« cases_sures »). Cherché dans api/, config/, tests/, docs/lots et refaire-zero/imprimes-2026 (81-reste.md, controle-cases.py).",
+  "preuve_de_fin": "Tests IMP81-1 à 9 et nouveaux essais IMP81-10 verts, chacun avec sa panne ; un relecteur neuf relit un échantillon des trois documents et des pages de parution à leur adresse et retrouve ce qui est écrit ; npm test à 0 échec ; feuilles perso, LMNP et IS de 2026 toujours non signables. Dit dans fin : la relecture contre le PDF officiel lui-même (cases dessinées, empreinte) n'est pas faite.",
+  "cas_reels": [
+    {
+      "cas": "2086, lignes 211 à 218 : lues deux fois, cinq colonnes « Cession 1 » à « Cession 5 ».",
+      "attendu": "dans les cases lues, colonnes 5",
+      "piege": false
+    },
+    {
+      "cas": "2086, lignes 220 à 224, 412 à 415, 51 et 52 : numéro lu deux fois, nombre de colonnes non montré ou contradictoire.",
+      "attendu": "dans a_relire, colonnes null, avec la raison ; jamais dans les cases sûres, jamais un nombre supposé",
+      "piege": true
+    },
+    {
+      "cas": "3916 : « Bénéficiaire d'une procuration » et les dates d'effet du cadre 7 sortent brouillées du PDF.",
+      "attendu": "nommées dans a_relire avec « brouillé », jamais dans les cases sûres",
+      "piege": true
+    },
+    {
+      "cas": "3916-bis : même document que le 3916, un seul jeu de cadres 1 à 7.",
+      "attendu": "une entrée 3916-bis qui renvoie à la liste du 3916 (meme_imprime), sans recopier les cases ni compter deux fois",
+      "piege": true
+    },
+    {
+      "cas": "DRI : DSAA et DSEC imprimés dans la notice des revenus 2025, lus deux fois.",
+      "attendu": "dans les cases sûres, avec leur partie ; plus en écart",
+      "piege": false
+    },
+    {
+      "cas": "DRI : DSAE, DSCA et DSEA utilisés par la feuille perso, non vus dans la notice des revenus 2025 ni dans la brochure pratique 2026 ; DSCA et DSEA cités par le tableau de correspondance des revenus 2024.",
+      "attendu": "en écart nommé « non vu » (jamais « absent »), avec ces constats ; config/efi.json non changé (hors lot)",
+      "piege": true
+    },
+    {
+      "cas": "DRI : le titre de la partie 5.4 imprime une paire mélangée (DSDC/DSFD) ; le tableau, le corps du texte et la brochure impriment DSFC/DSFD.",
+      "attendu": "DSFC et DSFD retenus, la différence dite dans exclus",
+      "piege": true
+    },
+    {
+      "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI : une seule page, copie du 26/10/2026, millésimes 2024 à 2026.",
+      "attendu": "« pas encore paru au 26/10/2026 », adresse de la page, date affichée = 26/10/2026",
+      "piege": false
+    },
+    {
+      "cas": "2031 bis et sa suite, 2065-bis : pas de page propre, mais imprimés dans le même PDF que le 2031 et le 2065 (PDF rangés).",
+      "attendu": "« pas encore paru » avec l'adresse de la page du 2031 ou du 2065 et la phrase « même PDF »",
+      "piege": true
+    },
+    {
+      "cas": "2033-A à G : page officielle introuvable par l'outil (trois adresses refusées) ; page de recherche du site interdite aux robots.",
+      "attendu": "« en attente : parution inconnue », raison sans « accès refusé » ni « pas encore paru »",
+      "piege": true
+    },
+    {
+      "cas": "DRI : déclaration en ligne sans page de téléchargement trouvée.",
+      "attendu": "« en attente : parution inconnue », raison qui le dit",
+      "piege": true
+    },
+    {
+      "cas": "Copie ancienne : la page du 2572 est lue dans une copie du 24/11/2026.",
+      "attendu": "« pas encore paru au 24/11/2026 » et « contrôlé le 24/11/2026 » à l'écran ; toujours bloquant : une copie n'autorise jamais « paru, relu »",
+      "piege": true
+    },
+    {
+      "cas": "Nom de feuille « 2065 » dont on retire l'entrée dans la table des noms.",
+      "attendu": "« imprimé 2027 non trouvé dans la liste : 2065 », jamais rapproché parce que le nom est identique",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé du foyer retiré de la liste de parution (essai sur copie).",
+      "attendu": "l'écran perso montre « absent de la liste de parution », feu rouge",
+      "piege": true
+    },
+    {
+      "cas": "Les deux lectures du 3916 ne comptent pas pareil (72 et 69 zones).",
+      "attendu": "les trois zones vues par une seule lecture sont dans a_relire ; 51 sûres et 21 à relire",
+      "piege": true
+    },
+    {
+      "cas": "Millésime imprimé sur chaque document lu : revenus 2025 (2086, DRI) ou mars 2026 (3916).",
+      "attendu": "recopié dans millesime_imprime ; un essai refuse une copie d'une autre année",
+      "piege": true
+    },
+    {
+      "cas": "Écran perso : 2086, 3916, 3916-bis, DRI.",
+      "attendu": "« liste 2026 lue : … sûres, … à relire », point rouge ; le 2065 et un statut sans cases restent « non écrite »",
+      "piege": false
+    },
+    {
+      "cas": "3916-bis renvoie vers une liste vide ou absente (essai sur copie).",
+      "attendu": "l'écran revient à « liste non écrite » et l'essai de forme échoue",
+      "piege": true
+    },
+    {
+      "cas": "2777-SD : l'édition 01-2026 rangée ne couvre pas décembre 2026.",
+      "attendu": "cette raison est gardée à côté de « pas encore paru au 17/12/2026 »",
+      "piege": true
+    },
+    {
+      "cas": "3310-CA3-SD, 2044, 2086, 3916, 3916-bis, 2065 : pages lues.",
+      "attendu": "« pas encore paru », dates des copies 21/12, 21/12, 15/11, 24/12, 24/12 et 04/12/2026",
+      "piege": false
+    },
+    {
+      "cas": "2031, 2031 bis et sa suite : page du 2031, copie du 04/12/2026.",
+      "attendu": "« pas encore paru au 04/12/2026 » ; pour les annexes, la raison dit que la page est celle du 2031 et que l'annexe est dans le même PDF",
+      "piege": false
+    },
+    {
+      "cas": "Statut vide ou inconnu alors que des cases sont présentes (essai sur copie).",
+      "attendu": "l'écran dit « liste non écrite », jamais « lue »",
+      "piege": true
+    },
+    {
+      "cas": "Totaux : 2086 et DRI.",
+      "attendu": "2086 : 27 lignes sûres, 39 à relire ; DRI : 74 codes sûrs, 7 à relire (4 au libellé contradictoire, 3 non vus)",
+      "piege": false
+    },
+    {
+      "cas": "2086, 2101 à 2103 : une lecture sans doute, l'autre ne confirme pas le libellé.",
+      "attendu": "à relire",
+      "piege": true
+    },
+    {
+      "cas": "DRI, DSGA et DSHA (et DSGB, DSHB) : « conventionnée » ou « non conventionnés » selon la lecture.",
+      "attendu": "en écart à relire, pas dans les cases sûres",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "texte brouillé ou résumé partiel de l'outil : nommé dans a_relire avec sa raison ; un test refuse une case sûre marquée brouillée et une liste sans deux lectures ni date de copie",
+    "service_sature": "page officielle refusée ou muette : statut « parution inconnue » avec la raison ; rien n'est appelé par l'appli en ligne, la config est lue telle quelle",
+    "donnee_absente": "empreinte du PDF ou nombre de colonnes absents : écrits null et dits ; config absente ou illisible : toujours point rouge et feuille bloquée (essais du lot 81-8 gardés)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent neuf (avis avant code du 28/12/2026, après un premier avis « non » d'un autre agent, corrigé)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisent, rien ne débloque la signature ; 3916 recompté : 51 sûres, 21 à relire. Demandés et ajoutés : date de copie du 2031, statut vide avec des cases, totaux du 2086 et de la DRI, pièges 2101 à 2103 et DSGA/DSHA. À faire : garder null aux lignes 51 et 52, dire que l'annexe suit la page mère, liste exacte des imprimés attendus au lieu de la boucle retirée, déposer les lectures et les pages de parution avant la relecture, signaler DSAE, DSCA et DSEA dans config/efi.json pour un lot suivant, laisser l'étape 81 non cochée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots imprimes-81-4, 81-7 et 81-8 en ligne sur main (16a252a5)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune des 25 branches distantes les plus récentes ne change config/imprimes-2026.json, api/_feuille.js ni tests/imprimes-81* (regardé le 28/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "les trois documents, la brochure pratique 2026 et neuf pages officielles ont répondu à l'outil de lecture du web le 28/12/2026 ; copies datées du 26/10 au 27/12/2026 ; seconde lecture par un autre agent, sans voir la première, avec le même outil"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un « pas encore paru » vieilli : la date de la copie est écrite et l'imprimé bloque toujours ; une liste lue sans PDF prise pour une liste recomptée : statut à part et texte rouge ; aucune case ni aucun montant calculé ne change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code du lot : seuls la config, un texte de api/_feuille.js et des tests changent"
+    }
+  }
+}

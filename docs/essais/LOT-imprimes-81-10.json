@@ -1,0 +1,131 @@
+{
+  "lot": "imprimes-81-10",
+  "code": "7346def1c16f90c72ee495a28f57df2c84d110e6",
+  "cas": [
+    {
+      "cas": "2086, lignes 211 à 218 : lues deux fois, cinq colonnes « Cession 1 » à « Cession 5 ».",
+      "conforme": true,
+      "resultat": "24 lignes à 5 colonnes dans cases (211 à 218, 251 à 258, 311 à 318), comptées : 24 ; liste exacte figée par tests/imprimes-81.test.js"
+    },
+    {
+      "cas": "2086, lignes 220 à 224, 412 à 415, 51 et 52 : numéro lu deux fois, nombre de colonnes non montré ou contradictoire.",
+      "conforme": true,
+      "resultat": "dans a_relire, colonnes null, avec raison : 29 lignes ; aucune dans cases ; panne « colonnes supposées » vue"
+    },
+    {
+      "cas": "3916 : « Bénéficiaire d'une procuration » et les dates d'effet du cadre 7 sortent brouillées du PDF.",
+      "conforme": true,
+      "resultat": "« Bénéficiaire d'une procuration » (cadres 3 et 4) et dates d'effet du cadre 7 dans a_relire avec « brouillé » ; panne « case brouillée dite sûre » vue"
+    },
+    {
+      "cas": "3916-bis : même document que le 3916, un seul jeu de cadres 1 à 7.",
+      "conforme": true,
+      "resultat": "meme_imprime : 3916, sans cases ; écran : « 3916-bis : liste 2026 lue : 51 sûres, 21 à relire »"
+    },
+    {
+      "cas": "DRI : DSAA et DSEC imprimés dans la notice des revenus 2025, lus deux fois.",
+      "conforme": true,
+      "resultat": "DSAA partie 6-4, DSEC partie 6-3, dans cases, absents des écarts"
+    },
+    {
+      "cas": "DRI : DSAE, DSCA et DSEA utilisés par la feuille perso, non vus dans la notice des revenus 2025 ni dans la brochure pratique 2026 ; DSCA et DSEA cités par le tableau de correspondance des revenus 2024.",
+      "conforme": true,
+      "resultat": "trois écarts « non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 », tableau 2024 cité pour DSCA et DSEA ; config/efi.json inchangé"
+    },
+    {
+      "cas": "DRI : le titre de la partie 5.4 imprime une paire mélangée (DSDC/DSFD) ; le tableau, le corps du texte et la brochure impriment DSFC/DSFD.",
+      "conforme": true,
+      "resultat": "DSFC et DSFD dans cases ; la différence du titre est dite dans exclus et doutes_leves, sans recopier la paire mélangée"
+    },
+    {
+      "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI : une seule page, copie du 26/10/2026, millésimes 2024 à 2026.",
+      "conforme": true,
+      "resultat": "en attente : pas encore paru ; « pas encore paru au 26/10/2026 », adresse dans la raison, « contrôlé le 26/10/2026 » à l'écran, pour les quatre"
+    },
+    {
+      "cas": "2031 bis et sa suite, 2065-bis : pas de page propre, mais imprimés dans le même PDF que le 2031 et le 2065 (PDF rangés).",
+      "conforme": true,
+      "resultat": "« pas encore paru au 04/12/2026 », « annexe imprimée dans le même PDF que le 2031 » ou « que le 2065 », avec l'adresse"
+    },
+    {
+      "cas": "2033-A à G : page officielle introuvable par l'outil (trois adresses refusées) ; page de recherche du site interdite aux robots.",
+      "conforme": true,
+      "resultat": "en attente : parution inconnue pour les sept, raison : page non trouvée ; ni « accès refusé » ni « pas encore paru »"
+    },
+    {
+      "cas": "DRI : déclaration en ligne sans page de téléchargement trouvée.",
+      "conforme": true,
+      "resultat": "en attente : parution inconnue, raison : notice des revenus 2026 non trouvée"
+    },
+    {
+      "cas": "Copie ancienne : la page du 2572 est lue dans une copie du 24/11/2026.",
+      "conforme": true,
+      "resultat": "« pas encore paru au 24/11/2026 » et « contrôlé le 24/11/2026 » ; feuille IS non signable (raison « imprimé 2027 non relu : 2572-SD »)"
+    },
+    {
+      "cas": "Nom de feuille « 2065 » dont on retire l'entrée dans la table des noms.",
+      "conforme": true,
+      "resultat": "entrée « 2065 » retirée d'une copie où tout est relu : « imprimé 2027 non trouvé dans la liste : 2065 » ; jumeau avec l'entrée : aucune raison (tests/imprimes-81-8.test.js)"
+    },
+    {
+      "cas": "Imprimé du foyer retiré de la liste de parution (essai sur copie).",
+      "conforme": true,
+      "resultat": "« 2042 RICI » puis « 3916 » retirés : un point rouge « absent de la liste de parution », feu rouge ; jumeau : aucun (tests/imprimes-81-8.test.js)"
+    },
+    {
+      "cas": "Les deux lectures du 3916 ne comptent pas pareil (72 et 69 zones).",
+      "conforme": true,
+      "resultat": "trois zones vues par une seule lecture dans a_relire ; totaux 51 et 21 figés"
+    },
+    {
+      "cas": "Millésime imprimé sur chaque document lu : revenus 2025 (2086, DRI) ou mars 2026 (3916).",
+      "conforme": true,
+      "resultat": "millesime_imprime écrit pour les quatre ; panne « réalisées en 2024 » refusée"
+    },
+    {
+      "cas": "Écran perso : 2086, 3916, 3916-bis, DRI.",
+      "conforme": true,
+      "resultat": "vraie config : quatre textes « liste 2026 lue : … sûres, … à relire », points rouges ; 2065 « non écrite »"
+    },
+    {
+      "cas": "3916-bis renvoie vers une liste vide ou absente (essai sur copie).",
+      "conforme": true,
+      "resultat": "liste du 3916 vide, retirée ou sans statut : écran « non écrite » ; essai de forme en échec sur ces copies"
+    },
+    {
+      "cas": "2777-SD : l'édition 01-2026 rangée ne couvre pas décembre 2026.",
+      "conforme": true,
+      "resultat": "raison : « pas encore paru au 17/12/2026 … l'édition 01-2026 rangée sert aux paiements de 2026, celle qui couvre décembre 2026 … n'est pas vue »"
+    },
+    {
+      "cas": "3310-CA3-SD, 2044, 2086, 3916, 3916-bis, 2065 : pages lues.",
+      "conforme": true,
+      "resultat": "dates en config : CA3 21/12/2026, 2044 21/12/2026, 2086 15/11/2026, 3916 24/12/2026, 3916-bis 24/12/2026, 2065 04/12/2026"
+    },
+    {
+      "cas": "2031, 2031 bis et sa suite : page du 2031, copie du 04/12/2026.",
+      "conforme": true,
+      "resultat": "2031, 2031-BIS et 2031-BIS-SUITE : 04/12/2026 ; annexes : « même PDF que le 2031 »"
+    },
+    {
+      "cas": "Statut vide ou inconnu alors que des cases sont présentes (essai sur copie).",
+      "conforme": true,
+      "resultat": "statut vide : « non écrite, statut non écrit » ; ancien statut : « non écrite, en attente … » ; à relire absent : « non écrite » (tests/imprimes-81-8.test.js)"
+    },
+    {
+      "cas": "Totaux : 2086 et DRI.",
+      "conforme": true,
+      "resultat": "2086 : 27 et 39 ; DRI : 74 et 7 ; 26 codes sûrs en doute à la seconde lecture (libellé ou titre, pas le code) : raison écrite dans doutes_leves"
+    },
+    {
+      "cas": "2086, 2101 à 2103 : une lecture sans doute, l'autre ne confirme pas le libellé.",
+      "conforme": true,
+      "resultat": "les neuf lignes 2101 à 2103, 2501 à 2503, 3101 à 3103 dans a_relire"
+    },
+    {
+      "cas": "DRI, DSGA et DSHA (et DSGB, DSHB) : « conventionnée » ou « non conventionnés » selon la lecture.",
+      "conforme": true,
+      "resultat": "les quatre codes dans ecarts (libellé contradictoire), absents de cases"
+    }
+  ]
+}
