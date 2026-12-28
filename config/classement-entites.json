@@ -653,6 +653,14 @@
               "nature_source": "doc:b094961b8319bf63b4e52371d85b817550849714051306f9c2a47da9be020c30:facture-recue-v1 page 1 (ligne imprimée « Honoraires mission comptable trimestriels »)"
             }
           ],
+          "tiers_hors_fournisseurs": [
+            {
+              "id": "commercant-en-ligne",
+              "motif": "\\bamazon\\b",
+              "source": "nom des 2 fichiers « nom à voir » de décembre lus dans la liste du jeu documents-fci-frais 2025 (hors_motif, raison « justificatif, facture, ou note mal nommée »), lecture seule du 28/12/2026 ; dépense payée par le gérant et remboursée sur note de frais (famille 7) : les autres papiers du dossier des frais restent à l’entrée « frais » (ci-dessus, _source) ; aucun débit fournisseur (famille 15) du classement-fci 2025 ne cite ce tiers"
+            }
+          ],
+          "tiers_hors_fournisseurs_source": "Lot FCI-32-5 (fiche docs/lancements/LOT-FCI-32-5.json, avis « pro ») : un fichier à voir du dossier des frais dont le nom cite UN seul tiers de cette liste (et aucun fournisseur) est dit sans bloquer la famille 15 ; sans tiers, plusieurs tiers ou un n° seul : toute la famille à prouver ; un n° ne désigne jamais un tiers (compta/faits/achats-entite.js jugerNomsAVoir). PCG art. 941-40 et 944-46 (frais avancés par le gérant hors du 401), CGI art. 271-II-1-a (TVA jugée sur la note de frais).",
           "fournisseurs_source": "motif = mot du libellé de banque déjà dans la règle fci-fournisseurs ; tva_sha256 = sha256 du n° de TVA du fournisseur imprimé sur ses factures lues (jeu documents-fci-achats 2025, simple identifiant de comparaison, aucun n° en clair) ; nature « services » = ligne imprimée de la facture citée (CGI art. 269-2-a et c, 271-I-2 : services déduits au paiement si la mention « encaissements » est lue).",
           "max_factures_combinaisons": 20,
           "max_noeuds_combinaisons": 9000,

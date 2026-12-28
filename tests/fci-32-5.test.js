@@ -6,7 +6,13 @@ import assert from 'node:assert/strict';
 import { calculerCa3, VERSION_CA3, RAISONS_CA3, textesOdTrimestre, TEXTES_OD_DEFAUT } from '../compta/faits/ca3-entite.js';
 import { liasseLue } from '../api/_compta_liasse_entite.js';
 import { liasseTva, rangerTvaEntite } from '../api/_compta_faits_tva.js';
-import { reglesDe, COLONNES } from '../compta/faits/banque-entite.js';
+import { reglesDe, COLONNES, jugerBanqueEntite, entreeAchats, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
+import { jugerAchats, empreinteTva, RAISONS_ACHATS } from '../compta/faits/achats-entite.js';
+import { listerDocuments, rangerDocuments, achatsControles } from '../api/_compta_faits_documents.js';
+import { compteSuivi } from '../api/_compta_journal.js';
+import { entreeDe } from '../api/_compta_faits_documents.js';
+import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { createHash } from 'node:crypto';
 
 // ——— même entrée inventée que tests/fci-32-od-3.test.js ———
 const TVA = { collectee: [12], deductible: [2], bloquentCollectee: [10, 11, 'sans-regle'], bloquentDeductible: [6, 7, 10, 11, 15, 'sans-regle'], source: 'inventé',
@@ -131,4 +137,257 @@ test('32-5 OD4 : rangerTvaEntite lit le jeu liasse de l’exercice et le passe a
   assert.equal(sans.jeu.totaux.collectee.comparaison.liasse, undefined);
   assert.ok(!sans.demandes.includes('liasse-fci:2024'), 'jamais la liasse de l’exercice précédent');
   assert.notEqual(avec.jeu.config_sha, undefined);
+});
+
+// ——— Achats : noms à voir du dossier des frais jugés tiers par tiers ———
+const AN = 2029;
+const TVA_A = 'FR00000000011', TVA_B = 'FR00000000022'; // inventés
+const FA = { id: 'fa', motif: '\\bfournia\\b', tva_sha256: /** @type {string} */ (empreinteTva(TVA_A)), nature: 'services' };
+const FB = { id: 'fb', motif: '\\bfournib\\b', tva_sha256: /** @type {string} */ (empreinteTva(TVA_B)), nature: 'services' };
+const TIERS = [{ id: 'boutique-beta', motif: '\\bboutique beta\\b', source: 'inventé : nom de fichier lu dans le jeu documents-x-frais' }]; // inventé
+const CFG = { fournisseurs: [FA, FB], tiers_hors_fournisseurs: TIERS, max_factures_combinaisons: 20, max_noeuds_combinaisons: 9000 };
+const fac = (/** @type {string} */ cle, /** @type {string} */ numero, /** @type {string} */ date, /** @type {number} */ ttc, tva = TVA_A) =>
+  ({ cle, numero, date, fournisseurTva: tva, clientTva: 'FR00000000099', ttc, tva: Math.round(ttc / 6), etiquette: 'facture', mention: 'encaissements', raisons: [], copie: false, autreExercice: false }); // inventé
+const deb = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, /** @type {string} */ libelle) => ({ id, compte: 'c', date, montant, libelle, famille: 15, annee: true });
+const net = (/** @type {string} */ l) => String(l).toLowerCase();
+const FACT = [fac('a1', 'FC000101', `${AN}-05-30`, 300000), fac('b1', '00000201', `${AN}-09-05`, 30000, TVA_B)]; // inventé
+const DEB = [deb('l1', `${AN}-06-03`, -300000, 'virement fournia'), deb('l2', `${AN}-09-16`, -30000, 'vir inst vers fournib')]; // inventé
+const NOMS_TIERS = ['Facture Boutique Beta 2.pdf', 'facture boutique  beta 7.pdf'.replace('  ', ' ')]; // inventé : un tiers et un n° court
+const jugerA = (/** @type {any[]} */ it, /** @type {any} */ a = {}, /** @type {any} */ cfg = CFG) =>
+  jugerAchats({ an: AN, it, pris: new Set(), net, achats: { familles: [15], lu: true, complet: true, raison: null, factures: FACT, nomsAVoir: [], ...a }, cfg });
+const etatA = (/** @type {any} */ r, /** @type {number} */ i) => (r.reliees.has(i) ? r.preuves.get(i) : r.raisons.get(i));
+
+test('32-5 A1 : 2 noms à voir d’un seul tiers listé (n° court ignoré) : dits, ne bloquent plus ; portage et cabinet jugés comme sans nom', () => {
+  const sans = jugerA(DEB), avec = jugerA(DEB, { nomsAVoir: NOMS_TIERS });
+  assert.deepEqual([etatA(avec, 0), etatA(avec, 1)], ['a1', 'b1']);
+  assert.deepEqual([etatA(avec, 0), etatA(avec, 1)], [etatA(sans, 0), etatA(sans, 1)]);
+  assert.deepEqual(avec.dits, ['2 fichier(s) à voir d\'un tiers hors fournisseurs (boutique-beta), rangé(s) à l\'entrée frais : pas une facture de fournisseur des achats']);
+});
+
+test('32-5 A2 : débit au libellé d’un tiers listé : raison propre qui cite le tiers et le fichier à voir, jamais relié', () => {
+  const it = [...DEB, deb('l3', `${AN}-12-20`, -4999, 'carte boutique beta paris')]; // inventé
+  const r = jugerA(it, { nomsAVoir: NOMS_TIERS });
+  assert.equal(etatA(r, 2), RAISONS_ACHATS.tiersListe.replace('{id}', 'boutique-beta'));
+  assert.match(RAISONS_ACHATS.tiersListe, /fichier à voir du dossier des frais/);
+  assert.equal(r.reliees.size, 2);
+  // sans fichier à voir de ce tiers : raison d'avant (« fournisseur non reconnu »)
+  assert.equal(etatA(jugerA(it), 2), RAISONS_ACHATS.fournisseur);
+});
+
+test('32-5 A3 : nom à voir d’un fournisseur : seuls ses débits à prouver ; les autres jugés (fournisseur par fournisseur)', () => {
+  const r = jugerA(DEB, { nomsAVoir: ['Avoir Fournia 12.pdf'] }); // inventé
+  assert.equal(etatA(r, 0), RAISONS_ACHATS.nomFournisseur);
+  assert.equal(etatA(r, 1), 'b1');
+});
+
+test('32-5 A4 : nom sans tiers, avec deux tiers, ou n° seul : toute la famille à prouver ; un n° ne désigne jamais un fournisseur', () => {
+  for (const noms of [['Facture divers.pdf'], ['Facture Fournia Fournib.pdf'], ['Facture Fournia boutique beta.pdf'], ['facture 2.pdf'], ['Facture FC000101.pdf']]) { // inventé
+    const r = jugerA(DEB, { nomsAVoir: noms });
+    assert.deepEqual([etatA(r, 0), etatA(r, 1)], [RAISONS_ACHATS.nomSansTiers, RAISONS_ACHATS.nomSansTiers], noms[0]);
+  }
+});
+
+test('32-5 A5 : ancien jeu (noms inconnus), liste des tiers absente ou illisible = même effet que « sans tiers reconnu »', () => {
+  const tous = (/** @type {any} */ r) => [etatA(r, 0), etatA(r, 1)].every((x) => x === RAISONS_ACHATS.nomSansTiers);
+  assert.ok(tous(jugerA(DEB, { nomsAVoir: null })));
+  assert.ok(tous(jugerA(DEB, { nomsAVoir: NOMS_TIERS }, { ...CFG, tiers_hors_fournisseurs: undefined })));
+  assert.ok(tous(jugerA(DEB, { nomsAVoir: NOMS_TIERS }, { ...CFG, tiers_hors_fournisseurs: [{ id: 'x', motif: '(', source: 'inventé' }] })));
+  assert.ok(tous(jugerA(DEB, { nomsAVoir: NOMS_TIERS }, { ...CFG, tiers_hors_fournisseurs: [{ id: 'x', motif: 'beta' }] })), 'tiers sans source');
+  assert.ok(tous(jugerA(DEB, { nomsAVoir: NOMS_TIERS }, { ...CFG, tiers_hors_fournisseurs: 'beta' })));
+  // aucun nom à voir : liste des tiers sans effet
+  assert.deepEqual([etatA(jugerA(DEB, { nomsAVoir: [] }, { ...CFG, tiers_hors_fournisseurs: undefined }), 0)], ['a1']);
+});
+
+test('32-5 A6 : autres manques du jeu : inchangés, toute la famille à prouver avec la raison actuelle', () => {
+  const r = jugerA(DEB, { complet: false, raison: '1 fichier(s) non lu(s)', nomsAVoir: NOMS_TIERS });
+  assert.equal(etatA(r, 0), `${RAISONS_ACHATS.incomplet} (1 fichier(s) non lu(s))`);
+});
+
+const C = (() => { const E = entreeDe('FCI', 'achats'); return { E, C: compteSuivi(E.compte) }; })();
+const DOSS_F = `${C.C.racine}/214 - Factures fournisseurs et frais/FRAIS 2029`;
+const onedrive = (/** @type {Record<string, any[]>} */ arbre) => async (/** @type {any} */ u) => {
+  const m = /root:\/(.+):\/children/.exec(decodeURIComponent(String(u)));
+  const l = m && arbre[m[1]];
+  return l ? new Response(JSON.stringify({ value: l.map((x) => (x.sous ? { name: x.sous, folder: {} } : { name: x.nom, id: x.id, file: {} })) }), { status: 200 }) : new Response('{}', { status: 404 });
+};
+
+test('32-5 A7 : la liste des fichiers garde les noms à voir (dossier des frais) ; le jeu des achats les range ; aucun document relu', async () => {
+  const avant = globalThis.fetch;
+  /** @type {any} */ let l;
+  try { globalThis.fetch = /** @type {any} */ (onedrive({ [DOSS_F]: [{ sous: '1229' }], [`${DOSS_F}/1229`]: [{ nom: NOMS_TIERS[0], id: 'f1' }, { nom: 'Ticket.pdf', id: 'f2' }, { nom: NOMS_TIERS[1], id: 'f3' }] })); l = await listerDocuments('at', AN, 'FCI', 'achats'); }
+  finally { globalThis.fetch = avant; }
+  assert.equal(l.nomsAVoir, 2);
+  assert.deepEqual(l.nomsAVoirNoms, [...NOMS_TIERS].sort());
+  const faits = creerFaits(stockageMemoire());
+  const sha = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex');
+  await rangerDocuments('at', AN, { documents: [] }, { faits, societe: () => ({ siren: '100000009' }), sansClassement: true, maintenant: new Date(Date.UTC(2026, 11, 24)),
+    lister: async () => ({ ok: true, fichiers: [], introuvables: [], nomsAVoir: 2, nomsAVoirNoms: NOMS_TIERS }), telecharger: async () => ({ empreinte: sha('x') }) }, 'FCI', 'achats');
+  const j = /** @type {any} */ (await faits.jeuActif('documents-fci-achats', AN)).valeur;
+  assert.deepEqual([j.noms_a_voir, j.noms_a_voir_noms], [2, NOMS_TIERS]);
+});
+
+test('32-5 A8 : achatsControles rend les noms à voir sans en faire un manque ; ancien jeu (nombre sans noms) = null', async () => {
+  const essai = async (/** @type {any} */ x) => achatsControles(AN, 'FCI', { jeuActif: async () => ({ cle: 'j', valeur: { version_code: (await import('../compta/faits/facture-recue.js')).VERSION_FACTURE_RECUE, docs: [], ...x } }), faitsDuDoc: async () => [] });
+  const neuf = /** @type {any} */ (await essai({ noms_a_voir: 2, noms_a_voir_noms: NOMS_TIERS }));
+  assert.deepEqual(neuf.nomsAVoir, NOMS_TIERS);
+  assert.ok(!/nom\(s\) de fichier à voir/.test(String(neuf.raison)));
+  assert.equal(/** @type {any} */ (await essai({ noms_a_voir: 2 })).nomsAVoir, null);
+  assert.deepEqual(/** @type {any} */ (await essai({ noms_a_voir: 0 })).nomsAVoir, []);
+});
+
+test('32-5 A9 : famille 7 (notes de frais) inchangée mot pour mot, avec ou sans les noms dits ; jeu des frais non touché', () => {
+  const cfg = /** @type {any} */ (reglesDe('FCI'));
+  const ea = entreeAchats(cfg);
+  // fournisseur réel de config (motif lu à l'exécution, jamais écrit ici) avec l'empreinte d'un n° de TVA inventé
+  const motif = ea.fournisseurs[0].motif.replace(/\\b/g, '');
+  const cfg2 = { ...cfg, documents: cfg.documents.map((/** @type {any} */ d) => (d === ea ? { ...d, fournisseurs: [{ ...d.fournisseurs[0], tva_sha256: empreinteTva(TVA_A) }], tiers_hors_fournisseurs: TIERS } : d)) };
+  const L = (/** @type {string} */ id, /** @type {string} */ d, /** @type {number} */ m, /** @type {string} */ lib) => ({ id, compte: 'fci-ca-courant', date: d, montant: m, libelle: lib });
+  const lignes = [L('n1', `${AN}-12-31`, -12000, '31.12 Virement Web Gerant frais decembre'), L('n2', `${AN}-12-31`, -3000, '31.12 Virement Web Gerant frais km decembre'), // inventé
+    L('p1', `${AN}-06-03`, -300000, `03.06 Virement Web ${motif}`)]; // inventé
+  const achats = (/** @type {any} */ nomsAVoir) => ({ familles: [15], lu: true, complet: true, raison: null, factures: FACT, nomsAVoir });
+  const a = jugerBanqueEntite({ an: AN, lignes, cfg: cfg2, achats: achats(NOMS_TIERS) });
+  const b = jugerBanqueEntite({ an: AN, lignes, cfg: cfg2, achats: achats([]) });
+  const f7 = (/** @type {any} */ j) => j.lignes.filter((/** @type {any} */ l) => l.famille === 7).map((/** @type {any} */ l) => [l.id, l.statut, l.raison, l.preuve]);
+  assert.equal(f7(a).length, 2);
+  assert.deepEqual(f7(a), f7(b));
+  assert.equal(a.lignes.find((/** @type {any} */ l) => l.id === 'p1').statut, 'reliee');
+  assert.deepEqual([a.achatsDits.length, b.achatsDits.length], [1, 0]);
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-14');
+  // le jeu des frais n'est pas une entrée de ce calcul : son hors_motif n'est lu que par l'entrée « frais » (aucun code de ce lot ne l'écrit)
+  assert.ok(!('tiers_hors_fournisseurs' in (entreeDe('FCI', 'frais') || {})));
+});
+
+test('32-5 A10 : config FCI : liste des tiers hors fournisseurs, chacun avec motif et source ; aucun n° comme motif', () => {
+  const ea = /** @type {any} */ (entreeAchats(reglesDe('FCI')));
+  assert.ok(Array.isArray(ea.tiers_hors_fournisseurs) && ea.tiers_hors_fournisseurs.length >= 1);
+  for (const t of ea.tiers_hors_fournisseurs) { assert.ok(t.id && t.motif && String(t.source).length > 30); new RegExp(t.motif); assert.ok(!/\\d/.test(t.motif)); }
+});
+
+// ——— Ventes : étape C, lien encaissement-facture par client et TTC uniques des deux côtés ———
+const { jugerVentes, RAISONS_VENTES: RV, soldesClientsN1 } = await import('../compta/faits/ventes-entite.js');
+const { RAISONS_FACTURES: RF } = await import('../compta/faits/facture-emise.js');
+const netV = (/** @type {string} */ l) => l.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d\d\.\d\d\s+/, '');
+const enc = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, /** @type {string} */ libelle) => ({ id, compte: 'c', date, montant, libelle, famille: 12, annee: true });
+/** facture émise inventée (toutes : même sans n°) */
+const FE = (/** @type {string} */ cle, /** @type {string | null} */ numero, /** @type {string | null} */ date, /** @type {string | null} */ client, /** @type {number | null} */ ttc, /** @type {string[]} */ raisons = []) => ({ cle, numero, date, client, ttc, raisons });
+const ALPHA = FE('doc:901', '901', '2025-05-25', 'CLIENT ALPHA', 90000); // inventé
+const FEC_OK = { lu: true, comptes: [{ auxLib: 'Client Alpha', solde: 0 }, { auxLib: 'Client Gamma', solde: 5000 }] }; // inventé
+/** ventes contrôlées (avec n°) tirées de « toutes » : forme de ventesControlees */
+const ctl = (/** @type {any[]} */ toutes) => toutes.filter((f) => f.numero).map((f) => ({ cle: f.cle, numero: f.numero, date: f.date, client: f.client, ttc: f.ttc, aProuver: f.raisons[0] || null, raisons: f.raisons }));
+const jugerC = (/** @type {any[]} */ it, /** @type {any[]} */ toutes, /** @type {any} */ o = {}) => jugerVentes({ an: 2025, it, pris: new Set(), net: netV, ventes: ctl(toutes), etapeC: { manque: [], factures: toutes, fecN1: FEC_OK, ...o } });
+const etatV = (/** @type {any} */ r, /** @type {number} */ i) => (r.reliees.has(i) ? r.preuves.get(i) : r.raisons.get(i));
+const E1 = enc('e1', '2025-05-28', 90000, '28.05 Virement Client Alpha prestation'); // inventé
+
+test('32-5 V1 : client, TTC, facture et encaissement uniques, solde N-1 du client à 0 : relié par l’étape C', () => {
+  const r = jugerC([E1], [ALPHA]);
+  assert.equal(etatV(r, 0), 'doc:901');
+  // sans l'étape C (appelant d'avant) : raison d'avant
+  assert.equal(jugerVentes({ an: 2025, it: [E1], pris: new Set(), net: netV, ventes: ctl([ALPHA]) }).raisons.get(0), RV.sansNumero);
+});
+
+test('32-5 V2 : seule raison « n° en double » avec un autre client non candidat : relié ; même client ou candidat : lien à confirmer', () => {
+  const a = FE('doc:901a', '901', '2025-05-25', 'CLIENT ALPHA', 90000, [RF.double]), b = FE('doc:901b', '901', '2025-09-25', 'CLIENT BETA', 40000, [RF.double]); // inventé
+  assert.equal(etatV(jugerC([E1], [a, b]), 0), 'doc:901a');
+  const b2 = FE('doc:901b', '901', '2025-04-02', 'CLIENT ALPHA', 40000, [RF.double]); // inventé : même client
+  assert.equal(etatV(jugerC([E1], [a, b2]), 0), 'vente : facture 901 vue en base, lien à confirmer : n° en double avec une facture candidate ou du même client');
+});
+
+test('32-5 V3 : solde N-1 du client non nul : lettrage non rangé ; client introuvable, en double ou FEC absent : pièces non lues', () => {
+  const gamma = FE('doc:902', '902', '2025-05-25', 'CLIENT GAMMA', 90000), eg = enc('e2', '2025-05-28', 90000, 'Virement Client Gamma'); // inventé
+  assert.equal(etatV(jugerC([eg], [gamma]), 0), 'vente : facture 902 vue en base, lien à confirmer : lettrage de l\'exercice précédent non rangé (solde du client non nul)');
+  const NONLU = 'vente : facture 901 vue en base, lien à confirmer : pièces de l\'exercice précédent du client non lues';
+  assert.equal(etatV(jugerC([E1], [ALPHA], { fecN1: { lu: false, comptes: [] } }), 0), NONLU);
+  assert.equal(etatV(jugerC([E1], [ALPHA], { fecN1: { lu: true, comptes: [] } }), 0), NONLU);
+  assert.equal(etatV(jugerC([E1], [ALPHA], { fecN1: { lu: true, comptes: [{ auxLib: 'CLIENT ALPHA', solde: 0 }, { auxLib: 'Client  Alpha', solde: 0 }] } }), 0), NONLU);
+});
+
+test('32-5 V4 : soldesClientsN1 : par compte auxiliaire 411 (aux_lib), somme débit − crédit ; jamais le total du collectif', () => {
+  const f = (/** @type {string} */ c, /** @type {string | null} */ n, /** @type {string | null} */ lib, /** @type {number} */ d, /** @type {number} */ k) => ({ compte_fec: c, champs: { aux_num: n, aux_lib: lib, debit: d, credit: k } });
+  const s = soldesClientsN1([f('411', 'CA', 'Client Alpha', 1000, 0), f('411', 'CA', 'Client Alpha', 0, 1000), f('411', 'CB', 'Client Beta', 500, 0), f('411', 'CC', 'Client Gamma', 0, 500), f('512', null, null, 0, 500), f('411', null, null, 7, 0)]); // inventé
+  assert.deepEqual(s, { lu: true, comptes: [{ aux: 'CA', auxLib: 'Client Alpha', solde: 0 }, { aux: 'CB', auxLib: 'Client Beta', solde: 500 }, { aux: 'CC', auxLib: 'Client Gamma', solde: -500 }] });
+  assert.deepEqual(soldesClientsN1(null), { lu: false, comptes: [] });
+  // montant illisible : non lu (jamais un 0 créé)
+  assert.deepEqual(soldesClientsN1([f('411', 'CA', 'Client Alpha', /** @type {any} */ (null), 0)]), { lu: false, comptes: [] });
+});
+
+test('32-5 V5 : deux factures du client à ce TTC (dont une sans n° ou bloquée) : aucun lien', () => {
+  for (const autre of [FE('doc:x', null, '2025-05-01', 'CLIENT ALPHA', 90000, [RF.numero]), FE('doc:y', '905', '2025-05-02', 'CLIENT ALPHA', 90000, [RF.somme])]) { // inventé
+    assert.match(String(etatV(jugerC([E1], [ALPHA, autre]), 0)), /^vente : facture (901|sans n° lu|905), (901|sans n° lu|905) vue en base, lien à confirmer : plusieurs factures du client à ce TTC$/);
+  }
+});
+
+test('32-5 V6 : deux encaissements du client au même montant (dont un à n° refusé par A) : aucun lien pour les deux', () => {
+  const e2 = enc('e2', '2025-06-02', 90000, '02.06 Virement Client Alpha Fact 999'); // inventé : n° sans facture
+  const r = jugerC([E1, e2], [ALPHA]);
+  assert.equal(etatV(r, 0), 'vente : facture 901 vue en base, lien à confirmer : plusieurs encaissements du client à ce montant');
+  assert.equal(r.reliees.size, 0);
+  const r2 = jugerC([E1, enc('e3', '2025-06-02', 90000, 'Virement Client Alpha')], [ALPHA]);
+  assert.equal(r2.reliees.size, 0);
+  assert.deepEqual([etatV(r2, 0), etatV(r2, 1)].map((x) => /plusieurs encaissements/.test(String(x))), [true, true]);
+});
+
+test('32-5 V7 : facture bloquée par une autre raison, ou datée après l’encaissement : lien à confirmer avec cette raison', () => {
+  assert.equal(etatV(jugerC([E1], [FE('doc:901', '901', '2025-05-25', 'CLIENT ALPHA', 90000, [RF.doublon])]), 0), `vente : facture 901 vue en base, lien à confirmer : ${RF.doublon}`);
+  assert.equal(etatV(jugerC([E1], [FE('doc:901', '901', '2025-05-30', 'CLIENT ALPHA', 90000)]), 0), 'vente : facture 901 vue en base, lien à confirmer : facture datée après l\'encaissement');
+});
+
+test('32-5 V8 : jeu des factures incomplet ou facture sans TTC ou client lu : aucune étape C, raison actuelle complétée', () => {
+  assert.equal(etatV(jugerC([E1], [ALPHA], { manque: ['1 fichier(s) du dossier non lu(s)'] }), 0), `${RV.sansNumero} ; lien par client et TTC impossible : 1 fichier(s) du dossier non lu(s)`);
+  assert.equal(etatV(jugerC([E1], [ALPHA, FE('doc:z', '906', '2025-01-01', null, 1000)]), 0), `${RV.sansNumero} ; lien par client et TTC impossible : facture émise sans TTC ou client lu`);
+});
+
+test('32-5 V9 : n° imprimé, deux clients, montant différent d’un centime : pas d’étape C, raison actuelle', () => {
+  assert.equal(etatV(jugerC([enc('e', '2025-05-28', 90000, 'Virement Client Alpha Fact 999')], [ALPHA]), 0), `${RV.sansFacture} (n° 999)`);
+  const ab = FE('doc:b', '907', '2025-01-01', 'CLIENT BETA', 1000); // inventé
+  assert.equal(etatV(jugerC([enc('e', '2025-05-28', 90000, 'Virement Client Alpha Client Beta')], [ALPHA, ab]), 0), RV.clientNonLu);
+  assert.equal(etatV(jugerC([enc('e', '2025-05-28', 90001, 'Virement Client Alpha')], [ALPHA]), 0), RV.sansNumero);
+});
+
+test('32-5 V10 : facture déjà touchée par A (acompte) : pas candidate ; ordre des lignes sans effet', () => {
+  const a1 = enc('a', '2025-05-26', 30000, 'Virement Client Alpha Fact 901'); // inventé : acompte
+  const r = jugerC([a1, E1], [ALPHA]);
+  assert.equal(etatV(r, 0), 'doc:901');
+  assert.equal(etatV(r, 1), RV.reste);
+  const g = FE('doc:903', '903', '2025-05-20', 'CLIENT ALPHA', 50000), e5 = enc('e5', '2025-05-29', 50000, 'Virement Client Alpha'); // inventé
+  const x = jugerC([E1, e5], [ALPHA, g]), y = jugerC([e5, E1], [ALPHA, g]);
+  assert.deepEqual([etatV(x, 0), etatV(x, 1)], [etatV(y, 1), etatV(y, 0)]);
+  assert.deepEqual([etatV(x, 0), etatV(x, 1)], ['doc:901', 'doc:903']);
+});
+
+test('32-5 V11 : crédit d’une autre famille (compte courant) au montant d’une facture : non concerné', () => {
+  const cc = { ...E1, famille: 10 };
+  assert.equal(jugerC([cc], [ALPHA]).raisons.size, 0);
+});
+
+test('32-5 V12 : ventesEtapeC : toutes les factures du jeu (copie écartée, « ordre » retiré), manques du jeu dits ; jeu absent = manque', async () => {
+  const { ventesEtapeC, rangerDocuments: ranger } = await import('../api/_compta_faits_documents.js');
+  const { chiffresSociete } = await import('../api/_config.js');
+  const siren = String(chiffresSociete('fci').siren).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  const t = (/** @type {string} */ n, /** @type {string} */ date, /** @type {string} */ ttc) => [' EMETTEUR - 1 rue Exemple', '      CLIENT ALPHA', '      2 rue du Client', '      FACTURE', ' Date    Numéro de facture    Votre référence', ` ${date}     ${n}     REF${n}`,
+    ' Base HT   Taux TVA   Montant TVA   Total HT  1,000.00 €', ' 1,000.00 €   20.00   200.00 €   Total TVA  200.00 €', ` Total TTC  ${ttc}`, ` Siren ${siren} 000 17`].join('\n'); // inventé
+  /** @type {Record<string, string>} */ const textes = { a: t('901', '10/03/2025', '1,200.00 €'), b: t('901', '10/03/2025', '1,200.00 €') + '\n', c: t('903', '20/03/2025', '1,500.00 €') }; // inventé
+  const fichiers = [{ id: 'a', nom: '2025-03-10 - Facture 901 - FCI.pdf' }, { id: 'b', nom: '2025-03-10 - Facture 901 - copie 2 - FCI.pdf' }, { id: 'c', nom: '2025-03-20 - Facture 903 - FCI.pdf' }];
+  const sha = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex');
+  const faits = creerFaits(stockageMemoire());
+  assert.deepEqual(await ventesEtapeC(2025, 'FCI', faits), { manque: ['jeu des factures émises absent ou d\'une autre version'], factures: [] });
+  const d = { faits, lister: async () => ({ ok: true, fichiers, horsMotif: [] }), telecharger: async (/** @type {any} */ _, /** @type {string} */ id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }), maintenant: new Date('2026-12-21T00:00:00Z') };
+  assert.equal((await ranger('at', 2025, { documents: Object.keys(textes).map((id) => ({ id, empreinte: sha(textes[id]), texte: textes[id] })) }, d, 'FCI', 'ventes')).ok, true);
+  const r = await ventesEtapeC(2025, 'FCI', faits);
+  assert.deepEqual(r.manque, ['1 n° manquant(s) dans la séquence']); // 902 absent : unicité impossible à prouver
+  assert.deepEqual(r.factures.map((f) => [f.numero, f.client, f.ttc, f.date]).sort(), [['901', 'CLIENT ALPHA', 120000, '2025-03-10'], ['903', 'CLIENT ALPHA', 150000, '2025-03-20']]); // inventé
+  assert.match(String(r.factures.find((f) => f.numero === '903')?.raisons[0]), /HT \+ TVA/);
+});
+
+test('32-5 V13 : classement : étape C passée par jugerBanqueEntite (famille 12 réelle de config), clé du FEC N-1 dans le jeu', async () => {
+  const { jeuBanqueEntite } = await import('../compta/faits/banque-entite.js');
+  const cfg = reglesDe('FCI');
+  const l = { id: 'e1', compte: 'fci-ca-courant', date: '2025-05-28', montant: 90000, libelle: '28.05 Virement Client Alpha prestation' }; // inventé
+  const ventesC = { manque: [], factures: [ALPHA], fecN1: FEC_OK, fecN1Cle: 'jeu:fec-fci:2024:inventé' };
+  const j = jugerBanqueEntite({ an: 2025, lignes: [l], cfg, ventes: ctl([ALPHA]), ventesC });
+  const x = /** @type {any} */ (j.lignes[0]);
+  assert.equal(x.famille, 12);
+  assert.deepEqual([x.statut, x.preuve], ['reliee', 'doc:901']);
+  assert.equal(jugerBanqueEntite({ an: 2025, lignes: [l], cfg, ventes: ctl([ALPHA]) }).lignes[0].statut, 'a-prouver');
+  const { jeu } = jeuBanqueEntite('FCI', 2025, { lignes: [l], releves: 'jeu:r', ventes: ctl([ALPHA]), ventesC }, new Date('2026-12-21T12:00:00Z'));
+  assert.equal(jeu[1].fec_n1, 'jeu:fec-fci:2024:inventé');
 });

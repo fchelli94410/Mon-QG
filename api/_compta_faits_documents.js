@@ -147,7 +147,7 @@ export function autresDe(cfg) {
 }
 
 /** fichiers du motif d'une entrée dans les dossiers AAAA-1, AAAA, AAAA+1 de son compte suivi @param {string} at @param {number} an @param {string} entite
- * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: import('./_compta_journal.js').FichierListe[], horsMotif?: { id: string, nom: string }[], introuvables?: string[], nomsAVoir?: number }>} */
+ * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: import('./_compta_journal.js').FichierListe[], horsMotif?: { id: string, nom: string }[], introuvables?: string[], nomsAVoir?: number, nomsAVoirNoms?: string[] }>} */
 export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!Number.isInteger(an) || an < 2000) return { ok: false, erreur: 'année illisible' };
   const cfg = entreeDe(entite, entree), c = cfg && compteSuivi(cfg.compte);
@@ -176,7 +176,8 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.filter((x) => re.test(x.nom)).sort(tri),
     ...(cfg.listerTout ? { horsMotif: l.filter((x) => !re.test(x.nom)).map((x) => ({ id: x.id, nom: x.nom, ...(estAutre(x.nom) ? { autre: true } : {}) })).sort(tri) } : {}),
     // lot achats-fci-dossiers-1 : dossier introuvable, et noms douteux d'un dossier partagé (listés par son autre entrée) : dits dans le jeu
-    ...(cfg.dossiers ? { introuvables: lus.filter((x) => !x.trouve).map((x) => x.chemin), nomsAVoir: parId(lus.filter((x) => x.motifSeul).flatMap((x) => x.fichiers)).filter((x) => !re.test(x.nom) && nomDouteux(cfg, x.nom)).length } : {}) };
+    ...(cfg.dossiers ? (() => { const nav = parId(lus.filter((x) => x.motifSeul).flatMap((x) => x.fichiers)).filter((x) => !re.test(x.nom) && nomDouteux(cfg, x.nom)).map((x) => String(x.nom)).sort((a, b) => a.localeCompare(b));
+      return { introuvables: lus.filter((x) => !x.trouve).map((x) => x.chemin), nomsAVoir: nav.length, nomsAVoirNoms: nav }; })() : {}) }; // lot FCI-32-5 : noms gardés (liste des fichiers, aucun document lu)
 }
 
 /** le nom d'un fichier hors motif porte un des mots nomsDouteux de l'entrée (sans accent ni majuscule) @param {any} cfg @param {string} nom */
@@ -324,7 +325,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
       : annuelle
       ? 'documents annuels de banque de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = celle du « au » ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, un document contrôlé couvre l\'exercice du 01/01 au 31/12'
       : 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus, ceux qui touchent l\'exercice (ou de période illisible) contrôlés, exercice couvert sans trou',
-    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, ...(cfg.dossiers ? { dossiers: cfg.dossiers, introuvables: liste.introuvables || [], noms_a_voir: liste.nomsAVoir || 0 } : {}), docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
+    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, ...(cfg.dossiers ? { dossiers: cfg.dossiers, introuvables: liste.introuvables || [], noms_a_voir: liste.nomsAVoir || 0, ...(Array.isArray(liste.nomsAVoirNoms) ? { noms_a_voir_noms: liste.nomsAVoirNoms.map(String) } : {}) } : {}), docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
     ...(aucune || nonLus.length ? { non_lus: nonLus } : {}), ...(cfg.listerTout ? { hors_motif: horsMotif } : {}),
     // un document des années voisines en échec ne prouve rien mais ne rend pas l'exercice incomplet (lot FCI-31b1-bis)
     complet: !manquants.length && !nonLus.length && docs.filter(touche).every((x) => !x.a_prouver.length) && !trous.length && !incomplet.length,
@@ -469,19 +470,22 @@ export async function achatsDuJeu(an, entite, id, mien, faits) {
  * Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json) : factures d'achat du jeu actif de l'entrée « achats » à
  * familles (lecteur facture-recue) pour le lien des débits (compta/faits/achats-entite.js) et la TVA (compta/faits/ca3-entite.js).
  * complet = jeu de la version en vigueur, au moins un document, aucun fichier non envoyé, non lu, hors motif (hors « autre »),
- * introuvable, nom à voir, ni papier de modèle non reconnu ou sans fournisseur lu ; « raison » dit ce qui manque. Aucun fichier relu.
+ * introuvable, ni papier de modèle non reconnu ou sans fournisseur lu ; « raison » dit ce qui manque. Aucun fichier relu.
+ * Lot FCI-32-5 : les noms à voir du dossier des frais ne sont plus un manque du jeu ; leurs noms sont rendus (nomsAVoir) et jugés tiers
+ * par tiers (compta/faits/achats-entite.js jugerNomsAVoir) ; null = nombre rangé sans les noms (jeu d'avant ce lot) : tout bloqué.
  * @param {number} an @param {string} entite @param {any} faits
- * @returns {Promise<{ familles: number[], lu: boolean, complet: boolean, raison: string | null, factures: any[] } | null>}
+ * @returns {Promise<{ familles: number[], lu: boolean, complet: boolean, raison: string | null, factures: any[], nomsAVoir?: string[] | null } | null>}
  */
 export async function achatsControles(an, entite, faits) {
   const e = entreesDe(entite).find((x) => x.lecteur === 'facture-recue' && Array.isArray(x.familles) && x.familles.length);
   if (!e) return null;
   const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
-  if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return { familles: e.familles, lu: false, complet: false, raison: null, factures: [] };
+  if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return { familles: e.familles, lu: false, complet: false, raison: null, factures: [], nomsAVoir: [] };
   const v = actif.valeur, /** @type {string[]} */ manque = [], /** @type {any[]} */ factures = [];
+  const nb = Number(v.noms_a_voir) || 0, nomsAVoir = !nb ? [] : Array.isArray(v.noms_a_voir_noms) && v.noms_a_voir_noms.length === nb ? v.noms_a_voir_noms.map(String) : null;
   const compter = (/** @type {any} */ x, /** @type {string} */ quoi) => { const n = Array.isArray(x) ? x.length : Number(x) || 0; if (n) manque.push(`${n} ${quoi}`); };
   compter(v.manquants, 'fichier(s) non envoyé(s)'); compter(v.non_lus, 'fichier(s) non lu(s)'); compter((v.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true), 'fichier(s) hors motif de nom, pas lus');
-  compter(v.introuvables, 'dossier(s) de factures introuvable(s)'); compter(v.noms_a_voir, 'nom(s) de fichier à voir dans le dossier des frais : copie ou avoir possible'); manque.push(...(v.incomplet || []));
+  compter(v.introuvables, 'dossier(s) de factures introuvable(s)'); manque.push(...(v.incomplet || []));
   if (!(v.docs || []).length) manque.push('aucun document');
   let sans = 0;
   for (const x of /** @type {any[]} */ (v.docs || [])) {
@@ -491,7 +495,36 @@ export async function achatsControles(an, entite, faits) {
       raisons: x.a_prouver || [], copie: !!x.copie, autreExercice: (x.signaux || []).some((/** @type {any} */ s) => s.signal === SIGNAUX_RECUES.exercice) });
   }
   compter(sans, 'papier(s) sans modèle ou sans fournisseur lu : copie ou avoir possible');
-  return { familles: e.familles, lu: true, complet: !manque.length, raison: manque.join(' ; ') || null, factures };
+  return { familles: e.familles, lu: true, complet: !manque.length, raison: manque.join(' ; ') || null, factures, nomsAVoir };
+}
+
+/**
+ * Lot FCI-32-5 : étape C du lien encaissement-facture (compta/faits/ventes-entite.js) : TOUTES les factures émises du jeu actif de chaque
+ * entrée « facture-emise » (sans n°, bloquées comprises ; copies écartées), lues dans les faits, et ce qui manque au jeu (non envoyés,
+ * non lus, hors motif, n° manquants, jeu absent ou d'une autre version) : un manque empêche toute étape C. Aucun fichier relu.
+ * @param {number} an @param {string} entite @param {any} faits
+ * @returns {Promise<{ manque: string[], factures: { cle: string, numero: string | null, date: string | null, client: string | null, ttc: number | null, raisons: string[] }[] }>}
+ */
+export async function ventesEtapeC(an, entite, faits) {
+  /** @type {any[]} */ const factures = []; /** @type {string[]} */ const manque = [];
+  const es = entreesDe(entite).filter((x) => x.lecteur === 'facture-emise');
+  if (!es.length) return { manque: ['aucune entrée de factures émises'], factures };
+  for (const e of es) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) { manque.push('jeu des factures émises absent ou d\'une autre version'); continue; }
+    const v = actif.valeur;
+    if ((v.manquants || []).length) manque.push(`${v.manquants.length} fichier(s) du dossier non envoyé(s)`);
+    if ((v.non_lus || []).length) manque.push(`${v.non_lus.length} fichier(s) du dossier non lu(s)`);
+    if ((v.hors_motif || []).length) manque.push(`${v.hors_motif.length} fichier(s) du dossier hors motif de nom`);
+    if ((v.numeros_manquants || []).length) manque.push(`${v.numeros_manquants.length} n° manquant(s) dans la séquence`);
+    for (const x of /** @type {any[]} */ (v.docs || [])) {
+      if (x.copie) continue;
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha));
+      factures.push({ cle: x.doc, numero: lu.numero || null, date: lu.date || null, client: lu.client || null, ttc: Number.isInteger(lu.ttc) ? lu.ttc : null,
+        raisons: /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre) });
+    }
+  }
+  return { manque, factures };
 }
 
 /**

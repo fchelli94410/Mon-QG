@@ -35,6 +35,9 @@ export const RAISONS_VENTES = {
   reste: 'vente : montant différent du reste dû de la facture du client reliée par son n°',
   candidats: 'vente : plusieurs factures ou plusieurs encaissements candidats',
   debit: 'vente : débit (seuls les encaissements cherchent leur facture)',
+  // lot FCI-32-5 : étape C
+  vue: 'vente : facture {n} vue en base, lien à confirmer : {condition}',
+  impossible: 'lien par client et TTC impossible',
   creance: 'vente : reste dû non soldé par une ligne reliée (créance au 31/12, ou encaissement de l\'exercice non relié : à prouver ; ni perte, ni avoir, ni dépréciation supposés)'
 };
 
@@ -55,12 +58,49 @@ export function numerosImprimes(net) {
   return [...out];
 }
 
+// Lot FCI-32-5 (fiche docs/lancements/LOT-FCI-32-5.json, avis « pro ») : étape C, après A et B (jugée sur leur état seulement) : encaissement
+//   SANS n°, un seul client imprimé, relié à une facture seulement si, pour ce client, une seule facture (toutes comptées : sans n°, bloquées)
+//   non touchée par A ou B a ce TTC au centime, un seul encaissement non relié du client a ce montant (n° refusé par A compris), la facture
+//   est datée au plus tard le jour de l'encaissement, sa seule raison bloquante possible est « n° en double » avec un autre client, et le
+//   compte auxiliaire du client au FEC de l'exercice précédent (aux_lib, jamais le 411 collectif) est lu avec un solde 0 (lettrage non rangé :
+//   jamais refait). Jeu des factures incomplet, ou facture sans TTC ou client lu : aucune étape C. Sinon « facture … vue en base, lien à confirmer ».
+const CONDITIONS_C = {
+  plusieursFactures: 'plusieurs factures du client à ce TTC',
+  plusieursEncaissements: 'plusieurs encaissements du client à ce montant',
+  apres: 'facture datée après l\'encaissement',
+  double: 'n° en double avec une facture candidate ou du même client',
+  nonLues: 'pièces de l\'exercice précédent du client non lues',
+  lettrage: 'lettrage de l\'exercice précédent non rangé (solde du client non nul)'
+};
+
+/**
+ * Lot FCI-32-5 : solde de chaque compte auxiliaire client (411) au FEC de l'exercice précédent = somme débit − crédit de ses lignes lues ;
+ * aucun lettrage (non rangé). Montant illisible : non lu (jamais un 0 créé).
+ * @param {{ compte_fec: string, champs: { aux_num?: string | null, aux_lib?: string | null, debit: number, credit: number } }[] | null} faits
+ * @returns {{ lu: boolean, comptes: { aux: string, auxLib: string | null, solde: number }[] }}
+ */
+export function soldesClientsN1(faits) {
+  if (!Array.isArray(faits)) return { lu: false, comptes: [] };
+  /** @type {Map<string, { aux: string, auxLib: string | null, solde: number }>} */ const m = new Map();
+  for (const f of faits) {
+    if (!String(f.compte_fec || '').startsWith('411') || !f.champs || !f.champs.aux_num) continue;
+    const d = f.champs.debit, k = f.champs.credit;
+    if (!Number.isInteger(d) || !Number.isInteger(k)) return { lu: false, comptes: [] };
+    const a = String(f.champs.aux_num), x = m.get(a) || { aux: a, auxLib: null, solde: 0 };
+    if (!x.auxLib && f.champs.aux_lib) x.auxLib = String(f.champs.aux_lib);
+    x.solde += d - k; m.set(a, x);
+  }
+  return { lu: true, comptes: [...m.values()].sort((a, b) => a.aux.localeCompare(b.aux)) };
+}
+
 /**
  * @param {{ an: number, it: any[], pris: Set<number>, net: (l: string) => string,
- *   ventes: { cle: string, numero: string, date: string | null, client: string | null, ttc: number | null, aProuver: string | null, raisons?: string[] }[] }} e
+ *   ventes: { cle: string, numero: string, date: string | null, client: string | null, ttc: number | null, aProuver: string | null, raisons?: string[] }[],
+ *   etapeC?: { manque: string[], factures: { cle: string, numero: string | null, date: string | null, client: string | null, ttc: number | null, raisons: string[] }[], fecN1: { lu: boolean, comptes: { auxLib: string | null, solde: number }[] } } | null }} e
+ *   etapeC (lot FCI-32-5) : toutes les factures émises du jeu (api/_compta_faits_documents.js ventesEtapeC) et soldes clients N-1 ; absent = pas d'étape C
  * @returns {{ raisons: Map<number, string>, preuves: Map<number, string>, reliees: Set<number>, sansLigne: { cle: string, doc: string, raison: string, restant: number }[] }}
  */
-export function jugerVentes({ an, it, pris, net, ventes }) {
+export function jugerVentes({ an, it, pris, net, ventes, etapeC = null }) {
   /** @type {Map<number, string>} */ const raisons = new Map();
   /** @type {Map<number, string>} */ const preuves = new Map();
   const v = ventes.map((f) => ({ ...f, mots: mots(f.client || '') }));
@@ -121,8 +161,44 @@ export function jugerVentes({ an, it, pris, net, ventes }) {
     if (/** @type {number} */ (nbB.get(f.cle)) > 1) { raisons.set(i, RAISONS_VENTES.candidats); continue; }
     reliees.add(i); preuves.set(i, f.cle); encaisse.set(f.cle, /** @type {number} */ (encaisse.get(f.cle)) + it[i].montant);
   }
+  if (etapeC) etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, encaisse, touchees: new Set([...parFacture.keys(), ...encaisse.keys()]), etapeC });
   // créances au 31/12 : factures contrôlées de l'exercice non soldées par les lignes reliées
   const sansLigne = v.filter((f) => !f.aProuver && f.ttc !== null && String(f.date).startsWith(`${an}-`) && (f.ttc - (encaisse.get(f.cle) || 0)) > 0)
     .map((f) => ({ cle: f.cle, doc: f.cle, raison: RAISONS_VENTES.creance, restant: /** @type {number} */ (f.ttc) - (encaisse.get(f.cle) || 0) }));
   return { raisons, preuves, reliees, sansLigne };
+}
+
+/**
+ * Lot FCI-32-5 : étape C (voir CONDITIONS_C). Décide sur l'état après A et B (touchees, reliees) ; les liens C ne changent aucune autre ligne C.
+ * @param {{ it: any[], pris: Set<number>, net: (l: string) => string, sansNumero: number[], raisons: Map<number, string>, preuves: Map<number, string>, reliees: Set<number>,
+ *   encaisse: Map<string, number>, touchees: Set<string>, etapeC: NonNullable<Parameters<typeof jugerVentes>[0]['etapeC']> }} e
+ */
+function etapeCVentes({ it, pris, net, sansNumero, raisons, preuves, reliees, encaisse, touchees, etapeC }) {
+  const toutes = (etapeC.factures || []).map((f) => ({ ...f, mots: mots(f.client || '') }));
+  const manque = [...(etapeC.manque || []), ...(toutes.some((f) => f.ttc === null || f.ttc === undefined || !f.mots) ? ['facture émise sans TTC ou client lu'] : [])];
+  const avantC = new Set(reliees);
+  const libre = (/** @type {number} */ k) => it[k].famille === 12 && it[k].annee && it[k].montant > 0 && !avantC.has(k) && !pris.has(k);
+  /** @type {[number, any][]} */ const liens = [];
+  for (const i of sansNumero) {
+    if (avantC.has(i)) continue;
+    const x = it[i], texte = mots(net(x.libelle));
+    const clients = [...new Set(toutes.filter((f) => f.mots && contient(texte, f.mots)).map((f) => f.mots))];
+    if (clients.length !== 1) continue;
+    const cl = clients[0], cands = toutes.filter((f) => f.mots === cl && f.ttc === x.montant && !touchees.has(f.cle));
+    if (!cands.length) continue; // aucune facture « vue » : raison actuelle
+    const avant = raisons.get(i) || RAISONS_VENTES.sansNumero;
+    if (manque.length) { raisons.set(i, `${avant} ; ${RAISONS_VENTES.impossible} : ${manque.join(', ')}`); continue; }
+    const vue = (/** @type {string} */ condition) => raisons.set(i, RAISONS_VENTES.vue.replace('{n}', cands.map((f) => f.numero || 'sans n° lu').join(', ')).replace('{condition}', condition));
+    if (cands.length > 1) { vue(CONDITIONS_C.plusieursFactures); continue; }
+    if (it.some((y, k) => k !== i && libre(k) && y.montant === x.montant && contient(mots(net(y.libelle)), cl))) { vue(CONDITIONS_C.plusieursEncaissements); continue; }
+    const f = cands[0], bloq = (f.raisons || []).filter((r) => r !== RAISONS_FACTURES.ordre);
+    if (bloq.length && !(bloq.length === 1 && bloq[0] === RAISONS_FACTURES.double)) { vue(bloq[0]); continue; }
+    if (bloq.length && toutes.some((g) => g.cle !== f.cle && g.numero === f.numero && g.mots === cl)) { vue(CONDITIONS_C.double); continue; }
+    if (!f.date || f.date > x.date) { vue(f.date ? CONDITIONS_C.apres : RAISONS_FACTURES.date); continue; }
+    const n1 = etapeC.fecN1 || { lu: false, comptes: [] }, comptes = n1.lu ? n1.comptes.filter((c) => mots(c.auxLib || '') === cl) : [];
+    if (comptes.length !== 1) { vue(CONDITIONS_C.nonLues); continue; }
+    if (comptes[0].solde !== 0) { vue(CONDITIONS_C.lettrage); continue; }
+    liens.push([i, f]);
+  }
+  for (const [i, f] of liens) { raisons.delete(i); reliees.add(i); preuves.set(i, f.cle); encaisse.set(f.cle, (encaisse.get(f.cle) || 0) + it[i].montant); }
 }
