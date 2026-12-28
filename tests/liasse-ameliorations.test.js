@@ -221,6 +221,20 @@ test('am-src : aucun autre total des comptes 70 / 76 ni autre comparaison au seu
   assert.equal(JSON.stringify(dep).includes('2033-A|184'), false);
 });
 
+// ---------- 2033-C cadre III et 2033-A 184 : inchangés (règle remboursement en attente) ----------
+const C3 = LIASSE_CASES.cases.filter((x) => x.formulaire === '2033-C' && +x.case >= 578 && +x.case <= 599).map((x) => `2033-C|${x.case}`);
+test('am-c3-1 : compte courant avec alternative 267, remboursé en partie par la banque : cadre III 578-599 et 184 à prouver, comme la recette', () => {
+  const c = cs(journal([OUV, od(L('512000', 3000, 0), L('455001', 0, 3000))]), { cfg: { comptes_a_prouver: { 455001: 'doute' }, alternatives: { 455001: ['267000'] } } }); // inventé
+  assert.equal(C3.length, 17);
+  for (const id of C3) assert.equal(c[id].statut, AP, id);
+  assert.match(c[C3[0]].raison, /455001 crédité dans l'année, classement possible en 267000 .* remboursement = sortie d'actif possible/);
+  assert.equal(c['2033-A|184'].statut, AP);
+});
+test('am-c3-2 : aucun crédit de classe 2 ni compte de cession : cadre III à 0 prouvé, 184 à 0', () => {
+  const c = cs(journal([OUV, paye('627000', 3000)])); // inventé
+  for (const id of [...C3, '2033-A|184']) assert.deepEqual(vu(c[id]), ['juste', 0], id);
+});
+
 // ---------- robot : pièces du loyer lues dans la base ----------
 test('am-api-1 : pièce du loyer lue dans le jeu des documents de l\'exercice (complet, sans « à prouver ») : 146 classée ; jeu absent ou incomplet : à prouver ; pièces rangées à nouveau : jeu périmé', async () => {
   const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js');
