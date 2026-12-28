@@ -2,16 +2,16 @@
  "lot": "liasse-cases-d-1",
  "objet": "Étape 34 (liasse FCI 2025) : cases 374, 378, 397, 398, 399, 690 à 693, 780 du 2033-D (pièce nommée, 397 à 0 sans crédit du capital), texte « lot suivant » remplacé (raisons-hors-1)",
  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
- "relecteur": "adba0a85257bfa323 (code) ; avis avant code et règle abb8f303be60a8dc1 (pro)",
+ "relecteur": "adba0a85257bfa323",
  "verdict": "pro",
  "graves": 0,
  "base": "64ba3713d952f723f8ff26ee6211c732cbee0dd5",
- "relu": "5c1f0dbbf97a43b5675b90281c419461c5af4e24",
+ "relu": "c06e0f34a70fdcabce2c777143e48c088c1f7454",
  "rapport": "docs/lots/LOT-liasse-cases-d-1-relecture.md",
- "rapport_sha256": "75b31f01255cd04a1a1a8bf71ca663ff1432c5bdf1eafff4eea02d57b1d094f7",
+ "rapport_sha256": "b9b89a3b1f01500f0fba46b99bac4cf7f1be82a995e0bcb980dc81abd3b65a4c",
  "refus": [
   {
-   "raison": "avant code, tableau d'origine : avis « non » (182 et 398) puis « non » (TVA chiffrée par 4457 et 44566) ; graves fermés : 182 au fil Recettes, 398 sans 0, aucun montant de TVA ; règle et fiche « pro » (abb8f303be60a8dc1)"
+   "raison": "avant code, tableau d'origine : avis « non » (182 et 398) puis « non » (TVA chiffrée par 4457 et 44566) ; graves fermés : 182 au fil Recettes, 398 sans 0, aucun montant de TVA ; règle et fiche « pro » (abb8f303be60a8dc1) ; avis avant code donné par l'expert de la règle"
   }
  ],
  "regles_comptables": [

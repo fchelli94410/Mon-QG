@@ -1,6 +1,6 @@
 Verdict : pro
 Base : 64ba3713d952f723f8ff26ee6211c732cbee0dd5
-Relu : 5c1f0dbbf97a43b5675b90281c419461c5af4e24
+Relu : c06e0f34a70fdcabce2c777143e48c088c1f7454 (essais, docs seulement ; dernier commit de code relu : 5c1f0dbbf97a43b5675b90281c419461c5af4e24)
 Relecteur : agent adba0a85257bfa323 (relecture neuve du code, lecture seule). Auteur : fil « Refaire l'appli compta de zéro ». Essais lus : docs/essais/LOT-liasse-cases-d-1.json (commit c06e0f34, docs seulement).
 
 GRAVE : aucun. MOYEN : aucun.
