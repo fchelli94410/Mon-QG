@@ -442,7 +442,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   if (op === 'fec-causes') return (await import('./_compta_fec_causes.js')).opFecCauses(req, res, { send, guard, isLoggedIn }); // 24/12 (lot 63h) : causes d'écart avec le cabinet, proposées puis validées par la personne connectée
   if (op === 'grand-livre-lmnp') return (await import('./_compta_grand_livre.js')).opGrandLivre(req, res, { send, guard }); // 24/12 (lot A77gm) : grand livre de la location meublée, lecture seule, calculé à la demande
   if (op === 'grand-livre-entite') return (await import('./_compta_grand_livre.js')).opGrandLivreEntite(req, res, { send, guard }); // 28/12 (lot grand-livre-entite-1) : grand livre d'une société, lecture seule, calculé à la demande
-  if (op === 'valider-annee') return (await import('./_compta_valider.js')).opValider(req, res, { send, guard }); // 28/12 (lot valider-lecture-2) : ce qui empêche encore de valider une année, lecture seule
+  if (op === 'valider-annee') return (await import('./_compta_valider.js')).opValider(req, res, { send, guard, isLoggedIn }); // 28/12 (lot valider-lecture-2) : ce qui empêche encore de valider une année, lecture seule
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;

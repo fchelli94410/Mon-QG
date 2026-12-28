@@ -1,5 +1,5 @@
-// Lot valider-lecture-2 (étape 48) : /api/home?op=valider-annee&e=<lmnp ou société>&an=<année>. Ce que l'écran « Valider l'année » montre,
-// calculé à la lecture (compta/preuves/valider-annee.js), jamais écrit en base ; ne valide rien. Ordre des contrôles : fiche de gel ; journal
+// Lots valider-lecture-2 et valider-clic-1 (étape 48) : /api/home?op=valider-annee&e=<lmnp ou société>&an=<année>. GET : ce que l'écran « Valider l'année » montre,
+// calculé à la lecture (compta/preuves/valider-annee.js), jamais écrit en base. POST : validation, api/_compta_valider_ecrire.js. Ordre des contrôles : fiche de gel ; journal
 // absent ou en erreur ; clés d'un même calcul ; grand livre ; sources changées. Journal du serveur : entité, année, état et nombres seulement.
 import { createRequire } from 'node:module';
 import { CLES } from './_compta_journal_lmnp.js';
@@ -22,13 +22,13 @@ export const MESSAGES = /** @type {Record<string, string>} */ ({ ...DU_GRAND_LIV
 const refus = (/** @type {string} */ code) => ({ code });
 
 /** location meublée : lit tout (une lecture ratée lève), puis rend la fonction qui conclut @param {number} an @param {any} o @param {Date} maintenant */
-async function meuble(an, o, maintenant) {
+export async function meuble(an, o, maintenant) {
   const depot = o.depot || depotSupabase(), faits = o.faits || depot.faits || creerFaits(stockageQgEtat());
   const [lus, gel] = await Promise.all([lireLmnp(an, { ...o, depot, faits }, { comparaison: CLES(an)[1], recherche: CLE_RECHERCHE + an, controle: CLE_CONTROLE(an) }), etatGelLmnp(faits, an)]);
-  return () => conclureMeuble(an, lus, gel, maintenant);
+  return Object.assign(() => conclureMeuble(an, lus, gel, maintenant, o.reglages), { lus, gel });
 }
-/** @param {number} an @param {any} lus @param {any} gel @param {Date} maintenant */
-function conclureMeuble(an, lus, gel, maintenant) {
+/** @param {number} an @param {any} lus @param {any} gel @param {Date} maintenant @param {any} [reglages] ceux du juge, remplacés par les tests */
+function conclureMeuble(an, lus, gel, maintenant, reglages) {
   const { journal: v, cases, comparaison } = lus;
   if (gel.etat === 'erreur') return refus('journal-valide-illisible');
   if (gel.etat === 'ok') {
@@ -44,8 +44,9 @@ function conclureMeuble(an, lus, gel, maintenant) {
   // à jour : trace du dernier calcul complet de ce même journal, d'aujourd'hui ou d'hier (lot valider-fraicheur-1) ; sinon non fourni, et jugerJournal en fait une raison
   const controle_le = controleLe(lus.controle, { an, calcul: v.calcul, maintenant, jourDe: jourParis });
   const recherche = rechercheRangee(lus.recherche, JUGE)?.resultat ?? null; // rangée avec sa date, que le contrôle du résultat refuse
-  const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (controle_le ? true : undefined), journal: v, comparaison: comparaison ?? undefined, recherche });
-  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null, controle_le, controles: controlesLus(v, comparaison, an), choix: choixLus(v) });
+  const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (controle_le ? true : undefined), journal: v, comparaison: comparaison ?? undefined, recherche }, reglages);
+  const r = lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null, controle_le, controles: controlesLus(v, comparaison, an), choix: choixLus(v) });
+  return r.etat === 'pret' ? { ...r, calcul: v.calcul } : r; // ce que le clic doit renvoyer : le journal affiché, pas un autre
 }
 
 /** société : même découpe @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
@@ -65,10 +66,11 @@ function conclureSociete(E, an, actif, gel, maintenant) {
 }
 
 /** @param {any} requete @param {any} res
- * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, depot?: any, faits?: any, maintenant?: Date }} d depot, faits, maintenant : remplacés par les tests */
-export async function opValider(requete, res, { send, guard, maintenant = new Date(), ...o }) {
+ * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, isLoggedIn?: (req: any) => boolean, depot?: any, faits?: any, stockage?: any, porte?: () => Promise<any>, maintenant?: Date }} d depot, faits, stockage, porte, maintenant : remplacés par les tests */
+export async function opValider(requete, res, { send, guard, isLoggedIn, maintenant = new Date(), ...o }) {
+  if (requete.method === 'POST') return (await import('./_compta_valider_ecrire.js')).enregistrer(requete, res, { send, isLoggedIn, maintenant, ...o });
   if (!guard(requete, res)) return undefined;
-  if (requete.method !== 'GET') return send(res, 405, { error: 'methode', message: 'GET seulement' });
+  if (requete.method !== 'GET') return send(res, 405, { error: 'methode', message: 'GET ou POST seulement' });
   const q = new URL(requete.url, 'http://x').searchParams, entites = q.getAll('e'), annees = q.getAll('an'), E = entites.length === 1 ? entites[0].toUpperCase() : '';
   if (E !== LMNP && !(E && Object.hasOwn(ENTITES, E))) return send(res, 400, { error: 'entite', message: 'Entité inconnue' });
   const an = annees.length === 1 && /^20\d\d$/.test(annees[0]) ? Number(annees[0]) : null;

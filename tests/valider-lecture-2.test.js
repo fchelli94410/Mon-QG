@@ -229,7 +229,8 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
   const muet = { depot: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }), faits: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }) };
   for (const q of ['', '&e=', '&e=inconnue', '&e=lmnp&e=lmnp', '&e=__proto__']) assert.deepEqual([(await appel(`${q}&an=${AN}`, muet)).s, (await appel(`${q}&an=${AN}`, muet)).c.error], [400, 'entite'], q);
   for (const q of ['', '&an=', '&an=31', `&an=${AN}&an=${AN}`, '&an=1999']) assert.equal((await appel(`&e=lmnp${q}`, muet)).c.error, 'annee', q);
-  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'PUT' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 401, 'sans session : refusé (lot valider-clic-1)');
   assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, guard: () => false })).s, undefined);
   assert.equal(lectures, 0);
   for (const e of ['lmnp', 'chelsy']) { const r = await appel(`&e=${e}&an=${AN}`, muet); assert.deepEqual([r.s, r.c.error], [503, 'base'], e); assert.doesNotMatch(JSON.stringify([r.c, r.dit]), /secret/); }
