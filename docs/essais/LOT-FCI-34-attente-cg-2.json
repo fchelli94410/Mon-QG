@@ -1,0 +1,126 @@
+{
+  "lot": "FCI-34-attente-cg-2",
+  "code": "f527d989e57363f04100799164d219c0fad7b9ab",
+  "cas": [
+    {
+      "cas": "Case calculée de l'entité dont les seules causes sont la banque reprise (contrôles tous vrais sauf le solde en cours d'exercice non vérifié, pièce nommée et recherche notée) et le compte 471000 (2 lignes, chacune avec sa pièce nommée et sa recherche notée).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-1 (données inventées) : vraie chaîne controlerBanqueCabinet, journalEntite, casesEntite, compterEtape38 : cases à seules causes globales en attente, papiers P-RELEVES-BANQUE, P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, segments hors liste sans gabarit ; statut a-prouver et montants identiques au jeu lu à l'ancienne ; 0 juste."
+    },
+    {
+      "cas": "Jeu réel de l'entité 2025, recalculé (journal puis liasse) avec le code du lot : valeur de chacun des six contrôles de la banque reprise et recherche des deux papiers 471 telles qu'elles sont en base et en config.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule (SELECT qg_etat, jeux journal et liasse de l'entité 2025 rangés le 28/12 à 12:42, les plus récents ; classement du même jour) : vrai code du lot en mémoire, sans réécriture en base (journal recalculé pour les deux lignes du compte d'attente par journalEntite avec la config réelle, statut de la banque par controlerBanqueCabinet, causes par casesEntite, compteur par compterEtape38 ; raison propre réelle de chaque case relue). Six contrôles : vrai, vrai, vrai, vrai, vrai, non vérifié (capture non rangée) ; recherche de la banque notée, couverture partielle écrite. Les deux lignes du compte d'attente gardent leur raison d'origine (autres causes), aucune pièce posée. Compteur : avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Écart avec « environ 180 » : la cause du compte d'attente reste bloquante sur toutes les cases calculées (raisons d'origine des deux lignes non admises, voulu par la correction (a)), effet nul lu tel quel, jamais forcé. Note /mnt/project-files/refaire-zero/fci/lot-34-attente-cg-2-essai-reel.md."
+    },
+    {
+      "cas": "Données inventées : cause globale de banque reprise dont la pièce est nommée mais sans recherche notée (champ recherche absent, vide ou date mal formée), ou entrée 471 dont le papier est nommé sans recherche.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-3 : recherche absente, vide, date mal formée : « (recherche non notée) » hors liste, banque et compte d'attente bloquants ; cg-25 : couverture absente ou mal formée = non notée, bloquante."
+    },
+    {
+      "cas": "Données inventées : recherche notée de bonne forme mais dont la référence ne désigne aucun fichier ni jeu réel (chemin inventé, clé de base inexistante).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-4 : ref de bonne forme vers rien de réel acceptée (forme seulement), limite dite ; formes fausses refusées."
+    },
+    {
+      "cas": "Données inventées : cause globale mêlée à une cause de code sur la même case (contrôle faux « virement interne non soldé », jours non repris, branche « aucun mouvement repris », ou autre segment de code comme un détail non calculé).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-5 : contrôles faux (virement non soldé, jour non repris, compte non soldé, ouverture non lue, réception non vérifiée), branche « aucun mouvement repris » et segment de code ajouté : bloquante ; jumeau en attente."
+    },
+    {
+      "cas": "Données inventées : ancienne liste et ancien réglage : jeu rangé sous liasse-attente-6 ou liasse-entite-39, leve_attente du 471 encore en texte unique « pièce qui la lève : appel de cotisation … et pour toute autre ligne … », ou statut de banque sans champ leve (journal d'avant le lot).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-6 : versions liasse-entite-40, liasse-attente-7, journal-4 ; texte unique du 471 refusé (« non nommée en config ») ; statut sans leve : bloquante."
+    },
+    {
+      "cas": "Données inventées : case à 0 (zéro prouvé par l'absence de compte, ou montant de l'appli nul) qui porte seulement la cause globale.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-7 : cases à 0 en attente si tout est tenu, bloquantes sinon, statut a-prouver et montant inchangés, jamais juste."
+    },
+    {
+      "cas": "Données inventées : compte 471000 avec une seule ligne nommée sur deux, une troisième ligne sans entrée, une ligne qui correspond à deux entrées, ou une jambe 471 en statut autre que a-prouver (écart, reprise).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-8 : une ligne nommée sur deux, troisième ligne sans entrée, ligne à deux entrées, jambe en écart ou reprise : bloquante."
+    },
+    {
+      "cas": "Données inventées : écriture de la ligne 471 qui porte déjà une autre pièce manquante (pieceManque posé par un autre traitement, clé = source de l'écriture), ou deux lignes 471 sur la même écriture.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-9 : pièce existante gardée, deux jambes 471 sur la même écriture : rien posé, bloquante."
+    },
+    {
+      "cas": "Chelsy inchangé : jeu Chelsy (aucune banque reprise du cabinet, aucun leve_attente) passé dans le code du lot.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-10 (jeu sans banque reprise ni leve_attente) : 0 juste, 14 en attente, 346 bloquantes comme avant ; tests chelsy-c2-compteur, chelsy-qp-preuve-pv, chelsy-notaire-tiers, chelsy-qp-ag, liasse-attente-cases et -cases-2 verts dans npm test (seules les versions changent)."
+    },
+    {
+      "cas": "Données inventées : segment fixe « banque reprise du cabinet : mouvements repris … » sur une case dont la pièce de la banque est absente de la raison (contexte lié seul).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-11 : segment fixe seul, ou avec la capture non vérifiée, sans P-RELEVES-BANQUE : bloquant ; un papier venu d'une référence ne vaut pas pour le contexte."
+    },
+    {
+      "cas": "Données inventées : entrée 471 dont la recherche est notée de bonne forme mais dont la note référencée liste encore des candidats « à lire (pas encore lus) » (cas réel de la ligne de l'assureur au 28/12 : note recherche-papiers-471-2025.md).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-12 : candidats_non_lus 3, 1, absent, « 0 » texte, -1 : recherche non notée, aucune pièce, bloquante."
+    },
+    {
+      "cas": "Données inventées : ligne 471 qui porte la pièce nommée (pieceManque de cas 471) ET une autre cause de code dans sa raison (montant différent d'une échéance, virement sans jambe en face, essai annulé non apparié).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-13 : cause ajoutée sur la jambe (lignes_a_prouver) et « plusieurs tiers » : aucune pièce, bloquante ; cg-18 : cause écrite par le classement : idem."
+    },
+    {
+      "cas": "Données inventées : entrée 471 de l'exercice 2025 appliquée au journal 2026 (même libellé chez l'assureur), ou entrée dont la règle attrape deux lignes du même exercice.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-14 : entrée d'un autre exercice ou qui attrape deux lignes : aucune pièce ; mots du libellé : la seule ligne qui les porte."
+    },
+    {
+      "cas": "Données inventées : capture du solde en cours d'exercice rangée en base, avec un solde différent du solde du journal à cette date (ou date absente).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-15 : capture rangée différente ou illisible : contrôle faux, hors liste, bloquante ; égale : vrai, segment retiré ; aucune capture : non vérifié."
+    },
+    {
+      "cas": "Données inventées : ligne 471 dont la raison de classement d'origine porte une autre cause de code (« montant différent d'une échéance », ou « relevés de ces comptes non jugés ici ») et qui passe par la branche « aucun tiers » de journal-entite.js (raison écrasée par RAISON_SANS_TIERS).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-18 (script de casse de la relecture 2 repris en test, vu rouge sur le code du lot 1) : raison d'origine « montant différent d'une échéance » ou « relevés de ces comptes non jugés ici » : aucune pièce, raison d'origine dans segments_hors_liste, bloquante ; le script de casse rejoué sur ce code rend bloquante 1 dans ses deux cas."
+    },
+    {
+      "cas": "Données inventées : ligne 471 dont aux_libelle est obligatoire et non lu (cause posée l.149-152), puis raison écrasée par la branche « aucun tiers ».",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-19 (vu rouge avant le code) : aux_libelle obligatoire non lu puis « aucun tiers » : cause gardée en tête de la jambe, jugée hors liste, aucune pièce, bloquante."
+    },
+    {
+      "cas": "Cas réel : ligne « solde dette » du compte 471000 de l'entité 2025, dont la raison du classement a une autre cause (nature non prouvée avec d'autres pièces à fournir que le décompte : convention ou reconnaissance de dette, relevé de l'autre société ; relevés des autres comptes suivis non jugés ici).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-26 (raison de classement réelle recopiée, aucun nom ni montant) et essai réel : ligne « solde dette » sans pièce, segment « aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici) » vu dans segments_hors_liste sur le jeu réel ; cases dépendantes bloquantes ; effet 0 écrit tel quel."
+    },
+    {
+      "cas": "Données inventées : ligne 471 dont la raison d'origine du classement est vide ou le seul texte générique « à prouver », toutes les autres conditions tenues.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-21 : raison d'origine vide, nulle, « à prouver » ou « à prouver » avec espaces : pièce posée, en attente, statut a-prouver et montant inchangés."
+    },
+    {
+      "cas": "Données inventées : appel de l'assureur trouvé dans un mail mais non rangé en base (aucun fait « fait:… »), puis le même appel rangé en base.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-24 (vu rouge avant le code) : non rangé : papier et recherche disent « trouvé (mail), à ranger en base », jamais « lu » ; rangé (clé fait:… donnée par l'appelant) : « lu », plus « à ranger » ; en attente, jamais juste ; « trouve » illisible : aucune pièce."
+    },
+    {
+      "cas": "Données inventées : recherche notée de bonne forme mais à couverture partielle (listes coupées, index du PC non joignable, une formulation manquante), et recherche sans champ couverture.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-25 (vu rouge avant le code) : couverture partielle : texte « non trouvé, recherche partielle, à voir d'abord : <limites> », en attente ; couverture absente ou mal formée : non notée, bloquante ; config réelle : banque et deux entrées 471 en couverture partielle avec leurs limites."
+    },
+    {
+      "cas": "Données inventées : jambe sœur à prouver d'une autre cause sur l'écriture qui porte la pièce du 471 (GRAVE de la relecture 1, corrigé dans 5793dce6).",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-16 et cg-17 repris et verts : pièce posée seulement si les jambes sœurs sont prouvées ou reliées, lue pour la seule jambe du compte nommé."
+    },
+    {
+      "cas": "Données inventées : débit d'une famille d'achats « reliee » passé « a-prouver » par la garde des achats (RAISON_ACHAT_SANS_AC), sans nom de tiers, donc au compte d'attente par la branche « aucun tiers » (raison écrasée l.183), raison de classement d'origine vide, attrapé par une entrée de leve_attente.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-20 (vu rouge avant le code) : garde des achats puis « aucun tiers », raison de classement vide : la cause des achats est lue juste avant l'écrasement, aucune pièce, bloquante."
+    },
+    {
+      "cas": "Données inventées : raison de classement d'origine égale au texte admis de l'entrée (raisons_admises) suivi d'un 2e segment (« ; relevés de ces comptes non jugés ici »), ou texte admis qui diffère d'un seul mot.",
+      "conforme": true,
+      "resultat": "tests/fci-34-attente-cg.test.js, cg-22 (vu rouge avant le code) : texte admis exact (trim, espaces réduits) : pièce ; suivi d'un 2e segment, un mot différent, début de texte, texte avec un chiffre, texte admis d'une autre entrée : bloquante."
+    }
+  ]
+}
