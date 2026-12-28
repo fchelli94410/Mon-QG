@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { construireJournal, controlerConfigJournal } from '../faits/journal.js';
-import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
+import { ajouterCausePret, partagePrets, SOURCES_PRETS } from './journal-prets.js';
 import { abonnementsPayes } from './abonnements.js';
 import { impotsPayes } from './impots-payes.js';
 import { creditsPaypal } from './paypal-lien.js';
@@ -27,7 +27,7 @@ import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-26'; // fusion causes-rangees-2 + virements-2026-1 (26) ; lot causes-rangees-2 : causes posées par chemin ; lot virements-2026-1 : référence, banque nommée, virements rendus ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-27'; // lot causes-prets-1 : causes des textes de prêt (27) ; fusion causes-rangees-2 + virements-2026-1 (26) ; lot causes-rangees-2 : causes posées par chemin ; lot virements-2026-1 : référence, banque nommée, virements rendus ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -452,7 +452,12 @@ function construire(/** @type {any} */ e) {
   for (const { l, u } of zeros) if (u.raison || u.parts) for (const id of pretsDe(l)) pretsDouteux.set(String(id), 'part d\'un prélèvement de carte à zéro');
   const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), soldesOuverts: ouvertures ? soldesAn : null, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage: blocagePrets });
   propres.push(...prets.od);
-  for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
+  for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) {
+    l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
+    // lot causes-prets-1 : cause du texte de prêt après les causes d'origine, seulement sur une ligne à prouver qui en a déjà
+    const c = l.statut === 'a-prouver' ? ajouterCausePret(codesParSource.get(l.id), prets.codes.get(l.id) || 'cause-inconnue') : undefined;
+    if (c) codesParSource.set(l.id, c);
+  }
   const comptes = Object.keys(cfg.comptes).sort(parTexte);
   for (const id of comptes) { const s = (soldesOuverture || {})[id]; if (Number.isInteger(s) && s !== 0) propres.push(passage(cfg, id, `${an}-01-01`, s, 'Solde d\'ouverture du compte suivi', `passage-ouverture|${id}`)); }
   // écritures reçues : une source en double, absente ou déjà prise n'est jamais écrite

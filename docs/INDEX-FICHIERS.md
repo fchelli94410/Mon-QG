@@ -902,6 +902,7 @@
 | `tests/relances-mise-en-ligne.test.js` | REL4 (lot 1a, 07/12) : revue de mise en ligne, 30 attentes inventées, 100 % vérifiées par paquets, une seule fois, bilan au journal |
 | `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
 | `tests/aide-code.js` | Aide partagée des tests (lot 1a, 07/12) : lecteur qui rend la partie « code » de chaque ligne (commentaires retirés hors chaînes : JS, HTML, CSS, YAML, shell, .bat) ; déplacé tel quel de `tests/independance.test.js`, lu aussi par `tests/interdits.test.js` |
+| `tests/aide-causes-prets.js` | Lot causes-prets-1 : jeux inventés de prêts (débits, fenêtre de retard, refus, partage) et empreinte du journal sans causes ni version, pour comparer avant et après le lot |
 | `tests/aide-gerant-paye.js` | Aide des essais du lot A77vg : une année inventée d’un gérant qui paie chaque mois un virement pour plusieurs lots |
 | `tests/aide-gerant-solde.js` | Lot A77lh : une année inventée d'un gérant sans récapitulatif (acomptes, soldes versés, compte débiteur) pour les essais |
 | `tests/aide-robots.js` | Aide des tests des robots GitHub : joue une étape pour de vrai (bash -e) avec un faux Mon QG |

@@ -146,6 +146,23 @@ export const causesJambe = (doutes, ref) => {
   return [...new Set(codes)].map((code) => ({ code, ref }));
 };
 const D_FRAIS = { texte: FRAIS_DIFFERES, code: 'detail-a-sortir' }, D_PREMIERE = { texte: PREMIERE, code: 'periode-a-prouver' }, D_RENDU = { texte: RENDU, code: 'remboursement-possible' }, D_ASSURANCE = { texte: ASSURANCE, code: 'compte-a-confirmer' };
+// lot causes-prets-1 : cause de la ligne de banque quand le partage échoue, posée là où le texte est créé ; refus de la fenêtre de retard
+// (prets-echeances.js › fenetre) par texte exact, filet seulement : texte inconnu = cause-inconnue, jamais une recherche par mot
+const FENETRE = new Map([['crédit dans la fenêtre de retard de l\'échéance', 'remboursement-possible'], ['deux échéances dans la fenêtre de retard', 'paiement-non-trouve'],
+  ['libellé d\'un débit qui cite une autre échéance', 'paiement-non-trouve'], ['libellé d\'un débit qui cite une autre échéance (« ECHE »), même d\'un exercice antérieur', 'paiement-non-trouve'],
+  ['débit tardif sans « solde retard » ni la date de l\'échéance au libellé', 'paiement-non-trouve'], ['somme des débits de la fenêtre de retard ≠ échéance imprimée', 'paiement-non-trouve'],
+  ['échéance non débitée en entier dans l\'exercice (banque de l\'exercice suivant non lue)', 'controle-non-fait']]);
+const PAS_ECRIT_FENETRE = 'débit de la fenêtre de retard pas écrit à son compte';
+/** cause d'un refus de la fenêtre de retard pour cette ligne : « pas écrit » seulement si la ligne elle-même ne l'est pas @param {any} texte @param {{ ecrite?: boolean }} l @returns {string} */
+export function codeFenetre(texte, l) {
+  if (texte === PAS_ECRIT_FENETRE) return l && l.ecrite === false ? 'compte-a-confirmer' : 'paiement-non-trouve';
+  return (typeof texte === 'string' && FENETRE.get(texte)) || 'cause-inconnue';
+}
+/** causes d'origine de la ligne de banque, puis celle du prêt, sans doublon ; ligne sans cause d'origine : rien (elle reste « code »)
+ * @param {string[] | undefined} codes @param {string} code @returns {string[] | undefined} */
+export function ajouterCausePret(codes, code) {
+  return Array.isArray(codes) && codes.length ? [...new Set([...codes, code])] : undefined;
+}
 /** @param {string} compte @param {number} m @param {{ texte: string, code?: string }[]} doutes @param {string} ref source de l'OD */
 const jambe = (compte, m, doutes, ref) => {
   const raison = doutes.map((d) => d.texte).join(' ; ') || null, j = /** @type {any} */ ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut: raison ? 'a-prouver' : 'reliee', raison });
@@ -154,8 +171,8 @@ const jambe = (compte, m, doutes, ref) => {
 };
 
 function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {any} */ e) {
-  const { cfg, blocage } = e, c164 = p.comptes[0], out = { od: /** @type {any[]} */ ([]), partagees: /** @type {string[]} */ ([]), raisons: /** @type {[string, string][]} */ ([]) };
-  const refuser = (/** @type {string} */ raison) => ({ od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } });
+  const { cfg, blocage } = e, c164 = p.comptes[0], out = { od: /** @type {any[]} */ ([]), partagees: /** @type {string[]} */ ([]), raisons: /** @type {[string, string][]} */ ([]), codes: /** @type {[string, string][]} */ ([]) };
+  const refuser = (/** @type {string} */ raison) => ({ od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), codes: lignes.map((l) => [l.id, 'controle-non-fait']), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } });
   if (e.prets.filter((/** @type {any} */ y) => y.id === p.id).length > 1) return refuser('prêt déclaré deux fois');
   if (p.illisible) return refuser('comptes du prêt illisibles');
   if (p.comptes.length > 1) return refuser('prêt à plusieurs comptes');
@@ -199,13 +216,13 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     for (const l of jour) vues.add(l.id);
     if (attendu === 0) {
       if (x.varie) ecrire(`echeance-differee|${p.id}|${x.date}`, x, y, 0, 0);
-      for (const l of jour) out.raisons.push([l.id, 'débit un jour où l\'échéance imprimée est nulle']);
+      for (const l of jour) { out.raisons.push([l.id, 'débit un jour où l\'échéance imprimée est nulle']); out.codes.push([l.id, 'paiement-non-trouve']); }
       return;
     }
     if (jour.length === 1 && jour[0].ecrite && -jour[0].montant === attendu && !pris.has(jour[0].id)) {
       const doute = rendu(attendu, jour[0]);
       pris.add(jour[0].id);
-      if (doute) { rendues++; out.raisons.push([jour[0].id, RENDU]); } else out.partagees.push(jour[0].id);
+      if (doute) { rendues++; out.raisons.push([jour[0].id, RENDU]); out.codes.push([jour[0].id, D_RENDU.code]); } else out.partagees.push(jour[0].id);
       ecrire(`echeance|${jour[0].id}`, { ...x, rendu: doute }, y, attendu - y.capital - y.payes - y.assurance, attendu);
       return;
     }
@@ -213,21 +230,22 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     const f = fenetre({ x, attendu, lignes, ech, delai: p.delai_retard_jours, pris, an: e.an });
     if (f && f.ok) {
       const premier = f.debits.reduce((a, l) => (l.date < a.date ? l : a)), doute = rendu(attendu, premier) || f.debits.some((l) => rendu(-l.montant, l));
-      for (const l of f.debits) { pris.add(l.id); vues.add(l.id); if (doute) out.raisons.push([l.id, RENDU]); else out.partagees.push(l.id); }
+      for (const l of f.debits) { pris.add(l.id); vues.add(l.id); if (doute) { out.raisons.push([l.id, RENDU]); out.codes.push([l.id, D_RENDU.code]); } else out.partagees.push(l.id); }
       if (doute) rendues++;
       ecrire(`echeance|${f.debits[0].id}`, { ...x, rendu: doute }, y, attendu - y.capital - y.payes - y.assurance, attendu);
       return;
     }
     nonDebitees++;
     const raison = (/** @type {any} */ l) => (f ? f.raison : jour.length > 1 ? 'deux débits du prêt le même jour' : !l.ecrite ? 'débit du prêt pas écrit à son compte' : 'débit différent de l\'échéance imprimée');
-    for (const l of jour) out.raisons.push([l.id, raison(l)]);
+    const code = (/** @type {any} */ l) => (f ? codeFenetre(f.raison, l) : jour.length > 1 ? 'paiement-non-trouve' : !l.ecrite ? 'compte-a-confirmer' : 'paiement-non-trouve');
+    for (const l of jour) { out.raisons.push([l.id, raison(l)]); out.codes.push([l.id, code(l)]); }
     nonPartagees.push({ date: x.date, raison: jour.length ? raison(jour[0]) : f ? f.raison : SANS_DEBIT });
     // différé couru un mois dont le montant imprimé n'est pas débité (même mois mixte : intérêts payés ou capital + différé) : la charge
     // du différé court quand même (1648 du prêt), sans banque ; le montant imprimé non débité reste « à prouver »
     if (hors && y.varie > 0) ecrire(`echeance-differee|${p.id}|${x.date}`, x, { capital: 0, payes: 0, assurance: 0, charge: y.varie, varie: y.varie }, 0, 0);
   });
   const autreJour = lignes.filter((l) => !vues.has(l.id));
-  for (const l of autreJour) out.raisons.push([l.id, 'aucune échéance imprimée ce jour-là']);
+  for (const l of autreJour) { out.raisons.push([l.id, 'aucune échéance imprimée ce jour-là']); out.codes.push([l.id, 'paiement-non-trouve']); }
   const complet = r.couvert && !nonDebitees && !out.raisons.length;
   return { ...out, credits: ap.paires.map((x) => x.credit.id), resume: { pret: p.id, compte: c164, etat: complet ? 'partage' : 'incomplet', complet, ...t, echeances_non_debitees: nonDebitees, echeances_peut_etre_rendues: rendues, debits_autre_jour: autreJour.length, restant_du: q ? partCentimes(r.restant, q) : r.restant, attestation: r.raison661 ? r.raison661.texte : null, ...(nonPartagees.length ? { echeances_non_partagees: nonPartagees } : {}) } };
 }
@@ -242,7 +260,8 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
  *   comptesOuverts : comptes des à-nouveaux (prêt au bilan sans ligne ni tableau = dit) ; soldesOuverts : soldes des à-nouveaux
  *   (« compte|auxiliaire » → débit − crédit ; null = non fournis) ; tableaux, lus, quotesParts : mêmes entrées que controlePrets ;
  *   blocage : raison qui garde tout intérêt « à prouver » (à-nouveaux non fournis, ou dette ouverte autre que celle d'un fournisseur)
- * @returns {{ od: any[], partagees: Set<string>, raisons: Map<string, string>, prets: any[] }}
+ * @returns {{ od: any[], partagees: Set<string>, raisons: Map<string, string>, codes: Map<string, string>, prets: any[] }}
+ *   codes : lot causes-prets-1, cause rangée du texte de raisons, ligne par ligne (même dernier prêt que raisons)
  */
 export function partagePrets(e) {
   const x0 = { creditsAProuver: [], pretsDouteux: new Map(), comptesOuverts: new Set(), soldesOuverts: null, ...e, quotesParts: e.quotesParts || {}, prets: (e.prets || []).filter((/** @type {any} */ p) => p && typeof p === 'object') };
@@ -252,7 +271,7 @@ export function partagePrets(e) {
       return p.illisible || lignes.length || (e.tableaux && tableauxDuPret(e.tableaux, p.id).length) || p.comptes.some((/** @type {string} */ c) => x.comptesOuverts.has(c)) ? unPret(p, lignes, x) : null;
     } catch (err) { // un prêt mal déclaré ne fait jamais perdre les autres
       const raison = `déclaration du prêt illisible (${String((err && /** @type {any} */ (err).message) || err)})`;
-      return { od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } };
+      return { od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), codes: lignes.map((l) => [l.id, 'controle-non-fait']), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } };
     }
   };
   const vus = new Map(x0.prets.filter((p) => p.illisible || (p.comptes || []).length).map((p) => [p.id, p])); // déclaré deux fois = un seul résumé
@@ -262,5 +281,5 @@ export function partagePrets(e) {
   const apparies = new Set(res.flatMap((r) => /** @type {any} */ (r).credits || []));
   const restants = x0.creditsAProuver.filter((/** @type {any} */ c) => !(c && c.id !== undefined && apparies.has(c.id)));
   if (restants.length !== x0.creditsAProuver.length) res = passe({ ...x0, creditsAProuver: restants });
-  return { od: res.flatMap((r) => /** @type {any} */ (r).od), partagees: new Set(res.flatMap((r) => /** @type {any} */ (r).partagees)), raisons: new Map(res.flatMap((r) => /** @type {any} */ (r).raisons)), prets: res.map((r) => /** @type {any} */ (r).resume) };
+  return { od: res.flatMap((r) => /** @type {any} */ (r).od), partagees: new Set(res.flatMap((r) => /** @type {any} */ (r).partagees)), raisons: new Map(res.flatMap((r) => /** @type {any} */ (r).raisons)), codes: new Map(res.flatMap((r) => /** @type {any} */ (r).codes || [])), prets: res.map((r) => /** @type {any} */ (r).resume) };
 }
