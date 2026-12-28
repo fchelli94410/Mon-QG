@@ -28,11 +28,13 @@ export const RAISONS_FRAIS = {
 /**
  * Mois et forme imprimés sur un libellé NET (minuscules, sans accents, sans date de valeur). Le mois est cherché seulement plus loin
  * qu'un mot « frais », « km » ou « kilometrique » (mot entier) ; année sur 2 ou 4 chiffres, lettres collées après permises (« dec25frais »).
- * @param {string} net @returns {{ mois: string[], forme: 'note' | 'releve-km' }}
+ * repere = mot repère trouvé (sans mot repère, la forme « note » rendue n'est jamais une forme lue).
+ * @param {string} net @returns {{ mois: string[], forme: 'note' | 'releve-km', repere: boolean }}
  */
+// lot FCI-32-hc-3 : champ repere ajouté, mois et forme inchangés
 export function moisDuVirement(net) {
   const a = /(?<![a-z])(frais|km|kilometrique)(?![a-z])/.exec(net);
-  if (!a) return { mois: [], forme: 'note' };
+  if (!a) return { mois: [], forme: 'note', repere: false };
   const reste = net.slice(a.index);
   // relecture 1 (FAIBLE) : forme lue seulement à partir du mot repère (jamais dans le nom du bénéficiaire imprimé avant)
   const forme = /(?<![a-z0-9])(km|kilometr[a-z]*)(?![a-z0-9])/.test(reste) ? 'releve-km' : 'note';
@@ -41,7 +43,7 @@ export function moisDuVirement(net) {
     const an = m[2].length === 2 ? `20${m[2]}` : m[2];
     mois.add(`${an}-${String(num(m[1])).padStart(2, '0')}`);
   }
-  return { mois: [...mois].sort(), forme };
+  return { mois: [...mois].sort(), forme, repere: true };
 }
 
 /**

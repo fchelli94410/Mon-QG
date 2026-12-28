@@ -17,7 +17,7 @@ const SANS_OUVERTURE = 'à-nouveaux absents du journal : soldes anciens non vus'
 
 /**
  * Raisons des cases « zero » et « report » ; une case sans raison est à 0 prouvé (zero) ou suit sa case d'origine (report).
- * @param {{ connus: Iterable<string>, ouvertures: boolean, montant: (id: string) => number, debits: string[] }} e montant = centimes d'une case, avant arrondi ; debits = comptes débités dans l'année
+ * @param {{ connus: Iterable<string>, ouvertures: boolean, montant: (id: string) => number, debits: string[] }} e montant = centimes d'une case, avant arrondi ; debits = comptes débités dans l'année (ou crédités en négatif)
  * @returns {{ id: string, raison: string }[]} chaque case rendue est à prouver, sans montant
  */
 export function raisonsSansRegle({ connus, ouvertures, montant, debits }) {

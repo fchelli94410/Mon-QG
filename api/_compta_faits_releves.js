@@ -12,7 +12,7 @@
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
-import { facturesControlees, annuelsControles, fraisControles, ventesControlees, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
+import { facturesControlees, annuelsControles, fraisControles, ventesControlees, achatsControles, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
 import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
 import { jeuBanqueProvisoire, nomJeuClassementProvisoire, STATUT_PROVISOIRE } from '../compta/faits/banque-entite.js'; // lot 2026-prov-2
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
@@ -167,17 +167,18 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   const annuels = await annuelsControles(an, entite, faits); // lot FCI-31b-2 : relevés annuels et historique des titres contrôlés (familles 13, 14)
   const frais = await fraisControles(an, entite, faits); // lot FCI-31c-2b-1 : notes de frais et relevés de km (famille 7)
   const ventes = await ventesControlees(an, entite, faits); // lot FCI-31d-2 : factures émises (famille 12)
+  const achats = await achatsControles(an, entite, faits); // lot FCI-32-achats-2 : factures d'achat (familles de l'entrée « achats »)
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
   const documents = entrees.length ? Object.fromEntries(await Promise.all(entrees.map(async (x) => [x.id, x.id === 'factures' ? docs2.documents : (annuels.find((a) => a.id === x.id) || { jeu: (await faits.jeuActif(nomJeuDocuments(entite, x.id), an))?.cle ?? null }).jeu]))) : null;
-  const entrees2 = { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes };
+  const entrees2 = { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes, achats };
   const { jeu, fin, juge } = prov ? jeuBanqueProvisoire(entite, an, entrees2, d.maintenant || new Date(), rel.valeur) : jeuBanqueEntite(entite, an, entrees2, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   if (prov) return { ok: true, provisoire: true, code: 'fin-annee', statut: STATUT_PROVISOIRE, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: null, sansLigne: null, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
   // lot FCI-32-1 : cases de TVA par trimestre, depuis ce classement (erreur rendue, jamais bloquante pour le classement)
   let tva;
-  if (reglesDe(entite).tva) try { tva = await rangerTvaEntite(an, entite, { faits, classement: jeu, ventes, factures: docs2.factures, maintenant: d.maintenant }); } catch (e) { tva = { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) }; }
-  return { ok: true, tva, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
+  if (reglesDe(entite).tva) try { tva = await rangerTvaEntite(an, entite, { faits, classement: jeu, ventes, factures: docs2.factures, achats: achats ? achats.factures : [], maintenant: d.maintenant }); } catch (e) { tva = { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) }; }
+  return { ok: true, tva, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, achatsRelies: juge.achatsRelies, ecrites };
 }
 
 /** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */

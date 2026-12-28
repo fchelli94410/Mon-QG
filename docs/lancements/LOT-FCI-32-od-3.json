@@ -1,0 +1,260 @@
+{
+  "lot": "FCI-32-od-3",
+  "demande": [
+    "Reprise après quatre « non » : FCI-32-od-1 (a3dba29fa6cf3549d, a14cc1391153e971a ; note lots-de-cote/LOT-FCI-32-od-1.notes.md) et FCI-32-od-2 (a8320063c27e6dc50, af52bbd7082d640ab ; note lots-de-cote/LOT-FCI-32-od-2.notes.md). Étape 32 (TVA FCI 2025), manque de code B trouvé le 28/12 : le critère adopté par Franck (oui du 27/12 7 h 50) compare la TVA déductible et collectée de chaque trimestre aux OD de TVA du grand livre du cabinet, jamais lues aujourd'hui (tva.odCabinet de config/classement-entites.json reste une raison « non lu » dans compta/faits/ca3-entite.js).",
+    "Lire, dans le grand livre du cabinet déjà rangé (jeu gl-<entité>:<an>, faits « ecriture » du lecteur gl-entite), les écritures des comptes de TVA (liste unique en config tva.comptesCabinet : préfixes 44551, 44562, 44566, 44567, 44571, 44586, 44587) par journal et par trimestre : OD de liquidation de fin de trimestre, OD « TVA sur frais » et « régul », écritures d'achats, de ventes, d'inventaire et d'à-nouveaux.",
+    "Comparer, trimestre par trimestre, la collectée et la déductible de l'appli aux montants lus sur la pièce de liquidation du cabinet ; l'écart se fait contre la PART LUE de l'appli (cases « à prouver ») et liste aussi le « manque » de l'appli, pour qu'aucun écart ne soit lu comme une erreur du cabinet ; il est dit avec ses lignes (écritures du cabinet et lignes de banque de l'appli), jamais comblé : les montants du cabinet sont « lu-cabinet », jamais repris dans un total ni dans une case (règle 2 des 8 règles : le document gagne, Franck averti).",
+    "Rien d'inventé : grand livre absent, illisible ou d'une autre version du lecteur = comparaison « en attente : grand livre du cabinet non lu », qui ne bloque pas la fin de l'étape (règle 2 du 28/12)."
+  ],
+  "existant": "Cherché le 28/12 dans le dépôt (branche claude/lot-fci-32-achats-2, 806f1479) et la base en lecture seule : grand livre FCI 2025 du cabinet déjà rangé (jeu gl-fci:2025, lecteur gl-entite-v4, totaux par compte égaux aux totaux imprimés pour tous les comptes de TVA, écritures lues avec journal, date, débit, crédit) ; lecture des écritures déjà écrite : api/_compta_journal_entite.js › ecrituresGlDe (faits « ecriture » du document, texte en vigueur, refus exclus), réutilisée telle quelle hors condition de config ; FEC du cabinet FCI 2025 NON rangé (seul fec-fci:2024 existe) : le grand livre est la seule source. Calcul TVA : compta/faits/ca3-entite.js › calculerCa3 (appelé par api/_compta_faits_tva.js, jeu tva-<entité>:<an>), raison RAISONS_CA3.causeOd et tvaCfg.odCabinet. Modèle de comparaison lue au cabinet : inventaire-entite.js (montants « lu-cabinet », jamais repris).",
+  "preuve_de_fin": "Tests bloquants (données inventées) pour chaque cas ; essai hors dépôt en lecture seule sur le vrai jeu gl-fci:2025 : quatre trimestres avec la collectée et la déductible du cabinet lues sur la seule pièce de liquidation, les écarts contre la part lue de l'appli listés avec leurs lignes et le manque de l'appli, le NOMBRE de paiements du journal CA appariés à un prélèvement 3310CA3 et le nombre « non appariés », statuts identiques ; textes odCabinet remplacés par a, b ou c ; causeOd remplacé par la comparaison ; npm test à 0 échec ; relecture indépendante « pro ».",
+  "conception": {
+    "source": "jeu gl-<entité>:<an> actif, lecteur de la version attendue (LECTEURS['gl-entite']) ; écritures par ecrituresGlDe sans la condition de config (nouvelle option d'appel) ; ecrituresGlDe rend en plus le champ piece (champs.piece du fait), ajout de champ sans effet sur les appelants actuels, testé (les appelants existants donnent le même résultat avec ou sans ce champ) ; faitsDuDoc filtre la version du lecteur, puis texte_sha ; refus exclus. Avant toute lecture : grandsLivresEnDoute(gl.valeur) (défini dans compta/faits/pieces-entite.js, importé par api/_compta_journal_entite.js ; même filtre que le journal) ; s'il n'est pas nul (plusieurs grands livres dans le jeu), la comparaison de tous les trimestres est « en attente : plusieurs grands livres, aucun ne fait foi », sans aucun montant (test : jeu à deux documents portant la même pièce). Le champ piece n'est rendu par ecrituresGlDe qu'avec la nouvelle option d'appel ({ piece: true }) : les tests existants qui comparent sa sortie exacte (fci-b3-331d2 cas 5, fci-b3-348 cas 9) gardent leur attendu sans être relâchés ; s'il fallait le rendre toujours, ces tests seraient complétés (même attendu, plus piece), jamais relâchés.",
+    "comptes": "UNE seule liste, en config (tva.comptesCabinet : préfixes 44551, 44562, 44566, 44567, 44571, 44586, 44587), utilisée par la demande, la conception et le code ; un compte 445 présent au grand livre hors de cette liste (ex. un 4458x non listé) = ligne « compte de TVA non classé » dans l'écart, jamais ignorée (test).",
+    "trimestre": "une écriture est rattachée au trimestre de sa date, SAUF les paiements du journal CA (voir paiements). La liquidation du cabinet d'un trimestre est la SEULE pièce (champ piece) dont le n° porte le code de liquidation du cabinet, lu en config tva.pieceLiquidation (« RTVA »), source : « lu au grand livre FCI 2025, pièces OD du dernier jour de chaque trimestre (31/03, 30/06, 30/09, 31/12), lecture seule du 28/12 », comme le code DK du journal d'inventaire. Toute autre OD sur un compte de TVA, même datée du dernier jour du trimestre, est une « régularisation du cabinet » dite à part avec sa date, son journal et sa pièce, jamais fondue dans la liquidation. Zéro pièce de liquidation, ou plusieurs pièces de liquidation distinctes, dans un trimestre : comparaison du trimestre « à prouver : liquidation du cabinet non trouvée ou en double », avec ses lignes. ORDRE DES FILTRES : les journaux AN et DK sont exclus AVANT la recherche de la pièce de liquidation (la pièce d'ouverture porte le même code et la même date que le T1 ; test). Les à-nouveaux (journal AN, y compris une ancienne pièce de liquidation de l'an d'avant reprise à l'ouverture) et l'inventaire (journal DK, extourne du 1er jour et écritures du dernier jour) sont exclus du trimestre et dits à part. Un journal autre que AC, AN, CA, DK, OD ou VE sur un compte de TVA = « journal non classé », ligne dite dans l'écart du trimestre, jamais ignorée (test). Forme exacte du code de liquidation : segment délimité du n° de pièce (le n° est découpé sur « - », « / », « _ », espace ; un segment doit être EXACTEMENT égal à tva.pieceLiquidation, insensible à la casse) ; une sous-chaîne libre ne suffit pas (test : « XRTVAX-01 » et « RTVAB » ne sont pas des liquidations, « OD-RTVA-0325 » en est une).",
+    "comparaison": "lue UNIQUEMENT sur la pièce de liquidation du trimestre, par sommes directes, jamais par différence : collectée du cabinet = Σ des débits des comptes 4457x ; déductible du cabinet = Σ des crédits des comptes 44566x et 44562x ; à décaisser = Σ des crédits des comptes 4455x ; crédit à reporter = Σ des débits des comptes 44567x ; crédit imputé = Σ des crédits des comptes 44567x, comparé au crédit reporté du trimestre précédent de l'appli, jamais à la déductible. Aucune valeur obtenue par différence (test). Par trimestre : { piece, collectee_cabinet, deductible_cabinet, a_decaisser_cabinet, credit_reporte_cabinet, credit_impute_cabinet, ecarts, regularisations, lignes } ; montants « lu-cabinet », jamais dans valeur, preuves ni totaux de la CA3. Une ligne de la pièce de liquidation hors des cinq sommes (débit 44566x/44562x, crédit 4457x, compte 4458x, compte hors 445 comme un arrondi) = « ligne de liquidation non classée », le trimestre est « à prouver » (test). Un compte sans aucune ligne dans la pièce donne null (« aucune ligne »), jamais 0 ; l'écart correspondant est alors null avec la raison « aucune ligne au cabinet », jamais « appli − 0 » (test). Complétude : un compte de TVA absent de ecritures.egaux du jeu gl (somme lue ≠ total imprimé) = « à prouver : écritures incomplètes » (source nommée : champ ecritures.egaux du jeu). Les sommes des journaux VE et AC sur les comptes de TVA sont présentées seulement comme « TVA facturée (VE) » et « TVA sur factures (AC) », à la date de facture, « non comparable à la liquidation » ; elles ne sont jamais présentées comme décomposition de la collectée ou de la déductible du cabinet, et aucun total ne les additionne à la liquidation. Écart : calculé contre la PART LUE de la case de l'appli (cases collectée et déductible « à prouver ») ; chaque écart porte la mention « contre la part lue de l'appli » et la liste du « manque » de l'appli (lignes à prouver de la case), pour qu'il ne soit jamais lu comme une erreur du cabinet (test). a_decaisser_cabinet est comparé à la nette due de l'appli du même trimestre, en part lue (écart « contre la part lue de l'appli ») ; le crédit imputé du T1 est comparé au crédit reporté d'ouverture de l'appli (case crédit reporté du T1, c'est-à-dire l'ouverture).",
+    "raison": "Seul RAISONS_CA3.causeOd, dans « possibles » du contrôle annuel, est remplacé par la comparaison quand le grand livre est lu. Dans les cases (déductible, nette due, crédit à reporter, total), la raison tvaCfg.odCabinet reste : le STATUT d'aucune case ne change (test bloquant : statuts de toutes les cases identiques avant et après la lecture du grand livre) ; seul son TEXTE devient vrai, trimestre par trimestre, parmi TROIS textes distincts en config (tva.odCabinetTextes) : a) grand livre non lu ou en doute : « en attente : grand livre du cabinet non lu » ; b) régularisation présente (OD de TVA hors liquidation dans le trimestre) : « OD de TVA du cabinet du <date>, pièce <n°>, facture non rapprochée (lot suivant) », une par OD ; c) grand livre lu sans régularisation : « grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu'à décision de Franck (lot suivant) ». Test du texte par trimestre pour les trois cas. TOTAL ET CONTRÔLE ANNUEL : le total déductible annuel (totaux.deductible) et controle_annuel.raisons portent les textes des quatre trimestres (a, b ou c, chacun préfixé de son trimestre), jamais le texte brut tvaCfg.odCabinet ; une fois le grand livre lu, le texte « grand livre non lu » n'apparaît plus nulle part (test sur totaux.deductible et controle_annuel.raisons, grand livre lu et non lu). Le texte de config odCabinet est remplacé par tva.odCabinetTextes. Test des statuts : la sortie de ca3-entite-5 (grand livre lu et non lu) a les mêmes statuts de cases que la sortie de ca3-entite-4 sur la même entrée (fonction de la version précédente gardée dans le test seulement, ou instantané figé des statuts tiré de ca3-entite-4 avant le code), pour couvrir les quatre endroits gardés par if (tvaCfg.odCabinet) même si la clé de config change de nom.",
+    "version": "ca3-entite-5 ; empreinte du jeu tva ; test des versions mis à jour.",
+    "paiements": "Seul un DÉBIT d'un compte à décaisser (4455x) au journal CA est un paiement du cabinet ; un crédit au journal CA sur un compte de TVA est dit à part « remboursement ou rejet », jamais compté comme paiement (test : débit, crédit, débit du même montant). Appariement UN POUR UN : une liquidation a au plus un paiement, un prélèvement 3310CA3 de l'appli au plus un paiement ; sinon le second est « paiement non apparié » (test : deux paiements de même date et montant). Chaque écriture du journal CA sur un compte de TVA (paiement du cabinet) est rattachée à la liquidation qu'elle paie : la pièce de liquidation du trimestre précédent sa date, ou, pour un paiement du début d'exercice, la pièce de liquidation reprise aux à-nouveaux (journal AN), mise en face de paiements_exercice_precedent de l'appli ; le rattachement n'est retenu que si le montant du paiement est égal au « à décaisser » lu sur cette pièce de liquidation, sinon « paiement non apparié ». Le paiement est ensuite apparié au prélèvement 3310CA3 de l'appli de MÊME DATE et MÊME MONTANT. Un paiement n'entre JAMAIS dans l'écart du trimestre de sa date. Paiement sans prélèvement de même date et montant, prélèvement sans paiement, ou montant différent du « à décaisser » de la liquidation : « paiement non apparié », dit à part avec ses lignes, sans montant déduit. Tests : paiement d'avril rattaché au T1, paiement de janvier face à paiements_exercice_precedent, paiement tardif (deux trimestres après) de montant différent du « à décaisser » du trimestre précédent = « non apparié », aucun faux écart sur le trimestre de la date. La preuve de fin donne le nombre de paiements appariés sur les vraies données. Paiement du début d'exercice : le « à décaisser » de la liquidation reprise aux à-nouveaux est « lu-cabinet, repris aux à-nouveaux » ; il sert UNIQUEMENT au rattachement de ce paiement, jamais à un trimestre.",
+    "config": "tva.pieceLiquidation (« RTVA », code de journal du cabinet comme « DK », sans nom, montant ni compte bancaire), tva.comptesCabinet, tva.odCabinetTextes : aucune autre donnée réelle en config ; tests sur données inventées (n° de pièce et montants inventés, lignes de montant finies par « // inventé »)."
+  },
+  "cas_reels": [
+    {
+      "cas": "Trimestre dont le grand livre porte, au journal OD, le dernier jour du trimestre, la pièce de liquidation du cabinet (n° portant le segment du code de liquidation) sur les comptes de TVA collectée, déductible et à décaisser",
+      "attendu": "collectée et déductible du cabinet lues sur cette seule pièce par sommes directes, comparées à la part lue de l'appli ; écart dit en centimes avec ses lignes et le manque de l'appli",
+      "piege": false
+    },
+    {
+      "cas": "Trimestre où la liquidation du cabinet aboutit à un crédit de TVA à reporter (compte de crédit mouvementé, aucun montant à décaisser)",
+      "attendu": "crédit à reporter du cabinet lu (Σ des débits 44567x de la pièce) et comparé au crédit à reporter de l'appli ; écart dit",
+      "piege": false
+    },
+    {
+      "cas": "OD de TVA du cabinet hors pièce de liquidation (OD « régul » ou « TVA sur frais » d'octobre)",
+      "attendu": "listée à part comme régularisation du cabinet, avec sa date, son journal et sa pièce ; texte b) « OD de TVA du cabinet du <date>, pièce <n°>, facture non rapprochée (lot suivant) » ; jamais fondue dans la liquidation d'un trimestre",
+      "piege": true
+    },
+    {
+      "cas": "Le dernier jour de l'exercice, la pièce de liquidation du T4 et trois autres pièces OD de clôture (TVA déductible, TVA à régulariser) sur les comptes de TVA, même journal, même date",
+      "attendu": "seule la pièce dont le n° porte le code de liquidation donne la déductible et la collectée du cabinet du T4 ; les trois OD de clôture sont dites à part, chacune avec sa pièce, comme régularisations ; jamais additionnées à la liquidation",
+      "piege": true
+    },
+    {
+      "cas": "Écritures d'à-nouveaux (journal AN) sur les comptes de TVA au 1er jour",
+      "attendu": "exclues des trimestres, dites à part comme ouverture ; jamais comptées dans le T1",
+      "piege": true
+    },
+    {
+      "cas": "Écritures d'inventaire (journal DK) du 1er jour (extourne) et du dernier jour (TVA sur factures non parvenues, à régulariser, à établir)",
+      "attendu": "exclues de la comparaison trimestrielle et dites à part comme inventaire du cabinet",
+      "piege": true
+    },
+    {
+      "cas": "Écritures de TVA du journal des achats (AC) et des ventes (VE) du cabinet",
+      "attendu": "sommées par trimestre et libellées seulement « TVA facturée (VE) » et « TVA sur factures (AC) », à la date de facture, « non comparable à la liquidation » ; jamais présentées comme détail ni décomposition de la collectée ou de la déductible du cabinet ; jamais additionnées à la liquidation ni comptées dans l'écart",
+      "piege": true
+    },
+    {
+      "cas": "Paiements de TVA du cabinet au journal de banque (CA) sur le compte à décaisser",
+      "attendu": "rattachés à la liquidation qu'ils paient si leur montant égale son « à décaisser », puis appariés au prélèvement 3310CA3 de l'appli de même date et montant ; sinon « paiement non apparié » ; jamais dans l'écart du trimestre de leur date, jamais comparés à la collectée",
+      "piege": false
+    },
+    {
+      "cas": "Le grand livre du cabinet porte le même trimestre en trois versions de texte (relectures successives du lecteur)",
+      "attendu": "seules les écritures de la version en vigueur du document comptent ; aucune écriture comptée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre rangé par une autre version du lecteur que celle attendue",
+      "attendu": "comparaison « en attente : grand livre du cabinet non lu » ; aucun montant",
+      "piege": true
+    },
+    {
+      "cas": "Compte 445 présent au grand livre hors de la liste fermée de config",
+      "attendu": "ligne « compte de TVA non classé » dans l'écart du trimestre, avec le compte et la date",
+      "piege": true
+    },
+    {
+      "cas": "Trimestre où l'appli et le cabinet sont égaux au centime",
+      "attendu": "écart 0 dit ; la case reste au statut que lui donne l'appli (jamais « prouvee » par cette égalité)",
+      "piege": true
+    },
+    {
+      "cas": "Exercice sans grand livre du cabinet (année tenue par l'appli, ou cabinet absent)",
+      "attendu": "comparaison « en attente : grand livre du cabinet non lu », non bloquante, citée parmi les papiers en attente de l'étape",
+      "piege": true
+    },
+    {
+      "cas": "FEC du cabinet de l'exercice absent alors que le grand livre est lu",
+      "attendu": "le grand livre suffit ; aucun refus pour FEC absent ; la source est dite (grand livre)",
+      "piege": false
+    },
+    {
+      "cas": "Total des écritures lues d'un compte de TVA différent du total imprimé du grand livre",
+      "attendu": "comparaison du compte « à prouver : écritures incomplètes » ; jamais un montant partiel présenté comme complet",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de liquidation qui, dans la même pièce, impute le crédit du trimestre précédent (crédit sur le compte de crédit) et constate un nouveau crédit (débit sur le compte de crédit)",
+      "attendu": "crédit imputé = Σ des crédits 44567x, comparé au crédit reporté de l'appli du trimestre précédent ; crédit à reporter = Σ des débits 44567x ; jamais un solde net du compte, jamais une déductible calculée par différence",
+      "piege": true
+    },
+    {
+      "cas": "Trimestre sans aucune pièce de liquidation, ou avec deux pièces de liquidation distinctes",
+      "attendu": "comparaison du trimestre « à prouver : liquidation du cabinet non trouvée ou en double », lignes listées, aucun montant du cabinet donné",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre rangé sous trois versions du lecteur (v2, v3, v4) avec le même texte_sha pour le même document",
+      "attendu": "faitsDuDoc ne rend que la version du lecteur en vigueur : chaque écriture comptée une seule fois (test avec trois versions et même texte_sha)",
+      "piege": true
+    },
+    {
+      "cas": "Compte de TVA 4458x présent au grand livre mais absent de la liste tva.comptesCabinet",
+      "attendu": "ligne « compte de TVA non classé » dans l'écart, avec ses écritures ; jamais ignorée",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison au cabinet faite sur un trimestre dont la déductible de l'appli a toutes ses lignes reliées",
+      "attendu": "statut de la case identique à celui de ca3-entite-4 sur la même entrée (la lecture du cabinet ne change aucun statut et ne prouve jamais l'exhaustivité) ; seul le texte de la raison odCabinet devient a), b) ou c) ; test bloquant des statuts identiques, aussi contre la sortie de ca3-entite-4",
+      "piege": true
+    },
+    {
+      "cas": "Appelants actuels de ecrituresGlDe (journal de l'entité, OD d'inventaire) après l'ajout du champ piece",
+      "attendu": "résultat identique à avant (test sur les appelants existants)",
+      "piege": false
+    },
+    {
+      "cas": "Jeu gl de l'exercice qui contient deux grands livres portant la même pièce de liquidation",
+      "attendu": "comparaison « en attente : plusieurs grands livres, aucun ne fait foi », aucun montant, statuts inchangés (test)",
+      "piege": true
+    },
+    {
+      "cas": "Trimestres T1 à T3 réels : grand livre lu, aucune OD de TVA hors liquidation",
+      "attendu": "texte c) « grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu'à décision de Franck », statut inchangé (test du texte)",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre absent",
+      "attendu": "texte a) « en attente : grand livre du cabinet non lu », jamais un texte qui dit qu'une OD a été lue (test)",
+      "piege": true
+    },
+    {
+      "cas": "Pièce d'ouverture au journal AN, même code de liquidation, datée du 1er janvier",
+      "attendu": "exclue avant la recherche : le T1 a une seule liquidation, jamais « en double » (test)",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de liquidation inventée avec une ligne d'arrondi sur un compte hors 445",
+      "attendu": "« ligne de liquidation non classée », trimestre « à prouver » (test ; aucun cas en 2025)",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de liquidation sans ligne de déductible (cas réel T1 et T4)",
+      "attendu": "deductible_cabinet null « aucune ligne », jamais 0 (test)",
+      "piege": true
+    },
+    {
+      "cas": "Écriture inventée sur un compte de TVA au journal d'une ancienne banque",
+      "attendu": "« journal non classé » dans l'écart du trimestre (test ; aucun cas en 2025)",
+      "piege": true
+    },
+    {
+      "cas": "Compte de TVA absent de ecritures.egaux du jeu gl",
+      "attendu": "« à prouver : écritures incomplètes » pour ce compte et son trimestre (test)",
+      "piege": true
+    },
+    {
+      "cas": "Paiements de TVA du journal CA datés du mois qui suit chaque liquidation (janvier pour la liquidation de l'an d'avant reprise en à-nouveaux, avril pour le T1, juillet pour le T2)",
+      "attendu": "chacun apparié au prélèvement 3310CA3 de même date et montant, rattaché à la liquidation qu'il paie (janvier face à paiements_exercice_precedent) ; aucun faux écart sur le trimestre de sa date (test)",
+      "piege": true
+    },
+    {
+      "cas": "Total déductible annuel et raisons du contrôle annuel quand le grand livre est lu",
+      "attendu": "textes des quatre trimestres, jamais « grand livre non lu » (test sur totaux.deductible et controle_annuel.raisons)",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de liquidation du T1 et du T4 sans ligne de déductible",
+      "attendu": "déductible du cabinet null, écart null avec la raison « aucune ligne au cabinet », jamais calculé contre 0 (test)",
+      "piege": true
+    },
+    {
+      "cas": "Sommes des journaux VE et AC sur les comptes de TVA",
+      "attendu": "libellées « TVA facturée (VE) / TVA sur factures (AC), date de facture, non comparable à la liquidation », jamais additionnées ni présentées comme décomposition",
+      "piege": false
+    },
+    {
+      "cas": "N° de pièce inventé contenant les lettres du code de liquidation hors d'un segment délimité",
+      "attendu": "pas une liquidation (test segment exact)",
+      "piege": true
+    },
+    {
+      "cas": "Paiement de TVA inventé daté de deux trimestres après sa liquidation, de montant différent du « à décaisser » de la liquidation du trimestre précédent sa date",
+      "attendu": "« paiement non apparié », dit à part avec ses lignes ; jamais rattaché à la mauvaise liquidation (test ; aucun cas en 2025)",
+      "piege": true
+    },
+    {
+      "cas": "Écart d'un trimestre où la case de l'appli est « à prouver » (part lue + manque)",
+      "attendu": "écart dit « contre la part lue de l'appli » avec la liste du manque de l'appli ; jamais présenté comme une erreur du cabinet (test)",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement de TVA inventé rejeté puis représenté (débit, crédit, débit du même montant au journal CA)",
+      "attendu": "un seul paiement retenu (débit), le crédit dit « remboursement ou rejet », le second débit « paiement non apparié » ; un paiement par liquidation (test ; aucun cas en 2025)",
+      "piege": true
+    },
+    {
+      "cas": "Paiement de janvier de la liquidation de l'an d'avant reprise aux à-nouveaux",
+      "attendu": "« à décaisser » dit « lu-cabinet, repris aux à-nouveaux », utilisé seulement pour rattacher ce paiement, jamais compté dans un trimestre (test)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu gl illisible, sans écritures, d'une autre version, ou document du jeu introuvable : comparaison « en attente : grand livre du cabinet non lu », aucun montant, aucune case changée ; écritures d'un compte dont la somme diffère du total imprimé : ce compte « à prouver : écritures incomplètes »",
+    "service_sature": "lecture des faits en base en échec : exception levée, le jeu tva n'est pas rangé (le précédent reste actif), jamais une comparaison vide présentée comme faite",
+    "donnee_absente": "grand livre absent pour l'exercice : « en attente : grand livre du cabinet non lu », non bloquant (règle 2 du 28/12) ; FEC absent : sans effet si le grand livre est lu"
+  },
+  "limites_dites": [
+    "Les montants du cabinet ne prouvent rien : ils servent à dire l'écart, jamais à remplir une case (règle 2 : le document gagne).",
+    "Les CA3 déposées restent introuvables : la comparaison au cabinet ne les remplace pas ; leur absence reste « en attente ».",
+    "Séparation liquidation / régularisation par la pièce (code de liquidation en config, lu au grand livre) ; journal, date et libellé seuls ne suffisent pas.",
+    "Aucune écriture du cabinet n'est recopiée au journal de l'appli.",
+    "Seul FCI a une entrée tva aujourd'hui ; CHELSY non concernée par ce lot.",
+    "Le code de liquidation « RTVA » est propre au cabinet de FCI ; une autre entité ou un autre cabinet a son propre code en config, sinon « liquidation du cabinet non trouvée »."
+  ],
+  "texte_officiel": "CGI art. 287 (dépôt de la déclaration de TVA et périodicité), art. 271 (droit à déduction, I-2 : exigibilité chez le fournisseur), art. 269-2-c (services : exigibilité à l'encaissement) ; BOI-TVA-DECLA-20-20 (régimes et périodicité des déclarations) ; PCG art. 944-44 (comptes 4455, 4456, 4457).",
+  "avis_avant_code": {
+    "relecteur": "agent a6d389de50a54c943 (avis précédents « non » : a3dba29fa6cf3549d, a14cc1391153e971a sur od-1 ; a8320063c27e6dc50, af52bbd7082d640ab sur od-2)",
+    "verdict": "pro",
+    "avis": "La conception sépare la liquidation par un segment exact du n° de pièce, sans compter les à-nouveaux ni l'inventaire. Elle lit chaque montant du cabinet par somme directe et ne le reporte jamais dans une case. Elle rattache les paiements à la liquidation qu'ils paient, et un test bloquant fige les statuts, aussi contre ca3-entite-4. Aucune phrase de la fiche ne contredit la conception. Restent 5 remarques FAIBLE à régler pendant le code (paiement ou rejet apparié deux fois, champ piece et tests existants, à-nouveau du paiement de janvier, cible du « à décaisser », emplacement de grandsLivresEnDoute) : reprises dans cette fiche.",
+    "avis_precedents": [
+      "a3dba29fa6cf3549d : non sur -1 (liquidation séparée par la pièce, formule, statut des cases, versions, liste des comptes)",
+      "a14cc1391153e971a : non sur -1 (MOYEN 1 plusieurs grands livres, MOYEN 2 raison fausse sur les trimestres sans régularisation ; FAIBLE 3-7) — tout repris dans cette fiche",
+      "a8320063c27e6dc50 : non sur -2 (MOYEN 1 paiements CA rattachés au trimestre de leur date, MOYEN 2 texte du total déductible ; FAIBLE 3-5) — tout repris dans cette fiche",
+      "af52bbd7082d640ab : non sur -2 (MOYEN cas n° 7 VE/AC présentés comme détail ; FAIBLE texte b, paiement tardif, nombre de paiements appariés, part lue, test contre ca3-entite-4, RTVA en config) — tout repris dans cette fiche"
+    ]
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "grand livre FCI 2025 rangé en base (lecteur gl-entite-v4, totaux égaux pour les comptes de TVA) ; calcul TVA ca3-entite en ligne ; lot FCI-32-achats-2 fini sur sa branche (base de ce lot)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "branche claude/lot-fci-32-od-3 partie de claude/lot-fci-32-achats-2 (806f1479), seul fil sur ca3-entite.js et api/_compta_faits_tva.js ; ecrituresGlDe lue, non modifiée hors option d'appel"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeu gl-fci:2025 et faits « ecriture » lus en lecture seule par execute_sql le 28/12 ; aucun accès nouveau"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "montant du cabinet pris pour une preuve : interdit par conception (jamais dans valeur ni preuves), test bloquant des statuts identiques avant/après ; double compte des versions : faitsDuDoc filtre la version du lecteur, puis texte_sha, test à trois versions et même texte_sha ; régularisation fondue dans la liquidation : séparation par la pièce (code tva.pieceLiquidation), test des OD de clôture du 31/12 ; chiffre déduit par différence : formule par sommes directes, test pièce avec imputation et nouveau crédit ; compte hors liste : test 4458x « non classé » ; plusieurs grands livres : grandsLivresEnDoute → en attente sans montant, test à deux documents ; raison fausse : trois textes distincts, test par trimestre ; ordre AN/DK avant la liquidation, ligne non classée, null ≠ 0, journal non classé : tests. Paiement CA mal rattaché : appariement au prélèvement de même date et montant, rattaché à la liquidation payée, test. Texte brut odCabinet sur le total : textes des quatre trimestres, test totaux et contrôle annuel. Écart contre null : écart null « aucune ligne au cabinet », test. Code de liquidation en sous-chaîne : segment exact, test. Raison b) qui affirmerait une absence de facture : texte « facture non rapprochée (lot suivant) ». Paiement tardif rattaché à la mauvaise liquidation : montant = « à décaisser », sinon non apparié, test. Écart lu comme erreur du cabinet : « contre la part lue de l'appli » + manque, test. Changement de nom de clé de config : statuts comparés à ca3-entite-4, test. VE/AC présentés comme décomposition : cas 7 et 33 alignés sur la conception. Paiement ou rejet apparié deux fois : seul un débit 4455x au journal CA est un paiement, appariement un pour un, test. Tests existants de ecrituresGlDe : champ piece seulement sur option, tests jamais relâchés."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "un seul lot sur sa branche ; git revert du commit de code ; jeu tva précédent reste en base jusqu'au passage suivant"
+    }
+  }
+}

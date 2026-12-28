@@ -1,0 +1,216 @@
+{
+ "lot": "FCI-32-achats-2",
+ "code": "be5476cf8c023da38a97b837f8b49592cd74867d",
+ "cas": [
+  {
+   "cas": "Débit du 03/06 au fournisseur A, du montant exact d'une seule facture ouverte de A, mention « encaissements »",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 1-9, 29, 30 ») : relié à la seule facture du montant ; TVA comptée au T2 (« cas 1, 4, 5, 26, 33 »). Essai réel 2 (hypothèse sans les 2 noms à voir) : 03/06 relié à 1 facture."
+  },
+  {
+   "cas": "Débit du 18/06 au fournisseur A, libellé citant le mois de la facture, montant exact d'une seule facture ouverte",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : relié (mois cité sans n°). Essai réel 2 : 18/06 relié à 1 facture."
+  },
+  {
+   "cas": "Débit du 18/07 au fournisseur A, montant exact d'une seule facture ouverte, dont le n° est imprimé sur le débit non tranché du 24/06",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : à prouver « aucune facture candidate », la facture citée par le 24/06 est retirée des candidates des autres débits ; aucune TVA. Essai réel 2 : 18/07 à prouver."
+  },
+  {
+   "cas": "Débit du 21/07 au fournisseur A, montant exact d'une seule facture ouverte",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : relié ; TVA au T3. Essai réel 2 : 21/07 relié à 1 facture."
+  },
+  {
+   "cas": "Débit du 16/09 au fournisseur B égal à la somme de quatre factures ouvertes (une de mars, deux de juin, une de septembre), seul sous-ensemble possible",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : relié aux quatre factures (preuve « b1 b2 b3 b4 »), décembre ouverte ; TVA des quatre additionnée au T3. Essai réel 2 : 16/09 relié à 4 factures."
+  },
+  {
+   "cas": "Débit du 24/06 au fournisseur A dont le libellé cite le n° d'une autre facture que celle du montant",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : à prouver « n° de facture cité dans le libellé différent de la facture du montant ». Essai réel 2 : 24/06 à prouver, même raison."
+  },
+  {
+   "cas": "Débit du 24/01 au fournisseur B qui paie une facture de l'exercice précédent non lue",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : à prouver « aucune facture candidate ». Essai réel 2 : 24/01 à prouver, même raison."
+  },
+  {
+   "cas": "Débit du 28/04 de courtage, aucune facture lue",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 8 ») : fournisseur reconnu sans facture lue = « aucune facture candidate ». Sur les vraies données, le courtier n'a pas de motif en config : à prouver « fournisseur non reconnu » (aucune facture lue de toute façon)."
+  },
+  {
+   "cas": "Chèque du 02/01 (note de frais de l'exercice précédent), sans fournisseur reconnu",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : à prouver « fournisseur non reconnu ». Essai réel 2 : 02/01 à prouver, même raison."
+  },
+  {
+   "cas": "Deux sous-ensembles de factures ouvertes du même fournisseur donnent le montant du débit",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 10 et 11 ») : à prouver « plusieurs affectations possibles »."
+  },
+  {
+   "cas": "Deux factures ouvertes du même montant, un seul débit",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 10 et 11 ») : à prouver « plusieurs affectations possibles »."
+  },
+  {
+   "cas": "Facture lue avec une raison du lecteur (scan, somme fausse, doublon possible)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 12, 13, 35 ») : jamais candidate ; débits du fournisseur à prouver « facture ou avoir du fournisseur à prouver » ; l'autre fournisseur reste relié."
+  },
+  {
+   "cas": "Avoir du fournisseur lu",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : avoir jamais candidat ; débits du fournisseur à prouver."
+  },
+  {
+   "cas": "Facture d'un autre fournisseur du même montant exact",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 14, 15, 17, 18 ») : facture d'un autre n° de TVA (empreinte différente) jamais candidate."
+  },
+  {
+   "cas": "Facture datée après le débit (acompte)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : facture datée après le débit jamais candidate ; débit à prouver."
+  },
+  {
+   "cas": "Facture sans mention de TVA lue, ou mention « débits »",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 16, 25, 36 ») : mention « aucune » ou « debits » : TVA dans « manque », raison « facture d'achat sans mention « encaissements » lue »."
+  },
+  {
+   "cas": "Facture de l'exercice précédent lue et contrôlée, payée dans l'exercice",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : facture datée de l'exercice précédent jamais candidate ; débit à prouver."
+  },
+  {
+   "cas": "Paiement partiel d'une facture",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : paiement partiel à prouver (aucune somme exacte)."
+  },
+  {
+   "cas": "Même facture visée par deux débits",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 19 et 27 ») : les deux débits à prouver, dans les deux ordres des lignes."
+  },
+  {
+   "cas": "Virement rejeté puis repassé (paire annulée)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 20 ») sur le classement réel de config : paire annulée « annulee », passage valide relié seul."
+  },
+  {
+   "cas": "Journal FCI de l'exercice avant et après le lot",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 21, 28, 34, 38 ») : écritures, comptes, montants et statuts identiques avant/après, 401 « a-prouver », aucune écriture AC. Vraies données : rien n'est relié (noms à voir), le journal FCI ne change donc pas."
+  },
+  {
+   "cas": "Cases de la CA3 avant et après le lot",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 22 ») : déductible, nette due, crédit à reporter, crédit reporté du trimestre suivant, contrôle annuel (gauche et écart) changent ; collectée, base HT, paiement inchangés. Vraies données : rien relié, aucune case ne change."
+  },
+  {
+   "cas": "Jeu des achats de l'exercice non complet (un fichier non lu, hors motif ou introuvable) ou portant un « nom à voir » (fichier du dossier des frais non lu)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 23 et 31 ») : aucun lien, raison « factures d'achat incomplètes ou illisibles (…) » ; jeu absent : « aucune facture d'achat lue »."
+  },
+  {
+   "cas": "Débit à prouver d'un fournisseur (montant sans facture exacte), puis un débit plus tard du montant exact d'une facture que le premier aurait pu payer",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 24 ») : second débit à prouver « facture qu'un débit à prouver du même fournisseur aurait pu payer » seulement quand sa facture est dans un sous-ensemble de somme égale au premier ; sinon relié."
+  },
+  {
+   "cas": "Facture de biens du fournisseur portant la mention « encaissements », ou fournisseur sans nature « services » en config",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : fournisseur sans nature « services » en config : TVA dans « manque », raison « nature services non prouvée »."
+  },
+  {
+   "cas": "Débit relié à plusieurs factures (somme exacte)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : TVA de chacune des factures reliées additionnée (cas 5 : quatre)."
+  },
+  {
+   "cas": "Deux débits du même fournisseur se disputent les mêmes factures (chaque débit pourrait payer l'une ou l'autre combinaison)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : deux débits et combinaisons croisées : les deux à prouver dans les deux ordres ; affectation unique : les deux reliés dans les deux ordres."
+  },
+  {
+   "cas": "Ligne de banque famille 15 « reliee » dans le journal FCI, le FEC et les comptes (forme-fec, fec-comptes)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : garde posée à la source (journal-entite.js) : la ligne 401 est rangée « a-prouver » avant tout lecteur ; classerEcriture « a-prouver », balance du compte « a-prouver », grand-livre « à prouver ». forme-fec et fec-comptes lisent ce statut rangé (non appelés dans le test)."
+  },
+  {
+   "cas": "Vrai cas : débit du 24/06 au fournisseur A à prouver (n° cité différent) ; facture payée le 03/06 datée avant et de TTC inférieur au débit du 24/06, mais dans aucun sous-ensemble de somme égale à ce débit",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : le 03/06 reste relié malgré le 24/06 à prouver. Essai réel 2 : idem."
+  },
+  {
+   "cas": "Débit du fournisseur B sans aucune candidate (facture de l'exercice précédent) et débit du 16/09 du même fournisseur égal à la somme de quatre factures",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : 24/01 à prouver à l'étape 1 ; 16/09 relié aux quatre. Essai réel 2 : idem."
+  },
+  {
+   "cas": "Vrai jeu des achats 2025 : complet, 10 factures, mais 2 « noms à voir » dans le dossier des frais",
+   "conforme": true,
+   "resultat": "Essai réel 1 (lecture seule, jeu documents-fci-achats 2025 actif : complet, 10 factures, 2 noms à voir) : les 9 lignes famille 15 à prouver « factures d'achat incomplètes ou illisibles (2 nom(s) de fichier à voir dans le dossier des frais : copie ou avoir possible) » ; déductible inchangée."
+  },
+  {
+   "cas": "Fournisseur avec plus de factures ouvertes que la borne de config",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 32 et 37 » et « 51t : max_factures_combinaisons ») : 21 factures ouvertes : à prouver « trop de factures ouvertes » ; 20 : cherché."
+  },
+  {
+   "cas": "Ligne famille 2 (frais bancaires) à preuve « clé doc » et ligne famille 15 reliée à deux factures",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : famille 2 « clé doc » lue comme avant (TVA du relevé de frais) et famille 15 à deux factures additionnées, chacune une fois."
+  },
+  {
+   "cas": "classerEcriture et lecteurs preuve-case, journal, lettrage-statut, sans-justificatif sur une ligne famille 15 « reliee »",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : 401 rangé « a-prouver » à la source, raison « écriture AC non écrite : facture d'achat reliée pour la TVA seulement » ; classerEcriture et grand-livre « à prouver ». journal.js, lettrage-statut et sans-justificatif lisent ce statut rangé (non appelés un par un dans le test)."
+  },
+  {
+   "cas": "Facture datée de l'exercice précédent placée dans le dossier de l'exercice (signal « autre exercice » du lecteur), même montant qu'un débit de l'exercice",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 12, 13, 35 ») : facture au signal « autre exercice » jamais candidate ; débits du fournisseur à prouver « facture d'un autre exercice dans le dossier »."
+  },
+  {
+   "cas": "Facture reliée dont le lecteur donne la nature « biens » sur ses lignes, fournisseur noté « services » en config",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : nature « biens » lue sur la facture : TVA dans « manque », raison « nature biens lue sur la facture »."
+  },
+  {
+   "cas": "Douze factures égales et douze débits du même fournisseur (explosion des affectations)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js : douze factures égales et douze débits : tous « recherche d'affectation trop longue », durée < 5 s ; borne réelle de nœuds vue par le test 51t."
+  },
+  {
+   "cas": "Lecteurs grand-livre.js, journal-validable.js et api/_compta_archive.js sur une ligne famille 15 « reliee »",
+   "conforme": false,
+   "resultat": "grand-livre.js testé (« à prouver ») ; journal-validable.js lit le journal rangé (garde à la source) mais n'est pas appelé dans le test ; api/_compta_archive.js lit le classement directement et compte la ligne parmi les « reliées » ayant une pièce (statistique de l'archive, pas un statut de preuve) : non couvert par le test des lecteurs."
+  },
+  {
+   "cas": "Essai sur les vraies données FCI 2025 avec les 2 noms à voir non lus",
+   "conforme": true,
+   "resultat": "Essai réel 1 : rien de relié, raison dite sur chaque ligne famille 15 ; déductible et CA3 inchangées."
+  },
+  {
+   "cas": "Copie d'une facture du dossier (marquée copie par le lecteur) et débit égal à deux fois le TTC",
+   "conforme": true,
+   "resultat": "Test bloquant tests/fci-32-achats-2.test.js (« cas 40 ») : la copie n'est jamais candidate : débit de deux fois le TTC à prouver « aucune facture candidate »."
+  }
+ ],
+ "essais_reels": {
+  "source": "Supabase, projet de la base, lecture seule (execute_sql) : jeux actifs classement-fci 2025 (banque-entite-11) et documents-fci-achats 2025 (facture-recue-v1), calcul jugerAchats du code be5476cf hors dépôt, rien rangé",
+  "essai_1": "jeu réel (2 noms à voir) : 0 ligne reliée sur 9 lignes famille 15, toutes « factures d'achat incomplètes ou illisibles (2 noms à voir) » ; déductible et CA3 inchangées",
+  "essai_2": "HYPOTHÈSE hors dépôt, jamais rangée : les 2 noms à voir supposés absents : 4 reliées (03/06, 18/06, 21/07 : une facture chacune ; 16/09 : quatre factures) ; 5 à prouver (02/01 et 28/04 fournisseur non reconnu, 24/01 et 18/07 aucune facture candidate, 24/06 n° cité différent) ; TVA ajoutée au T2 et au T3 seulement (montants non écrits dans le dépôt)"
+ },
+ "npm": {
+  "tests": 11250,
+  "pass": 10998,
+  "fail": 0
+ }
+}

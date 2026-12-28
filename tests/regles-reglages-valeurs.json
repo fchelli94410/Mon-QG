@@ -133,5 +133,7 @@
   "fci.json › greffe.seuils.petite.bilan": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "FCI, greffe : dépôt un mois après l'approbation, deux en ligne ; catégorie aux seuils exacts, un de plus et elle change", "voit": "calcul"},
   "fci.json › greffe.seuils.petite.ca": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "FCI, greffe : dépôt un mois après l'approbation, deux en ligne ; catégorie aux seuils exacts, un de plus et elle change", "voit": "calcul"},
   "fci.json › greffe.seuils.petite.salaries": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "FCI, greffe : dépôt un mois après l'approbation, deux en ligne ; catégorie aux seuils exacts, un de plus et elle change", "voit": "calcul"},
-  "lmnp.json › robots.passageMensuel.jour": {"test": "tests/agenda-collecte.test.js", "titre": "relecture : Airbnb, Abritel, ETC et OHM gardent un passage mensuel (le 8), en plus de l’agenda", "voit": "calcul"}
+  "lmnp.json › robots.passageMensuel.jour": {"test": "tests/agenda-collecte.test.js", "titre": "relecture : Airbnb, Abritel, ETC et OHM gardent un passage mensuel (le 8), en plus de l’agenda", "voit": "calcul"},
+  "classement-entites.json › entites.FCI.documents.8.max_factures_combinaisons": {"test": "tests/fci-32-achats-2.test.js", "titre": "achats-2 51t : max_factures_combinaisons réel : vingt factures ouvertes cherchées, vingt et une non", "voit": "calcul"},
+  "classement-entites.json › entites.FCI.documents.8.max_noeuds_combinaisons": {"test": "tests/fci-32-achats-2.test.js", "titre": "achats-2 51t : max_noeuds_combinaisons réel : 8 941 nœuds cherchés, 9 051 trop longs", "voit": "calcul"}
 }

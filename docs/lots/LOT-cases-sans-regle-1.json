@@ -1,0 +1,150 @@
+{
+ "lot": "cases-sans-regle-1",
+ "objet": "Cases des tableaux 2033 sans règle de compte, effectifs et cadre de la CVAE",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a9272d6796fc8d412",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "2bd54543cc3f78b915452c38af27637dd8fbda4d",
+ "relu": "ffb98f714be94469d68c51235a8d544361514028",
+ "rapport": "docs/lots/LOT-cases-sans-regle-1-relecture.md",
+ "rapport_sha256": "fa69cb39df47c5b0041bc0199090831e837c14d1c39d0eebd114276469f02281",
+ "refus": [],
+ "regles_comptables": [
+  "cases-sans-regle"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Donner une règle aux huit cases des tableaux 2033 qui disent « aucune règle de compte »",
+    "fait": true,
+    "preuve": "compta/faits/cases-sans-regle.js et config/liasse-cases-sans-regle.json ; tests/cases-sans-regle.test.js, csr-0 à csr-8, verts ; plus aucune raison « aucune règle de compte » (csr-9)"
+   },
+   {
+    "demande": "Traiter les cases du 2033-E qui disent « case sans compte » ou « non lue » : zéro prouvé quand l'absence de compte le prouve, sinon la pièce à lire est nommée",
+    "fait": true,
+    "preuve": "Effectifs lus en nombre (csr-10) ; 020 à 026, 160, 186, 117 et 128 : pièce nommée (csr-9). Aucun zéro nouveau dans ce cadre : 022 et 128 à 0 refusés par les experts, laissés à prouver"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société A : à-nouveaux présents, titres, fournisseurs, comptes courants, honoraires ; aucun compte de provision, d'immobilisation corporelle, de cotisation ni de production immobilisée",
+    "fait": true,
+    "preuve": "numéros de comptes et état des cases de 2025 lus en base par petites requêtes, sans rien écrire ; tests/cases-sans-regle.test.js : csr-1, csr-2, verts"
+   },
+   {
+    "cas": "Société B : une cause générale (banque reprise du cabinet)",
+    "fait": true,
+    "preuve": "numéros de comptes et état des cases de 2025 lus en base par petites requêtes, sans rien écrire : cause générale présente ; tests/cases-sans-regle.test.js : csr-4, verts"
+   },
+   {
+    "cas": "Un compte de chaque préfixe présent, même soldé, ou seulement cité par un statut ou une alternative",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-2, verts"
+   },
+   {
+    "cas": "Compte parent (zéros de fin) d'un préfixe",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-2, csr-8, verts"
+   },
+   {
+    "cas": "Compte 655 (quote-part de résultat) seul ; compte 650000 ; compte 658",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-3, verts"
+   },
+   {
+    "cas": "Pas d'à-nouveaux au journal",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-5, verts"
+   },
+   {
+    "cas": "Total des prix de cession du 2033-C à 0 prouvé ; à prouver",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-6, verts"
+   },
+   {
+    "cas": "Aucun débit de l'année sur les immobilisations, à-nouveaux présents",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-7, verts"
+   },
+   {
+    "cas": "Achat ; acompte versé seul ; acompte puis livraison en deux écritures ; achat puis avoir ; prêt ou dépôt versé ; réévaluation",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-7, verts"
+   },
+   {
+    "cas": "Compte 72 connu, total des augmentations à 0",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-8, verts"
+   },
+   {
+    "cas": "Compte 512 créditeur seul ; titres 261 seuls",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-1, verts"
+   },
+   {
+    "cas": "Produits financiers sans aucune vente",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-9, verts"
+   },
+   {
+    "cas": "Pas d'à-nouveaux, aucun débit sur les immobilisations ; compte 700000 connu, total des augmentations à 0",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-5, csr-8, verts"
+   },
+   {
+    "cas": "0 prouvé par l'appli, plaquette non nulle (cotisation rangée en honoraires)",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-11, verts"
+   },
+   {
+    "cas": "Compte de rémunération ou d'organisme social connu, effectif vide sur la plaquette",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-10, verts"
+   },
+   {
+    "cas": "Compte de classe 2 cité seulement en alternative",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-8, verts"
+   },
+   {
+    "cas": "Case 023 vide sur une page contrôlée",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-10, verts"
+   },
+   {
+    "cas": "Total des augmentations du 2033-C à prouver ou appuyé sur un solde repris",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-6, csr-8, verts"
+   },
+   {
+    "cas": "Cases 020, 022, 023, 024, 026, 160, 186, 117, 128",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-9, verts"
+   },
+   {
+    "cas": "Aucun compte 72 connu",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-9, verts"
+   },
+   {
+    "cas": "Effectifs : case vide sur une page contrôlée ; un nombre imprimé différent ; un nombre à virgule ; case illisible",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-10, verts"
+   },
+   {
+    "cas": "Journal de l'exercice absent",
+    "fait": true,
+    "preuve": "tests/cases-sans-regle.test.js : csr-4, verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/cases-sans-regle.test.js, csr-10 (plaquette illisible : non comparée)",
+   "service_sature": "Aucun appel réseau ajouté : fonctions pures.",
+   "donnee_absente": "tests/cases-sans-regle.test.js, csr-4 et csr-5 (journal ou à-nouveaux absents : à prouver, jamais 0)"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis un Classement 2025 des deux sociétés",
+  "controle_en_ligne": "Après la mise en ligne et le prochain Classement 2025, sans rien modifier : jeu liasse-appli en version 30 ou plus ; société avec à-nouveaux prouvés : 131, 259, 260 et quatre effectifs justes à 0 ; 182, 184, 193, 195, 197 à prouver avec la pièce nommée ; l'autre société : tout à prouver ; aucune raison « aucune règle de compte »."
+ }
+}

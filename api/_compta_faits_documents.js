@@ -466,6 +466,35 @@ export async function achatsDuJeu(an, entite, id, mien, faits) {
 }
 
 /**
+ * Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json) : factures d'achat du jeu actif de l'entrée « achats » à
+ * familles (lecteur facture-recue) pour le lien des débits (compta/faits/achats-entite.js) et la TVA (compta/faits/ca3-entite.js).
+ * complet = jeu de la version en vigueur, au moins un document, aucun fichier non envoyé, non lu, hors motif (hors « autre »),
+ * introuvable, nom à voir, ni papier de modèle non reconnu ou sans fournisseur lu ; « raison » dit ce qui manque. Aucun fichier relu.
+ * @param {number} an @param {string} entite @param {any} faits
+ * @returns {Promise<{ familles: number[], lu: boolean, complet: boolean, raison: string | null, factures: any[] } | null>}
+ */
+export async function achatsControles(an, entite, faits) {
+  const e = entreesDe(entite).find((x) => x.lecteur === 'facture-recue' && Array.isArray(x.familles) && x.familles.length);
+  if (!e) return null;
+  const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+  if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return { familles: e.familles, lu: false, complet: false, raison: null, factures: [] };
+  const v = actif.valeur, /** @type {string[]} */ manque = [], /** @type {any[]} */ factures = [];
+  const compter = (/** @type {any} */ x, /** @type {string} */ quoi) => { const n = Array.isArray(x) ? x.length : Number(x) || 0; if (n) manque.push(`${n} ${quoi}`); };
+  compter(v.manquants, 'fichier(s) non envoyé(s)'); compter(v.non_lus, 'fichier(s) non lu(s)'); compter((v.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true), 'fichier(s) hors motif de nom, pas lus');
+  compter(v.introuvables, 'dossier(s) de factures introuvable(s)'); compter(v.noms_a_voir, 'nom(s) de fichier à voir dans le dossier des frais : copie ou avoir possible'); manque.push(...(v.incomplet || []));
+  if (!(v.docs || []).length) manque.push('aucun document');
+  let sans = 0;
+  for (const x of /** @type {any[]} */ (v.docs || [])) {
+    const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha));
+    if (!lu.modele || !lu.fournisseurTva) { if (!x.copie) sans++; continue; }
+    factures.push({ cle: lu.cle, doc: x.doc, numero: lu.numero, date: lu.date, fournisseurTva: lu.fournisseurTva, clientTva: lu.clientTva, ht: lu.ht, tva: lu.tva, ttc: lu.ttc, etiquette: lu.etiquette, mention: lu.mention,
+      raisons: x.a_prouver || [], copie: !!x.copie, autreExercice: (x.signaux || []).some((/** @type {any} */ s) => s.signal === SIGNAUX_RECUES.exercice) });
+  }
+  compter(sans, 'papier(s) sans modèle ou sans fournisseur lu : copie ou avoir possible');
+  return { familles: e.familles, lu: true, complet: !manque.length, raison: manque.join(' ; ') || null, factures };
+}
+
+/**
  * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
  * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null, raisons = toutes les raisons bloquantes (lot FCI-72a) } ; copie identique comptée une fois ;
  * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).

@@ -29,6 +29,8 @@ test('IMP-1 : millésime, statut, source, exclusions et empreinte de chaque PDF 
     assert.ok(i.exclus.length && i.edition, `${n} : exclusions ou édition`);
     if (n.startsWith('DAS2')) assert.ok(i.edition === '01-2027' && i.statut.includes('versées en 2026'), `${n} : édition 01-2027, statut propre`);
     else assert.equal(i.statut, undefined, `${n} : statut du fichier`);
+    // étape 81 : millésime lu par entrée ; 2026 exigé hors DAS2 (édition 01-2027 dite ci-dessus)
+    if (!n.startsWith('DAS2')) assert.match(i.edition, /^(01-)?2026$/, `${n} : millésime 2026`);
   }
 });
 
@@ -41,8 +43,13 @@ test('IMP-2 : nombre de cases par imprimé et par cadre figé', () => {
     '2561 bis': { payeur: 14, informations: 7, beneficiaire: 9, 'complement-beneficiaire': 6, 'instruments-a-terme': 3, 'pea-pme': 11, 'capital-risque': 2, 'carried-interest': 2, 'bons-de-caisse': 2, 'cessions-bons-capitalisation': 9, 'fcpr-fpci': 14, fpi: 11, peac: 6 },
     '2561 ter': { payeur: 8, beneficiaire: 7, informations: 3, 'complement-beneficiaire': 4, justificatif: 9, 'plus-values': 2 },
     '2777-SD': { entete: 5, paiement: 7, 1: 6, 2: 22, 3: 2, 4: 3, 5: 26, 6: 4, 7: 43, 8: 2, 9: 28, 10: 52, 11: 10, 12: 4, 13: 2 },
+    // étape 81 (lot imprimes-81-4) : comptes du repère des cases dessinées (controle-cases.py), cadre = page pour la 2044
+    2044: { 'page 1': 70, 'page 2': 98, 'page 3': 132, 'page 4': 73 },
+    '2033-F': { '2033-F': 87 },
+    '2033-G': { '2033-G': 83 },
+    '2065-bis': { G: 15, H: 54, I: 2, J: 14, K: 2 },
   };
-  /** @type {Record<string, number>} */ const total = { '2572-SD': 106, 'DAS2-T-SD': 7, 'DAS2-I': 29, 2561: 87, '2561 bis': 96, '2561 ter': 33, '2777-SD': 216 };
+  /** @type {Record<string, number>} */ const total = { '2572-SD': 106, 'DAS2-T-SD': 7, 'DAS2-I': 29, 2561: 87, '2561 bis': 96, '2561 ter': 33, '2777-SD': 216, 2044: 373, '2033-F': 87, '2033-G': 83, '2065-bis': 87 };
   assert.deepEqual(Object.keys(S.imprimes).sort(), Object.keys(attendu).sort());
   for (const [n, i] of Object.entries(S.imprimes)) {
     assert.deepEqual(parCle(i.cases, (c) => c.cadre), attendu[n], n);
@@ -52,7 +59,9 @@ test('IMP-2 : nombre de cases par imprimé et par cadre figé', () => {
 });
 
 test('IMP-3 : chaque case nommée, identifiant unique, code de la forme de son imprimé ; un code partagé seulement sur sa ligne', () => {
-  /** @type {Record<string, RegExp | null>} */ const forme = { '2572-SD': /^(\d\d|A\d)$/, 'DAS2-T-SD': null, 'DAS2-I': null, 2561: /^[A-Z]{2}$/, '2561 bis': /^[A-Z]{2}$/, '2561 ter': null, '2777-SD': /^([A-Z]{2}|A[AB][A-I])$/ };
+  /** @type {Record<string, RegExp | null>} */ const forme = { '2572-SD': /^(\d\d|A\d)$/, 'DAS2-T-SD': null, 'DAS2-I': null, 2561: /^[A-Z]{2}$/, '2561 bis': /^[A-Z]{2}$/, '2561 ter': null, '2777-SD': /^([A-Z]{2}|A[AB][A-I])$/, 2044: /^(\d{3}(bis)?|[A-K])$/, '2033-F': /^9\d\d$/, '2033-G': /^9\d\d$/, '2065-bis': /^[a-j]$/ };
+  // étape 81 : aucune forme neuve qui accepte tout
+  for (const n of ['2044', '2033-F', '2033-G', '2065-bis']) for (const x of ['x', '99999', 'ZZZZ', '0']) assert.ok(!forme[n]?.test(x), `${n} : forme trop large (${x})`);
   for (const [n, i] of Object.entries(S.imprimes)) {
     const ids = new Set();
     /** @type {Record<string, string>} */ const ligneDe = {};

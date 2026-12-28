@@ -585,6 +585,7 @@
   "compta/faits/validation.js": "moteur",
   "compta/faits/valeur-ajoutee.js": "moteur",
   "compta/faits/ventes-entite.js": "moteur",
+  "compta/faits/achats-entite.js": "moteur",
   "compta/archive/archive.mjs": "moteur",
   "compta/garde/garde.mjs": "moteur",
   "compta/garde/acces.mjs": "moteur",

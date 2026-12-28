@@ -124,11 +124,17 @@ test('lot 82 : CA3 et DAS2 de la LMNP citent leurs lignes du calendrier ; aucune
 });
 
 test('e65-oublis : liste de cases partielle ou absente, échéance absente, accès et format : l’étape qui les reprend est nommée', () => {
-  for (const f of ['2044', 'DRI', '3916']) assert.match(M.ecartes.find((/** @type {any} */ e) => e.formulaire === f).raison, /pas écrite : étape 81/, f);
+  // étape 81 faite (lot imprimes-81-4) : chaque renvoi « étape 81 » pointe vers une liste ou un statut rangé dans config/imprimes-2026.json
+  const I81 = JSON.parse(readFileSync(new URL('../config/imprimes-2026.json', import.meta.url), 'utf8'));
+  const existe = (/** @type {string} */ n) => n in I81.imprimes || n in I81.statuts_81;
+  for (const f of ['2044', 'DRI', '3916']) assert.match(M.ecartes.find((/** @type {any} */ e) => e.formulaire === f).raison, /liste ou statut de l'étape 81 : config\/imprimes-2026\.json/, f);
   const st = (/** @type {string} */ f) => M.declarations.filter((/** @type {any} */ d) => d.formulaire === f);
-  for (const d of st('2065')) assert.match(d.cases.statut, /2065-bis : listes à écrire à l'étape 81/);
-  for (const d of st('2033')) assert.match(d.cases.statut, /2033-F et G hors liste : à écrire à l'étape 81/);
-  for (const d of st('2042')) assert.match(d.cases.statut, /2044, 2086, 3916, 3916-bis et DRI : listes pas écrites, étape 81/);
+  /** @type {Record<string, string[]>} */ const renvois = { 2065: ['2065', '2065-bis'], 2033: ['2033-F', '2033-G'], 2042: ['2044', '2086', '3916', '3916-bis', 'DRI'] };
+  for (const [f, l] of Object.entries(renvois)) for (const d of st(f)) {
+    assert.deepEqual(d.cases.listes_etape_81, l, `${f} : renvoi aux listes de l'étape 81`);
+    assert.match(d.cases.statut, /étape 81/, `${f} : statut`);
+    for (const n of l) assert.ok(existe(n), `${f} : ${n} rangé`);
+  }
   for (const d of st('2777')) assert.ok(d.echeances.some((/** @type {string} */ id) => /^2777-dec-/.test(id)), `${d.entite} : versements de décembre 2026`);
   assert.match(M.horsLot.siren.raison, /étape 80/); assert.match(M.horsLot.format.raison, /étapes 44, 45a, 45b, 46 et 47/);
 });
