@@ -1,0 +1,144 @@
+{
+ "lot": "is-cadre-c-1",
+ "demande": [
+  "Étape 34 : l'impôt sur les sociétés et les 23 cases du cadre C de la 2065, pour les deux sociétés à l'IS, par un seul calcul commun",
+  "Taux réduit seulement si ses conditions sont prouvées par une pièce ; sinon la case est « à prouver » et nomme la pièce",
+  "L'impôt est calculé quand même avec ce qui est lu, marqué « à prouver »"
+ ],
+ "existant": "Règle : is-cadre-c, « pro » par deux experts neufs. En place : résultat fiscal 352, 354, 370, 372 (compta/faits/liasse-entite.js › resultatFiscal), conditions du taux réduit (compta/faits/pme.js), impôt nul par borne haute (compta/faits/is-bornes.js), impôt d'un bénéfice (api/_societe_commun.js › impotSocietes), taux et plafond (config/fiscalite.json). Les 23 cases sont null avec une raison unique. À faire : module pur compta/faits/cadre-c.js appelé après resultatFiscal ; table des reprises et raisons dans config/liasse_is.json › cadre_c ; statutImpot reçoit montants et partiel ; paramètres facultatifs d'impotSocietes ; version de la liasse montée. Pas touché : resultatFiscal, liasse-dependances.json, écritures 695 et 444, LMNP.",
+ "preuve_de_fin": "Tests sur données inventées pour chaque cas ci-dessous ; suite complète à 0 échec ; en ligne, après le prochain Classement 2025 des deux sociétés, le jeu liasse-appli porte la nouvelle version, 23 cases du cadre C avec chacune sa raison et sa pièce, et l'impôt avec ses deux montants, ou la liste de ce qui manque, marqué à prouver.",
+ "cas_reels": [
+  {
+   "cas": "Société A : 352 et 354 sans montant (316 et 330 à prouver), borne non établie",
+   "attendu": "C1-normal, C1-15 et C1-deficit sans montant ; chacune des 23 cases a sa propre raison ; impôt à prouver ; partiel donné avec la liste complète des cases sans montant",
+   "piege": true
+  },
+  {
+   "cas": "Société B : compte d'attente non soldé, attestation de détention et statuts non rangés",
+   "attendu": "Rien de juste ; les pièces manquantes sont nommées dans la raison de C1-15 et C1-normal",
+   "piege": true
+  },
+  {
+   "cas": "Borne haute établie et 370 sans montant",
+   "attendu": "C1-15 et C1-normal à 0, « à prouver », raison qui dit la borne et les soldes repris s'il y en a ; C1-deficit sans montant ; impôt « établi » à 0 comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Borne établie mais 370 supérieure à 0",
+   "attendu": "Contradiction dite : C1-15, C1-normal et impôt sans montant",
+   "piege": true
+  },
+  {
+   "cas": "370 sous le plafond, au plafond, un euro au-dessus, conditions et durée de 12 mois lues",
+   "attendu": "Tout à 15 % ; tout à 15 % ; un euro au taux normal",
+   "piege": false
+  },
+  {
+   "cas": "370 juste à 0 : bénéfice entièrement absorbé par les déficits antérieurs",
+   "attendu": "C1-15 et C1-normal à 0",
+   "piege": true
+  },
+  {
+   "cas": "Une condition lue non remplie, une autre inconnue",
+   "attendu": "0 à 15 %, tout au taux normal",
+   "piege": true
+  },
+  {
+   "cas": "Une condition seulement inconnue, 370 positive",
+   "attendu": "Deux cases sans montant ; deux montants d'impôt, jamais le taux normal par défaut",
+   "piege": true
+  },
+  {
+   "cas": "Conditions toutes lues, durée non lue",
+   "attendu": "Deux cases sans montant ; montants « sous réserve d'un exercice de 12 mois »",
+   "piege": true
+  },
+  {
+   "cas": "Exercice de huit mois et demi ; exercice de plus de douze mois",
+   "attendu": "Plafond au prorata, arrondi à l'euro ; sans montant, « non géré »",
+   "piege": true
+  },
+  {
+   "cas": "Intégration fiscale lue ; groupe non lu",
+   "attendu": "Sans montant, « groupe non géré » ; impôt jamais juste, réserve écrite",
+   "piege": true
+  },
+  {
+   "cas": "370 à prouver, conditions tranchées",
+   "attendu": "Un seul montant d'impôt, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Causes globales du journal",
+   "attendu": "Aucune case du cadre C n'est juste, même avec un montant",
+   "piege": true
+  },
+  {
+   "cas": "597, 585, 599 justes à 0, puis non nulles ; 578 et 584 justes à 0, puis une seule",
+   "attendu": "0 repris ; sinon sans montant, « après les éventuelles imputations » ; plus-values exonérées à 0 seulement si les deux sont à 0",
+   "piege": true
+  },
+  {
+   "cas": "579 non nulle, nulle, sans montant",
+   "attendu": "Son montant à prouver ; sans montant dans les deux autres cas",
+   "piege": true
+  },
+  {
+   "cas": "Dix exonérations de la 2033-B : montant, 0, sans montant ; 342 inférieure à leur somme ; 344 non nulle",
+   "attendu": "Montant et statut repris ; incohérence dite et rien de juste ; 344 citée dans « Autres dispositifs »",
+   "piege": true
+  },
+  {
+   "cas": "Partiel positif, nul ou négatif ; 312 sans montant ; 360 sans montant ; 360 au-dessus du bénéfice",
+   "attendu": "Deux montants ; impôt sans montant « non établi » ; pas de partiel ; 360 dans la liste ; imputation limitée au bénéfice et à la limite légale",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette du cabinet illisible ou différente sur une case calculée",
+   "attendu": "« illisible » ou « écart », jamais « juste » ; la plaquette n'est jamais une preuve",
+   "piege": true
+  },
+  {
+   "cas": "Case du cadre C absente de la liste des cases ; jeu juridique d'une autre version",
+   "attendu": "Case ignorée sans erreur ; conditions à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Liasse LMNP et appels actuels d'impotSocietes",
+   "attendu": "Inchangés",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Plaquette ou case non lue : « illisible » ou à prouver, jamais juste ; jeu juridique illisible : conditions à prouver.",
+  "service_sature": "Aucun appel réseau ajouté : module pur ; base injoignable : le rangement de la liasse refuse comme aujourd'hui, rien d'écrit.",
+  "donnee_absente": "Taux ou plafond absent, exercice hors des années vérifiées : aucune erreur silencieuse ; années hors réglage = cases sans montant et raison qui nomme la règle, taux absent = erreur qui la nomme."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad52f5968cade8e4c",
+  "verdict": "pro",
+  "avis": "Pro avec les corrections 1 à 8 recopiées avant le code, ce qui est fait : plafond au prorata de la durée, aucun impôt à 0 tiré d'un résultat partiel, 579 et 342 citées, statut des 0 tirés de la borne, groupe intégré non géré, montant unique quand les conditions sont tranchées, taux lus avec refus s'ils manquent. Cas ajoutés à la liste. Un second expert neuf (agent a26c11d3c00a10360) a jugé le texte final « pro » : durée et groupe non lus, exercice de plus de douze mois, repris aussi."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Résultat fiscal du cadre B en ligne (rf-lignes-2, main ace451569) ; conditions PME et borne en ligne."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Convenu le 28/12 avec le fil du cadre B : lui resultatFiscal et liasse-dependances.json, moi statutImpot, l'appel et le module neuf ; écritures 695 et 444 au fil de l'autre société, qui n'a aucun début d'impôt hors main."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; aucun nom, numéro ni montant réel dans le code ni les tests."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un montant partiel lu comme un impôt : objet à part, phrase fixe, jamais dans une case, testé. Deuxième calcul du même chiffre : cases reprises de leur origine et fonction d'impôt existante. Taux par défaut : interdit et testé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un Classement : les 23 cases redeviennent sans montant, l'impôt retrouve sa forme ; aucune donnée d'entrée changée."
+  }
+ }
+}
