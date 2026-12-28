@@ -11,6 +11,11 @@ import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, aNouveauxDuFec, controleResultatN1 } from '../compta/faits/journal.js';
 import { casesEntite } from '../compta/faits/liasse-entite.js';
 import { LIASSE_IS } from '../api/_config.js';
+import { classer } from '../compta/preuves/classement.js';
+import { jugerBanqueEntite, reglesDe } from '../compta/faits/banque-entite.js';
+import { contratDuJeu } from '../compta/preuves/contrat-loyer.js';
+import { jugerLignes } from '../compta/preuves/verdicts.js';
+import { VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 
 const BRUT = JSON.parse(fs.readFileSync('config/journal-entites.json', 'utf8')).entites.CHELSY;
 const CFG = { ...journalDe('CHELSY'), arretes: false };
@@ -220,4 +225,44 @@ test('C1-401-1 (choix chelsy-fournisseur-auxiliaire) : paiement d\'un fournisseu
   const autre = LIGNES.map((x) => (x[0] === 'a4' ? lc('a4', 'chelsy-ca-courant', `${AN}-04-05`, -1200, '05.04 Virement Web Autre Facture', 'chelsy-fournisseurs') : x)); // inventé
   const m = f401(run(autre).journal);
   assert.deepEqual([m.aux ?? null, m.statut], [null, 'a-prouver']);
+});
+
+// (d′) loyers du bureau (étape 79, REFERENCE n° 8) : la même opération vue des deux côtés. Le débit sur le compte de Chelsy (règle
+// chelsy-loyer-bureau, famille 6, jugée par la convention lue : compta/faits/banque-entite.js › jugerLoyers) et le crédit chez le
+// bailleur (règle loyer-chelsy de config/classement.json, liée à l'entrée CHELSY › loyer : compta/preuves/contrat-loyer.js, règle de
+// l'action 8) lisent le même jeu « documents-CHELSY-loyer ». Réglages réels lus dans la config ; montant, dates, noms, document inventés.
+test('C1-LOYER-1 (d′) : loyer du bureau = deux lignes inverses reliées, même montant, même pièce, un seul classement chacune', () => {
+  const ENT = JSON.parse(fs.readFileSync('config/classement-entites.json', 'utf8')).entites.CHELSY;
+  const LMNP = JSON.parse(fs.readFileSync('config/classement.json', 'utf8'));
+  const entree = ENT.documents.find((/** @type {any} */ d) => d.id === 'loyer');
+  const DOC = 'doc:avenant-x'; // inventé
+  const LU = { mensuel: 32100, effet: `${AN}-01-01`, preteur: 'Jean Dupont', beneficiaire: entree.beneficiaire }; // inventé
+  const debit = { id: 'c1', compte: entree.compte, date: `${AN}-03-10`, montant: -LU.mensuel, libelle: '10.03 Virement Web Jean Dupont Gs | Lyr Msel | Chelsy Invest' }; // inventé
+  const credit = { id: 'p1', compte: 'compte-bailleur-x', date: `${AN}-03-10`, montant: LU.mensuel, libelle: 'VIR CHELSY INVEST LYR MSEL' }; // inventé
+  // un seul classement : chaque jambe a sa règle, la règle de l'autre côté ne la prend pas
+  const CH = reglesDe('CHELSY');
+  assert.equal(classer(debit, CH).regle, 'chelsy-loyer-bureau');
+  assert.equal(classer(credit, LMNP).regle, 'loyer-chelsy');
+  assert.notEqual(classer(credit, CH).regle, 'chelsy-loyer-bureau');
+  assert.notEqual(classer(debit, LMNP).regle, 'loyer-chelsy');
+  const lien = LMNP.regles.find((/** @type {any} */ r) => r.id === 'loyer-chelsy').contrat;
+  assert.deepEqual(lien, { entite: 'CHELSY', entree: 'loyer' });
+  // côté Chelsy : débit relié par la convention, preuve = le document
+  const jc = jugerBanqueEntite({ an: AN, lignes: [debit], autres: [credit], cfg: CH, annuels: [{ id: 'loyer', lecteur: entree.lecteur, compte: entree.compte, familles: [6], doc: DOC, lecture: LU }] });
+  const lc1 = jc.lignes.find((/** @type {any} */ l) => l.id === 'c1');
+  assert.equal(lc1.regle, 'chelsy-loyer-bureau'); assert.equal(lc1.statut, 'reliee'); assert.equal(lc1.preuve, DOC);
+  // côté bailleur : crédit relié par le contrat du même jeu, pièce = le même document
+  const jeu = { version_code: VERSION_CONVENTION_LOYER, complet: true, docs: [{ doc: DOC, a_prouver: [], couvre: true }] };
+  const K = contratDuJeu(jeu, VERSION_CONVENTION_LOYER, entree, new Map([[DOC, { lecture: LU, origine: 'texte' }]]));
+  assert.equal(K.ok, true);
+  const v = jugerLignes([{ ...credit, ...classer(credit, LMNP), type: 'lmnp' }], [], [], { 'loyer-chelsy': K }).verdicts.find((/** @type {any} */ x) => x.ligne === 'p1');
+  assert.equal(v.verdict, 'reliee'); assert.deepEqual(v.pieces, [DOC]);
+  // deux lignes inverses : même montant au centime, sens opposés, même pièce
+  assert.equal(debit.montant, -credit.montant);
+  assert.equal(lc1.preuve, v.pieces[0]);
+  // piège : montant d'un côté différent du loyer imprimé : ni l'un ni l'autre n'est relié
+  const jc2 = jugerBanqueEntite({ an: AN, lignes: [{ ...debit, montant: -32000 }], cfg: CH, annuels: [{ id: 'loyer', lecteur: entree.lecteur, compte: entree.compte, familles: [6], doc: DOC, lecture: LU }] }); // inventé
+  assert.equal(jc2.lignes[0].statut, 'a-prouver');
+  const v2 = jugerLignes([{ ...credit, montant: 32000, ...classer(credit, LMNP), type: 'lmnp' }], [], [], { 'loyer-chelsy': K }).verdicts[0]; // inventé
+  assert.equal(v2.verdict, 'a-prouver');
 });
