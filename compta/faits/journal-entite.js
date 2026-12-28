@@ -423,6 +423,7 @@ function journalCalcule(e) {
   // imprimées lues, jamais depuis les lignes du cabinet) ; toute autre pièce de l'exercice = statut « à prouver » avec ses comptes ;
   // jeu absent ou d'une autre version = statut « à prouver » (aucune OD), jamais vert silencieux
   /** @type {any[]} */ const piecesAff = []; // lot FCI-B3-AFF2
+  /** @type {any} */ let pvaCloture = null; // lot FCI-34-portefeuille-1
   if (C.inventaire) {
     const inv = e.inventaire || null;
     if (!inv || inv.version_code !== VERSION_INVENTAIRE || !Array.isArray(inv.pieces)) statuts.push({ quoi: 'écritures d\'inventaire', statut: 'a-prouver', raison: inv ? `jeu d'inventaire d'une autre version (${inv.version_code})` : 'jeu d\'inventaire de l\'exercice absent', comptes: [] });
@@ -432,6 +433,7 @@ function journalCalcule(e) {
     const ta = T ? inv.titresAppli || null : null;
     const ecrites = new Set(T && ta && ta.lu ? ta.operations.map((/** @type {any} */ o) => String(o.cle)) : []);
     const pva = T && T.plusValue ? inv.plusValueAppli || null : null;
+    pvaCloture = pva; // lot FCI-34-portefeuille-1 : appariement unique rangé, relu par clotureTitres (aucun 2e calcul)
     if (T) titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal: C.inventaire.journal });
     for (const x of inv.pieces) {
       // lot FCI-B3-AFF2 : pièce du cabinet de la seule rubrique d'affectation (od.affectation.rubrique) : jugée après l'écriture de l'appli
@@ -495,7 +497,9 @@ function journalCalcule(e) {
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
   // lot chelsy-c1 (79 b′) : Σ7 − Σ6 du FEC de N-1 hors écriture de détermination = 12x lu ; lecture seule, jamais bloquant (controles.ok inchangé)
   const resN1 = ouv.find((o) => o.resultat_n1 && o.statut === 'a-prouver');
-  j.controles.resultat_n1 = controleResultatN1(e.fec || [], { aProuver: [...Object.keys(cfg.comptes_a_prouver || {}), ...Object.keys(cfg.lignes_a_prouver || {})], reprise, douteux: resN1 ? [`résultat de N-1 : ${resN1.raison}`] : [] });
+  // lot FCI-34-portefeuille-1 : compte titres à clôture réglée gardé dans cette liste (même contrôle qu'avec l'ancien réglage lignes_a_prouver)
+  const Tcl = C.inventaire && C.inventaire.titres && C.inventaire.titres.cloture ? C.inventaire.titres : null;
+  j.controles.resultat_n1 = controleResultatN1(e.fec || [], { aProuver: [...Object.keys(cfg.comptes_a_prouver || {}), ...Object.keys(cfg.lignes_a_prouver || {}), ...(Tcl && !Object.hasOwn(cfg.lignes_a_prouver || {}, String(Tcl.compte)) ? [String(Tcl.compte)] : [])], reprise, douteux: resN1 ? [`résultat de N-1 : ${resN1.raison}`] : [] });
   if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0, ouv, e.captureBanque || null);
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
@@ -508,6 +512,13 @@ function journalCalcule(e) {
   // lot FCI-B3-78a-2a-1 : extourne des courus d'ouverture = montant d'un à-nouveau « à prouver » : ses deux jambes « à prouver »
   if (!lue && cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
+  // lot FCI-34-portefeuille-1 : clôture des titres (réglage od.inventaire.titres.cloture) : position de clôture prouvée par le relevé de
+  // portefeuille rangé ; sinon les jambes du compte titres passent « à prouver » avec la raison précise ; aucun montant ni écriture changé
+  if (Tcl) {
+    const r = clotureTitres({ an, T: Tcl, pva: pvaCloture, j, d: e.clotureTitres });
+    statuts.push({ quoi: 'clôture des titres', statut: r.ok ? 'prouve' : 'a-prouver', raison: r.ok ? null : r.raison, comptes: [String(Tcl.compte)], controles: r.controles, ...(r.limite ? { limite: r.limite } : {}) });
+    if (!r.ok) marquerAProuver(j, (x, y) => String(y.compte) === String(Tcl.compte), `titres : ${r.raison}`);
+  }
   // lot reprise-n1-2 : solde de départ repris d'un compte déclaré « à prouver » par un réglage : à prouver aussi, hors du compte des reprises
   if (juge) for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.ecritures.some((/** @type {any} */ x) => x.lignes.some((/** @type {any} */ y) => y.compte === c && y.statut === REPRIS))) marquerAProuver(j, (_x, y) => y.compte === c && y.statut === REPRIS, String(raison));
   // lot reprise-n1-2 : à-nouveau repris puis déclaré douteux par un réglage : les deux jambes de son extourne le suivent
@@ -1143,6 +1154,92 @@ export function arretesDuJournal(j, rl, cfg, an, statuts) {
   }
   j.controles.arretes = { total, controles, egaux, ecarts, non_controles: nonControles };
   if (ecarts.length) j.controles.ok = false;
+}
+
+/** lot FCI-34-portefeuille-1 : raisons de la clôture des titres (phrases fixes, sans montant ni n°) */
+export const RAISONS_CLOTURE = {
+  reglage: 'réglage de clôture des titres illisible (delai_jours entier de 0 à 366 attendu)',
+  nonRange: 'relevé de portefeuille non rangé',
+  absent: 'relevé de portefeuille arrêté après la clôture absent',
+  document: (/** @type {string[]} */ r) => `relevé de portefeuille à prouver : ${r.join(' ; ')}`,
+  loin: (/** @type {number} */ n) => `relevé arrêté trop loin de la clôture (plus de ${n} jours après le 31/12)`,
+  nonVide: 'position non vide : cours moyen du dernier mois non lu, dépréciation à juger (PCG art. 222-1 renvoyant à l\'art. 221-6)',
+  trou: 'trou entre la clôture et la date d\'arrêté non couvert par un relevé chargé du compte espèces titres',
+  mouvement: 'mouvement du compte espèces titres entre la clôture et la date d\'arrêté : position de clôture non déductible du relevé',
+  titresSuivant: 'opération titres entre la clôture et la date d\'arrêté (historique de l\'exercice suivant)',
+  appariement: (/** @type {string} */ r) => `appariement des achats et ventes non prouvé : ${r}`,
+  historique: 'historique du compte-titres de l\'exercice non lu',
+  dateOp: 'date d\'une opération appariée non lue',
+  methode: 'méthode de sortie des titres fongibles non appliquée (coût moyen pondéré, PCG art. 221-2) : un achat avant la vente du précédent, ou deux paires le même jour (ordre de la journée non imprimé)',
+  ouverture: 'quantité d\'ouverture non lue : à-nouveau du compte titres non nul, aucune ligne de position lue au relevé de clôture de l\'exercice précédent',
+  solde: (/** @type {string} */ sens) => `solde du compte titres non nul à la clôture (${sens}) alors que le relevé de portefeuille est vide`,
+  limite: 'transfert de titres sans espèces non visible au relevé espèces : historique des titres de l\'exercice suivant non rangé ou lu avant la date d\'arrêté',
+  depreciation: 'dépréciation sans objet : aucun titre détenu à la clôture (PCG art. 222-1 renvoyant à l\'art. 221-6)'
+};
+
+/**
+ * Lot FCI-34-portefeuille-1 (fiche docs/lancements/LOT-FCI-34-portefeuille-1.json, avis avant code « pro » (a)-(d), M2-M4, M6 ; règle
+ * fci-titres-cloture-releve de config/decisions-compta.json ; PCG art. 221-2, 221-6, 222-1) : position des titres à la clôture prouvée par
+ * remontée depuis le relevé de portefeuille rangé, SANS aucun calcul de quantité ni de position (M3) : réutilise l'appariement unique
+ * pairesCessions déjà rangé (inventaire, plusValueAppli). Prouvée seulement si TOUT est vrai (sinon la 1re raison qui échoue) :
+ * 1. réglage delai_jours lisible ; relevé de l'exercice rangé (le plus proche du 31/12, api/_compta_faits_documents.js portefeuilleControle),
+ *    contrôlé, arrêté du 31/12/N inclus au 31/12/N + delai_jours inclus, position imprimée vide ;
+ * 2. arrêté après le 31/12 : relevés chargés du compte espèces titres qui couvrent sans trou du 01/01/N+1 à la date d'arrêté, et aucune
+ *    ligne de ce compte datée dans cette période (date d'opération : la date de valeur n'est pas rangée en base, compta_lignes) ;
+ *    historique des titres de N+1 rangé et lu à la date d'arrêté ou après : aucune opération dans la période ; sinon limite écrite ;
+ * 3. appariement unique de l'exercice prouvé (chaque vente à UN achat de même valeur et quantité, aucun achat non cédé) et les paires ne se
+ *    chevauchent pas (achat d'une paire après la vente de la précédente, dates de l'historique de N ; même jour = ordre non imprimé) ;
+ * 4. aucun à-nouveau du compte titres (quantité d'ouverture nulle) : un à-nouveau non nul demande une position d'ouverture lue, aucun
+ *    format de ligne de position n'est lu ;
+ * 5. solde du compte titres du journal (toutes jambes) nul au centime.
+ * @param {{ an: number, T: { compte: string, cloture: any }, pva: any, j: any, d: any }} x
+ * @returns {{ ok: boolean, raison: string | null, controles: { ok: boolean, texte: string }[], limite?: string }}
+ */
+export function clotureTitres({ an, T, pva, j, d }) {
+  /** @type {{ ok: boolean, texte: string }[]} */ const controles = [];
+  const non = (/** @type {string} */ raison) => ({ ok: false, raison, controles: [...controles, { ok: false, texte: raison }] });
+  const vu = (/** @type {string} */ texte) => controles.push({ ok: true, texte });
+  const C = T.cloture || {}, n = C.delai_jours;
+  if (!Number.isInteger(n) || n < 0 || n > 366) return non(RAISONS_CLOTURE.reglage);
+  const pf = d && d.portefeuille;
+  if (!pf || !pf.lu) return non(pf && pf.raison ? String(pf.raison) : RAISONS_CLOTURE.nonRange);
+  if (!pf.releve) return non(RAISONS_CLOTURE.absent);
+  const r = pf.releve, cloture = `${an}-12-31`, fin = plusJours(cloture, n);
+  if (Array.isArray(r.aProuver) && r.aProuver.length) return non(RAISONS_CLOTURE.document(r.aProuver));
+  if (typeof r.arrete !== 'string' || r.arrete < cloture) return non(RAISONS_CLOTURE.absent);
+  if (r.arrete > fin) return non(RAISONS_CLOTURE.loin(n));
+  if (r.position !== 'vide') return non(RAISONS_CLOTURE.nonVide);
+  vu(`relevé de portefeuille arrêté au ${r.arrete} lu et contrôlé : aucune ligne de position${pf.autres && pf.autres.length ? ` (${pf.autres.length} autre(s) relevé(s) plus loin de la clôture listé(s))` : ''}`);
+  /** @type {string | undefined} */ let limite;
+  if (r.arrete > cloture) {
+    const debut = plusJours(cloture, 1), b = d.banque;
+    let suivant = debut;
+    for (const x of [...((b && b.releves) || [])].filter((y) => y && y.du && y.au).sort((p, q) => String(p.du).localeCompare(String(q.du)))) if (x.du <= suivant && x.au >= suivant) suivant = plusJours(String(x.au), 1);
+    if (!b || suivant <= r.arrete) return non(RAISONS_CLOTURE.trou);
+    vu(`relevés du compte espèces titres chargés du ${debut} au ${r.arrete} sans trou`);
+    if ((b.lignes || []).some((/** @type {any} */ l) => l && typeof l.date === 'string' && l.date >= debut && l.date <= r.arrete)) return non(RAISONS_CLOTURE.mouvement);
+    vu(`aucune ligne du compte espèces titres du ${debut} au ${r.arrete}`);
+    const s = d.suivant;
+    if (s && s.lu && (s.operations || []).some((/** @type {any} */ o) => typeof o.date === 'string' && o.date >= debut && o.date <= r.arrete)) return non(RAISONS_CLOTURE.titresSuivant);
+    if (s && s.lu && typeof s.luLe === 'string' && s.luLe >= r.arrete) vu(`historique des titres de l'exercice suivant lu le ${s.luLe} : aucune opération du ${debut} au ${r.arrete}`);
+    else limite = RAISONS_CLOTURE.limite;
+  } else vu('relevé arrêté au 31/12 : aucune période entre la clôture et l\'arrêté');
+  if (!pva || !pva.lu || !Array.isArray(pva.paires)) return non(RAISONS_CLOTURE.appariement(pva && pva.raison ? String(pva.raison) : 'appariement absent du jeu d\'inventaire'));
+  const h = d.historique;
+  if (!h || !h.lu) return non(RAISONS_CLOTURE.historique);
+  const date = new Map((h.operations || []).map((/** @type {any} */ o) => [String(o.cle), o.date]));
+  const p = pva.paires.map((/** @type {any} */ x) => ({ achat: date.get(String(x.achat)), vente: date.get(String(x.vente)) }));
+  if (p.some((/** @type {any} */ x) => typeof x.achat !== 'string' || typeof x.vente !== 'string')) return non(RAISONS_CLOTURE.dateOp);
+  if (p.some((/** @type {any} */ x, /** @type {number} */ i) => p.some((/** @type {any} */ y, /** @type {number} */ k) => k !== i && x.achat <= y.vente && y.achat <= x.vente))) return non(RAISONS_CLOTURE.methode);
+  vu(`${pva.paires.length} vente(s) appariée(s) chacune à un seul achat, aucun achat non cédé, aucune paire chevauchante : coût moyen pondéré et premier entré premier sorti identiques (PCG art. 221-2)`);
+  const lignesT = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => String(y.compte) === String(T.compte)).map((/** @type {any} */ y) => ({ x, y })));
+  if (lignesT.some(({ x, y }) => x.origine === 'ouverture' && y.debit - y.credit !== 0)) return non(RAISONS_CLOTURE.ouverture);
+  vu('aucun à-nouveau du compte titres : quantité d\'ouverture nulle');
+  const solde = lignesT.reduce((t, { y }) => t + y.debit - y.credit, 0);
+  if (solde !== 0) return non(RAISONS_CLOTURE.solde(solde > 0 ? 'débiteur' : 'créditeur'));
+  vu('solde du compte titres nul au centime à la clôture');
+  vu(RAISONS_CLOTURE.depreciation);
+  return { ok: true, raison: null, controles, ...(limite ? { limite } : {}) };
 }
 
 /**
