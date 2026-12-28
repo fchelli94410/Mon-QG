@@ -131,7 +131,7 @@ test('à-nouveaux : absents ou ouverts = dit ; 467 de la conciergerie ouvert = a
 
 test('pièces à lire : par identifiant, par empreinte ou au nom de la conciergerie ; module jamais en exception ; codes publics', () => {
   const j = [{ valeur: { docs: [{ id: 'f1', doc: doc(1) }] } }, null], ps = [{ cle: 'f1#2' }, { cle: 'q#1', empreinte_fichier: sha(1) }, { cle: 'r#1', nom: 'facture Cleerz.pdf' }, { cle: 's#1', vendeur: 'DUPIN', empreinte_fichier: null }];
-  assert.deepEqual(piecesConciergerie(ps, j).map((p) => p.cle), ['f1#2', 'q#1', 'r#1']); assert.deepEqual([...JEUX_CONCIERGERIE], [ID]);
+  assert.deepEqual(piecesConciergerie(ps, j).map((p) => p.cle), ['f1#2', 'q#1', 'r#1']); assert.deepEqual([...JEUX_CONCIERGERIE], [ID, 'conciergerie-arles']); // lot conciergerie-annuelle-1 : facture annuelle
   assert.ok(ecrituresConciergerie(/** @type {any} */ (null)).erreur); assert.ok(!NON_CALCULEES.some((x) => /encaissé/.test(x)));
   const cs = ['conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu']; assert.deepEqual(codesPublics(cs.map((code) => ({ code }))).map((x) => x.code), cs);
 });

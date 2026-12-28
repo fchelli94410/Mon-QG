@@ -25,7 +25,7 @@
       "intermediaires": "Comptes rendus des plateformes, des gérants et de la conciergerie : loyers, commissions et frais de l'intermédiaire."
     },
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
-    "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
+    "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060", "conciergerie-arles": "467070" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
     "virements_internes": {
       "_source": "Lot A77vi (étape 77, 24/12/2026) : où est l'autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (compta/preuves/virements-internes.js). marque_livret : texte ajouté par le lecteur en tête du libellé (lot A26e) ; hors_suivis : règles de config/classement.json dont le motif dit épargne ou placement ; retour : mots d'un crédit qui rend un virement ; annulations : liste fermée des formes (débit, crédit), lues sans accents ni majuscules, avant la première barre, avec le bénéficiaire entre parenthèses. Une forme nouvelle s'ajoute ici.",
