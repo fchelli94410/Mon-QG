@@ -1,11 +1,11 @@
 {
   "lot": "conciergerie-annuelle-1",
-  "code": "c0b06299bcab47480ddb32b00da00fb820e6bda3",
+  "code": "025a3852532876ecf5def901de2ffd0a4803b414",
   "cas": [
     {
       "cas": "Facture annuelle 2025 de la conciergerie d'Arles (émise au 31/12, reçue fin janvier, ni débit ni crédit de la conciergerie en banque)",
       "conforme": true,
-      "resultat": "tests/conciergerie-annuelle-1.test.js « facture annuelle de l'exercice… » : une écriture au 31/12, 622 au débit pour le TTC, 467 de la conciergerie au crédit, statut a-prouver, raisons compensation non prouvée, net reversé à prouver, commissions, année imprimée, contenu non lu ; jamais « 401 à établir » ; famille incomplete ; factures_sans_paiement vide. Vraie facture 2025 : à lire après mise en ligne (controle_en_ligne)."
+      "resultat": "tests/conciergerie-annuelle-1.test.js « facture annuelle de l'exercice… » : une écriture au 31/12, 622 au débit pour le TTC, 467 de la conciergerie au crédit, statut a-prouver, raisons compensation non prouvée, net reversé à prouver, commissions, année imprimée, contenu non lu ; jamais « 401 à établir » ; famille incomplete ; factures_sans_paiement vide. Vraie facture 2025 : à lire après mise en ligne (controle_en_ligne). Pièce de l'écriture : « Facture annuelle de la conciergerie, année AAAA, <bien> » (tests/conciergerie-annuelle-1.test.js « motif au nom… »)."
     },
     {
       "cas": "Montant perçu imprimé sur la facture (loyers encaissés par la conciergerie)",
@@ -60,7 +60,7 @@
     {
       "cas": "Ligne de banque et pièce Cleerz dont le libellé contient « conciergerie »",
       "conforme": true,
-      "resultat": "tests/conciergerie-annuelle-1.test.js « Cleerz… » : ligne « VIR CLEERZ CONCIERGERIE » classée en 622 : famille d'Arles ni refusée ni « hors de son compte » ; pièce Cleerz reliée : la facture d'Arles reste écrite ; piecesConciergerie garde Arles et Cleerz, écarte une autre conciergerie."
+      "resultat": "tests/conciergerie-annuelle-1.test.js « Cleerz… » : ligne « VIR CLEERZ CONCIERGERIE » classée en 622 : famille d'Arles ni refusée ni « hors de son compte » ; pièce Cleerz reliée : la facture d'Arles reste écrite ; piecesConciergerie garde Arles et Cleerz, écarte une autre conciergerie. tests/conciergerie-annuelle-1.test.js « motif au nom… » : « VIR M CHARLES ISNARD », « PRLV DGFIP ARLES IMPOTS » (classé en impôt : famille non refusée, écriture gardée), « ARLES - Internet.pdf » et « CONCIERGERIE ARLE » non reconnus ; nom sans mot distinctif de 6 lettres : famille refusée « nom de la conciergerie trop court pour reconnaître ses lignes »."
     },
     {
       "cas": "Facture annuelle présente avec les factures Cleerz du même exercice",
@@ -80,7 +80,7 @@
     {
       "cas": "Débit de banque au nom de la conciergerie d'Arles écrit sans accent et tronqué (libellé de virement court)",
       "conforme": true,
-      "resultat": "tests/conciergerie-annuelle-1.test.js « banque… » : « PRLV CONCIERGERIE ARLESIEN » (sans accent, tronqué) reconnu ; panne 51e « motif sur 10 lettres » vue."
+      "resultat": "tests/conciergerie-annuelle-1.test.js « motif au nom… » et « banque… » : « PRLV CONCIERGERIE ARLESIEN » (mot tronqué de 6 lettres au moins) et « VIR Conciergerie arlésienne » reconnus ; panne 51e « mot entier exigé » vue."
     },
     {
       "cas": "Facture annuelle qui refacture les commissions des plateformes",
