@@ -1,0 +1,116 @@
+{
+ "lot": "ouverture-locations-1",
+ "code": "55b2b87835b7c8bb7a584f658e45d4b3672e0f5b",
+ "cas": [
+  {
+   "cas": "Case avec des lignes (2025 : de 56 à 278 lignes selon la case, lu en base le 28/12)",
+   "conforme": true,
+   "resultat": "OUV-1 : toutes les cases qui ont des lignes, triées par date puis numéro ; OUV-E1 : même nombre de lignes à l'écran à 390 et 1440 (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Nombre et somme des lignes ouvertes comparés à la case",
+   "conforme": true,
+   "resultat": "OUV-1 : nombre et somme égaux ; OUV-6 : nombre, somme, et somme avec total inconnu faussés : 500, aucune écriture (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Une même écriture touche deux cases, ou plusieurs lignes de la même case dont une seule à prouver (facture de conciergerie)",
+   "conforme": true,
+   "resultat": "OUV-2 et OUV-E1 : gérant sur deux cases, conciergerie avec une seule ligne à prouver, raison sous cette ligne (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Écriture venue d'une ligne de relevé",
+   "conforme": true,
+   "resultat": "OUV-2 et OUV-E1 : date et montant du grand livre ; relevé non identifié : « ligne de relevé à revoir » (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Écriture sans ligne de relevé : achat par carte, gérant, plateforme, prêt, fin d'année",
+   "conforme": true,
+   "resultat": "OUV-2 et OUV-E1 : « aucune ligne de relevé dans cette écriture » ; aucun « sans banque par nature » (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Papier : verdict de la ligne ; source du journal « X » et verdict « X#0 » (lu en base : 82 en 2025, 37 en 2026)",
+   "conforme": true,
+   "resultat": "OUV-3 : deux pièces du verdict « X#0 » montrées, celle de « X#1 » absente ; achat par carte « X#2 » lu tel quel (OUV-4) (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Verdict « a-prouver », « perso » ou « annule » avec des pièces candidates ; verdict inconnu ou en double",
+   "conforme": true,
+   "resultat": "OUV-3 : a-prouver, perso, annule : « aucun papier relié » ; double et inconnu : « papier à revoir » ; nom et identifiant absents de la réponse (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Pièce reliée (verdict « reliee ») dont la ligne reste à prouver au journal pour une autre raison",
+   "conforme": true,
+   "resultat": "OUV-3 : papier et raison rendus ensemble ; OUV-E1 : ni « juste » ni « prouvé » dans les écritures (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Pièce reliée sans fiche suivie dans qg_pieces, ou clé d'un contrat (« doc:… ») au lieu d'un fichier (56 des 129 verdicts « reliee » de 2025, lu en base)",
+   "conforme": true,
+   "resultat": "OUV-3 : fichier sans fiche et contrat : « papier relié, pas ouvrable ici », sans identifiant (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Papier de locataire ou en quarantaine",
+   "conforme": true,
+   "resultat": "OUV-3 : locataire et quarantaine : « papier protégé » ; ni nom ni identifiant dans la réponse ; OUV-E1 : écran (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Écriture sans verdict « reliee »",
+   "conforme": true,
+   "resultat": "OUV-4 : carte, gérant, conciergerie, amortissements, code de plateforme, clé, phrase suivie d'une empreinte (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Pièce portée par plusieurs lignes, ou deux fois dans le même verdict",
+   "conforme": true,
+   "resultat": "OUV-3 : même fichier sur deux rangs montré une fois ; identifiants lus une seule fois (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Case sans ligne, en erreur, ou carte sans cases (validée, à refaire, refus, absente)",
+   "conforme": true,
+   "resultat": "OUV-6 : case en erreur refusée et absente ; OUV-E1 : case sans ligne pas ouvrable ; cases-locations-1 : cartes sans cases (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Entre la liste et le clic : calcul refait, année devenue validée ou absente, repli d'année compris",
+   "conforme": true,
+   "resultat": "OUV-5 : autre calcul, année validée, année absente : 409 ; à refaire : phrase existante ; repli d'année : écritures de l'année lue (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Demande de case inconnue, vide, ou sans identifiant de calcul",
+   "conforme": true,
+   "resultat": "OUV-5 : quatre demandes illisibles : 400, aucune fiche lue (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Plusieurs cases ouvertes à la suite (journal de plus d'un mégaoctet en base)",
+   "conforme": true,
+   "resultat": "OUV-E1 : une seule lecture pour toutes les cases ; OUV-E2 : deux cases cliquées pendant la lecture, échec puis relecture commune (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Changement d'entité ou d'année pendant la lecture d'une case",
+   "conforme": true,
+   "resultat": "OUV-E3 : autre entité choisie pendant la lecture : aucune écriture sous sa carte ; l'année change par une nouvelle page (code existant, lu, pas joué) (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Raisons de la carte et des lignes : « dotation dotation-<an>-<id> : … », « prêt <id>, échéance du <date> : … », « <compte> contre <compte> », renvoi à un champ du code",
+   "conforme": true,
+   "resultat": "OUV-8 : six formes de manques et une raison avec champ du code ; identiques comptées une fois ; même règle sur une ligne (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Case de 0 ligne avec un total non nul ; « manques » à null",
+   "conforme": true,
+   "resultat": "OUV-6 : 0 ligne et total non nul, « manques » à null : 500, aucune case (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Libellé, nom de papier ou raison contenant du code HTML",
+   "conforme": true,
+   "resultat": "OUV-E1 : libellé et nom de papier avec balises montrés en texte, aucune image créée (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Sociétés et perso",
+   "conforme": true,
+   "resultat": "tests/e48-carte.test.js : règles et réponses des sociétés inchangées, seuls les numéros de version changent ; perso : aucun appel (essai « branchement » de cases-locations-1) (tests/ouverture-locations-1.test.js)"
+  },
+  {
+   "cas": "Compte vers case et signe sortis du calcul des cases pour servir aux deux",
+   "conforme": true,
+   "resultat": "Essais du calcul des cases (compta-lotA26j et compta-lotA77-b11) verts sans les modifier ; OUV-1 : version inchangée (tests/ouverture-locations-1.test.js)"
+  }
+ ]
+}
