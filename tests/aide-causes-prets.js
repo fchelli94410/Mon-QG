@@ -26,4 +26,6 @@ export const JEUX = {
 };
 /** journal sans causes, version ni empreinte des écritures (elle porte les causes), trié, en empreinte : ce qui ne doit pas changer */
 const canon = (/** @type {any} */ x) => (Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter((k) => !['causes', 'version', 'empreinte'].includes(k)).sort().map((k) => [k, canon(x[k])])) : x);
-export const empreinte = (/** @type {any} */ j) => createHash('sha256').update(JSON.stringify(canon(j))).digest('hex');
+// réunion avec factures-dites-1 : « listes.factures », champ neuf de cet autre lot, mis à part ; tout le reste garde ses empreintes d'avant
+const sansFactures = (/** @type {any} */ j) => { const { factures: _f, ...listes } = j.listes || {}; return { ...j, listes }; };
+export const empreinte = (/** @type {any} */ j) => createHash('sha256').update(JSON.stringify(canon(sansFactures(j)))).digest('hex');
