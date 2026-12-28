@@ -473,7 +473,7 @@ test('32-5 R6 (MOYEN 1) : rangerClassementEntite branche l’étape C : jeu FEC 
     ' Base HT   Taux TVA   Montant TVA   Total HT  1,000.00 €', ' 1,000.00 €   20.00   200.00 €   Total TVA  200.00 €', ' Total TTC  1,200.00 €', ` Siren ${siren} 000 17`].join('\n'); // inventé
   const sha = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex');
   const MT = new Date('2026-12-21T00:00:00Z');
-  const monter = async (/** @type {boolean} */ avecFec) => {
+  const monter = async (/** @type {boolean} */ avecFec, nbJeu = 2) => {
     const faits = creerFaits(stockageMemoire());
     const d = { faits, lister: async () => ({ ok: true, fichiers: [{ id: 'a', nom: '2025-03-10 - Facture 901 - FCI.pdf' }], horsMotif: [] }), telecharger: async () => ({ empreinte: sha(texte) }), classement: async () => ({ ok: true }), maintenant: MT };
     assert.equal((await rangerDocuments('at', 2025, { documents: [{ id: 'a', empreinte: sha(texte), texte }] }, d, 'FCI', 'ventes')).ok, true);
@@ -483,7 +483,7 @@ test('32-5 R6 (MOYEN 1) : rangerClassementEntite branche l’étape C : jeu FEC 
       const F = 'f'.repeat(64), lignes = [{ compte_fec: '411000', journal_fec: 'VE', date: '2024-02-01', libelle_imprime: 'x', champs: { aux_num: 'CA', aux_lib: 'Client Alpha', debit: 5000, credit: 0 } },
         { compte_fec: '411000', journal_fec: 'BQ', date: '2024-03-01', libelle_imprime: 'x', champs: { aux_num: 'CA', aux_lib: 'Client Alpha', debit: 0, credit: 5000 } }]; // inventé
       await faits.ajouter(lignes.map((l, i) => [`fait:fec:${F}:o${i}:fec-entite-v1`, { ...l, texte_sha: F }]));
-      const v = { doc: `doc:${F}:fec-entite-v1`, lignes: 2 };
+      const v = { doc: `doc:${F}:fec-entite-v1`, lignes: nbJeu };
       await faits.ajouter([[cleJeu('fec-fci', 2024, v), v], [cleFin('fec-fci', 2024, MT), { jeu: cleJeu('fec-fci', 2024, v) }]]);
     }
     const journal = async () => new Map([[R, { releve: {}, lignes: [{ rang: 1, date_op: '2025-04-10', montant: 120000, libelle: '10.04 Virement Client Alpha prestation' }] }]]); // inventé
@@ -501,6 +501,10 @@ test('32-5 R6 (MOYEN 1) : rangerClassementEntite branche l’étape C : jeu FEC 
   assert.equal(sans.jeu.fec_n1, null);
   assert.equal(sans.o.statut, 'a-prouver');
   assert.match(String(sans.o.raison), /pièces de l'exercice précédent du client non lues/);
+  // relecture 2 du 28/12/2026 (FAIBLE 3) : nombre de faits lus ≠ champ « lignes » du jeu FEC N-1 : FEC non lu, aucun lien
+  const ecart = await monter(true, 3);
+  assert.equal(ecart.o.statut, 'a-prouver');
+  assert.match(String(ecart.o.raison), /pièces de l'exercice précédent du client non lues/);
 });
 
 // ——— Lot FCI-32-6 : avis avant code (/tmp/l326-avis.md, « pro ») : MOYEN 1, MOYEN 2, FAIBLE 1 ; tests écrits avant le code ———
@@ -577,4 +581,67 @@ test('32-6 F4 (FAIBLE 4) : deux encaissements du client au même montant, l\'aut
   const r = jugerC([E1, hors], [ALPHA]);
   assert.equal(etatV(r, 0), 'vente : facture 901 vue en base, lien à confirmer : plusieurs encaissements du client à ce montant');
   assert.equal(r.reliees.size, 0);
+});
+
+// ——— Lot FCI-32-6 : relecture du 28/12/2026 (/tmp/l326-relecture.md, « non ») : GRAVE 1, GRAVE 2, FAIBLE 1 ; tests écrits avant le code ———
+
+const PLUSIEURS_901 = /^vente : facture 901\w? vue en base, lien à confirmer : plusieurs encaissements à ce montant/;
+
+test('32-6 G1 (GRAVE 1, panne P1) : autre encaissement au même montant qui imprime le n° de la facture sans le nom du client : aucun lien', () => {
+  const y = enc('y', '2025-05-29', 90000, '29.05 VIR FACT 901'); // inventé
+  const r = jugerC([E1, y], [ALPHA]);
+  assert.equal(r.reliees.has(0), false, 'X jamais relié à 901');
+  assert.match(String(etatV(r, 0)), PLUSIEURS_901);
+  assert.equal(r.reliees.has(1), false);
+  // ordre des lignes sans effet
+  assert.match(String(etatV(jugerC([y, E1], [ALPHA]), 1)), PLUSIEURS_901);
+});
+
+test('32-6 G1b (GRAVE 1, panne P1b) : même cas avec la facture « n° en double » (autre porteur d’un autre client) : aucun lien', () => {
+  const a = FE('doc:901a', '901', '2025-05-25', 'CLIENT ALPHA', 90000, [RF.double]), b = FE('doc:901b', '901', '2025-09-25', 'CLIENT BETA', 40000, [RF.double]); // inventé
+  const y = enc('y', '2025-05-29', 90000, '29.05 VIR FACT 901'); // inventé
+  const r = jugerC([E1, y], [a, b]);
+  assert.equal(r.reliees.size, 0);
+  assert.match(String(etatV(r, 0)), PLUSIEURS_901);
+});
+
+test('32-6 G1c (GRAVE 1) : toute ligne de crédit au même montant non reliée compte (sans nom ni n°, autre famille, hors exercice) ; reliée sans ambiguïté : non', () => {
+  const autres = [enc('y1', '2025-06-03', 90000, '03.06 Virement recu'), { ...enc('y2', '2025-06-03', 90000, '03.06 Remise'), famille: 10 }, // inventé
+    { ...enc('y3', '2026-01-04', 90000, '04.01 Virement'), annee: false }]; // inventé
+  for (const y of autres) {
+    const r = jugerC([E1, y], [ALPHA]);
+    assert.equal(r.reliees.has(0), false, y.id);
+    assert.match(String(etatV(r, 0)), PLUSIEURS_901, y.id);
+  }
+  // ligne déjà reliée sans ambiguïté (« pris » : virement interne apparié) ou débit au même montant : sans effet, relié
+  const r2 = jugerVentes({ an: 2025, it: [E1, { ...enc('y4', '2025-06-03', 90000, 'Virement interne'), famille: 10 }], pris: new Set([1]), net: netV, ventes: ctl([ALPHA]), etapeC: { manque: [], factures: [ALPHA], fecN1: FEC_OK } });
+  assert.equal(etatV(r2, 0), 'doc:901');
+  assert.equal(etatV(jugerC([E1, enc('y5', '2025-06-03', -90000, 'Prlv')], [ALPHA]), 0), 'doc:901');
+  // ligne reliée par l'étape A à une autre facture au même montant : sans effet, relié
+  const g = FE('doc:908', '908', '2025-05-01', 'CLIENT BETA', 90000), yb = enc('yb', '2025-05-29', 90000, 'Virement Client Beta Fact 908'); // inventé
+  const r3 = jugerC([E1, yb], [ALPHA, g]);
+  assert.deepEqual([etatV(r3, 0), etatV(r3, 1)], ['doc:901', 'doc:908']);
+});
+
+test('32-6 G2 (GRAVE 2, panne P6) : périodicité lue avec sa source, grand livre lu : la déductible n’est jamais « prouvee », au plus « a-comparer »', () => {
+  const soc = { ...SOC, tva: { periodiciteLue: { 2025: { valeur: 'trimestrielle', source: 'doc:inventé' } } } };
+  const sansOd = { ...LU, ecritures: GL.filter((x) => x.piece !== 'OD-1') };
+  for (const cabinet of [sansOd, LU]) {
+    const r = calculerCa3(base({ societe: soc, cabinet }));
+    assert.equal(r.periodicite.statut, 'prouvee', 'la périodicité est bien lue avec sa source');
+    for (const q of r.trimestres) for (const c of ['deductible', 'collectee', 'base_ht']) assert.notEqual(/** @type {any} */ (q.cases)[c].statut, 'prouvee', `T${q.t} ${c}`);
+    assert.ok(r.trimestres.some((q) => q.cases.deductible.statut === 'a-comparer'), 'trimestre sans OD ni manque : a-comparer');
+    assert.notEqual(r.totaux.deductible.statut, 'prouvee');
+  }
+});
+
+test('32-6 G3 (FAIBLE 1) : grand livre du cabinet non lu : cause dite « grand livre du cabinet non lu », pas « OD hors liquidation »', () => {
+  const liasse = liasseTva(JEU_LIASSE());
+  const r = calculerCa3(base({ cabinet: { etat: 'non-lu' }, liasse }));
+  for (const c of ['collectee', 'deductible']) {
+    const cs = /** @type {any} */ (r.totaux)[c].comparaison.causes_possibles;
+    assert.ok(cs.includes(RAISONS_CA3.causeGlNonLu), c);
+    assert.ok(!cs.includes(RAISONS_CA3.causeOdLiasse), c);
+  }
+  assert.match(String(RAISONS_CA3.causeGlNonLu), /^grand livre du cabinet non lu/);
 });
