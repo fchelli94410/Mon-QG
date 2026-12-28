@@ -5,6 +5,62 @@
 // Règles pures, sans réseau (tests/feuille.test.js). Le calcul (liasse) est en centimes ; la feuille montre des euros arrondis.
 import { createHash } from 'node:crypto';
 import { ecartNotable } from './_ecart_n1.js'; // 06/12 (DC4) : seuil N/N-1 unique (config/commun.json › seuilsEcartN1)
+import { imprimesLus } from './_config.js'; // lot imprimes-81-8 : statuts des imprimés officiels, lecture protégée
+
+// Lot imprimes-81-8 : imprimés officiels pas encore relus. Les revenus de l'année an se déclarent sur les imprimés du millésime an + 1 :
+// une feuille de l'année an n'est signable que si chacun de ses formulaires est « paru, relu » dans la liste de parution de
+// config/imprimes-<an>.json (nom traduit par correspondance_feuilles.noms, jamais par ressemblance) ; millésime non listé : bloque ;
+// année avant le premier millésime listé : rien (api/_config.js › imprimesLus).
+const DIT_REFUS = /accès refusé|(^|[^\d])403([^\d]|$)/i;
+/** Statut affiché d'un imprimé de la liste de parution ; null si le statut n'est pas écrit. Rien n'est deviné : « pas encore paru » ou
+ * « paru, accès refusé » seulement si la raison lue le dit en toutes lettres. @param {any} x */
+export function libelleParution(x) {
+  const s = x && typeof x.statut === 'string' ? x.statut.trim() : '', r = x && typeof x.raison === 'string' ? x.raison : '';
+  if (!s) return null;
+  if (!s.startsWith('en attente')) return s;
+  if (/pas encore paru/i.test(r)) return 'pas encore paru';
+  if (/(^|[^\p{L}])paru([^\p{L}]|$)/iu.test(r) && DIT_REFUS.test(r)) return 'paru, accès refusé';
+  return DIT_REFUS.test(r) ? 'parution inconnue (accès refusé)' : 'parution inconnue';
+}
+const raisonLue = (/** @type {any} */ x) => (x && typeof x.raison === 'string' && x.raison.trim() ? x.raison : 'raison non écrite');
+const quand = (/** @type {any} */ d) => (typeof d === 'string' && d.trim() ? `(contrôlé le ${d.trim()})` : '(date du contrôle non écrite)');
+/** « <nom> : parution <N> : <statut> : <raison> (contrôlé le <date>) », ou null si « paru, relu ». @param {string} nom @param {any} x @param {number} m millésime lu */
+function texteParution(nom, x, m) {
+  if (!x) return `${nom} : parution ${m + 1} : absent de la liste de parution`;
+  const l = libelleParution(x);
+  return l === 'paru, relu' ? null : `${nom} : parution ${m + 1} : ${l || 'statut non écrit'} : ${raisonLue(x)} ${quand(x.date)}`;
+}
+/** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81. */
+function texte81(/** @type {string} */ nom, /** @type {any} */ x, /** @type {number} */ m) {
+  if (!x) return null;
+  const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit';
+  return `${nom} : liste ${m} non écrite, ${s} : ${raisonLue(x)} ${quand(x.controle_le)}`;
+}
+/** État d'un autre millésime passé par erreur : traité comme absent (bloque). @param {any} I @param {number} an */
+export const etatDeLAnnee = (I, an) => {
+  const autre = I && ((typeof I.millesime === 'number' && I.millesime !== an) || (I.avant && !(an < I.premier)));
+  return autre ? { erreur: 'absente', texte: `statuts des imprimés absents de la config (état d'une autre année donné pour les revenus ${an})` } : I;
+};
+const panneImprimes = (/** @type {any} */ I) => (I && (I.erreur || I.hors) && I.texte ? I.texte : 'statuts des imprimés absents de la config');
+/** Points de l'écran perso (textes, tous rouges) ; null : rien à montrer pour l'année, ou état non fourni (undefined, anciens essais).
+ * La vraie route (api/_perso.js › etatPerso) le fournit toujours (imprimesLus). null fourni = config absente. @param {any} I état de l'année an */
+export function imprimesDuFoyer(I) {
+  if (I === undefined || (I && I.avant)) return null;
+  if (!I || I.erreur || I.hors) return [panneImprimes(I)];
+  return I.foyer.flatMap((/** @type {string} */ n) => [texte81(n, I.statuts_81[n], I.millesime), texteParution(n, I.parution[n], I.millesime)]).filter(Boolean);
+}
+/** Raisons qui bloquent une feuille dont les formulaires sont donnés. @param {any} I état de l'année (imprimesLus) @param {string[]} formulaires */
+export function raisonsImprimes(I, formulaires) {
+  if (I && I.avant) return [];
+  if (!I || I.erreur || I.hors) return [panneImprimes(I)];
+  const N = I.millesime + 1, t = I.correspondance || {}, liste = I.parution;
+  return [...new Set(formulaires)].flatMap((f) => {
+    const n = Object.hasOwn(t, f) ? t[f] : null;
+    if (typeof n !== 'string' || !Object.hasOwn(liste, n)) return [`imprimé ${N} non trouvé dans la liste : ${f}`];
+    const x = texteParution(n, liste[n], I.millesime);
+    return x ? [`imprimé ${N} non relu : ${x}`] : [];
+  });
+}
 
 const valeurDe = (obj, chemin) => {
   if (Array.isArray(chemin)) return chemin.reduce((s, c) => { const neg = c.startsWith('-'); const v = valeurDe(obj, neg ? c.slice(1) : c); return v == null || s == null ? null : s + (neg ? -v : v); }, 0);
@@ -39,9 +95,9 @@ export function casesCalculeesIS(l) {
 /**
  * @param {{ id: string, declaration: string, lignes: any[], totaux?: any[], unite?: string, masquerZeros?: boolean }} efi ordre de saisie (config/efi.json › lmnp)
  * @param {any} calc calcul de la déclaration (liasse, en centimes), avec ses contrôles [{ libelle, ok }]
- * @param {{ an: number, sources: Record<string, { nom: string, lien?: string }[]>, n1?: any, maintenant?: string }} o
+ * @param {{ an: number, sources: Record<string, { nom: string, lien?: string }[]>, n1?: any, maintenant?: string, imprimes?: any }} o imprimes : état de l'année lu (api/_config.js › imprimesLus), remplacé par les essais
  */
-export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, maintenant = new Date().toISOString() }) {
+export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, maintenant = new Date().toISOString(), imprimes = imprimesLus(an) }) {
   // 05/12 (FC1 sociétés) : la liasse IS est déjà en euros (efi.unite) ; ses cases à zéro ne sont pas à saisir (efi.masquerZeros)
   const euros = efi.unite === 'euros' ? (c) => (c == null ? null : Math.round(c)) : eurosDeCentimes, cent = efi.unite === 'euros' ? 100 : 1;
   const controles = (calc.controles || []).map((c) => ({ nom: c.libelle || c.nom, ok: !!c.ok, ...(c.case ? { case: c.case, formulaire: c.formulaire } : {}) }));
@@ -56,12 +112,13 @@ export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, main
   const sansSource = lignes.filter((x) => !x.sources.length).map((x) => ({ n: x.n, formulaire: x.formulaire, case: x.case }));
   const rouges = controles.filter((c) => !c.ok);
   const totaux = (efi.totaux || []).map((t) => ({ nom: t.nom, montant: euros(valeurDe(calc, t.valeur)) }));
+  const imp = raisonsImprimes(etatDeLAnnee(imprimes, an), efi.lignes.map((/** @type {any} */ x) => x.formulaire)); // lot imprimes-81-8 : imprimé non relu = bloque
   const empreinte = createHash('sha256').update(JSON.stringify({ d: efi.id, an, l: lignes.map((x) => [x.formulaire, x.case, x.montant]) })).digest('hex');
   return {
     declaration: efi.id, titre: efi.declaration, an, version: maintenant, empreinte, lignes, totaux,
     existe: sansSource.length === 0, sansSource, // FCR1 : sans pièce pour chaque case, pas de feuille
-    signable: sansSource.length === 0 && rouges.length === 0, // FCR2
-    raisons: [...(sansSource.length ? [`${sansSource.length} case(s) sans pièce source`] : []), ...rouges.map((c) => `contrôle rouge : ${c.nom}`)]
+    signable: sansSource.length === 0 && rouges.length === 0 && imp.length === 0, // FCR2 ; lot imprimes-81-8
+    raisons: [...(sansSource.length ? [`${sansSource.length} case(s) sans pièce source`] : []), ...rouges.map((c) => `contrôle rouge : ${c.nom}`), ...imp]
   };
 }
 

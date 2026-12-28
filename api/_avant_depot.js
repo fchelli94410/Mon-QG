@@ -2,6 +2,7 @@
 // reçoit un feu : rouge = à corriger avant de déposer, orange = à vérifier ou à compléter, vert = rien à redire.
 // Et ce qui a changé depuis l'an dernier (cases apparues, disparues, montants très différents). Rien n'est recalculé ici :
 // tout vient des contrôles déjà faits (A06, A07, A08, A10, A11, A12), réunis sur un seul écran.
+import { imprimesDuFoyer, etatDeLAnnee } from './_feuille.js'; // lot imprimes-81-8 : imprimés du foyer pas encore relus (e.imprimes)
 
 /** @typedef {{ niveau: 'rouge'|'orange', texte: string }} Point */
 /** @typedef {{ nom: string, feu: 'rouge'|'orange'|'vert', points: Point[] }} Bloc */
@@ -14,7 +15,7 @@ const fr = (/** @type {string} */ d) => String(d).split('-').reverse().join('/')
 const ratés = (c) => (c || []).filter((x) => !x.ok).map((x) => rouge(`Contrôle raté : ${x.nom}`));
 
 /**
- * @param {Record<string, any>} e état perso (etatPerso) : comparaisons, d2044, dri3916, regles, loiFinances, calendrier
+ * @param {Record<string, any>} e état perso (etatPerso) : comparaisons, d2044, dri3916, regles, loiFinances, calendrier, imprimes
  * @param {number} an année de revenus à déclarer
  */
 export function avantDepot(e, an) {
@@ -32,6 +33,9 @@ export function avantDepot(e, an) {
   // 06/12 : points « à vérifier » écrits pour l'année (config/perso.json › anneeAAAA.aVerifier), toujours visibles en orange
   const aVerifier = (e.aVerifier || []).filter((x) => x.annee === an);
   if (aVerifier.length) blocs.push(bloc('À vérifier', aVerifier.map((x) => orange(x.texte))));
+  // lot imprimes-81-8 : imprimés du foyer non « paru, relu » (rouge : à corriger avant de déposer) ; e.imprimes non fourni : rien (anciens essais)
+  const imp = imprimesDuFoyer(etatDeLAnnee(e.imprimes, an));
+  if (imp && imp.length) blocs.push(bloc('Imprimés officiels pas encore relus', imp.map(rouge)));
   const lim = ((e.calendrier && e.calendrier.echeances) || []).find((x) => x.id === `revenus-${an}`);
   if (lim) blocs.push(bloc('Date limite', lim.etat === 'en retard' ? [rouge(`Date limite du ${fr(lim.date)} dépassée.`)] : lim.confirmee ? [] : [orange(`Date limite estimée (${fr(lim.date)}) : à confirmer.`)]));
   const changements = cmp ? [
