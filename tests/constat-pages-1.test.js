@@ -46,6 +46,7 @@ test('schéma : listes facultatives, entiers croissants sans double, pas plus lo
 test('pièce couverte seulement si chaque page vierge ou non lue est dans le fait et les longueurs sont égales', () => {
   assert.equal(pieceCouverte(LEC, [2, 4]), true);
   assert.equal(pieceCouverte(LEC, [2, 4, 7]), true, 'page en plus dans le fait : sans effet');
+  assert.equal(pieceCouverte({ ...LEC, relues: 0, nonLues: 0, vierges: 2, pagesVierges: [1, 3], pagesNonLues: [] }, [1, 3]), true, 'deux pages blanches couvertes');
   assert.equal(pieceCouverte(LEC, [4]), false, 'page 2 non vue');
   assert.equal(pieceCouverte({ ...LEC, pagesNonLues: [3] }, [2, 4]), false, 'le robot n\'a pas lu la page 3 (texte que l\'OCR a raté) : non couverte');
   assert.equal(pieceCouverte({ ...LEC, nonLues: 1, vierges: 1, pagesVierges: [1], pagesNonLues: [] }, [1]), false, 'nombre de pages inconnu : non couverte');
