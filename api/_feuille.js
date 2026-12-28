@@ -31,12 +31,24 @@ function texteParution(nom, x, m) {
   return l === 'paru, relu' ? null : `${nom} : parution ${m + 1} : ${l || 'statut non écrit'} : ${raisonLue(x)} ${quand(x.date)}`;
 }
 const LUE_SANS_PDF = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : statut fermé de statuts_81
+const RECOMPTEE = 'liste recomptée sur le PDF de la notice'; // lot imprimes-81-12 : statut fermé de statuts_81
+/** Liste recomptée bien formée : empreinte, nombre = cases aux codes tous différents, rien à relire, codes hors notice expliqués et jamais
+ * aussi dans les cases. @param {any} x */
+function recompteeJuste(x) {
+  const ob = (/** @type {any} */ o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  if (!Array.isArray(x.cases) || !x.cases.length || !Array.isArray(x.a_relire) || x.a_relire.length || !ob(x.ecarts) || Object.keys(x.ecarts).length || !ob(x.hors_notice)) return false;
+  const codes = new Set(x.cases.map((/** @type {any} */ c) => c && c.code));
+  return /^[a-p]{64}$/.test(x.empreintePdf || '') && x.nombre === x.cases.length && codes.size === x.nombre && ![...codes].some((c) => typeof c !== 'string' || !c)
+    && Object.entries(x.hors_notice).every(([c, r]) => !codes.has(c) && typeof r === 'string' && r.trim().length > 20);
+}
 /** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81 ; « liste <millésime>
- * lue : N sûres, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases. Toujours un point rouge. */
+ * lue : N sûres, K à relire : … » si l'entrée (ou celle de meme_imprime) porte ce statut ET des cases : point rouge. Liste recomptée sur
+ * son PDF et bien formée : null, plus rien à relire (comme la 2044) ; mal formée : point rouge « non écrite ». */
 function texte81(/** @type {string} */ nom, /** @type {any} */ st, /** @type {number} */ m) {
   const x = Object.hasOwn(st, nom) ? st[nom] : null;
   if (!x) return null;
   const s = typeof x.statut === 'string' && x.statut.trim() ? x.statut.trim() : 'statut non écrit', fin = `${raisonLue(x)} ${quand(x.controle_le)}`;
+  if (s === RECOMPTEE) return recompteeJuste(x) ? null : `${nom} : liste ${m} non écrite, recomptage incomplet dans la config : ${fin}`;
   if (s !== LUE_SANS_PDF) return `${nom} : liste ${m} non écrite, ${s} : ${fin}`;
   const l = !x.meme_imprime ? x : Object.hasOwn(st, x.meme_imprime) ? st[x.meme_imprime] : null;
   if (!l || l.statut !== LUE_SANS_PDF || !Array.isArray(l.cases) || !l.cases.length || !Array.isArray(l.a_relire)) return `${nom} : liste ${m} non écrite, cases absentes de la config : ${fin}`;

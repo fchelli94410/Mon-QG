@@ -43,7 +43,9 @@ function erreursEcran(/** @type {any} */ etatI, /** @type {string[]} */ foyer) {
   for (const n of foyer) {
     const x = S.millesime2027[n];
     if (!x || x.statut !== 'paru, relu') if (!textes.some((t) => t.startsWith(`${n} : parution ${S.millesime + 1} : `))) e.push(`${n} : parution manquante`);
-    if (n in S.statuts_81 && !textes.some((t) => t.startsWith(`${n} : liste ${S.millesime} lue : `))) e.push(`${n} : liste manquante`);
+    const attendue = n in S.statuts_81 && S.statuts_81[n].statut !== 'liste recomptée sur le PDF de la notice'; // lot 81-12 : rien à relire, aucun point « liste »
+    if (n in S.statuts_81 && !attendue && textes.some((t) => t.startsWith(`${n} : liste `))) e.push(`${n} : point liste en trop`);
+    if (attendue && !textes.some((t) => t.startsWith(`${n} : liste ${S.millesime} lue : `))) e.push(`${n} : liste manquante`);
   }
   for (const n of [...Object.keys(S.millesime2027), ...Object.keys(S.statuts_81)]) if (!foyer.includes(n) && textes.some((t) => t.startsWith(`${n} : `))) e.push(`${n} : hors foyer à l'écran`);
   return e;
@@ -61,13 +63,14 @@ test('IMP81-8 : écran perso, vraie config : chaque imprimé du foyer non « par
   assert.ok(erreursEcran(avec2065, FOYER).includes('2065 : hors foyer à l\'écran'), 'panne : 2065 sur l\'écran perso non vu');
 });
 
-test('cas 1 : 2086, 3916, 3916-bis, DRI : deux points chacun (liste 2026 et parution 2027), aucun n\'efface l\'autre', () => {
+test('cas 1 : 2086, 3916, 3916-bis : deux points chacun (liste 2026 et parution 2027), aucun n\'efface l\'autre ; DRI recomptée : parution seule', () => {
   const p = pointsBloc(avantDepot(etat(I.millesime, { imprimes: I }), I.millesime)).map((/** @type {any} */ x) => x.texte);
-  for (const n of ['2086', '3916', '3916-bis', 'DRI']) {
+  assert.deepEqual(p.filter((/** @type {string} */ t) => t.startsWith('DRI : ')), [`DRI : parution ${S.millesime + 1} : parution inconnue : ${S.millesime2027.DRI.raison} (contrôlé le ${S.millesime2027.DRI.date})`]);
+  for (const n of ['2086', '3916', '3916-bis']) {
     const a = S.statuts_81[n], b = S.millesime2027[n];
     const l = S.statuts_81[a.meme_imprime || n], k = l.a_relire.length + Object.keys(l.ecarts || {}).length;
     assert.ok(p.includes(`${n} : liste ${S.millesime} lue : ${l.cases.length} sûres, ${k} à relire : ${a.raison} (contrôlé le ${a.controle_le})`), `${n} : liste`);
-    assert.ok(p.includes(`${n} : parution ${S.millesime + 1} : ${n === 'DRI' ? 'parution inconnue' : 'pas encore paru'} : ${b.raison} (contrôlé le ${b.date})`), `${n} : parution`);
+    assert.ok(p.includes(`${n} : parution ${S.millesime + 1} : pas encore paru : ${b.raison} (contrôlé le ${b.date})`), `${n} : parution`);
   }
   assert.ok(p.includes(`2086 : liste 2026 lue : 27 sûres, 39 à relire : ${S.statuts_81['2086'].raison} (contrôlé le 28/12/2026)`), 'texte de la fiche, mot pour mot');
   // panne : un seul des deux textes gardé par imprimé
@@ -228,10 +231,10 @@ test('piège : statut vide ou absent : « statut non écrit », jamais ignoré ;
 });
 
 test('piège : date absente : « (date du contrôle non écrite) », jamais inventée ; jumeau : date recopiée', () => {
-  const c = copie(I); delete c.parution['2044'].date; delete c.statuts_81.DRI.controle_le;
+  const c = copie(I); delete c.parution['2044'].date; delete c.statuts_81['3916'].controle_le;
   const p = pointsBloc(avantDepot(etat(I.millesime, { imprimes: c }), I.millesime)).map((/** @type {any} */ x) => x.texte);
   assert.ok(p.some((/** @type {string} */ t) => t.startsWith('2044 : parution ') && t.endsWith('(date du contrôle non écrite)')));
-  assert.ok(p.some((/** @type {string} */ t) => t.startsWith('DRI : liste ') && t.endsWith('(date du contrôle non écrite)')));
+  assert.ok(p.some((/** @type {string} */ t) => t.startsWith('3916 : liste ') && t.endsWith('(date du contrôle non écrite)')));
   assert.ok(p.some((/** @type {string} */ t) => t.startsWith('DRI : parution ') && t.endsWith(`(contrôlé le ${S.millesime2027.DRI.date})`)), 'jumeau');
 });
 
