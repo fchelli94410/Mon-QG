@@ -30,8 +30,39 @@ export const RAISONS_ACHATS = {
   cite: 'achat : n° de facture cité dans le libellé différent de la facture du montant',
   plusieurs: 'achat : plusieurs affectations possibles',
   sansSolution: 'achat : aucune affectation où chaque débit du fournisseur reçoit ses factures',
-  auraitPu: 'achat : facture qu\'un débit à prouver du même fournisseur aurait pu payer'
+  auraitPu: 'achat : facture qu\'un débit à prouver du même fournisseur aurait pu payer',
+  // lot FCI-32-5 : noms à voir du dossier des frais jugés tiers par tiers (fichier à voir = au mieux un tiers, jamais un débit)
+  nomSansTiers: 'achat : fichier à voir sans tiers unique reconnu dans son nom (copie ou avoir possible de tout fournisseur)',
+  nomFournisseur: 'achat : fichier à voir de ce fournisseur dans le dossier des frais (copie ou avoir possible)',
+  tiersListe: 'achat : tiers hors fournisseurs {id} : papier rangé à l\'entrée frais (fichier à voir du dossier des frais), pas une facture de fournisseur des achats'
 };
+
+/** nom de fichier comparable aux motifs de config (minuscules, sans accents, espaces simples) */
+const nomNet = (/** @type {string} */ n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+/** liste des tiers hors fournisseurs lisible : tableau d'{ id, motif (expression valide), source } ; sinon null */
+function tiersLisibles(/** @type {any} */ l) {
+  if (!Array.isArray(l)) return null;
+  for (const t of l) { if (!t || typeof t.id !== 'string' || !t.id || typeof t.motif !== 'string' || !t.motif || typeof t.source !== 'string' || !t.source.trim()) return null; try { new RegExp(t.motif); } catch { return null; } }
+  return /** @type {{ id: string, motif: string, source: string }[]} */ (l);
+}
+/**
+ * Lot FCI-32-5 : noms à voir (dossier des frais) → fournisseurs à bloquer, tiers dits, ou tout bloquer. Un nom ne désigne un tiers que
+ * s'il cite le motif d'UN seul tiers (fournisseur de l'entrée ou tiers listé) ; un n° du nom ne désigne jamais rien.
+ * @param {string[] | null | undefined} noms @param {{ id: string, motif: string }[]} fournisseurs @param {any} liste
+ * @returns {{ tout: boolean, bloques: Set<string>, tiers: Map<string, number> }}
+ */
+export function jugerNomsAVoir(noms, fournisseurs, liste) {
+  const bloques = new Set(), tiers = new Map();
+  if (Array.isArray(noms) && !noms.length) return { tout: false, bloques, tiers };
+  const ts = tiersLisibles(liste);
+  if (!Array.isArray(noms) || !ts) return { tout: true, bloques, tiers };
+  for (const n of noms) {
+    const t = nomNet(n), fs = fournisseurs.filter((f) => new RegExp(f.motif).test(t)), xs = ts.filter((x) => new RegExp(x.motif).test(t));
+    if (fs.length + xs.length !== 1) return { tout: true, bloques: new Set(), tiers: new Map() };
+    if (fs.length) bloques.add(fs[0].id); else tiers.set(xs[0].id, (tiers.get(xs[0].id) || 0) + 1);
+  }
+  return { tout: false, bloques, tiers };
+}
 
 export const empreinteTva = (/** @type {string | null | undefined} */ n) => (n ? createHash('sha256').update(String(n).replace(/\s/g, '').toUpperCase()).digest('hex') : null);
 const simple = (/** @type {string} */ s) => String(s || '').replace(/[\s-]/g, '').toLowerCase();
@@ -55,9 +86,10 @@ export function numerosCites(net, numeros) {
  * @typedef {{ cle: string, numero: string | null, date: string | null, fournisseurTva: string | null, clientTva?: string | null, ttc: number | null,
  *   tva?: number | null, etiquette?: string | null, raisons?: string[], copie?: boolean, autreExercice?: boolean }} FactureAchat
  * @param {{ an: number, it: any[], pris: Set<number>, net: (l: string) => string,
- *   achats: { familles: number[], lu: boolean, complet: boolean, raison?: string | null, factures: FactureAchat[] } | null,
- *   cfg: { fournisseurs?: { id: string, motif: string, tva_sha256: string }[], max_factures_combinaisons?: number, max_noeuds_combinaisons?: number } | null }} e
- * @returns {{ raisons: Map<number, string>, preuves: Map<number, string>, reliees: Set<number>, noeuds: Map<string, number> }}
+ *   achats: { familles: number[], lu: boolean, complet: boolean, raison?: string | null, factures: FactureAchat[], nomsAVoir?: string[] | null } | null,
+ *   cfg: { fournisseurs?: { id: string, motif: string, tva_sha256: string }[], tiers_hors_fournisseurs?: any, max_factures_combinaisons?: number, max_noeuds_combinaisons?: number } | null }} e
+ *   nomsAVoir (lot FCI-32-5) : noms des fichiers à voir du dossier des frais ; null = noms inconnus (jeu rangé avant ce lot) ; absent = []
+ * @returns {{ raisons: Map<number, string>, preuves: Map<number, string>, reliees: Set<number>, noeuds: Map<string, number>, dits: string[] }}
  *   noeuds : nœuds explorés par fournisseur (borne max_noeuds_combinaisons)
  */
 export function jugerAchats({ an, it, pris, net, achats, cfg }) {
@@ -65,19 +97,28 @@ export function jugerAchats({ an, it, pris, net, achats, cfg }) {
   /** @type {Map<number, string>} */ const preuves = new Map();
   /** @type {Set<number>} */ const reliees = new Set();
   /** @type {Map<string, number>} */ const noeuds = new Map();
-  if (!achats || !achats.familles || !achats.familles.length) return { raisons, preuves, reliees, noeuds };
+  /** @type {string[]} */ const dits = [];
+  if (!achats || !achats.familles || !achats.familles.length) return { raisons, preuves, reliees, noeuds, dits };
   const lignes = it.flatMap((x, i) => (achats.familles.includes(x.famille) && x.annee && !pris.has(i) ? [i] : []));
   /** @type {number[]} */ const debits = [];
   for (const i of lignes) if (it[i].montant >= 0) raisons.set(i, RAISONS_ACHATS.credit); else debits.push(i);
-  if (!achats.lu) { for (const i of debits) raisons.set(i, RAISONS_ACHATS.absent); return { raisons, preuves, reliees, noeuds }; }
-  if (!achats.complet) { for (const i of debits) raisons.set(i, `${RAISONS_ACHATS.incomplet}${achats.raison ? ` (${achats.raison})` : ''}`); return { raisons, preuves, reliees, noeuds }; }
+  if (!achats.lu) { for (const i of debits) raisons.set(i, RAISONS_ACHATS.absent); return { raisons, preuves, reliees, noeuds, dits }; }
+  if (!achats.complet) { for (const i of debits) raisons.set(i, `${RAISONS_ACHATS.incomplet}${achats.raison ? ` (${achats.raison})` : ''}`); return { raisons, preuves, reliees, noeuds, dits }; }
   const fournisseurs = (cfg && cfg.fournisseurs) || [];
+  // lot FCI-32-5 : noms à voir jugés tiers par tiers (grain le plus fin qui se prouve : un fichier ne désigne aucun débit)
+  const nv = jugerNomsAVoir(achats.nomsAVoir === undefined ? [] : achats.nomsAVoir, fournisseurs, cfg ? cfg.tiers_hors_fournisseurs : undefined);
+  if (nv.tout) { for (const i of debits) raisons.set(i, RAISONS_ACHATS.nomSansTiers); return { raisons, preuves, reliees, noeuds, dits }; }
+  for (const [id, n] of nv.tiers) dits.push(`${n} fichier(s) à voir d'un tiers hors fournisseurs (${id}), rangé(s) à l'entrée frais : pas une facture de fournisseur des achats`);
+  const tiersVus = (tiersLisibles(cfg ? cfg.tiers_hors_fournisseurs : null) || []).filter((t) => nv.tiers.has(t.id));
   const maxF = Number(cfg && cfg.max_factures_combinaisons) || 0, maxN = Number(cfg && cfg.max_noeuds_combinaisons) || 0;
   /** @type {Map<string, number[]>} */ const parF = new Map();
   for (const i of debits) {
     const t = net(it[i].libelle), fs = fournisseurs.filter((f) => new RegExp(f.motif).test(t));
+    const tv = !fs.length ? tiersVus.filter((x) => new RegExp(x.motif).test(t)) : [];
+    if (tv.length === 1) { raisons.set(i, RAISONS_ACHATS.tiersListe.replace('{id}', tv[0].id)); continue; }
     if (!fs.length) { raisons.set(i, RAISONS_ACHATS.fournisseur); continue; }
     if (fs.length > 1) { raisons.set(i, RAISONS_ACHATS.plusieursFournisseurs); continue; }
+    if (nv.bloques.has(fs[0].id)) { raisons.set(i, RAISONS_ACHATS.nomFournisseur); continue; }
     parF.set(fs[0].id, [...(parF.get(fs[0].id) || []), i]);
   }
   for (const [id, ds] of parF) {
@@ -87,7 +128,7 @@ export function jugerAchats({ an, it, pris, net, achats, cfg }) {
     noeuds.set(id, compteur.n);
     for (const [i, x] of r) if (typeof x === 'string') raisons.set(i, x); else { reliees.add(i); preuves.set(i, x.map((f) => f.cle).join(' ')); }
   }
-  return { raisons, preuves, reliees, noeuds };
+  return { raisons, preuves, reliees, noeuds, dits };
 }
 
 /**
