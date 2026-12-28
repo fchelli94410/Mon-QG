@@ -121,7 +121,7 @@ test('la2-6 : cases à segment de calcul ou de lecture restent bloquantes (249, 
 
 test('la2-7 : contextes liés de la vraie liste : texte générique seul, ou avec un papier non permis, = bloquante ; jamais compté comme papier', () => {
   const liés = LIASSE_ATTENTE.contextes.filter((c) => Array.isArray(c.textes));
-  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-AUCUN-ECRIT', 'C-PLAQUETTE-0', 'C-SANS-MONTANT']);
+  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-AUCUN-ECRIT', 'C-PLAQUETTE-0', 'C-QP-CONTREPARTIE', 'C-SANS-MONTANT']);
   const tva = decouperRaison(/** @type {string} */ (req('../config/liasse-cases-sans-regle.json').raisons['2033-D|374']));
   for (const c of liés) for (const t of c.textes) {
     assert.equal(etat(seule(B('997'), t)), 'bloquante', t);
