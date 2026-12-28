@@ -1,7 +1,7 @@
-# Règle lmnp-gerant-solde-papier : rapport de l'expert-comptable
-Choix lmnp-gerant-solde-papier : pro (expert-comptable, agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1))
 Verdict : pro
-Choix lmnp-gerant-solde-papier : pro (expert-comptable, agent a3c2d9a9521107d49)
+Choix lmnp-gerant-solde-papier : pro (expert-comptable, agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1))
+
+# Règle lmnp-gerant-solde-papier : rapport de l'expert-comptable
 
 Expert : agent a3c2d9a9521107d49 (expert-comptable indépendant, ni auteur ni relecteur du code), après l'avis « non » de l'agent a3279c4fc514e6dee sur la version 1 (trois GRAVE : virements en route non prouvés ; ouverture non reprise avec un début différent de 0 ; gérant à autres lots avec un début différent de 0), levés dans la version jugée ici.
 
