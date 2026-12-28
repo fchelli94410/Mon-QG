@@ -1,0 +1,153 @@
+{
+ "lot": "cases-sans-regle-1",
+ "demande": [
+  "Donner une règle aux huit cases des tableaux 2033 qui disent « aucune règle de compte »",
+  "Traiter les cases du 2033-E qui disent « case sans compte » ou « non lue » : zéro prouvé quand l'absence de compte le prouve, sinon la pièce à lire est nommée"
+ ],
+ "existant": "Règle refaire-zero/cases-sans-regle/regle-v4.md. compta/faits/liasse-entite.js sait déjà prouver un zéro par l'absence de compte (zero_prouve, jugé « pro »). Les réglages neufs vont dans un fichier à part : config/liasse_is.json entre dans l'empreinte de jeux d'une autre comptabilité. « 2033-E non à fournir » a été refusé deux fois : pas repris ici.",
+ "preuve_de_fin": "Tests sur données inventées pour chaque cas ; suite complète à 0 échec ; en ligne, après le prochain Classement 2025 de chaque société : plus aucune raison « aucune règle de compte » ; société avec à-nouveaux prouvés : cases 131, 259, 260 et quatre effectifs justes à 0 ; cases 182, 184, 193, 195, 197 à prouver avec la pièce nommée ; aucune autre case changée de montant.",
+ "cas_reels": [
+  {
+   "cas": "Société A : à-nouveaux présents, titres, fournisseurs, comptes courants, honoraires ; aucun compte de provision, d'immobilisation corporelle, de cotisation ni de production immobilisée",
+   "attendu": "131, 259 et 260 à 0 ; 193, 195, 197 sans montant, comptes et pièce nommés",
+   "piege": false
+  },
+  {
+   "cas": "Société B : une cause générale (banque reprise du cabinet)",
+   "attendu": "Toutes les cases à prouver, aucune à 0 juste",
+   "piege": true
+  },
+  {
+   "cas": "Un compte de chaque préfixe présent, même soldé, ou seulement cité par un statut ou une alternative",
+   "attendu": "Case sans montant, à prouver, compte cité une seule fois dans une seule raison",
+   "piege": true
+  },
+  {
+   "cas": "Compte parent (zéros de fin) d'un préfixe",
+   "attendu": "Bloque le 0",
+   "piege": true
+  },
+  {
+   "cas": "Compte 655 (quote-part de résultat) seul ; compte 650000 ; compte 658",
+   "attendu": "260 à 0 ; à prouver ; à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Pas d'à-nouveaux au journal",
+   "attendu": "Cases à préfixe de bilan à prouver ; cases à préfixe de charges ou de produits inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Total des prix de cession du 2033-C à 0 prouvé ; à prouver",
+   "attendu": "184 à 0 ; 184 à prouver, dépend de la case 584",
+   "piege": true
+  },
+  {
+   "cas": "Aucun débit de l'année sur les immobilisations, à-nouveaux présents",
+   "attendu": "182 à 0",
+   "piege": true
+  },
+  {
+   "cas": "Achat ; acompte versé seul ; acompte puis livraison en deux écritures ; achat puis avoir ; prêt ou dépôt versé ; réévaluation",
+   "attendu": "182 à prouver, sans montant, pièce nommée, dans chacun des cas",
+   "piege": true
+  },
+  {
+   "cas": "Compte 72 connu, total des augmentations à 0",
+   "attendu": "182 à prouver, sans montant",
+   "piege": true
+  },
+  {
+   "cas": "Compte 512 créditeur seul ; titres 261 seuls",
+   "attendu": "195 à 0 ; 193 à 0",
+   "piege": true
+  },
+  {
+   "cas": "Produits financiers sans aucune vente",
+   "attendu": "022 à prouver, sans montant",
+   "piege": true
+  },
+  {
+   "cas": "Pas d'à-nouveaux, aucun débit sur les immobilisations ; compte 700000 connu, total des augmentations à 0",
+   "attendu": "182 à prouver, sans montant, dans les deux cas",
+   "piege": true
+  },
+  {
+   "cas": "0 prouvé par l'appli, plaquette non nulle (cotisation rangée en honoraires)",
+   "attendu": "Écart, jamais juste",
+   "piege": true
+  },
+  {
+   "cas": "Compte de rémunération ou d'organisme social connu, effectif vide sur la plaquette",
+   "attendu": "À prouver, jamais juste",
+   "piege": true
+  },
+  {
+   "cas": "Compte de classe 2 cité seulement en alternative",
+   "attendu": "182 à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Case 023 vide sur une page contrôlée",
+   "attendu": "Toujours à prouver : jamais lue 0",
+   "piege": true
+  },
+  {
+   "cas": "Total des augmentations du 2033-C à prouver ou appuyé sur un solde repris",
+   "attendu": "182 à prouver ou reprise elle aussi, jamais juste",
+   "piege": true
+  },
+  {
+   "cas": "Cases 020, 022, 023, 024, 026, 160, 186, 117, 128",
+   "attendu": "Toujours à prouver, sans montant, pièce nommée",
+   "piege": true
+  },
+  {
+   "cas": "Aucun compte 72 connu",
+   "attendu": "128 reste à prouver, et les totaux 152 et 137 aussi, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Effectifs : case vide sur une page contrôlée ; un nombre imprimé différent ; un nombre à virgule ; case illisible",
+   "attendu": "0 comparé à 0, juste ; écart en nombre, sans euros ; non comparée ; non comparée",
+   "piege": true
+  },
+  {
+   "cas": "Journal de l'exercice absent",
+   "attendu": "Tout à prouver, aucun montant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Plaquette ou case illisible : non comparée, comme aujourd'hui.",
+  "service_sature": "Aucun appel réseau ajouté : fonctions pures.",
+  "donnee_absente": "Journal, à-nouveaux ou case du 2033-C absents : à prouver, jamais 0."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ac97d21be6780e3dc",
+  "verdict": "pro",
+  "avis": "Pro, aucun grave ; trois versions d'avant refusées par trois autres experts, chaque grave fermé : 022 toujours à prouver, 182 à 0 seulement si le total 492 vaut 0 en centimes et sans compte 72, 128 à prouver donc 152 et 137 bloqués. Un point moyen repris : sans à-nouveaux, 182 est à prouver. Points faibles repris : compte parent de 72, cas de l'écart avec la plaquette et de l'effectif vide avec un compte de personnel, limite des honoraires dite dans les risques."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot pme-ca-libere-1 envoyé en recette ; le lot des déficits d'un autre fil (2bd54543c, version 29) est en recette : base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Lot 4 donné à ce fil ; resultatFiscal, liasse-dependances.json, liasse_is.json et liasse-attente.json pas touchés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; aucun nom, numéro ni montant réel dans le code ni les tests."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un faux zéro : préfixes jugés par un expert, compte parent compris, statuts et alternatives compris ; testé. Limite écrite : une cotisation rangée à tort en 622 n'est pas vue par la case 260 ; la plaquette non nulle la montre en écart. Changement d'une autre case : essai avant et après sur toutes les cases d'un journal inventé."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis un Classement 2025 : les cases reviennent à prouver ; aucune donnée d'entrée changée."
+  }
+ }
+}
