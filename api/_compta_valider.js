@@ -17,7 +17,7 @@ import { lectureValider } from '../compta/preuves/valider-annee.js';
 
 const req = createRequire(import.meta.url), LMNP = 'LMNP';
 const ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites), JUGE = req('../config/pieces-juge.json');
-const MESSAGES = /** @type {Record<string, string>} */ ({ ...DU_GRAND_LIVRE, 'journal-valide-illisible': 'Le journal validé de cette année est illisible ou a été modifié.', 'journal-valide-different': 'Le journal gardé n’est plus le journal validé.' });
+export const MESSAGES = /** @type {Record<string, string>} */ ({ ...DU_GRAND_LIVRE, 'journal-valide-illisible': 'Le journal validé de cette année est illisible ou a été modifié.', 'journal-valide-different': 'Le journal gardé n’est plus le journal validé.' });
 const refus = (/** @type {string} */ code) => ({ code });
 
 /** location meublée : lit tout (une lecture ratée lève), puis rend la fonction qui conclut @param {number} an @param {any} o @param {Date} maintenant */

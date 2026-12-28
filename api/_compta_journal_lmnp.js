@@ -71,7 +71,7 @@ const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
 /** case de la 2033-B des dotations : celle du compte de dotation du plan (lot A77-b11) */
-const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/** @type {string} */ x) => String(req('../config/plan-comptable-lmnp.json').dotations.compte).startsWith(x))) || {}).case || null;
+export const CASE_DOTATIONS = (REGLES_CASES.find((/** @type {any} */ r) => r.p.some((/** @type {string} */ x) => String(req('../config/plan-comptable-lmnp.json').dotations.compte).startsWith(x))) || {}).case || null;
 /** journaux d'ouverture du FEC (lot A77g1 : jamais extournés) */
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 /** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */

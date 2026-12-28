@@ -87,6 +87,10 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
     const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
+    if (s === 'lmnp') { // lot cases-locations-1 : même vue pour la location meublée
+      const { statut_http: st2, ...l } = /** @type {any} */ (await (await import('./_compta_cases_locations.js')).etatCasesLocation(an, { enCours: Number(aujourdhuiParis().slice(0, 4)) }));
+      return send(res, st2 || 200, l);
+    }
     // lot e48-carte-2 : erreur = vrai statut HTTP (503 base lente ou absente, 409 calcul changé, 500 illisible), phrase française dans « erreur »
     const { statut_http: code, ...o } = /** @type {any} */ (await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
       estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'),

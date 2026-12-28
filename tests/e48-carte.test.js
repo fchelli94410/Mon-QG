@@ -370,8 +370,8 @@ test('E48K-15 : carte : aucun lien pour une pièce sans fiche ; route branchée 
   assert.match(et, /isLoggedIn\(req\)\) return page\(403/, 'session robot en lecture seule : jamais de lien');
   assert.ok(et.indexOf("'piece-doc'") < et.indexOf('entité inconnue'), 'erreurs de la pièce en page HTML, avant les contrôles JSON');
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(html, /compta-accueil\.js\?v=43/); assert.match(html, /compta\.css\?v=40/);
-  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v317/);
+  assert.match(html, /compta-accueil\.js\?v=44/); assert.match(html, /compta\.css\?v=41/);
+  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v318/);
 });
 
 test('E48K-16 : vue d\'une case : à-nouveau jugé sur les comptes de la case ; libellés de la source lue ; PV en pièce avec son lien (lot e48-carte-5)', async () => {

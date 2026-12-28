@@ -150,9 +150,9 @@
   const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();
   async function lireCases(s) {
     const e = entites.find((x) => x.id === s), cle = `${s}|${an}`;
-    if (!e || e.type !== 'societeIS' || (casesP[cle] && !casesP[cle].erreur)) return;
+    if (!e || (e.type !== 'societeIS' && s !== 'lmnp') || (casesP[cle] && !casesP[cle].erreur)) return;
     casesP[cle] = { _enCours: true, an };
-    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
+    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, ...(j && j.genre === 'location' ? { genre: j.genre, an_liasse: j.an_liasse } : {}), erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
     if (s === ent) montrer();
   }
   /** lot e48-carte-3 : écritures d'une case (vue=cases-prouvees&case=&jeu=), rangées sous la liste lue (même société, année et jeu) */
