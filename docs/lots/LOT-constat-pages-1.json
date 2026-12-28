@@ -10,7 +10,9 @@
   "rapport": "docs/lots/LOT-constat-pages-1-relecture.md",
   "rapport_sha256": "bda96df76f2884b2490ba3af43379fadd76b3ec18123896e00fedcb06b09c58f",
   "refus": [
-    "Relecteur a230baeceb19eb2ee : GRAVE nombre de pages inconnu couvert à tort (pagesNonLues [1]) ; corrigé (aucun numéro si nPages n'est pas un entier), essais refaits, relecture neuve « pro »."
+    {
+      "raison": "Relecteur a230baeceb19eb2ee : GRAVE nombre de pages inconnu couvert à tort (pagesNonLues [1]) ; corrigé (aucun numéro si nPages n'est pas un entier), essais refaits, relecture neuve « pro »."
+    }
   ],
   "regles_comptables": "aucune : lecture des pièces seulement (dossiers finis ou non) ; aucune règle d'écriture, de montant ni de case ne change.",
   "regles_en_attente": [],
