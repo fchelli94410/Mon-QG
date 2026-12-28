@@ -13,9 +13,9 @@
 //  - « a-prouver » : sinon, avec la raison (pièce au montant non reliée et la raison du lien manqué, ou aucune pièce au montant).
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
 import { createRequire } from 'node:module';
-import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
+import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J, PRELEVE_AVANT_J, PRELEVE_APRES_J } from './joindre.js';
 import { jugerParContrat } from './contrat-loyer.js';
-import { pieceVerifiee } from './piece-verifiee.js';
+import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
 
 // verdicts-2 (lot A-16) : champs ajoutés pour le jeu « classement » : montant_ocr et biens (reliee), domaines (reliee, perso),
 // contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
@@ -47,6 +47,30 @@ const virement = (/** @type {any} */ l) => /\bvir(ement|t|s)?\b/.test(net(l.libe
 /** ligne reconnue payée par carte : mot « carte » au libellé, ou date d'achat valide lue sur le relevé de la carte ; jamais un prélèvement */
 const parCarte = (/** @type {any} */ l) => { const n = net(l.libelle); return !/\b(prlv|prelevements?)\b/.test(n) && (/\bcartes?\b/.test(n) || (/^\d{4}-\d\d-\d\d$/.test(String(l.date_achat ?? '')) && jour(l.date_achat) <= jour(l.date))); };
 const euros = (/** @type {number} */ c) => `${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
+/** lot attente-ocr-1 : liens de joindre.js où un seul débit répond à une seule pièce (jamais abonnement, mensuel ou référence de paiement) */
+const LIENS_SURS = ['unique+ocr', 'prelevement+ocr', 'contrat+ocr'], CONTRATS = ['contrat', 'contrat+ocr'];
+const mensualite = (/** @type {any} */ p, /** @type {number} */ du) => Array.isArray(p.mensualites) && p.mensualites.includes(du);
+/** pièce sans ligne que ce débit pourrait payer : même montant (entier, prélevé ou mensualité) ; date ou période illisible = oui, par prudence */
+function rivale(/** @type {any} */ q, /** @type {any} */ l) {
+  const du = -l.montant, le = jour(l.date_achat || l.date), entre = (/** @type {any} */ d, /** @type {number} */ avant, /** @type {number} */ apres) => { const j = le - jour(String(d)); return j >= -avant && j <= apres; };
+  const illisible = (/** @type {any} */ d) => !d || Number.isNaN(jour(String(d)));
+  if (mensualite(q, du) && (illisible(q.periode_du) || illisible(q.periode_au) || (le >= jour(String(q.periode_du)) && le <= jour(String(q.periode_au))))) return true;
+  if (q.montant !== du && q.montant_preleve !== du) return false;
+  return illisible(q.date) || entre(q.date, AVANT_J, apresDe(q)) || (!illisible(q.preleve_le) && entre(q.preleve_le, PRELEVE_AVANT_J, PRELEVE_APRES_J));
+}
+/**
+ * champs ajoutés au verdict « reliee » d'un débit payé pour UNE pièce : ocr_confirme_banque (montant lu par OCR, égal au centime au débit, sans
+ * rivale) et echeance (débit = mensualité imprimée d'un contrat) ; absents sinon
+ * @param {any} l @param {any[]} ps @param {string | null | undefined} regle règle du lien @param {any[]} pieces @param {Set<string>} payees pièces qui ont leur ligne
+ */
+function confirmeBanque(l, ps, regle, pieces, payees) {
+  const p = ps[0], du = -l.montant;
+  if (ps.length !== 1 || !(du > 0) || !Number.isInteger(p.montant) || p.montant <= 0) return {};
+  const echeance = CONTRATS.includes(String(regle)) && mensualite(p, du);
+  const sure = pieceLueOcr(p) && LIENS_SURS.includes(String(regle)) && (CONTRATS.includes(String(regle)) ? echeance : p.montant === du)
+    && !pieces.some((q) => q && q !== p && q.cle !== p.cle && !payees.has(q.cle) && rivale(q, l));
+  return { ...(sure ? { ocr_confirme_banque: true } : {}), ...(echeance ? { echeance: true } : {}) };
+}
 const decrit = (/** @type {any} */ p) => `${p.vendeur} du ${p.date} (${euros(p.montant)})`;
 
 /**
@@ -90,6 +114,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
   /** @type {Map<string, any[]>} */ const versLigne = new Map();
   // lot 21 : un contrat relié à plusieurs lignes (lignes) compte pour chacune
   for (const x of liens || []) if (x && x.ligne && pc.has(x.piece)) for (const id of new Set(Array.isArray(x.lignes) && x.lignes.length ? x.lignes : [x.ligne])) versLigne.set(id, [...(versLigne.get(id) || []), pc.get(x.piece)]);
+  const regleLien = new Map((liens || []).filter((x) => x && x.ligne).map((x) => [x.piece, x.regle])), payees = new Set(regleLien.keys());
   const raisonLien = new Map((liens || []).filter((x) => x && !x.ligne).map((x) => [x.piece, x.raison || 'non reliée']));
   // achat ↔ remboursement : contreparties possibles d'une ligne (même compte, montant opposé, marchand commun, crédit 0 à 10 jours après)
   const contreparties = (/** @type {any} */ l) => (!l.compte || !marchand(l) ? [] : ls.filter((m) => m !== l && m.compte === l.compte && m.montant === -l.montant && !versLigne.has(m.id) && !virement(m)
@@ -115,7 +140,7 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
       const cles = ps.map((p) => p.cle), autres = ps.filter((p) => p.domaine !== 'lmnp');
       const domaines = [...new Set(ps.map((p) => String(p.domaine)))].sort();
       // A-16 : montant_ocr = au moins une pièce dont le montant n'est lu que par OCR (lot 18), jamais vérifié sur son texte
-      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => !pieceVerifiee(p)), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
+      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => !pieceVerifiee(p)), ...confirmeBanque(l, ps, regleLien.get(cles[0]), pieces || [], payees), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
       if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
       return { ligne: l.id, verdict: 'a-prouver', raison: `${DOMAINES} (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
     }

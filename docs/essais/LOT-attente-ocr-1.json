@@ -1,0 +1,146 @@
+{
+ "lot": "attente-ocr-1",
+ "code": "1389d95dbc718dfcb8b96e78e4fe0f78b58b4765",
+ "cas": [
+  {
+   "cas": "Facture d'électricité scannée, prélevée au centime, montant et date dans le texte OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « facture scannée payée au centime », vert ; vraies lignes de 2025 rejouées hors ligne : onze factures passent au 606100, à prouver"
+  },
+  {
+   "cas": "Avis d'assurance habitation scanné, payé par mois, référence du contrat dans le libellé de banque, mensualités imprimées",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « assurance scannée payée par mois », vert ; sur les vraies lignes de 2025, le seul avis payé par mois porte une réserve écrite à la lecture : ses sept débits restent en attente avec cette raison"
+  },
+  {
+   "cas": "PIÈGE : facture ou avis scanné sur une règle à compte fixe",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert ; 2025 et 2026 rejoués hors ligne : aucune écriture à compte fixe changée"
+  },
+  {
+   "cas": "PIÈGE : deux factures du même vendeur au même montant, l'une lue par OCR et reliée, l'autre illisible ou sans ligne, un seul débit",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « rivale : autre pièce sans ligne », vert"
+  },
+  {
+   "cas": "PIÈGE : abonnement, deux factures et deux débits au même montant (abonnement+ocr), ou une facture et trois débits (mensuel+ocr)",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « règles où un débit ne répond pas à une seule pièce », vert"
+  },
+  {
+   "cas": "PIÈGE : prélèvement imprimé différent du montant de la facture (montant_preleve)",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « montant de la pièce différent », vert"
+  },
+  {
+   "cas": "PIÈGE : facture de décembre de l'année d'avant rangée dans l'année, payée en janvier",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+  },
+  {
+   "cas": "PIÈGE : autre facture sans ligne au montant de la mensualité du contrat, ou sans date lisible",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « rivale contrat », vert et « rivale : autre pièce sans ligne »"
+  },
+  {
+   "cas": "PIÈGE : contrat annuel de janvier sans ligne, une mensualité au montant d'une facture d'octobre lue par OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « rivale contrat », vert"
+  },
+  {
+   "cas": "PIÈGE : echeance à « true » (texte) ou 1, ou deux pièces dont une en échéance",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « seul le vrai strict compte », vert"
+  },
+  {
+   "cas": "PIÈGE : pièce dans une autre devise, au même chiffre que le débit",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+  },
+  {
+   "cas": "PIÈGE : échéancier d'énergie ou d'eau, appel de copropriété ou taxe foncière mensualisée, relié par contrat, texte ou OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « contrat lu sur son texte », vert"
+  },
+  {
+   "cas": "PIÈGE : avis de taxe foncière lu par OCR et payé au centime",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « taxe foncière lue par OCR », vert"
+  },
+  {
+   "cas": "PIÈGE : facture de l'année d'avant reportée, lue par OCR, payée en janvier",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert ; la facture reportée passe par le même juge : 2026 rejoué hors ligne"
+  },
+  {
+   "cas": "PIÈGE : déclaration (liasse) d'un compte dont la seule réserve est la lecture par OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert ; compta/preuves/liasse.js inchangé, lit toujours montant_ocr"
+  },
+  {
+   "cas": "PIÈGE : montant ou date absents du texte OCR (ni vérifiée ni OCR)",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « montant ni vérifié ni retrouvé par OCR », vert"
+  },
+  {
+   "cas": "PIÈGE : deux pièces OCR dont la somme fait le débit",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « deux pièces, ou une vérifiée et une OCR », vert"
+  },
+  {
+   "cas": "PIÈGE : une pièce vérifiée et une pièce OCR sur la même ligne",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « deux pièces, ou une vérifiée et une OCR », vert"
+  },
+  {
+   "cas": "PIÈGE : pièce OCR à un centime du débit (verdict fabriqué)",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « montant de la pièce différent », vert et « verdict rangé avant ce lot »"
+  },
+  {
+   "cas": "PIÈGE : crédit relié à un avoir lu par OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « crédit relié à un avoir lu par OCR », vert"
+  },
+  {
+   "cas": "PIÈGE : facture OCR encore due au 31/12, sans ligne de banque",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « règle à compte fixe : rien ne change », vert"
+  },
+  {
+   "cas": "PIÈGE : contrat OCR, débit absent des mensualités, ou lien venu d'une autre règle que « contrat »",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « contrat : débit absent des mensualités », vert"
+  },
+  {
+   "cas": "PIÈGE : contrat au montant vérifié sur texte (cas d'avant)",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « contrat lu sur son texte », vert"
+  },
+  {
+   "cas": "PIÈGE : meuble loué ou nature hors liste, lu par OCR et confirmé",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « les autres contrôles restent », vert"
+  },
+  {
+   "cas": "PIÈGE : ocr_confirme_banque à « true » (texte) ou 1",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « seul le vrai strict compte », vert"
+  },
+  {
+   "cas": "Verdict rangé avant ce lot, sans le champ",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « verdict rangé avant ce lot », vert"
+  },
+  {
+   "cas": "PIÈGE : pièce d'une autre entité lue par OCR",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « crédit relié à un avoir lu par OCR », vert"
+  },
+  {
+   "cas": "Pièce au montant vérifié sur son texte",
+   "conforme": true,
+   "resultat": "tests/attente-ocr-1.test.js : « montant ni vérifié ni retrouvé par OCR », vert"
+  }
+ ]
+}
