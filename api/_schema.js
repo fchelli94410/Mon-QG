@@ -17,6 +17,9 @@ export const TABLES = {
   compta_releves: ['empreinte', 'version_lecteur', 'version_code', 'compte', 'banque', 'fichier', 'du', 'au', 'ancien', 'nouveau', 'total_debit', 'total_credit', 'operations', 'charge_le'],
   compta_lignes: ['id', 'releve', 'version_lecteur', 'version_code', 'compte', 'rang', 'date_op', 'montant', 'libelle', 'charge_le', 'page']
 };
+// Lot schema-garde-1 (28/12/2026) : tables de la base hors de l'appli, gardées à la demande de l'utilisateur → pourquoi. Nom exact seulement, jamais
+// une table de TABLES ; présente ou effacée, ce n'est pas un écart. L'appli ne les lit pas, ne les sauvegarde pas et ne les efface pas.
+export const GARDEES = { qg_serrer_avant: 'copie faite avant le ménage de la base ; à retirer d\'ici le jour où elle est effacée' };
 // 07/12 (COL19) : colonnes attendues plus tard : écrites dans le dépôt (et dans TABLES) mais pas encore créées dans la vraie base.
 // Absentes : pas un écart (le contrôle « schéma de la base » reste vert), mais UNE tâche Mon QG avec la ligne SQL à coller dans le
 // SQL Editor de Supabase (api/_garde.js › suivreColonnes : mise à jour, jamais en double, fermée seule quand la colonne existe).
@@ -68,6 +71,7 @@ export function ecartsSchema(vu, attendu = { tables: TABLES, fonctions: FONCTION
   for (const t of noms) {
     const a = attendu.tables[t], v = (vu.tables || {})[t];
     if (!v) { e.push(`table ${t} absente de la base`); continue; }
+    if (!a && Object.hasOwn(GARDEES, t)) continue;
     if (!a) { e.push(`table ${t} pas décrite dans le dépôt`); continue; }
     const manque = a.filter((c) => !v.includes(c) && !(plusTard[t] && plusTard[t][c])), plus = v.filter((c) => !a.includes(c));
     if (manque.length) e.push(`${t} : colonnes absentes de la base (${manque.join(', ')})`);

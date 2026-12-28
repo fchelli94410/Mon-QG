@@ -1,0 +1,33 @@
+{
+ "_source": "Lot liasse-chelsy-ameliorations-1 (28/12/2026, fiche docs/lancements/LOT-liasse-chelsy-ameliorations-1.json) : règles de la liasse IS d'une entité ajoutées après la recette liasse-entite-31, à part de config/liasse_is.json (lu par d'autres calculs : fin LMNP, FEC complet, liasse LMNP). Lu par compta/faits/liasse-entite.js (createRequire) et api/_compta_liasse_entite.js. Avis de l'expert-comptable : docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md (choix liasse-125-loyer-piece et liasse-2033e-non-a-fournir).",
+ "loyers": {
+  "_source": "Choix liasse-125-loyer-piece : notice 2033-NOT-SD 2026, rubriques 125 et 146 ; BOI-CVAE-BASE-20-20 (22/04/2026) § 160. Exception seulement : l'entrée « nature » 612 / 613 de config/liasse_is.json › valeur_ajoutee reste la règle par défaut (125 et 146 à prouver). Un compte 613 listé ici sort de cette règle (146 calculée, 125 sans lui) seulement si : la pièce (empreinte piece_sha) est parmi les documents lus et contrôlés de l'entité pour l'exercice (jeu « documents-<e>-<entree> » complet, document sans « à prouver »), avec une date d'effet lue au plus tard le 30/06 de l'exercice ; bien_corporel et plus_de_six_mois vrais, sous_location faux, debut au plus tard le 30/06 de l'exercice, aucune fin lue avant la clôture (borne plus stricte que le texte : hors borne, 125 et 146 à prouver, jamais un zéro) ; chaque compte au journal, prouvé, sans ligne à prouver. 612 (crédit-bail) n'est jamais listé : à prouver. bien_corporel, plus_de_six_mois, sous_location, debut, fin : lus sur la convention et ses avenants (refaire-zero/chelsy/preuve-loyer-249.md : bureau mis à disposition, convention du 12/03/2013, aucune sous-location ni fin lue).",
+  "entites": {
+   "CHELSY": [
+    {
+     "comptes": ["613200"],
+     "entree": "loyer",
+     "piece_sha": "bf6a42b459f9022cb89617df1ce03dc00dcac233b74f6801d2f14c02686a3ac1",
+     "_piece_sha": "empreinte de l'avenant lu par l'appli (config/classement-entites.json, entité CHELSY, entrée « loyer », signes)",
+     "bien_corporel": true,
+     "plus_de_six_mois": true,
+     "sous_location": false,
+     "debut": "2013-03-12",
+     "fin": null
+    }
+   ]
+  }
+ },
+ "non_a_fournir": {
+  "_source": "Choix liasse-2033e-non-a-fournir : notice 2033-NOT-SD 2026, 2033-E (l. 1038-1039 et 1040-1042) ; BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 1 et § 70. Tableau 2033-E « non à fournir » (aucune valeur, jamais 0) quand la borne compta/faits/pme.js › chiffreAffaires › borne2033E (cases 2033-B 210 + 214 + 218 + 230 + 280, chacune juste) n'exige pas le tableau d'après api/_regime.js › exige2033E (seuil config/fiscalite.json › formulairesRSI.seuil2033E), sur un exercice de douze mois lu par compta/faits/pme.js › conditionsPme (duree). Aucun prorata. Refusée (cases inchangées, raison écrite dans non_a_fournir) : cause globale, journal ou plaquette absents, durée non lue, borne sans montant, compte de « hors_borne » connu (775 de l'ancien PCG et 77 de cession : hors des cinq cases ; 7587 est dans 75, case 230, donc dans la borne) ou compte 7 classé hors des cinq cases, compte 7 cité en réglage à prouver ou en alternative, statut non prouvé d'un compte 6 ou 7, débit d'un compte de « commission » (6222), crédit d'un compte de « surveilles » sans contrepartie de banque ni de charge, chiffre d'affaires imprimé (« ca_plaquette ») au-dessus de la borne, montant non nul imprimé dans une case de « cases » (cadre réservé aux assujettis à la CVAE). La case de « comparees » (125) garde son calcul et sa comparaison à la plaquette, comme contrôle : marquée non due, jamais affichée comme due.",
+  "hors_borne": ["77"],
+  "commission": ["6222"],
+  "surveilles": ["401", "411", "419", "467", "487", "4687"],
+  "charge_ou_actif": ["2", "6", "445"],
+  "banques": ["51", "53"],
+  "couverture": ["7"],
+  "ca_plaquette": ["2033-B|210", "2033-B|214", "2033-B|218"],
+  "cases": ["020", "022", "023", "024", "026", "160", "186", "117"],
+  "comparees": ["125"]
+ }
+}

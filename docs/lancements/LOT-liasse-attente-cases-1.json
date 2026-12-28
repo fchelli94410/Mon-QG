@@ -1,0 +1,82 @@
+{
+  "lot": "liasse-attente-cases-1",
+  "demande": [
+    "Le compteur de l'étape 38 (« en attente d'un papier nommé ») connaît les papiers nommés par les cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D"
+  ],
+  "existant": "Ordre du fil « Planifier la livraison » (28/12, 5 h 49 UTC), accord du fil Chelsy (auteur de config/liasse-attente.json, ne le touche pas) relayé par Planifier à 6 h 09 UTC. Liste fermée config/liasse-attente.json (version liasse-attente-2) lue par compta/faits/liasse-etape38.js : un segment de raison est un papier s'il correspond en entier à un motif ancré. Raisons des cases : config/liasse-cases-sans-regle.json (lot liasse-cases-d-2, en recette 217a9680). Ce lot n'ajoute que des papiers et leurs motifs ; aucun code, aucun papier existant changé ; les cases du fil Recettes (2033-A, 2033-B 259 et 260, 2033-E) ne sont pas dans ce lot.",
+  "preuve_de_fin": "Tests sur la vraie raison de chaque case (lue dans le réglage, jamais recopiée) : case « a-prouver » avec cette seule raison = en attente, papier nommé ; raison changée d'un mot, raison 397 sans crédit lisible (journal sans écriture de l'année, ligne illisible) ou cause générale ajoutée = bloquante. Tests voisins de l'étape 38 à 0 échec ; en ligne, après le Classement 2025 de chaque société : étape 38 affiche ces cases « en attente » avec leur papier.",
+  "cas_reels": [
+    {
+      "cas": "Société à l'IS : cases 374, 378, 398, 399, 690 à 693 et 780 à prouver avec la seule raison du réglage",
+      "attendu": "chacune en attente, papier nommé (déclarations de TVA, aides reçues, prélèvements du dirigeant, option pour l'IS, provisions et charges à payer)",
+      "piege": false
+    },
+    {
+      "cas": "Case 397 à prouver parce que le capital a été crédité dans l'exercice (un ou plusieurs comptes nommés)",
+      "attendu": "en attente du papier « bulletins de souscription et attestation de l'investisseur »",
+      "piege": false
+    },
+    {
+      "cas": "Case 397 à prouver parce que le journal n'a aucune écriture de l'exercice ou une ligne illisible",
+      "attendu": "bloquante (manque de lecture, pas un papier)",
+      "piege": true
+    },
+    {
+      "cas": "Raison de la case modifiée plus tard (un mot changé dans le réglage)",
+      "attendu": "bloquante (motif ancré, jamais un « en attente » faux) ; le test échoue tant que la liste n'est pas remise à jour",
+      "piege": true
+    },
+    {
+      "cas": "Case avec la raison du réglage plus une cause générale du journal (banque reprise)",
+      "attendu": "bloquante",
+      "piege": true
+    },
+    {
+      "cas": "Textes avec tiret, apostrophe, guillemets français et degré (2033-NOT-SD, 206-3, « … », 39-1-5°)",
+      "attendu": "motifs échappés pour le drapeau u (seulement ^$\\.*+?()[]{}|/) ; la vraie liste se charge (verifierAttente) et chaque vraie raison est reconnue",
+      "piege": true
+    },
+    {
+      "cas": "397 dont le compte est seulement cité par un statut du journal (en écart) ou un réglage, sans crédit de l'exercice",
+      "attendu": "en attente du papier « bulletins et attestation » (choix assumé : le montant de 397 se lit sur ces pièces, pas au journal) ; testé",
+      "piege": true
+    },
+    {
+      "cas": "Forme des raisons : chaque raison du réglage a exactement deux segments, le second commence par « à lire : »",
+      "attendu": "vérifié par un test ; une raison réduite à son explication fait échouer le test",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Raison illisible ou vide : bloquante, comportement d'origine (decouperRaison).",
+    "service_sature": "Aucun appel réseau : réglage seulement.",
+    "donnee_absente": "Liste absente ou motif mal formé : erreur levée au chargement du module (verifierAttente), le robot échoue sans écrire de jeu."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a147198bfa5c7bbba",
+    "verdict": "pro",
+    "avis": "Pro, aucun grave : raisons des cases D faites de deux segments couverts par deux motifs ancrés ; 397 avec cause générale ou lecture manquante reste bloquante ; aucun report ne reprend ces textes. Moyens repris dans la fiche : échappement compatible avec le drapeau u et chargement de la vraie liste testé ; 397 citée par un statut ou un réglage : en attente, choix assumé et testé. Faibles repris : forme des raisons testée (deux segments, « à lire : »), panne « donnée absente » décrite comme une erreur au chargement, sources des papiers citées, version liasse-attente-3."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots cases-sans-regle-1 et liasse-cases-d-2 en recette (217a9680), base de ce lot."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil Chelsy ne touche pas config/liasse-attente.json (Planifier, 6 h 09 UTC) ; liasse-entite.js non touché (ordre de Planifier) ; seuls des papiers ajoutés."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucun accès nouveau ; aucune valeur réelle."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un « en attente » faux : motifs ancrés sur le texte exact, chaque segment de la raison couvert, aucun motif ouvert (.+ ou .*) ; testé avec la vraie raison et avec une raison changée. Effet seulement sur le compteur de l'étape 38, jamais sur un statut ni un montant."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : ces cases redeviennent bloquantes au compteur ; aucune donnée changée."
+    }
+  }
+}

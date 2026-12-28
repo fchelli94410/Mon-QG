@@ -1,0 +1,260 @@
+{
+ "lot": "liasse-chelsy-ameliorations-1",
+ "objet": "Liasse des sociétés à l'IS (FCI, Chelsy) : 2033-B 259 en 14, 687, 787 ; loyer 613 hors 125 avec la pièce lue ; tableau 2033-E « non à fournir » sous le seuil (borne2033E de pme.js, exige2033E, durée de conditionsPme) ; cadre III et 184 inchangés ; liasse-entite-34 (32 et 33 : lots FCI, fusion de l'envoi unique)",
+ "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1 (fil Claude « Refaire l'appli compta de zéro », Chelsy)",
+ "relecteur": "relecteur indépendant, relecture v2 28/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "refus_fiche": [
+  {
+   "raison": "Fiche de lancement v1 refusée avant code par le relecteur (GRAVE : second calcul de la borne 2033-E ; MOYEN : règles dans config/liasse_is.json partagé avec le LMNP) ; corrigée en v2 (borne2033E de pme.js › chiffreAffaires, exige2033E, config/liasse-entite-regles.json), avis « pro » avant code. Ce n'est pas un refus du code."
+  }
+ ],
+ "relectures": [
+  {
+   "relu": "d900e58ffc9b42095cacc63e16751ccc5370ef88",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 3,
+   "suite": "MOYEN 1 à 3 et FAIBLE corrigés par 7bfee5e8be38ff3133d24032ec347389c8ff74f6, essais refaits (d06efcd4c), relecture v2 « pro » sans GRAVE ni MOYEN ; rapport 1 en annexe du rapport."
+  },
+  {
+   "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture de la fusion de claude/envoi-unique-2812 et des commits faits après la relecture « pro » : a00630f2724ab309e92b56bd1f85279ef632bd07 (version 33), fusion 3eae32626cd0df1130f31a5af371276b5614f122 (version 34, journal-2), essais 1649e1f27021f08f45243d41335091d198fe4914, fusion docs e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+   "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, empreintes de tests/regles-choix.json justes, grand-livre-avant.json : seule la version du journal change ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-unique.md)."
+  },
+  {
+   "relu": "2291a86a2164e9face54c2dbc4ca25f8330ef01b",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "retouche de texte des fiches dans l'envoi unique (agent a3d97cc1987d61106)"
+  }
+ ],
+ "regles_comptables": [
+  "liasse-259-prefixes",
+  "liasse-125-loyer-piece",
+  "liasse-2033e-non-a-fournir",
+  "cases-sans-regle"
+ ],
+ "rapports_regles": {
+  "liasse-259-prefixes": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+  "liasse-125-loyer-piece": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+  "liasse-2033e-non-a-fournir": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
+  "cases-sans-regle": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md"
+ },
+ "regles_en_attente": [
+  {
+   "id": "liasse-cadre3-remboursement",
+   "raison": "Avis « non » de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md, 28/12/2026) : notice 2033-NOT-SD 2026, cadre III, la cession est toute sortie d'actif, liste donnée à titre d'exemples ; aucun texte lu n'exclut le remboursement d'une créance ou d'un prêt. Manque : C. civ. art. 1342 lu sur Légifrance et un texte fiscal (BOFiP ou notice 2054) qui exclut le remboursement au nominal du prix de cession. Cases 578-599 et 184 inchangées (recette)."
+  }
+ ],
+ "changements_methode": [
+  {
+   "id": "cases-sans-regle",
+   "raison": "Case 2033-B 259 (provisions pour implantations à l'étranger) : préfixes 14, 15, 68 remplacés par 14, 687, 787 (règle liasse-259-prefixes, avis « pro » de l'expert neuf ; imprimé 2033-SD 2026 ligne 259, notice rubrique 690, PCG art. 313-1 et 1211-14) : une dotation 6811 ou une provision pour risques 1518 seule ne bloque plus le zéro. Même entrée de config/liasse-cases-sans-regle.json, texte du choix mis à jour.",
+   "effet": "Case 2033-B 259 seulement, dans le jeu jeu:liasse-appli-<entité>:<année> calculé en liasse-entite-34 (FCI et Chelsy 2025) : à prouver devient 0 prouvé quand seuls 68 hors 687 ou 15 sont présents ; aucune autre case ; aucun jeu LMNP."
+  }
+ ],
+ "limites": [
+  "FAIBLE 1 de la relecture v2 : compteur.justes, compteur.par_statut.juste et compteur.etape38.justes comptent les cases non dues (statut « juste ») ; l'écran des cases prouvées les compte à part ; aucun montant faux ; panier non_due à séparer dans un lot suivant.",
+  "FAIBLE 2 de la relecture v2 : am-naf-11 recompte repris_depose par la même formule que le code (la preuve vient du contrôle euros null sur chaque case du 2033-E)."
+ ],
+ "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+ "relu": "2291a86a2164e9face54c2dbc4ca25f8330ef01b",
+ "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-relecture.md",
+ "rapport_sha256": "82d233fab23a873317d0edf07d1e08bd71e9190c2f15fe5bc6c5cee13a0ca007",
+ "fin": {
+  "points": [
+   {
+    "demande": "Trois règles, communes à FCI et Chelsy, chacune avec l'avis « pro » de l'expert-comptable neuf (refaire-zero/chelsy/expert-liasse-ameliorations-1.md) : liasse-259-prefixes, liasse-125-loyer-piece, liasse-2033e-non-a-fournir. Jamais une seconde règle pour la même case : l'ancienne version est retirée dans le même lot (config/liasse-cases-sans-regle.json pour 259 ; config/decisions-compta.json avec changements_methode).",
+    "fait": true,
+    "preuve": "config/decisions-compta.json : liasse-259-prefixes, liasse-125-loyer-piece (rapport docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md) et liasse-2033e-non-a-fournir (rapport …-regle2.md), verdict « pro » de l'expert-comptable neuf ; une seule règle par case : l'entrée 2033-B|259 de config/liasse-cases-sans-regle.json est modifiée (pas une seconde), le texte de cases-sans-regle est mis à jour et cité dans changements_methode ; tests/regles-choix.json (lignes règle ↔ test) ; « am-src » et « am-259-0 » de tests/liasse-ameliorations.test.js réussis."
+   },
+   {
+    "demande": "Les nouvelles règles et leurs paramètres (loyer : empreinte de la pièce, date d'effet, sous-location, fin ; 2033-E : comptes refusants, comptes hors borne) vont dans un fichier de config à part, config/liasse-entite-regles.json, lu avec createRequire depuis compta/faits (et depuis api/ si besoin). config/liasse_is.json n'est pas modifié : il est lu par d'autres calculs (compta/preuves/fin-lmnp.js, compta/preuves/fec-complet.js, compta/preuves/liasse.js, api/_compta_base.js, api/_compta_journal_lmnp.js, api/_compta_ouverture_lmnp.js, api/_lmnp_liasse.js ; empreinte des jeux LMNP).",
+    "fait": true,
+    "preuve": "config/liasse-entite-regles.json ajouté (loyer : empreinte, date d'effet, sous-location, fin ; 2033-E : comptes refusants et hors borne), lu par compta/faits/non-a-fournir.js et liasse-entite.js ; « git diff --quiet 217a96800f43ccd88eca2c0b0199b7b2195dd545 d06efcd4c0a55021ccb40278d5ffa5bf2b271273 -- config/liasse_is.json » : code de sortie 0 (relecture v2 : « diff vide »)."
+   },
+   {
+    "demande": "2033-C cadre III (cases 578 à 599) et 2033-A 184 : aucun changement. La règle « remboursement d'une créance ou d'un prêt = 0 prouvé » (liasse-cadre3-remboursement) a reçu « non » de l'expert (notice 2033-NOT-SD 2026, cadre III : toute sortie d'actif est une cession, liste donnée à titre d'exemples ; aucun texte lu n'exclut le remboursement) : elle va dans regles_en_attente, 578-599 et 184 restent comme la recette (garde « cessions » de compta/faits/liasse-entite.js, report 184 de 584 inchangé). L'ajout des contreparties 757, 657, 7672, 6672 (PCG 2025 art. 1214-46 ; 775 n'existe plus) est hors lot : sans effet de zéro, la recette met déjà tout le cadre III à prouver dès un crédit de classe 2.",
+    "fait": true,
+    "preuve": "Cadre III et 184 inchangés : « am-c3-1 » (compte courant avec alternative 267 remboursé : 578-599 et 184 à prouver) et « am-c3-2 » (0 prouvé sans crédit de classe 2) de tests/liasse-ameliorations.test.js réussis ; liasse-cadre3-remboursement dans regles_en_attente avec sa raison ; contreparties 757, 657, 7672, 6672 hors lot (non codées)."
+   },
+   {
+    "demande": "2033-B 259 (liasse-259-prefixes) : préfixes exacts 14, 687 et 787 à la place de 14, 15 et 68 dans config/liasse-cases-sans-regle.json (même entrée, modifiée, pas une seconde) ; un compte 6811 (amortissement) ou 1518 seul (provision pour risques) ne bloque plus le zéro. Textes : imprimé 2033-SD 2026 ligne 259 ; notice 2033-NOT-SD 2026 rubrique 690 ; PCG art. 313-1 et 1211-14.",
+    "fait": true,
+    "preuve": "config/liasse-cases-sans-regle.json : préfixes 14, 687, 787 dans la même entrée ; « am-259-0 », « am-259-1 » (6811 seul, 1518 seul : 0 prouvé) et « am-259-2 » (687250, 140000 : à prouver, compte nommé) de tests/liasse-ameliorations.test.js réussis."
+   },
+   {
+    "demande": "2033-E 125 (liasse-125-loyer-piece) : le loyer va hors 125 (ligne 146) seulement si la pièce lue montre une convention de plus de six mois qui porte au moins en partie sur un bien corporel (notice 2033-NOT-SD 2026 rubrique 146 ; BOI-CVAE-BASE-20-20 § 160) : empreinte de la pièce dans config/liasse-entite-regles.json, pièce exigée parmi les documents lus de l'entité pour l'exercice, bien corporel et durée lus. La borne « date d'effet lue au plus tard le 30/06 de l'exercice, sans sous-location, sans fin lue avant la clôture » est plus stricte que le texte et gardée : hors borne, 125 et 146 à prouver, jamais un zéro. 125 est ensuite comparée à la plaquette ; écart affiché, jamais juste.",
+    "fait": true,
+    "preuve": "« am-125-1 », « am-125-3 », « am-125-4 », « am-125-5 », « am-125-6 » et « am-api-1 » de tests/liasse-ameliorations.test.js réussis : loyer hors 125 seulement avec la pièce prouvée (empreinte de config, jeu des documents de l'exercice, bien corporel, plus de six mois, effet au plus tard le 30/06, sans sous-location ni fin) ; hors borne 125 et 146 à prouver ; écart à la plaquette affiché, jamais juste."
+   },
+   {
+    "demande": "2033-E « non à fournir » (liasse-2033e-non-a-fournir) : une seule source pour le chiffre d'affaires et le seuil. Durée : celle de compta/faits/pme.js › conditionsPme (duree.mois = 12 lu sur pièce ; duree null ou duree_raison ⇒ règle refusée, jamais de prorata). Borne : champ distinct borne2033E ajouté au retour de pme.js › chiffreAffaires (fonction exportée ou appelée par conditionsPme, jamais recopiée), égal à la somme des cases 2033-B 210, 214, 218, 230 et 280 en centimes, chacune « juste » ; le statut et la raison actuels de chiffreAffaires (taux réduit PME, CGI art. 219 I-b) ne changent pas, 280 n'entre que dans borne2033E. Le solde 76 est lu par une seule fonction : la case 2033-B 280 (comptes 76, 786, 796, config/liasse_is.json › resultat, classée par api/_liasse_is.js › classer, déjà calculée par liasse-entite.js), jamais un second total des comptes 76. Seuil : api/_regime.js › exige2033E(borne2033E / 100, 12), qui lit config/fiscalite.json › formulairesRSI.seuil2033E ; jamais un second test du seuil.",
+    "fait": true,
+    "preuve": "compta/faits/pme.js › chiffreAffaires rend borne2033E (cases 2033-B 210, 214, 218, 230, 280 juste, centimes) sans changer statut ni raison du taux réduit ; non-a-fournir.js appelle api/_regime.js › exige2033E avec conditionsPme › duree.mois ; « am-borne-1 », « am-borne-2 », « am-borne-3 », « am-naf-6 », tests/pme-ca-libere et tests/regime réussis ; relectures 1 et 2 : aucun second calcul du chiffre d'affaires, du seuil ni du solde 76."
+   },
+   {
+    "demande": "Pourquoi 76 entre dans la borne 2033-E et pas dans le chiffre d'affaires du taux réduit : pour le 2033-E, une société qui gère des titres peut relever du régime des entreprises de gestion d'instruments financiers (BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 70 : chiffre d'affaires = produits financiers 761 à 768 compris) ; la borne doit donc majorer ce chiffre d'affaires. Pour le taux réduit (CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 30, 40, 70), le chiffre d'affaires reste 210 + 214 + 218 avec 230 en majorant, inchangé. 230 et 280 sont des majorants (781, 791, 786, 796 compris) : la borne est au moins le chiffre d'affaires, jamais en dessous.",
+    "fait": true,
+    "preuve": "« am-borne-1 » : statut, raison et source du taux réduit identiques avec et sans 280 ; « am-naf-3 » : holding avec produit financier en 76 au-dessus du seuil = règle inactive ; relecture v2 : « Taux PME : inchangé (pme.js, même statut et même majorant) »."
+   },
+   {
+    "demande": "Comptes hors des cases 210, 214, 218, 230, 280 qui peuvent porter un chiffre d'affaires (775 de l'ancien PCG, 7587 classé ailleurs, 77 de cession) : présents au journal de l'exercice ⇒ règle refusée, raison qui nomme le compte (liste dans config/liasse-entite-regles.json).",
+    "fait": true,
+    "preuve": "« am-naf-5 » de tests/liasse-ameliorations.test.js réussi : trois comptes de produits exceptionnels au journal ou un en alternative = règle refusée, compte nommé ; liste dans config/liasse-entite-regles.json."
+   },
+   {
+    "demande": "Sous le seuil : tout le tableau 2033-E est « non à fournir » (aucune valeur, jamais 0), 125 comprise : 125 n'est jamais affichée comme due ; elle est seulement calculée et comparée à la plaquette, comme contrôle. Au-dessus du seuil (FCI) ou règle refusée : cases du 2033-E inchangées.",
+    "fait": true,
+    "preuve": "« am-naf-1 » (toutes les cases du 2033-E « non à fournir », appli null, 125 calculée « non due »), « am-naf-11 » (aucun montant repris du cabinet), « am-naf-12 » (125 non due jamais bloquante à l'étape 38), « am-naf-3 » (au-dessus du seuil : cases inchangées) de tests/liasse-ameliorations.test.js et « E48K-17 » de tests/e48-carte.test.js réussis."
+   },
+   {
+    "demande": "VERSION_LIASSE_ENTITE passe de liasse-entite-31 à liasse-entite-32, ou à 33 si le lot FCI « causes BRED / 471000 / DK » arrive en recette avant : fusionner alors origin/recette, jamais rebaser.",
+    "fait": true,
+    "preuve": "VERSION_LIASSE_ENTITE = liasse-entite-34 (compta/faits/liasse-entite.js:30) : 33 en a00630f2724ab309e92b56bd1f85279ef632bd07 (32 pris par le lot FCI-34-causes-1), puis 34 à la fusion 3eae32626cd0df1130f31a5af371276b5614f122 de claude/envoi-unique-2812 (33 pris par FCI-34-471-2), fusion sans rebaser, relue « pro » ; tests de version adaptés (cases-sans-regle, chelsy-c2-compteur, chelsy-cause-*, e48-calc, reprise-n1-branche)."
+   },
+   {
+    "demande": "Dépôt public : aucun montant, nom, numéro d'immatriculation, référence de pièce ni compte bancaire réel dans le code, la config, les tests, les essais ou la fiche.",
+    "fait": true,
+    "preuve": "tests/config-sans-montant.test.js réussi (config/liasse-entite-regles.json ajouté à son contrôle) ; données des tests marquées « inventé » ; relecture v2 : « aucun montant réel dans le code ni dans les tests » ; le seuil de 152 500 € est un seuil légal ; fiche, essais et ce fichier sans montant, nom ni compte réels."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Chelsy 2025 : compte courant de SCI avec alternative 267, remboursé en partie par la banque, solde débiteur à la clôture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-c3-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Données inventées : compte courant 455001 avec alternative 267000, crédité par la banque : les 17 cases 578-599 et 2033-A 184 à prouver, raison « remboursement = sortie d'actif possible » (garde « cessions » de la recette, inchangée). Règle liasse-cadre3-remboursement en attente."
+   },
+   {
+    "cas": "FCI 2025 : aucun crédit de classe 2 ni compte de cession",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-c3-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal inventé sans crédit de classe 2 ni compte de cession : 578-599 juste à 0, 184 juste à 0."
+   },
+   {
+    "cas": "FCI : compte 6811 de dotation aux amortissements, aucun 14, 687 ni 787",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-259-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Dotation 681100 / 281800 seule : 259 juste à 0. Préfixes de la config : « am-259-0 » (14, 687, 787)."
+   },
+   {
+    "cas": "Compte 687250 ou compte parent 140000 présent, même soldé ou cité seulement en alternative",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-259-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). 687250, 140000, 680000 et 787200, soldés ou cités en alternative : 259 à prouver, sans montant, compte nommé dans la raison."
+   },
+   {
+    "cas": "Compte 1518 (provision pour risques) seul",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-259-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Provision 681500 / 151800 seule : 259 juste à 0."
+   },
+   {
+    "cas": "Chelsy : loyer 613 au journal, pièce lue dont l'empreinte est celle de la config, bien corporel et durée de plus de six mois lus, date d'effet avant le 30/06, sans sous-location",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-1 », « am-api-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Loyer 613200 inventé, pièce à l'empreinte de la config, effet avant le 30/06, bien corporel, plus de six mois, sans sous-location : loyer en 146, 125 sans lui et comparée ; « am-api-1 » : pièce lue dans le jeu des documents de l'exercice par le robot."
+   },
+   {
+    "cas": "Pièce absente des documents lus de l'exercice, ou empreinte différente de la config",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-3 », « am-api-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Pièce absente, empreinte différente, effet absent ou jeu de documents absent, incomplet, à prouver ou d'une autre année : 125 et 146 à prouver, raison « pièce du loyer », 146 sans montant."
+   },
+   {
+    "cas": "Pièce lue sans bien corporel désigné, ou durée de six mois au plus",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-4 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). bien_corporel faux ou plus_de_six_mois faux : 125 et 146 à prouver, 146 sans montant."
+   },
+   {
+    "cas": "Pièce lue avec une date d'effet après le 30/06 de l'exercice, une fin lue avant la clôture, ou une sous-location",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-4 », « am-125-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Début après le 30/06, fin lue avant la clôture, sous-location : 125 et 146 à prouver, jamais un zéro ; effet de la pièce après le 30/06 : idem (« am-125-3 »)."
+   },
+   {
+    "cas": "Compte de loyer au journal absent de la liste de la config (second bail)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Second compte 613500 absent de la liste, crédit-bail 612000, statut du 613200 non prouvé : 125 et 146 à prouver."
+   },
+   {
+    "cas": "125 calculée et montant de la plaquette différent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-125-6 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Plaquette 31 € contre 30 € calculés : statut « ecart », raison « appli 30 €, plaquette 31 € », jamais juste."
+   },
+   {
+    "cas": "Chelsy : société sans vente, exercice de 12 mois lu par conditionsPme, à-nouveaux au 1er janvier, petits intérêts en 768, cases 210, 214, 218, 230, 280 justes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal inventé sans vente, à-nouveaux, intérêts 768000, cases 210, 214, 218, 230, 280 justes : chaque case du 2033-E « non à fournir », sans valeur (appli null) ; 125 calculée, raison « non due ». Corrections de la relecture (code 7bfee5e8b) : « am-naf-11 » réussi (entité liasse_repris sous le seuil : aucune case du 2033-E non due n'a de montant repris du cabinet, compteur repris_depose sans elles ; règle inactive : reprise inchangée) ; « am-naf-12 » réussi (125 non due en écart ou à prouver : jamais bloquante à l'étape 38 ; règle refusée : 125 bloquante comme la recette) ; tests/e48-carte.test.js « E48K-17 » réussi (écran des cases prouvées : état « non-due », raison « non à fournir : … » affichée, compte.non_due à part, jamais juste) ; commande : TZ=Europe/Paris node --test tests/e48-carte.test.js (18 tests, 18 réussis, 0 échec)."
+   },
+   {
+    "cas": "Borne 2033-E différente de la case 2033-B 210 (ou de 210 + 214 + 218) : 230 et 280 non nuls",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-borne-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Borne = 210 + 214 + 218 + 230 + 280 en centimes (somme inventée vérifiée au centime) ; statut, raison et source du taux réduit identiques avec et sans 280."
+   },
+   {
+    "cas": "Case 2033-B 210 ou 230 (ou 214, 218, 280) pas « juste », ou sans centimes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-borne-2 », « am-naf-4 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Chaque case 210, 214, 218, 230, 280 à prouver, reprise, en écart, illisible, sans centimes ou négative : borne sans montant, case nommée ; dans casesEntite : règle refusée, raison « 2033-B 280 »."
+   },
+   {
+    "cas": "Holding sans vente avec un gros produit financier en 76 (case 280), au-dessus du seuil",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Produit financier 761000 inventé au-dessus du seuil (case 280) : règle inactive, raison écrite, cases du 2033-E identiques au calcul sans la règle."
+   },
+   {
+    "cas": "Compte 775 de l'ancien PCG ou 77 de cession présent au journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Trois comptes de produits exceptionnels au journal, ou un en alternative : règle refusée, compte nommé."
+   },
+   {
+    "cas": "FCI : ventes 706 au-dessus du seuil",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Ventes 706000 inventées au-dessus du seuil (case 218) : règle inactive, cases du 2033-E identiques au calcul sans la règle, conditions du taux réduit PME identiques."
+   },
+   {
+    "cas": "Premier exercice ou exercice d'une autre durée que 12 mois (conditionsPme › duree null ou duree_raison)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-6 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal sans à-nouveaux (premier exercice), pièce juridique absente, exercice non civil : règle refusée, raison « durée » ; aucun prorata."
+   },
+   {
+    "cas": "Commission sur vente 6222 débitée, ou crédit d'un 411 sans contrepartie de banque ni de charge",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-7 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Débit 622200 : refus « commission » ; crédit 411000 contre 401000 ou 467000 : refus « sans contrepartie : compte 411000 »."
+   },
+   {
+    "cas": "Plaquette qui imprime un chiffre d'affaires au-dessus de la borne, ou un montant dans une case de la liste",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-8 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Plaquette avec 218 non nulle (écart) ou imprimée au-dessus de la borne en centimes, ou montant en 2033-E 022 : règle refusée, aucune case « non à fournir »."
+   },
+   {
+    "cas": "Borne exactement égale au seuil ; borne au seuil plus un centime",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-borne-3 », « am-naf-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). exige2033E(seuil) faux, exige2033E(seuil + 0,01) vrai ; dans casesEntite : borne au seuil = non à fournir ; un centime de plus = inactive, raison « au-dessus du seuil », cases du 2033-E inchangées."
+   },
+   {
+    "cas": "Seuil 2033-E absent de config/fiscalite.json",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Seuil retiré de la config pendant le test : exige2033E lève une erreur qui nomme le seuil ; jamais « non exigé »."
+   },
+   {
+    "cas": "Cause générale de l'entité (banque reprise du cabinet)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Plaquette absente, journal absent, banque reprise sans solde (cause générale) : règle non appliquée ; 259, 125, 146 et tout le 2033-E à prouver."
+   },
+   {
+    "cas": "Jeu LMNP (fin-lmnp, fec-complet, liasse LMNP) avant / après le lot",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-chelsy-ameliorations-1.json (code 7bfee5e8be38ff3133d24032ec347389c8ff74f6, conforme) : Pas de test d'empreinte des jeux LMNP : preuve par le dépôt. « git diff --quiet 217a96800f43ccd88eca2c0b0199b7b2195dd545 HEAD -- config/liasse_is.json » : aucun changement (code de sortie 0), donc empreinte LMNP et cases LMNP inchangées ; « am-src » : aucune entrée 2033-A|184 dans config/liasse-dependances.json ; tests LMNP de npm test (fin-lmnp, fec-complet, liasse LMNP) réussis. Contrôle en ligne des clés jeu LMNP de qg_etat après la mise en ligne (controle_en_ligne)."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-2 », « am-125-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Case de la borne « illisible » ou en écart : borne sans montant, règle refusée ; pièce du loyer non lue en entier (jeu incomplet ou à prouver, « am-api-1 ») : 125 et 146 à prouver ; plaquette illisible : non comparée (« C2-2b1b-6 » de tests/chelsy-c2-2b1b-liasse-entite.test.js).",
+   "service_sature": "Sans objet : fonctions pures sur le journal et la config déjà lus, aucun appel réseau ajouté (git diff du lot : aucun fetch ajouté).",
+   "donnee_absente": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 », « am-naf-6 », « am-125-3 », « am-borne-2 », « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (28 tests, 28 réussis, 0 échec)). Journal, plaquette, pièce du loyer, case de la borne, durée lue par conditionsPme ou seuil absents : règle refusée ou case à prouver, jamais 0 ni « non à fournir »."
+  },
+  "tests": "npm test sur 7bfee5e8b : sortie 0 ; node --test 11298 tests, 11045 réussis, 0 échec, 253 sautés hors cloud (docs/essais, npm_test). Relecture v2 au SHA d06efcd4c : tests/syntaxe.sh OK ; 189 tests du lot et voisins réussis, 0 échec ; tests/compta-lot51e.test.js 10 réussis ; node scripts/tests-ecran.mjs 238 réussis, 0 sauté. Tests ajoutés : tests/liasse-ameliorations.test.js (28), tests/e48-carte.test.js E48K-17 ; aucun test retiré ni sauté.",
+  "retour_arriere": "git revert des commits de code du lot (base 217a96800f43ccd88eca2c0b0199b7b2195dd545), avec sa fiche, puis un Classement 2025 de Chelsy et de FCI : les cases reviennent au calcul d'avant le lot (version des seuls lots FCI) ; aucune donnée d'entrée changée ; config/liasse_is.json et jeux LMNP non touchés.",
+  "controle_en_ligne": "Après la mise en ligne et le Classement 2025 de Chelsy puis de FCI, lire dans qg_etat la clé exacte du jeu actif (jeu:liasse-appli-chelsy:2025:<empreinte> et jeu:liasse-appli-fci:2025:<empreinte>, notées en entier dans la fin), calculé en liasse-entite-34, sans rien modifier : Chelsy 259 à 0, 578-599 et 184 comme avant le lot (à prouver), 125 comparée et jamais affichée comme due, reste du 2033-E « non à fournir » ; FCI 259 à 0, 2033-E inchangé (règle inactive), taux réduit PME inchangé ; aucune autre case changée ; aucun jeu LMNP recalculé (clés jeu LMNP de qg_etat : même empreinte et même date qu'avant la mise en ligne) ; journaux Vercel lus."
+ }
+}

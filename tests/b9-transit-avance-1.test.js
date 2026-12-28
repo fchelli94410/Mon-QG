@@ -26,9 +26,10 @@ const F = (/** @type {any} */ sejours, an = 2025) => ecrituresFinAnnee({ an, sej
 const deux = (/** @type {any} */ sejours) => { const r = F(sejours); return [fam(r, 'produits-constates-avance'), fam(r, 'versements-en-transit')]; };
 
 test('versions montées ; base propre : aucune cause, aucune avance, aucun transit ; familles incomplètes par la seule limite permanente', () => {
-  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-3'); assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-7');
+  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-3'); assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-8');
   const r = base(); assert.deepEqual([codes(r), r.b9.avances, r.b9.transit], [[], [], []]);
-  for (const f of deux(r)) { assert.equal(f.etat, 'incomplete'); assert.deepEqual(f.raisons, ['exports-non-cites-non-lus']); assert.equal(f.ecrit, 0); assert.equal(f.total, null); }
+  for (const [i, f] of deux(r).entries()) { assert.equal(f.etat, 'incomplete'); assert.deepEqual(f.raisons, [...(i ? [] : ['avances-locations-directes-non-controlees']), 'exports-non-cites-non-lus']); // lot listes-fixes-1 : avances des locations directes dites
+    assert.equal(f.ecrit, 0); assert.equal(f.total, null); }
 });
 
 test('séjour à cheval versé avant le 31/12 : listé 487 par code, plus dans les causes du 418', () => {
@@ -102,7 +103,7 @@ test('toute cause hors de la liste fermée du 418 rend les DEUX familles incompl
 test('liste fermée du 418 : ses causes ne touchent pas les deux familles ; elle n\'a ni « plusieurs fois » ni « long séjour »', () => {
   assert.ok(Array.isArray(CAUSES_418) && CAUSES_418.length === 7); assert.ok(!CAUSES_418.includes('verse-en-plusieurs-fois') && !CAUSES_418.includes('long-sejour'));
   const fx = { an: 2025, statut: 'a-prouver', complet: true, causes: [{ code: CAUSES_418[0], cause: 'x', incomplet: false }], b9: { avances: [], transit: [], limites: [] }, sejours: [], od: [], version: VERSION_SEJOURS_A_RECEVOIR };
-  for (const f of deux(fx)) assert.deepEqual(f.raisons, ['exports-non-cites-non-lus']);
+  for (const [i, f] of deux(fx).entries()) assert.deepEqual(f.raisons, [...(i ? [] : ['avances-locations-directes-non-controlees']), 'exports-non-cites-non-lus']); // lot listes-fixes-1
   const sans = { ...fx, causes: [{ cause: 'texte sans code', incomplet: true }] }; for (const f of deux(sans)) assert.ok(f.raisons.includes('cause-sans-code'));
 });
 

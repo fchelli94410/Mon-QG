@@ -9,7 +9,9 @@
 //    (verifierIdentiteBilanN1) dit si la bonne année a été prise ;
 //  - un mot qui change le sens (« projet ») laissé hors de la phrase recopiée n'est pas vu ;
 //  - texte du fichier absent en base (scan) : texte_verifie = false ; un tel fait ne sert à aucun calcul sans recoupement.
-import { normaliserNom } from './fait-enregistre.js';
+import { normaliserNom, phraseSansMontant } from './fait-enregistre.js';
+
+export { phraseSansMontant };
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const TIRETS = '\\-\\u2010-\\u2015\\u2212';
@@ -21,7 +23,7 @@ const sansIncise = (/** @type {string} */ s) => s.replace(/,[^,.;:]*,/g, ' '); /
 const APPROUVE = /\bapprouve(nt)?( (les|le|l|dans|leur|ensemble|integralite|sans|aucune|reserve|a|unanimite|expressement|bilan|inventaire|et|etats|financiers|operations|rapport|de|du|des|gestion)){0,10} comptes\b|\bcomptes( annuels| sociaux)?( de l exercice( clos( le [a-z0-9 ]{6,20})?)?)? sont (expressement )?approuves\b/;
 const PAS_APPROUVE = /\bn approuve|\b(pas|non|jamais) (ete )?approuve|\b(non|pas|ni) adopte|repouss|rejet|refus|projet|ordre du jour|\bsi\b|\bpropose(nt|r)?\b|demand|invit|souhait|\bavant que\b/;
 
-/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature' | 'nombre' | 'attribution', mot?: RegExp, sauf?: RegExp, avant?: RegExp, signe?: boolean, entite?: boolean, phraseEntite?: boolean }} Regle */
+/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature' | 'nombre' | 'attribution' | 'page' | 'constat', mot?: RegExp, sauf?: RegExp, avant?: RegExp, signe?: boolean, entite?: boolean, phraseEntite?: boolean }} Regle */
 // lot chelsy-qp-ag : attribution du résultat aux associés liée à SON vote (phrases contiguës citées ensemble) ; jamais un projet ou un rejet
 const ATTRIBUE = /\battribu[a-z]*\b.*\bassocies\b|\bassocies\b.*\battribu[a-z]*\b|\bcomptes courants des associes\b/;
 const ADOPTEE = /\bresolution est adoptee\b/;
@@ -60,6 +62,8 @@ export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Re
     quote_part: { genre: 'montant', signe: true, mot: /\bparts?\b/, phraseEntite: true },
     attribution: { genre: 'attribution' },
   },
+  // lot constat-pages-1 : pages vues à l'œil « rien à lire » ; constat sans citation (seule valeur 'rien-a-lire')
+  'pages-vues': { pages: { genre: 'page' }, constat: { genre: 'constat' } },
   'recu-don': {
     organisme: { genre: 'nom' }, donateur: { genre: 'nom', entite: true },
     montant: { genre: 'montant', mot: /\bsomme\b|\bmontant\b|\beuros?\b|\beur\b|€/ }, date_versement: { genre: 'date', mot: /\bversement\b|\bdon\b/, sauf: /signature/ },
@@ -108,6 +112,7 @@ function erreurCitation(r, v, c, entite) {
   if (r.mot && !r.mot.test(p)) return 'la phrase citée ne nomme pas cette valeur';
   if (r.phraseEntite && (!normaliserNom(entite) || !` ${p} `.includes(` ${normaliserNom(entite)} `))) return 'la phrase citée ne nomme pas l\'entité (ligne d\'un autre associé ?)';
   if (r.sauf && r.sauf.test(p)) return 'la phrase citée parle d\'une autre valeur';
+  if (r.genre === 'page') return !Array.isArray(v) || !v.includes(c.page) ? 'citation d\'une page hors de la liste' : phraseSansMontant(c.phrase) ? null : 'montant ou chiffre dans la phrase d\'une page dite « rien à lire »';
   if (r.genre === 'montant') {
     if (r.avant && r.avant.test(normaliserNom(c.phrase.slice(0, Math.max(0, c.phrase.indexOf(imprime)))))) return 'la phrase citée parle d\'une autre valeur';
     const b = bornes(c.phrase, imprime, true);
@@ -186,13 +191,19 @@ export function controlerLectureCitee(l, texte) {
   if (citations.some((/** @type {any} */ c) => !objet(c) || typeof c.champ !== 'string' || !Object.hasOwn(l.valeurs, c.champ))) e.push('citation illisible ou sans valeur déclarée');
   for (const [k, v] of Object.entries(l.valeurs)) {
     if (!Object.hasOwn(permis, k)) { e.push(`champ « ${k} » non prévu pour cette sorte`); continue; }
+    if (permis[k].genre === 'constat') { if (v !== 'rien-a-lire') e.push('constat autre que « rien-a-lire »'); continue; } // lot constat-pages-1 : sans citation
     const miennes = citations.filter((/** @type {any} */ c) => objet(c) && c.champ === k);
     if (!miennes.length) e.push(`valeur « ${k} » sans phrase citée`);
     for (const c of miennes) {
       const r = erreurCitation(permis[k], v, c, String(l.entite ?? ''));
       if (r) e.push(`« ${k} » : ${r}`);
-      else if (texte !== null && permis[k].genre !== 'signature' && !phraseDansTexte(c.phrase, texte, permis[k].genre === 'montant', true)) e.push(`« ${k} » : phrase citée absente du texte du fichier`);
+      else if (texte !== null && permis[k].genre !== 'signature' && permis[k].genre !== 'page' && !phraseDansTexte(c.phrase, texte, permis[k].genre === 'montant', true)) e.push(`« ${k} » : phrase citée absente du texte du fichier`);
     }
+  }
+  if (l.sorte === 'pages-vues') { // lot constat-pages-1 : une citation par page, chaque page citée ; pas d'année imprimée
+    const pages = Array.isArray(l.valeurs.pages) ? l.valeurs.pages : [], vues = citations.filter((/** @type {any} */ c) => objet(c) && c.champ === 'pages').map((/** @type {any} */ c) => c.page);
+    for (const n of pages) { const k = vues.filter((/** @type {any} */ x) => x === n).length; if (k === 0) e.push(`page ${n} sans phrase citée`); else if (k > 1) e.push(`page ${n} citée deux fois`); }
+    return e;
   }
   // exercice de la clé = année des dates lues ; bilan équilibré
   const an = l.valeurs[l.sorte === 'plaquette' ? 'au' : l.sorte === 'recu-don' ? 'date_versement' : 'exercice_au'];

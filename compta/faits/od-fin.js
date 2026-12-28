@@ -5,6 +5,9 @@
 
 import { faitEnregistre } from './fait-enregistre.js';
 
+/** lot grand-livre-entite-1 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé : ce qui manque d'abord */
+export const RAISON_QP_CONTREPARTIE = 'à prouver : contrepartie du produit au compte courant, sans paiement en banque ; l\'écriture reste « à prouver » tant que sa contrepartie l\'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé';
+
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(jour(d));
 
@@ -193,8 +196,9 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
     if (rattachement === 'decision-ag') {
       const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte });
       if (p.ok) {
-        // lot chelsy-sci-compte-2 : compte courant décidé (classement « prouve ») : raison de rattachement seule
-        const rc = s.decide ? null : raisonCompte[s.compte_courant] || 'nature du compte courant à prouver', rr = rc ? `${rc} ; ${p.raison}` : p.raison;
+        // lot chelsy-sci-compte-2 : compte courant décidé (classement « prouve ») : son numéro seul est prouvé ; lot grand-livre-entite-1 : la
+        // raison dit d'abord ce qui manque (contrepartie à prouver, règle chelsy-qp-sci-decision-ag), puis la preuve du produit ; statut inchangé
+        const rc = s.decide ? RAISON_QP_CONTREPARTIE : raisonCompte[s.compte_courant] || 'nature du compte courant à prouver', rr = `${rc} ; ${p.raison}`;
         od.push({ journal: 'OD', date: p.date, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (PV de l\'AG lu)', source: `qp-${s.id}`, statut: 'a-prouver', raison: rr,
           // l'écriture reste « à prouver » tant que sa contrepartie l'est (aucun flux de banque) ; seule la ligne de produit est prouvée
           lignes: [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null, statut: 'a-prouver', raison: rr }, { compte: comptes.produit, debit: 0, credit: qp, statut: 'prouve', raison: p.raison }] });

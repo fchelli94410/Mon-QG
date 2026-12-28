@@ -614,6 +614,19 @@
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     },
     {
+      "id": "lmnp-facture-conciergerie-annuelle",
+      "date": "2026-12-28",
+      "choix": "Facture annuelle d'une conciergerie qui encaisse les loyers du bien comme mandataire et se paie en retenant ses honoraires : charge en rémunérations d'intermédiaires et honoraires (622) pour son montant toutes taxes comprises, la TVA n'étant pas récupérée (lmnp-tva-franchise-en-base), contre le compte 467 de la conciergerie, au 31 décembre de l'année imprimée sur la facture. Tant que le détail imprimé n'est pas lu, tout au 622 est provisoire : ménage, fournitures, travaux, achats à immobiliser, commissions des plateformes refacturées et sommes avancées ou reversées restent à sortir. Le montant perçu imprimé sur la facture n'est jamais écrit : les loyers bruts sont écrits d'après les relevés des plateformes (lmnp-loyers-bruts-commissions) et les honoraires en charge, sans compensation entre charges et produits. La retenue des honoraires sur les loyers, le passage des loyers des plateformes à la conciergerie et le net reversé à l'exploitant ne sont prouvés par aucune ligne de banque : l'écriture reste « à prouver » ; le reste du 467 n'a pas de solde attendu et n'est jamais passé en charge ni en produit. Le compte 401 ne convient que si l'exploitant paie lui-même la facture. Une facture émise après la clôture est une facture non parvenue (408) : listée, hors de cette règle. Une facture d'une autre année, émise avant le 1er janvier, deux factures pour la même année ou un double compte possible (facture déjà au 401, pièce reliée, débit de la conciergerie classé en charge) : rien n'est écrit, la facture est listée. Les lignes de banque et les pièces de la conciergerie sont reconnues à son nom, lu sans accents et accepté tronqué, jamais au seul mot « conciergerie ».",
+      "source": "Code de commerce, art. L123-19, al. 3, et PCG (règlement ANC n° 2014-03), art. 112-3 : aucune compensation entre charges et produits (passage déjà lu pour lmnp-facture-conciergerie-mensuelle ; Légifrance non relu pour ce lot, accès bloqué) ; plan de comptes du PCG 2025 (art. 1121-1) : 467 « Divers comptes débiteurs et produits à recevoir », 622 « Rémunérations d'intermédiaires et honoraires », 401, 408 ; CGI art. 39-1 et BOI-BIC-CHG-10-10-10 (frais généraux déductibles) ; TVA non récupérée : lmnp-tva-franchise-en-base. Aucun texte lu ne vise la conciergerie mandataire : le 467 du mandataire est un choix de présentation, sans effet sur le résultat, comme pour les plateformes.",
+      "date_texte": "2025-01-01",
+      "passage": "« Aucune compensation ne peut être opérée entre les postes de charges et de produits. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent afe100817f63d4ae8",
+      "rapport": "docs/lots/LOT-conciergerie-annuelle-1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
       "id": "lmnp-sans-justificatif",
       "date": "2026-12-24",
       "choix": "Dépense réelle de la location meublée, payée depuis un compte suivi (débit lu sur le relevé), dont le justificatif reste introuvable après recherche : elle peut être comptée en charge au seul choix et au risque du loueur, qui la valide ligne par ligne en écrivant le logement, la nature et l'année de la charge. Aucun texte lu ne donne un droit à déduire sans pièce : l'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables. Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché. Comptes : fourniture consommable 6063 et réparation d'entretien 6152 (dépense entière de 500 € toutes taxes comprises au plus, prudence interne) ; eau, énergie 6061 ; internet, téléphone 626 ; assurance du logement 616. Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d'une autre année. Jamais non plus sans papier, par prudence interne (aucun texte lu ne vise ces cas nommément) : virement dont aucune règle ne nomme le bénéficiaire et la charge (personne, association), ou paiement dont le relevé ne dit pas s'il est un virement ; chèque, paiement par un service de paiement ou d'envoi d'argent qui cache le bénéficiaire ; achat sur un site de vente généraliste dont la commande, avec son adresse de livraison, n'est pas lue ; achat chez un marchand qui a remboursé quelque chose, quel que soit le montant, sur le même compte dans les 180 jours qui suivent l'achat (hors remboursement déjà rattaché à un autre achat). Sans validation : non déduite (« repli-prudent »). Ne change pas une déclaration déposée.",
@@ -876,14 +889,14 @@
     {
       "id": "cases-sans-regle",
       "date": "2026-12-28",
-      "choix": "Cases des tableaux 2033 restées sans règle de compte, pour une société à l'impôt sur les sociétés. Une case vaut 0 seulement quand aucun compte connu (balance, à-nouveaux compris, statuts du journal, réglages à prouver et leurs alternatives) ne peut la nourrir : réserve d'œuvres d'artistes vivants (2033-A 131 : comptes 21, 23), immobilisations financières à moins d'un an (193 : 267, 268, 27), dettes à plus d'un an (195 : 16, 17, 269, 279, 40 à 48, 50, 519), créances à plus d'un an (197 : 40 à 48), provisions pour implantations à l'étranger (2033-B 259 : 14, 15, 68), cotisations syndicales et professionnelles (260 : 618, 628, 637, 65 sauf 655 ; une cotisation rangée à tort en 622 n'est pas vue). Seul un numéro commençant par 655 est écarté ; un compte parent (65, 650000) bloque le 0. Sinon : sans montant, à prouver, avec les comptes et la pièce à lire. Sans à-nouveaux au journal, une case qui dépend d'un compte de bilan est à prouver ; une cause générale du journal met tout à prouver. Prix de vente des immobilisations cédées (184) : report du total des prix de cession du 2033-C (584). Coût des immobilisations acquises (182) : 0 seulement si le total des augmentations du 2033-C (492) vaut 0 en centimes et si aucun compte connu ne commence par 72 (compte parent compris) ; sinon à prouver, sans montant, de même sans à-nouveaux au journal. Quand la case du 2033-C est à prouver, 182 et 184 le sont aussi. Cadre réservé aux assujettis à la CVAE (020 à 026, 160, 186), charges de la production immobilisée (128) et valeur ajoutée assujettie (117) : toujours à prouver, sans montant, pièce nommée. Effectifs 376, 651, 657 et 861 seulement : une case vide sur une page contrôlée de la plaquette se lit 0, comme pour les montants ; comparaison en nombre ; nombre à virgule ou case illisible : non comparée ; la case 023 n'est jamais lue 0.",
+      "choix": "Cases des tableaux 2033 restées sans règle de compte, pour une société à l'impôt sur les sociétés. Une case vaut 0 seulement quand aucun compte connu (balance, à-nouveaux compris, statuts du journal, réglages à prouver et leurs alternatives) ne peut la nourrir : réserve d'œuvres d'artistes vivants (2033-A 131 : comptes 21, 23), immobilisations financières à moins d'un an (193 : 267, 268, 27), dettes à plus d'un an (195 : 16, 17, 269, 279, 40 à 48, 50, 519), créances à plus d'un an (197 : 40 à 48), provisions pour implantations à l'étranger (2033-B 259 : 14, 687, 787, choix liasse-259-prefixes), cotisations syndicales et professionnelles (260 : 618, 628, 637, 65 sauf 655 ; une cotisation rangée à tort en 622 n'est pas vue). Seul un numéro commençant par 655 est écarté ; un compte parent (65, 650000) bloque le 0. Sinon : sans montant, à prouver, avec les comptes et la pièce à lire. Sans à-nouveaux au journal, une case qui dépend d'un compte de bilan est à prouver ; une cause générale du journal met tout à prouver. Prix de vente des immobilisations cédées (184) : report du total des prix de cession du 2033-C (584). Coût des immobilisations acquises (182) : 0 seulement si le total des augmentations du 2033-C (492) vaut 0 en centimes et si aucun compte connu ne commence par 72 (compte parent compris) ; sinon à prouver, sans montant, de même sans à-nouveaux au journal. Quand la case du 2033-C est à prouver, 182 et 184 le sont aussi. Cadre réservé aux assujettis à la CVAE (020 à 026, 160, 186), charges de la production immobilisée (128) et valeur ajoutée assujettie (117) : toujours à prouver, sans montant, pièce nommée. Effectifs 376, 651, 657 et 861 seulement : une case vide sur une page contrôlée de la plaquette se lit 0, comme pour les montants ; comparaison en nombre ; nombre à virgule ou case illisible : non comparée ; la case 023 n'est jamais lue 0.",
       "source": "Imprimé 2033-SD et notice 2033-NOT-SD 2026 (DGFiP), lignes 131, 182, 184, 376, 106 à 137, 117 ; PCG 2025 ; CGI art. 238 bis AB, 39 octies A, 1586 ter, 223 A, 1449 à 1463 B ; BOI-BIC-CHG-70-10 § 40, 120, 240 à 280 ; BOI-CVAE-BASE-40",
       "date_texte": "2026-02-17",
       "passage": "« Il convient de porter ici le montant total de la colonne 4 du cadre III du tableau n° 2033-C-SD (rubrique 584). »",
       "premiere_annee": "2025",
       "verdict": "pro",
-      "relecteur": "agent ac97d21be6780e3dc",
-      "rapport": "docs/lots/LOT-cases-sans-regle-1-regle.md",
+      "relecteur": "expert-comptable indépendant expert ameliorations-2 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     },
     {
@@ -897,6 +910,71 @@
       "verdict": "pro",
       "relecteur": "agent abb8f303be60a8dc1",
       "rapport": "docs/lots/LOT-liasse-cases-d-2-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "liasse-259-prefixes",
+      "date": "2026-12-28",
+      "choix": "2033-B 259 est à 0 prouvé si aucun compte 14, 687 ou 787 n'apparaît. 6811 (amortissement) et 1518 seul (provision pour risques) ne bloquent pas.",
+      "source": "imprimé 2033-SD 2026, 2033-B ligne 259 ; notice 2033-NOT-SD 2026, rubrique 690 ; PCG art. 313-1 et 1211-14, liste des comptes 687 / 787.",
+      "date_texte": "2025-01-01",
+      "passage": "Les provisions réglementées sont des provisions constituées en application de textes particuliers de niveau supérieur. Elles ne correspondent pas à la définition d'une provision telle que définie à l'article 321-5.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "liasse-125-loyer-piece",
+      "date": "2026-12-28",
+      "choix": "le loyer d'un bien corporel pris en location pour plus de 6 mois, classé d'après la pièce lue, va hors 125 (non déductible, ligne 146). 125 est ensuite comparée à la plaquette. Pièce absente ou périmée : 125 et 146 à prouver.",
+      "source": "notice 2033-NOT-SD 2026, rubriques 125 et 146 ; BOI-CVAE-BASE-20-20 (22/04/2026) § 160.",
+      "date_texte": "2026-04-22",
+      "passage": "Les loyers et redevances, qui doivent être comptabilisés dans les comptes 612 et 613 du PCG, afférents aux biens corporels pris en location ou en sous-location pour une durée de plus de six mois ou en crédit-bail, ne sont pas admis en déduction de la valeur ajoutée.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "liasse-2033e-non-a-fournir",
+      "date": "2026-12-28",
+      "choix": "Le tableau 2033-E est « non à fournir » (aucune valeur, jamais 0) quand la borne haute du chiffre d'affaires d'un exercice de 12 mois lu sur pièce n'est pas supérieure à 152 500 € HT (seuil lu en réglage ; au-dessus : tableau à fournir, règle inactive). Borne = somme des cases 2033-B 210, 214 et 218 (comptes 70, rabais 709 déduits), 230 (75, 781, 791) et 280 (76, 786, 796), chacune juste, en centimes entiers et jamais négative ; aucun prorata. Refusée, cases inchangées, raison écrite : cause générale de l'entité ; journal, écritures, balance ou plaquette absents ; durée non lue ; borne sans montant ; compte connu commençant par 77 ; compte 7 de solde non nul classé hors de ces cinq cases ; compte 7 à prouver ou en alternative en réglage ; statut non prouvé sur un compte 6 ou 7 ; commission 6222 débitée ; crédit d'un compte 401, 411, 419, 467, 487 ou 4687 contre autre chose que la banque (51, 53) ou une charge ou un actif (2, 6, 445), ou encaissé en banque sans être rendu ni porté en produit dans l'exercice ; chiffre d'affaires imprimé (210 + 214 + 218) au-dessus de la borne ; montant non nul imprimé en 020, 022, 023, 024, 026, 160, 186 ou 117. La case 125 garde son calcul et sa comparaison à la plaquette, comme contrôle, jamais présentée comme due.",
+      "source": "notice 2033-NOT-SD 2026, 2033-E (l. 1038-1039 et 1040-1042) ; BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 1 et § 70.",
+      "date_texte": "2026-04-22",
+      "passage": "Les informations du formulaire n° 2033-E-SD doivent être fournies lorsque le chiffre d'affaires réalisé par l'entreprise au cours de l'exercice clos, quelle que soit sa durée et, le cas échéant, ramené à 12 mois, est supérieur à 152 500 € HT.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations-2 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle2.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "entite-grand-livre",
+      "date": "2026-12-28",
+      "choix": "Le grand livre d'une société (SC à l'IS, SARL) reprend chaque ligne de chaque écriture du journal de l'entité, sans en ajouter ni en retirer, rangée par compte. Dans un compte, les à-nouveaux viennent d'abord, puis les lignes suivent la date, puis le numéro d'écriture ; chaque ligne donne la date, la pièce, le libellé, le débit, le crédit et le solde après la ligne. Il n'est rendu que si le débit, le crédit et le solde de chaque compte sont ceux de la balance du même journal, au centime. Une ligne reprise des comptes N-1 est marquée « repris », jamais « prouvé » ; une ligne à prouver garde sa raison. Il reste un brouillon tant que le journal n'est pas validé",
+      "source": "PCG (règlement ANC n° 2014-03, version au 1er janvier 2025), art. 1021-1 (toute entité tient un livre-journal et un grand livre), art. 1021-2 (écritures du livre-journal portées sur le grand livre), art. 1031-3 (validation), art. 1032-1 (origine, contenu, imputation, pièce) ; C. com. art. R123-173, R123-174 et R123-175 (Légifrance, version en vigueur depuis le 27/03/2007, R123-173 modifié par le décret n° 2015-903). C. com. art. L123-12 à L123-14 : non vérifié",
+      "date_texte": "2025-01-01",
+      "passage": "Les écritures du livre-journal sont portées sur le grand livre, ventilées selon le plan de comptes de l'entité.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert grand livre 28/12",
+      "rapport": "docs/lots/LOT-grand-livre-entite-1-regle.md",
+      "auteur": "agent codeur du lot grand-livre-entite-1"
+    },
+    {
+      "id": "lmnp-gerant-solde-papier",
+      "date": "2026-12-28",
+      "choix": "Location meublée, juge du journal (compta/preuves/journal-validable.js). Un compte de gérant (467 de la famille gérant du journal des gérants ; un seul intermédiaire réglé sur ce compte ; compte présent dans la balance) est « comparé au papier de l'intermédiaire » seulement si toutes ces conditions sont vraies : (1) les 12 comptes rendus de l'exercice sont lus et leurs soldes imprimés se suivent (mois = 12, contrôle « egal ») ; (2) le solde imprimé de fin est lu (nombre entier de centimes) ; (3) l'ouverture est reprise au 467 (à-nouveaux lus du compte à débit différent du crédit, ou écriture d'ouverture du gérant passée), ou le solde imprimé de début vaut 0 ; jamais vrai quand les à-nouveaux ne sont pas lus ; (4) chaque virement imprimé est rapproché un pour un d'une ligne de banque et inversement (gérant sans récapitulatif : aucun virement imprimé absent de la banque, aucun virement de banque non imprimé ; gérant à autres lots : solde attendu calculé, ce qui exige les 12 mois rapprochés de ses récapitulatifs) ; (5) le solde attendu est calculé et le 467 au 31/12 lui est égal au centime. Conditions 1 à 4 vraies sans l'égalité : raison « écart entre le solde du compte et le papier du gérant », bloquante, non permanente. Sinon : raison « solde pas comparé au papier de l'intermédiaire », bloquante, permanente, et le solde imprimé rempli reste « à trancher » comme avant. Conciergerie : inchangée (aucun relevé ni confirmation de solde de l'intermédiaire n'est lu). Les réserves d'ouverture, de nature des lignes et de rattachement à l'exercice continuent de bloquer à part (familles « incomplete », lignes au compte d'attente). Rien n'est validé ; aucun montant n'est changé. Limites : un virement de fin d'année encore en route manque la condition 4 (permanente) ; le solde attendu garde son test d'à-nouveaux existant (une ligne d'à-nouveaux suffit), seul le fait rangé est strict.",
+      "source": "Code civil, art. 1993 (version en vigueur depuis le 21/03/1804) : le mandataire rend compte de sa gestion ; le compte rendu du gérant est ce compte. Rapprochement d'un compte de tiers avec le relevé du tiers : pratique de révision (bonne pratique, pas une norme obligatoire pour cette mission).",
+      "date_texte": "1804-03-21",
+      "passage": "« Tout mandataire est tenu de rendre compte de sa gestion »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1)",
+      "rapport": "docs/lots/LOT-intermediaires-papier-1-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {

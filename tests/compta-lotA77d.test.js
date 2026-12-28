@@ -1,7 +1,7 @@
 // Lot A77d (actions 77 et 63, 23/12/2026) : branchement du journal LMNP et de la comparaison au FEC du cabinet sur la base.
 // Un test au moins par cas et par panne de docs/lancements/LOT-A77d.json. Base en mémoire, chiffres, prêts et libellés inventés.
 import test from 'node:test';
-import { ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
+import { JEUX_CONCIERGERIE, ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
 import { createHash } from 'node:crypto';
 import { placeDuFait } from '../compta/preuves/piece-ecriture.js';
 import assert from 'node:assert/strict';
@@ -488,7 +488,8 @@ test('A77L : facture écrite par le robot ; pièces reliées et empreintes pass�
     await b.faits.ajouter([[k, valeur], [cleFin(CON, AN, new Date(`${le}T01:00:00.000Z`)), { jeu: k, version_code: 'x' }]]);
     const l = await b.depot.etatLire(`base-liasse:${AN}`); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: await signatureFinLmnp({ fx: b.faits, an: AN, precA: null }) } }); return k; }; // la liasse suit ce jeu
   const b = await base({ liasse: true }), k = await poser(b), r = await lancerC(b), [j] = await lu(b); assert.equal(r.ok, true); assert.equal(j.conciergerie.od, 1); assert.equal(j.journal.balance['622620'].solde, 4321); assert.equal(j.journal.balance['467010'].solde, -4321); assert.equal(j.journal.controles.equilibre, true); // inventé
-  const reste = j.plateformes.restes.find((x) => x.famille === CON); assert.deepEqual([reste.solde, reste.attendu, reste.egal], [-4321, -4321, true]); assert.deepEqual(j.sources.conciergerie, [k]); assert.ok(codes(r).includes('conciergerie-incompletes')); assert.ok(!codes(r).includes('ecritures-refusees') && !codes(r).includes('autre') && !codes(r).includes('gerants-solde-inattendu')); // inventé
+  const reste = j.plateformes.restes.find((x) => x.famille === CON); assert.deepEqual([reste.solde, reste.attendu, reste.egal], [-4321, -4321, true]); assert.deepEqual(j.sources.conciergerie, JEUX_CONCIERGERIE.map((id) => (id === CON ? k : null))); // lot conciergerie-annuelle-1 : un jeu par conciergerie, null si absent (comme les gérants) ; inventé
+  assert.ok(codes(r).includes('conciergerie-incompletes')); assert.ok(!codes(r).includes('ecritures-refusees') && !codes(r).includes('autre') && !codes(r).includes('gerants-solde-inattendu')); // inventé
   assert.doesNotMatch(JSON.stringify(r), /4321|98765|467010|622620|cleerz|courbevoie/i); assert.equal((await lancerC(b)).deja, true); await poser(b, 4322, '2026-01-03'); assert.equal((await lancerC(b)).deja, false); // inventé
   // pièces passées au module : celle du document, avec son empreinte, et la liste reliée ; null si les verdicts manquent
   let vu; const faux = (e) => { vu = e; return { od: [], ecartees: [], erreur: 'x', familles: [{ famille: CON, conciergerie: true, etat: 'incomplete', biens: ['x'], attendu: 5, causes: ['c'] }] }; }; // inventé

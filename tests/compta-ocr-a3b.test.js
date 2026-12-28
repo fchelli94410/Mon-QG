@@ -84,11 +84,11 @@ test('rotation lue sur la détection d\'orientation (psm 0) seulement si la conf
 
 test('OCR page par page : page blanche et page courte entièrement lue ne rendent plus la pièce « lue en partie »', () => {
   const ocr = (i) => (i === 1 ? { texte: '', vierge: true, complete: false } : i === 2 ? { texte: 'Page 3/3', vierge: false, complete: true } : { texte: 'x', vierge: false, complete: false });
-  assert.deepEqual(relireParOcr(`${LONG}${LONG}\f\f\f`, 3, ocr, 30), { texte: `${LONG}${LONG}\f\fPage 3/3`, relues: 1, nonLues: 0, vierges: 1 });
+  assert.deepEqual(relireParOcr(`${LONG}${LONG}\f\f\f`, 3, ocr, 30), { texte: `${LONG}${LONG}\f\fPage 3/3`, relues: 1, nonLues: 0, vierges: 1, pagesVierges: [2], pagesNonLues: [] }); // lot constat-pages-1
   // page courte NON entièrement lue (encre hors des mots) : non lue, comme avant
   assert.equal(relireParOcr(`${LONG}${LONG}\f\f`, 2, () => ({ texte: 'x', vierge: false, complete: false })).nonLues, 1);
   // ancien lecteur (texte seul) toujours accepté
-  assert.deepEqual(relireParOcr('\f', 1, () => `${LONG}`), { texte: LONG, relues: 1, nonLues: 0, vierges: 0 });
+  assert.deepEqual(relireParOcr('\f', 1, () => `${LONG}`), { texte: LONG, relues: 1, nonLues: 0, vierges: 0, pagesVierges: [], pagesNonLues: [] }); // lot constat-pages-1
 });
 
 test('pièces jointes .xls, .doc, .msg : lues par l\'outil donné, sinon « format non lu » ; outil en échec = non lu', () => {

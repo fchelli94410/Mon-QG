@@ -1,0 +1,82 @@
+{
+  "lot": "imprimes-81-8",
+  "code": "0d8df504b78b41ab16d469b60a5da9ffd3cb4780",
+  "cas": [
+    {
+      "cas": "2086, 3916, 3916-bis et DRI : statuts_81 « en attente : PDF non téléchargé », raison « accès … refusé … proxy 403 », contrôlé le 28/12/2026 ; aussi dans millesime2027.",
+      "conforme": true,
+      "resultat": "Essayé sur la vraie config (node /tmp script, puis test « cas 1 » de tests/imprimes-81-8.test.js) : écran 2026, deux points rouges par imprimé, « 2086 : liste 2026 non écrite, en attente : PDF non téléchargé : <raison entière> (contrôlé le 28/12/2026) » et « 2086 : parution 2027 : parution inconnue (accès refusé) : <raison entière> (contrôlé le 28/12/2026) » ; idem 3916, 3916-bis, DRI. Panne : un seul des deux textes gardé → vue."
+    },
+    {
+      "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI, 2044 : millesime2027 « en attente : parution non vérifiable », raison lue « accès refusé … (proxy 403) ».",
+      "conforme": true,
+      "resultat": "config/imprimes-2026.json : 24 statuts réécrits « en attente : parution inconnue (accès refusé) » (toutes leurs raisons disent « accès refusé … proxy 403 »), contrôle ajouté à IMP81-7 (statut = libellé lu dans la raison). Écran 2026 : un point rouge chacun pour 2042, 2042 C, 2042 C PRO, 2042 RICI, 2044 ; feuille perso 2026 signable = false (raisons « imprimé 2027 non relu : 2042 », « … 2042 C PRO », « … 2042 RICI », « … DRI »). Test « cas 2 »."
+    },
+    {
+      "cas": "2065 : statuts_81 « impossible » (page 1 hors cadre C) et millesime2027 « parution non vérifiable ».",
+      "conforme": true,
+      "resultat": "Écran perso : aucun point 2065. Feuille IS 2026 (efi › is, la même pour FCI et Chelsy) : signable = false, raison « imprimé 2027 non relu : 2065 : parution 2027 : parution inconnue (accès refusé) : <raison recopiée entière> (contrôlé le 28/12/2026) » ; signer() lève « signature refusée ». Tests IMP81-9 et « cas 3 et 4 ». Feuille IS de bout en bout (declarationSociete) non jouée : FEC lu sur OneDrive ; l'appel garde la lecture par défaut (vérifié par le test des appelants)."
+    },
+    {
+      "cas": "2031, 2033-A à E, 3310-CA3-SD, 2572-SD, 2777-SD, 2033-F, 2033-G, 2065-bis : parution 2027 non vérifiée (accès refusé).",
+      "conforme": true,
+      "resultat": "Jamais sur l'écran perso (test « cas 3 et 4 » : 2031, 2033-A, 2033-E, 3310-CA3-SD, 2572-SD, 2777-SD, 2033-F, 2033-G, 2065-bis, DAS2). Feuille LMNP 2026 bloquée par 2031, 2033-A à D (et 2042 C PRO) ; feuille IS 2026 par 2033-A à D, 2065, 2572-SD. 2033-E à G, 2065-bis, CA3, 2777 ne figurent sur aucune feuille (config/efi.json) : restent nommés en config, repris au lot imprimes-81-9."
+    },
+    {
+      "cas": "5 imprimés « paru, relu » (DAS2-I, DAS2-T-SD, 2561, 2561 bis, 2561 ter).",
+      "conforme": true,
+      "resultat": "Test « cas 5 » : 2561, 2561 bis, 2561 ter, DAS2-I, DAS2-T-SD « paru, relu » : aucun point même ajoutés au foyer, aucune raison de feuille ; panne : « paru, comparaison à refaire » bloque."
+    },
+    {
+      "cas": "Nom de formulaire de la feuille différent du nom de millesime2027 (« 2572 » dans efi.json, « 2572-SD » dans la liste).",
+      "conforme": true,
+      "resultat": "Table nommée config/imprimes-2026.json › correspondance_feuilles.noms (« 2572 » → « 2572-SD »). Sans l'entrée : « imprimé 2027 non trouvé dans la liste : 2572 », même tout « paru, relu » ; entrée vers un nom absent : même raison ; jumeau avec la table : « imprimé 2027 non relu : 2572-SD : … ». Chaque formulaire de efi perso, lmnp, is a sa correspondance (test)."
+    },
+    {
+      "cas": "Imprimé au statut « paru, comparaison à refaire ».",
+      "conforme": true,
+      "resultat": "Test piège : « paru, comparaison à refaire » → point « 2042 RICI : parution 2027 : paru, comparaison à refaire : … » et feuille bloquée ; jumeau « paru, relu » : aucune raison."
+    },
+    {
+      "cas": "Statut vide ou absent.",
+      "conforme": true,
+      "resultat": "Statut '', absent ou blanc : « 2044 : parution 2027 : statut non écrit : raison lue (…) » et « 3916 : liste 2026 non écrite, statut non écrit : raison non écrite (…) », feuille bloquée ; jumeau statut écrit « paru, relu » : débloque."
+    },
+    {
+      "cas": "Date absente (controle_le ou date).",
+      "conforme": true,
+      "resultat": "date / controle_le retirés : « (date du contrôle non écrite) » ; jumeau : « (contrôlé le 28/12/2026) » recopié."
+    },
+    {
+      "cas": "Raison « non vérifiable » sans « accès refusé » ni « 403 ».",
+      "conforme": true,
+      "resultat": "libelleParution : « accès refusé » ou « 403 » dans la raison → « parution inconnue (accès refusé) » ; « non vérifiable : page en maintenance » ou « erreur 4030 » → « parution inconnue » (test dans les deux sens)."
+    },
+    {
+      "cas": "Raison qui dirait « pas encore paru » ou « paru » (aucune aujourd'hui).",
+      "conforme": true,
+      "resultat": "Raisons inventées : « pas encore paru » → « pas encore paru » ; « paru … accès refusé (403) » → « paru, accès refusé » ; « paru » sans refus → « parution inconnue » ; « parution attendue ; accès refusé » → « parution inconnue (accès refusé) ». Aucune raison réelle d'aujourd'hui ne donne l'un des deux (test)."
+    },
+    {
+      "cas": "Feuille ou écran de l'année 2025 (déposée sur le millésime 2026) et de l'année 2026.",
+      "conforme": true,
+      "resultat": "imprimesLus(2025) = { avant: true, premier: 2026 } : écran 2025 sans bloc, feuilles perso, LMNP et IS 2025 signables comme avant ; 2026 : points et blocage ; 2027 : « imprimés du millésime 2028 non listés : la config porte le millésime 2027 » (bloque même tout relu). Panne : état d'une autre année passé à la feuille : bloque."
+    },
+    {
+      "cas": "Feu de l'écran perso : tout le reste vert mais un imprimé du foyer non relu.",
+      "conforme": true,
+      "resultat": "Test piège : tout vert sauf 2044 non relu → feu rouge ; jumeau tout relu → vert ; état non fourni (anciens essais tests/avant-depot.test.js) → vert inchangé ; vraie route etatPerso : imprimesLus(an) toujours fourni, bloc présent pour 2026."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "JSON mal formé injecté (imprimesLus(2026, { imprimes }) puis { mesures }) : { erreur: 'illisible' }, point rouge « liste des imprimés illisible : statuts non lus (config/imprimes-2026.json) », feuilles perso, LMNP, IS 2026 non signables ; aucune exception ; 2025 inchangée (millésime lu dans le nom du fichier).",
+    "service_sature": "sans objet : fichiers de config embarqués, aucun appel réseau.",
+    "donnee_absente": "fichier absent (ENOENT), dossier vide ou illisible, statuts_81, liste de parution, millésime faux ou foyer absent : « statuts des imprimés absents de la config (…) », feuille bloquée ; null passé : bloque ; undefined (non fourni) : distinct, seulement hors vraie route."
+  },
+  "ecarts_a_la_fiche": [
+    "Chemin des deux fichiers par gabarit config/imprimes-${m}.json et mesures-${m}.json (readFileSync(new URL(…))) au lieu d'un chemin écrit en entier dans FICHIERS : un chemin entier écrit le millésime dans le code, refusé par T13 (tests/valeurs-en-dur.test.js) et IND1 (tests/independance.test.js), plafonds qui ne montent pas. Embarquement vérifié avec @vercel/nft 1.11.23 (api/home.js, mcp.js, compta.js : les deux fichiers embarqués) ; le readdir du dossier config/ fait embarquer tout config/ (77 fichiers au lieu de 57 à 63, 1,7 Mo au plus). tests/vercel-embarque.test.js admet ce seul gabarit (test ajouté).",
+    "api/_perso.js touché (une ligne) : la vraie route fournit imprimesLus(an) à avantDepot (avis, point 3).",
+    "Fichier illisible ou absent : bloque l'année du fichier (et toute année au-delà) ; si aucun fichier n'est listé, toutes les années sont bloquées."
+  ],
+  "npm": "npm test sur le code 0d8df504 : 11 288 tests, 11 036 réussis, 0 échec, 252 sautés (vrais montants : clé absente sur ce poste), FIN 0. Run précédent : 1 échec isolé tests/ecarts-constates-ecran.test.js (attente du navigateur dépassée, 8 s), repassé 3 fois sur 3 seul puis 0 échec au run complet suivant. Pannes du code jouées à la main : contrôle retiré de construireFeuille → 7 tests de tests/imprimes-81-8.test.js échouent ; bloc retiré de avantDepot → 12 échouent."
+}

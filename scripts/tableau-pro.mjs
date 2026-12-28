@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { masquerMontants } from './feuille-de-route.mjs';
 import { sourceOfficielle } from './controle-lot.mjs';
 import { NOMS, sortieSure } from '../compta/preuves/tableau-nuit.js';
+import { dureesRobots } from './durees-robots.mjs';
 
+export { dureesRobots }; // lot durees-nuit-1 : mesure partagée avec le bilan de nuit
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
 // ❌ : action décochée (sa reprise est écrite dans config/tableau-pro.json) ; elle compte comme ouverte
@@ -107,7 +109,7 @@ export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json'
  * Métrique 17 (lot « robot incrémental », 21/12/2026) : plus long passage réussi des 24 h avant le dernier, pour chaque robot, ≤ son plafond écrit dans
  * config/tableau-pro.json › plafondsRobots. Un robot non mesuré (pas de jeton, API en erreur, aucun passage réussi) rend la
  * métrique rouge avec sa raison : jamais un faux vert.
- * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number } | { erreur: string }> | null} durees
+ * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number, coupe?: boolean } | { erreur: string }> | null} durees
  */
 export function metrique17(plafonds, durees) {
   const base = { id: '17', nom: 'Plus long passage réussi de chaque robot, 24 h avant le dernier, ≤ son plafond', source: 'API GitHub actions/runs + config/tableau-pro.json › plafondsRobots' };
@@ -116,64 +118,9 @@ export function metrique17(plafonds, durees) {
   const parts = plafonds.map((p) => {
     const d = durees.get(p.workflow);
     if (!d || 'erreur' in d) return { ok: false, t: `${p.nom} non mesurée (${d && 'erreur' in d ? d.erreur : 'aucune mesure'})` };
-    return { ok: d.minutes <= p.minutes, t: `${p.nom} ${d.minutes} min / ${p.minutes} (run ${d.run})` };
+    return { ok: d.minutes <= p.minutes && !d.coupe, t: `${p.nom} ${d.minutes} min / ${p.minutes} (run ${d.run})` };
   });
   return { ...base, vert: parts.every((x) => x.ok), valeur: parts.map((x) => x.t).join(' ; ') };
-}
-const JOUR = 86400000;
-/** durée (minutes, arrondie au-dessus) des tâches exécutées, du début de la première à la fin de la dernière ; null = vraie tâche sautée
- * @param {any} j réponse « jobs » de l'API @param {string} tache @param {number} run */
-function minutesDesTaches(j, tache, run) {
-  const non = new Error(`durée non lue (run ${run})`), l = j && j.jobs;
-  if (!Array.isArray(l) || !l.length || l.length !== j.total_count) throw non;
-  const vraie = l.find((x) => x.name === tache);
-  if (!vraie) throw new Error(`tâche « ${tache} » absente (run ${run})`);
-  if (vraie.conclusion === 'skipped') return null;
-  const heures = l.filter((x) => x.conclusion !== 'skipped').map((x) => [Date.parse(x.started_at), Date.parse(x.completed_at)]);
-  if (heures.some(([d, f]) => !(f >= d))) throw non;
-  return Math.ceil((Math.max(...heures.map((h) => h[1])) - Math.min(...heures.map((h) => h[0]))) / 60000);
-}
-/**
- * Durée de chaque robot sur main, lue par l'API GitHub : le plus LONG des passages réussis des 24 h avant le dernier (lot 50c : un
- * passage court du matin ne cache plus une nuit longue). Dernier passage échoué, ou une seule lecture manquante = erreur dite.
- * La durée vient des tâches : `updated_at` change après coup, et l'attente en file n'est pas du travail du robot.
- * @param {{ workflow: string, tache: string }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
- */
-export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch }) {
-  /** @type {Map<string, { minutes: number, run: number } | { erreur: string }>} */ const out = new Map();
-  const lire = async (/** @type {string} */ chemin) => {
-    let r; try { r = await f(`https://api.github.com/repos/${depot}/actions/${chemin}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } }); } catch { throw new Error('API GitHub injoignable'); }
-    if (!r.ok) throw new Error(`API GitHub ${r.status}`);
-    try { return await r.json(); } catch { throw new Error('API GitHub illisible'); }
-  };
-  for (const p of plafonds) {
-    try {
-      const liste = `workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=100`;
-      const dernier = ((await lire(liste)).workflow_runs || []).find((/** @type {any} */ x) => !['cancelled', 'skipped'].includes(x.conclusion));
-      if (!dernier) throw new Error('aucun passage réussi');
-      if (dernier.conclusion !== 'success') throw new Error(`dernier passage terminé en « ${String(dernier.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(dernier.id)})`);
-      const fin = Date.parse(dernier.created_at), iso = (/** @type {number} */ t) => new Date(t).toISOString().replace('.000Z', 'Z');
-      if (!Number.isFinite(fin)) throw new Error(`durée non lue (run ${Number(dernier.id)})`);
-      /** @type {Map<number, any>} */ const vus = new Map();
-      for (let page = 1, total = 1; vus.size < total; page++) {
-        const x = await lire(`${liste}&created=${iso(fin - JOUR)}..${iso(fin)}&page=${page}`);
-        const avant = vus.size;
-        for (const w of Array.isArray(x.workflow_runs) ? x.workflow_runs : []) vus.set(Number(w.id), w);
-        // page qui n'apporte aucun passage nouveau, ou total absent : la fenêtre n'est pas lue en entier
-        if (vus.size === avant || !(x.total_count > 0)) throw new Error('liste des passages incomplète');
-        total = x.total_count;
-      }
-      const reussis = [...vus.values()].filter((x) => x.conclusion === 'success').map((x) => Number(x.id));
-      /** @type {{ minutes: number, run: number } | null} */ let long = null;
-      for (let i = 0; i < reussis.length; i += 10) {
-        const lot = await Promise.all(reussis.slice(i, i + 10).map(async (run) => ({ run, minutes: minutesDesTaches(await lire(`runs/${run}/jobs?per_page=100`), p.tache, run) })));
-        for (const { run, minutes } of lot) if (minutes !== null && (!long || minutes > long.minutes)) long = { minutes, run };
-      }
-      if (!long) throw new Error(`aucun passage avec sa tâche « ${p.tache} » en 24 h`);
-      out.set(p.workflow, long);
-    } catch (e) { out.set(p.workflow, { erreur: /** @type {Error} */ (e).message }); }
-  }
-  return out;
 }
 const NUIT = 'docs/tableau-nuit.json';
 /** copie rangée dans le dépôt : { relu_le, mesure } ; null si absente ou illisible */

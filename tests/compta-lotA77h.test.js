@@ -128,14 +128,14 @@ test('crédit de plateforme déjà classé en recette 706 : famille refusée', (
   refuse(F({ airbnb: [A('a', 10000, 1500)], banque, classement: u('706500') }), /deux fois/); assert.equal(F({ airbnb: [A('a', 10000, 1500)], banque, classement: u(null) }).od.length, 1); assert.equal(F({ abritel: [B('b', 8000, 800)], banque, classement: u('706500') }).od.length, 1);
 });
 
-test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur', () => {
+test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; partage par nuits reste dit, honoraires de la conciergerie annuelle dits par leur famille (lot conciergerie-annuelle-1) ; mêmes phrases en erreur', () => {
   const a = req('../config/taxe-tva.json').tva.autoliquidation, dites = F().non_calculees; assert.deepEqual(a.non_juges, ['airbnb', 'abritel']); assert.ok(a.factures.every((x) => /booking/i.test(x.jeu)));
-  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits : fait à l\'ouverture pour Airbnb et Abritel ; ni pour une facture Booking du mois, ni pour un séjour versé avant la clôture et fini après']);
-  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-10');
+  assert.deepEqual(dites, ['partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)']); // lot listes-fixes-1 : TVA dite par tva_commissions, séjour à cheval par produits-constates-avance ; lot conciergerie-annuelle-1 : facture annuelle dite par sa famille (journal-conciergerie.js)
+  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-12');
 });
 
-test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
-  const r = F(); for (const re of [/conciergerie/, /TVA/, /nuits/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
+test('ce que le lot ne fait pas est dit : partage par nuits Booking ; conciergerie annuelle dite par sa famille (lot conciergerie-annuelle-1) ; TVA des commissions hors de cette liste, dite par sa famille (lot listes-fixes-1)', () => {
+  const r = F(); for (const re of [/nuits/, /Booking/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.ok(!r.non_calculees.some((x) => /conciergerie/.test(x)), 'lot conciergerie-annuelle-1 : facture annuelle dite par sa famille'); assert.ok(!r.non_calculees.some((x) => /TVA/.test(x)), 'lot listes-fixes-1 : TVA dite par tva_commissions'); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
 });
 
 test('journal et FEC : écriture ajoutée à part des écritures de fin d\'année, équilibre, reste du 467, écarts à 0, aucun compte prouvé en plus', () => {

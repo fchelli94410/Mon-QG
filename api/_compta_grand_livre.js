@@ -5,14 +5,15 @@
 import { depotSupabase } from './_pieces.js';
 import { CLES, CLE_DECISIONS, empreinte, libellesDe, sourcesComparees } from './_compta_journal_lmnp.js';
 import { lireGroupe } from './_compta_base.js';
-import { csvGrandLivre, grandLivre } from '../compta/faits/grand-livre.js';
+import { csvGrandLivre, grandLivre, grandLivreEntite } from '../compta/faits/grand-livre.js';
+import { etatGel } from '../compta/preuves/journal-fige.js';
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 
 const req = createRequire(import.meta.url);
-const CLASSEMENT = req('../config/classement.json'), JOURNAL = req('../config/journal-entites.json').lmnp;
+const CLASSEMENT = req('../config/classement.json'), JOURNAL = req('../config/journal-entites.json').lmnp, ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites);
 const MESSAGES = /** @type {Record<string, string>} */ ({ 'pas-calcule': 'Le journal de cette année n’a jamais été calculé.', 'journal-en-erreur': 'Le journal de cette année est en erreur.', 'a-recalculer': 'La liasse, puis le journal, doivent d’abord être recalculés.',
   'journal-illisible': 'Le journal gardé est illisible.', 'grand-livre-different': 'Le grand livre ne retombe pas sur la balance, il n’est pas montré.' });
 
@@ -51,6 +52,38 @@ export async function opGrandLivre(requete, res, { send, guard, ...o }) {
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="grand-livre-location-meublee-${an}-${g.statut === 'brouillon' ? 'brouillon' : 'controle'}.csv"`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.end(csvGrandLivre(g));
+}
+
+/**
+ * Lot grand-livre-entite-1 : /api/home?op=grand-livre-entite&s=<entité>&an=<année>[&format=csv]. Grand livre d'une société tiré du jeu
+ * « journal-<e> » actif (une lecture du jeu, une de la fiche de gel), calculé à la lecture, jamais écrit en base. Aucun contrôle « à
+ * recalculer » : la date du calcul et cette limite sont rendues. Journal du serveur : entité, année, code et nombres seulement.
+ * @param {any} requete @param {any} res
+ * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, faits?: any }} d faits : remplacé par les tests
+ */
+export async function opGrandLivreEntite(requete, res, { send, guard, ...o }) {
+  if (!guard(requete, res)) return undefined;
+  if (requete.method !== 'GET') return send(res, 405, { error: 'methode', message: 'GET seulement' });
+  const q = new URL(requete.url, 'http://x').searchParams, entites = q.getAll('s'), annees = q.getAll('an'), formats = q.getAll('format');
+  const E = entites.length === 1 ? entites[0].toUpperCase() : '';
+  if (!E || !Object.hasOwn(ENTITES, E)) return send(res, 400, { error: 'entite', message: 'Société inconnue' });
+  const an = annees.length === 1 && /^20\d\d$/.test(annees[0]) ? Number(annees[0]) : null;
+  if (!an) return send(res, 400, { error: 'annee', message: 'Année illisible' });
+  if (formats.length > 1 || (formats.length && !['csv', 'json'].includes(formats[0]))) return send(res, 400, { error: 'format', message: 'Format : csv ou json' });
+  /** @type {any} */ let actif, gel;
+  try {
+    const faits = o.faits || creerFaits(stockageQgEtat());
+    [actif, gel] = await Promise.all([faits.jeuActifDate(`journal-${E.toLowerCase()}`, an), etatGel(faits, E, an)]);
+  } catch { console.warn('grand-livre-entite', E, an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
+  const g = grandLivreEntite(actif, an, E, { cfg: ENTITES[E], gel });
+  console.log('grand-livre-entite', E, an, g.code || 'rendu', g.lignes ?? '-');
+  if (g.code) return send(res, 409, { code: g.code, message: MESSAGES[g.code] });
+  if (formats[0] !== 'csv') return send(res, 200, g);
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="grand-livre-${E.toLowerCase()}-${an}-${g.statut === 'brouillon' ? 'brouillon' : 'controle'}.csv"`);
   res.setHeader('Cache-Control', 'no-store');
   return res.end(csvGrandLivre(g));
 }

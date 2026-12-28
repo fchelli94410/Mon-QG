@@ -1,0 +1,96 @@
+{
+ "lot": "durees-nuit-1",
+ "objet": "Durée de chaque robot écrite au journal du bilan de nuit",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a1816103e6b11cb8e",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "08bdcc3a8e772bf4c6353b46a21c19ca5dc7243a",
+ "relu": "a42270230f9d297801eeb6462a2d687a3ce6d681",
+ "rapport": "docs/lots/LOT-durees-nuit-1-relecture.md",
+ "rapport_sha256": "6f91d6859aff17dda54e52ea6040e98f0b5c4407d0c6c6ac80001b3b890c5cfb",
+ "refus": [
+  {
+   "relecteur": "agent a63617f5ebbb2e52b",
+   "raison": "robot quotidien coupé la veille mal dit",
+   "corrige": "cae92a2e2b7e4b43ebc9a878fcfae8edd92ad0fa"
+  }
+ ],
+ "regles_comptables": [
+  "aucune : journal technique, aucun chiffre comptable"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Chaque nuit, le journal du bilan de nuit dit la durée de chaque robot qui a un maximum en config (huit), à côté de ce maximum",
+    "fait": true,
+    "preuve": "scripts/durees-robots.mjs et étape « Durée de chaque robot » de bilan-nuit.yml ; tests/durees-nuit.test.js, vert ; essai en lecture seule sur les vrais passages du 28/12 : une ligne par robot"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Robot passé il y a moins de 26 heures, sous son maximum",
+    "fait": true,
+    "preuve": "essai sur les vrais passages du 28/12, lecture seule : bilan 1 min sur 3, journal de banque 4 min sur 10, sauvegarde 24 min sur 35, avec leur date ; test vert"
+   },
+   {
+    "cas": "Un passage au-dessus du maximum dans les 24 heures avant le dernier",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : passage de 12 min avant un de 1 min : « TROP LONG », vert"
+   },
+   {
+    "cas": "Passage annulé alors qu'il avait déjà tourné au moins son maximum, dernier ou suivi d'un passage court",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : annulé à 10 min sur 10, dernier puis suivi d'un court ; coupé la veille sans réussite depuis 46 heures ; seul passage ; après un échec : « TROP LONG, annulé après son maximum » à chaque fois ; limites de temps des huit robots contrôlées (celle des Fiches relevée de 17 à 20 min), vert"
+   },
+   {
+    "cas": "Passage annulé avant son maximum, ou jamais démarré (attente en file)",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : annulé à 9 min puis à 9,9 min, liste vide, sans machine, sans étape, dates vides ou inversées : écarté, vert"
+   },
+   {
+    "cas": "Passage encore en cours à l'heure du bilan",
+    "fait": true,
+    "preuve": "lecture limitée aux passages terminés (status=completed) ; la date écrite est celle du passage mesuré, vue sur les vrais passages"
+   },
+   {
+    "cas": "Bilan de nuit lui-même en échec",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : étape sous !cancelled() et continue-on-error, vert"
+   },
+   {
+    "cas": "Fichier lancé dans une copie qui ne contient que scripts, config et .github/actions",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : copie de scripts, config et .github/actions seulement : huit lignes, code 0, vert"
+   },
+   {
+    "cas": "Robot pas passé depuis plus de 26 heures",
+    "fait": true,
+    "preuve": "vrais passages : Mémoire et Fiches « aucun passage terminé depuis 123 et 130 heures » ; test vert"
+   },
+   {
+    "cas": "Dernier passage en échec",
+    "fait": true,
+    "preuve": "vrais passages : Classement et Comptes intermédiaires « non mesurée (dernier passage terminé en failure) » ; test vert"
+   },
+   {
+    "cas": "Métrique 17 du tableau « travail pro »",
+    "fait": true,
+    "preuve": "tests/tableau-pro-17.test.js, inchangé : vert ; passage annulé pile à son maximum = rouge (tests/durees-nuit.test.js)"
+   },
+   {
+    "cas": "Lancement à la main volontairement long de la sauvegarde (allègement)",
+    "fait": true,
+    "preuve": "tests/durees-nuit.test.js : passage au-dessus du maximum dit avec sa date et son numéro, vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/durees-nuit.test.js : « non mesurée », vert",
+   "service_sature": "tests/durees-nuit.test.js : 15 secondes par appel, 40 en tout, une ligne par robot, vert",
+   "donnee_absente": "tests/durees-nuit.test.js : jeton ou maximum absent, « non mesurée », code 0, vert"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; aucune donnée rangée",
+  "controle_en_ligne": "Au bilan de nuit qui suit la mise en ligne, sans rien modifier : une ligne par robot, huit en tout ; « non mesurée » pour les robots arrêtés exprès."
+ }
+}

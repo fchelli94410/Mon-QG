@@ -458,3 +458,23 @@ test('ecart-2 T16 / T24 (écran) : une phrase par situation dans la sous-ligne e
   assert.equal(sous('13'), `calculé ${eu(1500)} · imprimé ${eu(1200)} · écart non lu · raison de la case`);
   assert.equal((h.match(/class="cp-r"|cf-li cp-r/g) || []).length, cas.length, 'aucun nouvel élément');
 });
+
+test('E48K-17 : lot liasse-chelsy-ameliorations-1 : case non due (tableau 2033-E non à fournir) : état « non-due », raison « non à fournir : … » affichée, jamais comptée juste', async () => {
+  const NAF = 'non à fournir : borne du chiffre d\'affaires sous le seuil'; // inventé
+  const cases = { [CJ]: { statut: 'juste', comptes: ['627000'], non_a_fournir: true, raison: NAF }, [CE]: { statut: 'ecart', raison: 'écart avec la plaquette X ; case non due', comptes: ['627000'], non_a_fournir: true } };
+  const J = { preuves_lignes: true, ecritures: [banque('627000', { statut: 'reliee', preuve: `fait:x ${DOC}` }), ECR[1]] };
+  const avant = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: J }).d));
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: J, cases }).d));
+  const c = (/** @type {string} */ id) => r.cases.find((/** @type {any} */ x) => x.case === id);
+  for (const id of [CJ, CE]) { assert.equal(c(id).etat, 'non-due', id); assert.match(c(id).raison, /^non à fournir : /, id); assert.equal(c(id).non_a_fournir, true, id); }
+  assert.match(c(CE).raison, /écart/);
+  assert.equal(r.compte.non_due, 2); assert.equal(r.compte.juste, avant.compte.juste - 1);
+  assert.equal(r.compte.juste + r.compte.calcul + r.compte.zero + r.compte.a_prouver + r.compte.non_due, IDS.length);
+  assert.equal(avant.compte.non_due, 0);
+  const h = V.carteCases(r, ui, new Set());
+  assert.match(h, /non à fournir : borne du chiffre d&#39;affaires sous le seuil/);
+  assert.match(h, /<i class="cp-nondue"><\/i>2 non à fournir/);
+  assert.doesNotMatch(V.carteCases(avant, ui, new Set()), /cp-nondue/);
+  assert.match(h, /<span class="tagv">non à fournir<\/span>/);
+  assert.match(h, new RegExp(`<b>${r.compte.juste}</b> justes sur ${IDS.length}`));
+});

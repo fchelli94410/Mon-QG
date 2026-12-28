@@ -33,7 +33,7 @@ const B = (/** @type {string} */ k) => idCase('2033-B', k), A = (/** @type {stri
 const NEUF = ['207000', '205000', '211000', '213000', '215000', '218100', '218200', '218300', '261000']; // une immobilisation par ligne du 2033-C (inventé)
 
 test('ecart-2 T1 : écart = calculé − imprimé, en centimes, signé (positif et négatif) ; version 34', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-34');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-35');
   const r = run(journal([OUV(), banque([['627000', 50000]])]), plaquette({ [B('242')]: 30000, [A('040')]: 90000 })); // inventé
   assert.deepEqual([K(r, B('242')).calcule, K(r, B('242')).imprime, K(r, B('242')).ecart], [50000, 30000, 20000]);
   assert.deepEqual([K(r, A('040')).calcule, K(r, A('040')).imprime, K(r, A('040')).ecart], [70000, 90000, -20000]);
@@ -223,4 +223,42 @@ test('ecart-2 T15 (vue liasse) : champs recopiés du jeu tels quels, null gardé
   const vieux = Object.fromEntries(Object.entries(r.cases).map(([id, x]) => { const { comparaison, ...y } = /** @type {any} */ (x); return [id, y]; }));
   const a = await chercherLiasseEntite(AN, 'ZZ', {}, '', faits({ ...v, cases: vieux }), CFG);
   assert.ok(a.lignes.every((y) => !('calcule' in y) && !('ecart' in y)));
+});
+
+// ---------- fusion avec le lot liasse-chelsy-ameliorations-1 : case non due du 2033-E (tableau « non à fournir ») ----------
+// Panne : comparaison posée avant la réécriture « non à fournir » (ou sans l'ensemble des cases non dues) → calculé ou imprimé lus, le test échoue.
+import { REGLES_ENTITE, RAISON_NON_DUE } from '../compta/faits/liasse-entite.js';
+import { VERSIONS } from '../compta/faits/pieces-entite.js';
+test('ecart-2 T25 (fusion) : case non due du 2033-E : pas de comparaison (calcule, imprime, ecart null, refus null, « case non due, non comparée ») ; 125 « comparees » comparée ; aucun total refusé à tort', () => {
+  const E = (/** @type {string} */ k) => idCase('2033-E', k);
+  const piece = (/** @type {any} */ o = {}) => ({ capital: 100000, parts: 100, associes: [{ forme: 'physique', nom: 'Jean DUPONT', parts: 100 }], ...o }); // inventé
+  const JUR = { version_code: VERSIONS.jur, attestation: piece(), statuts: piece({ droits_egaux: 'oui', periode_civile: 'oui' }), a_prouver: [] };
+  const od = (/** @type {any[]} */ ...lignes) => ({ source: 'od-x', origine: 'od', date: `${AN}-06-01`, lignes });
+  const ouv = { source: `ouverture-${AN}`, origine: 'ouverture', date: `${AN}-01-01`, lignes: [L('512000', 100000, 0), L('101300', 0, 100000)] }; // inventé
+  const j = journal([ouv, od(L('512000', 500, 0), L('768000', 0, 500)), od(L('627000', 3000, 0), L('512000', 0, 3000))]); // inventé : intérêts, frais de banque
+  // plaquette : 280 à 5 €, 125 à 20 € (comparée), 106 et 152 imprimés (non dus : jamais lus)
+  const p = plaquette({ [B('280')]: 500, [E('125')]: 2000, [E('106')]: 4000, [E('152')]: 7000 }); // inventé
+  const regles = { ...REGLES_ENTITE, loyers: { entites: {} } };
+  const r = casesEntite({ an: AN, cfg: CFG, journal: j, liasse: p, regles: LIASSE_IS, jur: JUR, entite: 'TESTE', pieces: [], reglesEntite: regles });
+  assert.equal(r.non_a_fournir.applique, true, r.non_a_fournir.raison);
+  // jumeau sans la règle : 106 et 152 ont une comparaison lue (imprimé présent) : la règle est bien ce qui l'enlève
+  const sans = casesEntite({ an: AN, cfg: CFG, journal: j, liasse: p, regles: LIASSE_IS, jur: JUR, entite: 'TESTE', pieces: [], reglesEntite: { ...regles, non_a_fournir: { ...regles.non_a_fournir, cases: ['106'] } } });
+  assert.equal(sans.non_a_fournir.applique, false);
+  assert.equal(K(sans, E('106')).imprime, 4000); assert.equal(K(sans, E('152')).imprime, 7000);
+  for (const lc of LIASSE_CASES.cases.filter((x) => x.formulaire === '2033-E')) {
+    const id = E(lc.case), x = r.cases[id];
+    if (!x || id === E('125')) continue;
+    assert.equal(x.non_a_fournir, true, id); assert.equal(x.appli, null, id);
+    assert.deepEqual(K(r, id), { calcule: null, calcule_exact: null, imprime: null, ecart: null, partiel: false, aucune_ligne: false, repris: false, refus: null, raison: RAISON_NON_DUE }, id);
+  }
+  assert.equal(RAISON_NON_DUE, 'case non due, non comparée');
+  // 125 (« comparees ») : calculée 30 €, comparée à 20 €, écart +10 €
+  assert.equal(r.cases[E('125')].non_a_fournir, true);
+  assert.deepEqual([K(r, E('125')).calcule, K(r, E('125')).imprime, K(r, E('125')).ecart], [3000, 2000, 1000]);
+  // aucun total hors du 2033-E ne lit une case du 2033-E ; aucun total n'est refusé à cause d'une case non due
+  for (const [id, x] of Object.entries(r.cases)) if (!id.startsWith('2033-E') && x.comparaison) assert.doesNotMatch(String(x.comparaison.raison || ''), /2033-E/, id);
+  // statuts inchangés par la comparaison (jumeau comparer: false)
+  const nu = casesEntite({ an: AN, cfg: CFG, journal: j, liasse: p, regles: LIASSE_IS, jur: JUR, entite: 'TESTE', pieces: [], reglesEntite: regles, comparer: false });
+  for (const [id, x] of Object.entries(r.cases)) { const { comparaison, ...reste } = x; assert.deepEqual(reste, nu.cases[id], id); }
+  assert.deepEqual(r.compteur, nu.compteur);
 });

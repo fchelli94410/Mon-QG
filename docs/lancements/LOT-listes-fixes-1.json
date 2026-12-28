@@ -1,0 +1,113 @@
+{
+  "lot": "listes-fixes-1",
+  "demande": [
+    "Étape 77, point 3 (ordre du fil « Planifier la livraison », 28/12 6 h 17 UTC) : « familles fin-d'année et plateformes « non calculées » qui ont tout pour être calculées ».",
+    "Rien n'est deviné ; un papier manquant reste « à prouver », jamais « néant » ; aucune limite cachée : ce qui n'est pas calculé reste dit et bloque le journal.",
+    "Un lot par point, fiche jugée avant le code ; ce lot-ci retire seulement des deux listes fixes les entrées déjà dites par une famille ou une raison qui bloque déjà, ou hors exercice par nature ; les entrées calculables (conciergerie à facture annuelle, partage par nuits Booking, écriture d'extourne du 487) iront chacune dans un lot suivant."
+  ],
+  "existant": "Cherché dans le dépôt (grep NON_CALCULEES, non_calculees, incomplet(, journal-validable.js, forme-journaux.json, git log des deux modules) ; inventaire lu ligne à ligne : refaire-zero/preparation/point3-listes-fixes-inventaire.md (hors dépôt). Listes : compta/preuves/journal-fin-annee.js:21 (8 entrées) et journal-plateformes.js:29 (3 entrées), jugées « vide, permanent » (config/forme-journaux.json:316-324). Familles et raisons qui bloquent déjà (réutilisées, non changées) : part-privee « amortissement-non-reparti » toujours posé (part-privee-controle.js:43) ; dettes-fournisseurs « total provisoire » toujours (journal-fin-annee.js:288) ; famille de chaque gérant incomplète sans condition, texte « impayés (411) et avances (487) au 31/12 non constatés » (journal-gerants.js:369) → code gerants-incompletes (B) ; à-nouveaux de classe 4 non extournés → dettes-ou-creances-ouvertes (B, journal-lmnp.js:489) ; échéances de prêt non partagées → echeances-de-pret-incompletes (B) ; TVA des commissions → tva-commissions-incompletes (B) ; séjour versé avant la clôture et fini après → famille produits-constates-avance, toujours incomplète (journal-fin-annee.js:315-325).",
+  "mesure": "Base, 28/12 (SQL lecture seule, base-journal-lmnp:2025, maj 00 h 07 UTC) : fin_annee.non_calculees = les 8 entrées de la liste fixe, plateformes.non_calculees = les 3 entrées ; ces deux listes donnent deux raisons « PERM » au juge (refaire-zero/preparation/action-77-blocages-validation-2812.md). Classement par entrée (inventaire) : couvertes ailleurs 1, 2, 3, 4, 6, 8, 10 et la partie « séjour versé avant la clôture et fini après » de 11 ; hors exercice par nature 7 (reprise dans le journal de l'exercice suivant : extournes-ouverture.js et dettes-ou-creances-ouvertes l'année d'après) ; papier ou déclaration de Franck 5 (avances reçues sur locations directes) ; calculables plus tard 9 et la partie Booking de 11.",
+  "plan": [
+    "1. journal-fin-annee.js : NON_CALCULEES vidée des entrées 1, 2, 3, 4, 6, 7, 8. Deux raisons toujours posées, quel que soit l'état de la famille (complete, incomplete, absente, refusee), sans jamais améliorer cet état (complete devient incomplete, absente et refusee restent) : « avances-locations-directes-non-controlees » sur produits-constates-avance (entrée 5, aucune famille ne la disait ; levée seulement par un lot futur qui lit la déclaration des séjours directs de l'année suivante payés avant la clôture, ou une attestation de néant de Franck) et « factures-non-parvenues-408-non-calculees » sur dettes-fournisseurs (entrée 2 : « total provisoire » parle du 401, pas du 408 ; levée par un lot futur avec une date d'arrêté choisie par Franck). La liste fin_annee.non_calculees devient vide.",
+    "2. journal-plateformes.js : NON_CALCULEES garde « honoraires d'une conciergerie à facture annuelle » et « partage par nuits : ni pour une facture Booking du mois » ; l'entrée TVA des commissions sort (dite par tva_commissions, raison tva-commissions-incompletes) ; la partie « séjour versé avant la clôture et fini après » sort (famille produits-constates-avance).",
+    "3. Versions : journal-fin-annee-8, journal-plateformes-11 (les deux sorties changent ; VERSIONS du journal LMNP les contient, le journal est recalculé au passage suivant). config/forme-journaux.json non touché (« vide, permanent » reste vrai : la liste des plateformes reste non vide, celle de fin d'année sera vide).",
+    "4. Tests d'abord (tests/listes-fixes-1.test.js) : pour chaque entrée retirée, un journal inventé où le sujet existe montre la PRÉSENCE de la raison précise qui le dit (amortissement-non-reparti, texte « (487) » et « (411) » de la famille du gérant, dettes-ou-creances-ouvertes sur un 487 d'ouverture, echeances-de-pret-incompletes, tva-commissions-incompletes, les deux nouvelles raisons), avec un message qui cite le lot, et que le juge (jugerJournal) refuse toujours le journal ; les deux nouvelles raisons présentes pour chaque état de famille (complete devenue incomplete, absente, refusee) et pour une autre année ; liste fin d'année vide ; liste plateformes = les deux entrées gardées. Tests existants mis à jour en AJOUTANT les nouvelles raisons, jamais en relâchant un deepEqual : tests/b9-transit-avance-1.test.js (lignes 31 et 105), compta-lotA77c, compta-lotA77g, compta-lotA77-b12, compta-lotA77h, compta-lotA77n (versions), sejour-compte-bien (version), forme-journaux s'il cite les listes ; nommés dans la fin.",
+    "5. Rien d'autre : aucune écriture, aucun montant, aucune règle comptable ne change ; le journal LMNP 2025 reste non validable (les familles bloquent).",
+    "6. Limites dites (non changées par ce lot) : part-privee-controle.js:39 rend la famille complete si config/fin-lmnp.json › part_privee.biens est vide, l'absence du sujet repose alors sur ce réglage seul (un bien en quote-part de copropriété comme dans classement.quotesParts n'y est pas : voulu, c'est une copropriété, pas un usage privé) ; famille d'un gérant « absente » (jeu de faits absent) : raison « jeu de faits absent » sans le texte 411/487, elle bloque quand même."
+  ],
+  "preuve_de_fin": "Tests verts (tests/listes-fixes-1.test.js et tests voisins sans échec nouveau) ; après mise en ligne et passage LMNP 2025 : base-journal-lmnp:2025 › fin_annee.non_calculees vide, plateformes.non_calculees = 2 entrées, famille produits-constates-avance avec la raison avances-locations-directes-non-controlees, aucune famille ou raison qui bloquait avant n'a disparu (comparaison des codes avant/après), raison PERM « .fin_annee.non_calculees » absente du juge.",
+  "cas_reels": [
+    {
+      "cas": "Journal LMNP 2025 rangé (passage de la nuit du 28/12) : 8 entrées en fin d'année, 3 en plateformes, deux raisons permanentes au juge",
+      "attendu": "après le lot : fin d'année vide, plateformes 2 entrées ; le juge garde une raison permanente pour les plateformes et refuse toujours le journal par les familles",
+      "piege": false
+    },
+    {
+      "cas": "Bien à usage mixte (partie privée) dont la dotation est passée « à prouver »",
+      "attendu": "famille part-privee incomplète avec amortissement-non-reparti ; l'entrée « part privée » n'est plus dans la liste ; journal refusé",
+      "piege": false
+    },
+    {
+      "cas": "Gérant avec compte rendu annuel : impayés et avances au 31/12 non constatés",
+      "attendu": "famille du gérant incomplète (texte 411 et 487), raison gerants-incompletes ; entrées 487 gérants et créances sur les gérants retirées ; journal refusé",
+      "piege": false
+    },
+    {
+      "cas": "À-nouveau inventé au 487 (produit constaté d'avance d'ouverture) non extourné",
+      "attendu": "raison dettes-ou-creances-ouvertes, journal refusé ; l'entrée « extourne des 487 d'ouverture » n'est plus dans la liste",
+      "piege": true
+    },
+    {
+      "cas": "Exercice sans bien mixte, sans gérant, sans à-nouveau de classe 4 (autre personne)",
+      "attendu": "ces familles et raisons absentes ou complètes : rien à calculer pour ces sujets ; la liste fin d'année vide ne fait pas passer le journal tant que produits-constates-avance est incomplète (avances des locations directes)",
+      "piege": true
+    },
+    {
+      "cas": "Échéance de prêt dont l'assurance n'est pas séparée sur le tableau",
+      "attendu": "echeances-de-pret-incompletes, journal refusé ; l'entrée « partage des échéances de prêt » n'est plus dans la liste",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle des avances absent (calcul d'avant le lot b9, famille produits-constates-avance « absente »)",
+      "attendu": "famille absente = bloque, état inchangé ; la raison avances-locations-directes-non-controlees y est quand même ; liste fin d'année vide",
+      "piege": true
+    },
+    {
+      "cas": "Facture de commissions Airbnb sans TVA",
+      "attendu": "tva_commissions incomplète (tva-commissions-incompletes), journal refusé ; l'entrée TVA n'est plus dans la liste des plateformes",
+      "piege": false
+    },
+    {
+      "cas": "Séjour Booking commencé le 30/12 et compris dans la facture de janvier",
+      "attendu": "l'entrée « partage par nuits : ni pour une facture Booking du mois » reste dans la liste des plateformes (non calculé), raison permanente gardée",
+      "piege": true
+    },
+    {
+      "cas": "Module fin d'année en erreur (exception)",
+      "attendu": "sortie { erreur } comme avant, aucune liste fabriquée ; le journal refuse comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Dettes illisibles (famille dettes-fournisseurs « refusee »)",
+      "attendu": "état refusee gardé, raison factures-non-parvenues-408-non-calculees présente, journal refusé",
+      "piege": true
+    },
+    {
+      "cas": "Dettes du 401 toutes prouvées (aucune pièce à part, aucune facture de l'année suivante)",
+      "attendu": "famille dettes-fournisseurs reste incomplete par la raison 408 ; elle ne devient jamais complete par ce lot",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Résultat de sejoursARecevoir, des dettes ou des familles illisible : chemins existants inchangés (famille refusee ou absente, qui bloquent) ; les deux nouvelles raisons y sont quand même posées, sans changer l'état ; jamais une famille rendue complete.",
+    "service_sature": "sans objet : fonctions pures sur des données déjà rangées, aucun appel réseau ajouté.",
+    "donnee_absente": "Donnée de b9 ou des dettes absente : famille absente (bloque) avec la nouvelle raison posée ; liste fin d'année vide malgré tout, les sujets retirés restant dits par leurs familles et raisons (tests de présence des raisons)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a01f156b6d43dbf7f (relecteur indépendant, développeur senior et expert-comptable, ni auteur)",
+    "verdict": "pro",
+    "avis": "« pro », 0 GRAVE : chaque sujet retiré vérifié bloquant dans le code dans tous ses états (part privée :43/:104, gérants :369 et absente/refusee, 487 d'ouverture dettes-ou-creances-ouvertes, prêts, TVA des commissions, avances b9 ; aucun écran ne lit non_calculees ; module en erreur sans liste). MOYEN intégrés avant code : 408 dit par une raison propre (pas seulement « total provisoire ») ; nouvelles raisons posées quel que soit l'état de la famille, cas « contrôle absent » inversé et tests par état ; tests de présence de chaque raison précise. FAIBLE intégrés : limite part_privee.biens dite, ce qui lèvera chaque nouvelle raison, gérant absente dit, tests existants nommés et mis à jour par ajout."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots qui couvrent les entrées retirées déjà sur la recette 217a9680 : a7-part-privee-1, b9-transit-avance-1, sejours-principal-1, A77b/A77m (prêts), tva-plateformes-1, d6 gérants ; vérifié dans le code (fichier:ligne dans « existant »)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé le 28/12 (git diff origin/recette...origin/claude/* sur journal-fin-annee.js, journal-plateformes.js, journal-validable.js, forme-journaux.json) : aucune branche ne touche journal-fin-annee.js ni journal-plateformes.js ; forme-journaux.json et journal-validable.js touchés par attente-raisons-1, intermediaires-papier-1 et lot-fci-34-* : ce lot ne les touche pas."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Base en lecture (SQL d'agrégats) pour le contrôle en ligne ; aucun accès nouveau."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : cacher une limite. Évité : chaque entrée retirée a un test qui montre son blocage par une famille ou une raison existante ; l'entrée sans famille (avances des locations directes) devient une raison toujours posée ; deux entrées non calculées restent dites."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : listes et versions d'avant, journal recalculé au passage suivant ; aucune donnée écrite autrement."
+    }
+  }
+}

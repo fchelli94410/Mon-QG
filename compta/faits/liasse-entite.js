@@ -18,15 +18,21 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 import { motifsCadreB } from './lignes-cadre-b.js';
 import { SANS_REGLE, raisonsSansRegle, reportsAProuver, effectifPlaquette, compteVu, raisonsCredits } from './cases-sans-regle.js'; // lots cases-sans-regle-1, liasse-cases-d-1
 import { deficitsEntite, finCadreII, IDS_DEFICITS } from './deficits-entite.js'; // lot deficits-is-1
+import { nonAFournir } from './non-a-fournir.js'; // lot liasse-chelsy-ameliorations-1
 
 const req = createRequire(import.meta.url);
 const FISCALITE = req('../../config/fiscalite.json'); // lot deficits-is-1 : reportDeficitsIS
 const DEP = req('../../config/liasse-dependances.json');
+/** lot liasse-chelsy-ameliorations-1 : règles de la liasse d'une entité à part de config/liasse_is.json (loyers, 2033-E non à fournir) */
+export const REGLES_ENTITE = req('../../config/liasse-entite-regles.json');
+for (const k of ['loyers', 'non_a_fournir']) if (!REGLES_ENTITE || !REGLES_ENTITE[k]) throw new Error(`config/liasse-entite-regles.json › ${k} absent : règles de la liasse non jugées`);
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-34'; // 34 : comparaison calculé / imprimé / écart en centimes par case, aucun statut changé (FCI-34-ecart-2) ; 33 : statut du journal à cases nommées (conditions de déduction de la prévoyance du gérant, CGI art. 62 et 39-1-1°) posé sur ces cases et leurs totaux, case inconnue = cause globale (FCI-34-471-2) ; 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-35'; // 35 : comparaison calculé / imprimé / écart en centimes par case, sur la case finale, case non due du 2033-E non comparée (sauf « comparees »), aucun statut changé (FCI-34-ecart-2) ; 34 : 2033-B 259 bloquée par 14, 687, 787 seulement (liasse-259-prefixes), loyer d'un compte 613 listé hors 125 (ligne 146) avec la pièce lue (liasse-125-loyer-piece), tableau 2033-E « non à fournir » sous le seuil, 125 calculée et comparée, jamais due (liasse-2033e-non-a-fournir) (liasse-chelsy-ameliorations-1) ; 33 : statut du journal à cases nommées (conditions de déduction de la prévoyance du gérant, CGI art. 62 et 39-1-1°) posé sur ces cases et leurs totaux, case inconnue = cause globale (FCI-34-471-2) ; 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-34-ecart-2 : case 982 (870 de la plaquette précédente), reprise, jamais calculée */
 const D982 = idCase('2033-D', '982');
+/** lot FCI-34-ecart-2 (fusion liasse-chelsy-ameliorations-1) : raison de la comparaison d'une case non due du 2033-E */
+export const RAISON_NON_DUE = 'case non due, non comparée';
 export const RAISON_982 = 'montant repris de la ligne 870 de la plaquette de l\'exercice précédent, pas calculé par l\'appli';
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -179,9 +185,12 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
  *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null,
  *   n1?: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, transferts?: { montant: number, nombre: number } | null,
- *   comparer?: boolean }} e comparer : false = sans le champ « comparaison » (lot FCI-34-ecart-2, jumeau de statut des tests)
+ *   entite?: string | null, pieces?: { sha: string, effet: string | null }[] | null, reglesEntite?: any, comparer?: boolean }} e
+ *   lot liasse-chelsy-ameliorations-1 : entite = identifiant de config/journal-entites.json ; pieces = pièces du loyer lues et contrôlées
+ *   (api/_compta_liasse_entite.js, null = non lues) ; reglesEntite = config/liasse-entite-regles.json (essais : réglage inventé)
+ *   comparer : false = sans le champ « comparaison » (lot FCI-34-ecart-2, jumeau de statut des tests)
  */
-export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, n1 = null, transferts = null, comparer = true }) {
+export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, n1 = null, transferts = null, entite = null, pieces = null, reglesEntite = REGLES_ENTITE, comparer = true }) {
   // lot chelsy-sci-compte-2 : comptes courants des SCI décidés lus dans le jeu journal (jamais recalculés) ; journal sans décision : réglage brut
   const cfg = cfgSelonJournal(brut, journal);
   const balance = (journal && journal.balance) || {};
@@ -328,8 +337,12 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   /** @type {{ va: Map<string, string>, zp: Map<string, string>, sm: Map<string, string> }} */ const raisonRefus = { va: new Map(), zp: new Map(), sm: new Map() };
   const refusRaison = (/** @type {'va' | 'zp' | 'sm'} */ k, /** @type {string} */ id, /** @type {string} */ r) => { if (!raisonRefus[k].has(id)) raisonRefus[k].set(id, r); };
   const IDS_VA = LIASSE_CASES.cases.filter((x) => VA(x)).map((x) => idCase(x.formulaire, x.case));
+  const loyers = loyersEntite({ an, entite, pieces, regle: reglesEntite && reglesEntite.loyers, balance, lignes: (journal && journal.controles && journal.controles.a_prouver) || [] });
   if (VAR) for (const n of connus) {
     for (const nr of VAR.nature) if (nr.p.some((/** @type {string} */ x) => n.startsWith(x))) {
+      // lot liasse-chelsy-ameliorations-1 : seule exception à la nature des loyers (ligne 146) : compte 613 listé, pièce prouvée
+      if (nr.cases.includes('146') && loyers.lus.has(n)) continue;
+      if (nr.cases.includes('146') && loyers.refus.has(n)) for (const k of nr.cases) marquer(idCase('2033-E', k), `compte ${n} : ${loyers.refus.get(n)}`);
       for (const k of nr.cases) marquer(idCase('2033-E', k), `compte ${n} : ${nr.raison}`);
       for (const k of nr.sans_valeur ? nr.cases : (nr.sans_valeur_cases || [])) { sansValeurVA.add(idCase('2033-E', k)); refusRaison('va', idCase('2033-E', k), `compte ${n} : ${nr.raison}`); }
     }
@@ -456,7 +469,28 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   const df = finCadreII(resultatFiscal(deficitsEntite({ an, cases, n1, journal, fisc: FISCALITE.reportDeficitsIS, global, reprisAnnees: EXERCICES_REPRIS, transferts }), global), global);
   reecrire(df);
   // lot is-cadre-c-1 (après les déficits du lot deficits-is-1, pour lire 360, 370, 372 finaux) : cadre C de la 2065 (reprises du 2033-B et du 2033-C, ventilation du bénéfice) et impôt sur ce qui est lu
-  const pme = conditionsPme({ an, cases, centimes: Object.fromEntries(['210', '214', '218', '230'].map((k) => [k, valeur(`2033-B|${k}`)])), jur, journal }); // lot pme-ca-libere-1 : mêmes centimes que les cases
+  const pme = conditionsPme({ an, cases, centimes: Object.fromEntries(['210', '214', '218', '230', '280'].map((k) => [k, valeur(`2033-B|${k}`)])), jur, journal }); // lot pme-ca-libere-1 : mêmes centimes que les cases
+  // lot liasse-chelsy-ameliorations-1 : tableau 2033-E non à fournir (compta/faits/non-a-fournir.js : borne de pme, seuil de exige2033E).
+  // Appliquée : chaque case du tableau a appli null (jamais 0), statut « juste », non_a_fournir true et sa raison ; elle compte parmi les
+  // justes de l'étape 38 ; les totaux 137 et 152 suivent (non dus). La case « comparees » (125) garde son calcul, sa comparaison et son
+  // statut, marquée non due (jamais bloquante à l'étape 38). Aucune case non due n'a de montant repris du cabinet (repris_depose).
+  // Refusée ou inactive : aucune case changée, raison dans non_a_fournir.
+  /** @type {Record<string, string>} */ const classes7 = {};
+  for (const [k, l] of Object.entries(c.details.resultat || {})) for (const x of /** @type {any[]} */ (l)) if (/^7/.test(String(x.num))) classes7[x.num] = k;
+  const naf = nonAFournir({ cfg, journal, liasse, global, pme, regle: reglesEntite && reglesEntite.non_a_fournir, connus, classes7 });
+  /** @type {Set<string>} */ const nonDues = new Set(); // lot FCI-34-ecart-2 (fusion) : cases non dues hors « comparees », sans comparaison
+  if (naf && naf.applique) {
+    const comparees = new Set(((reglesEntite.non_a_fournir.comparees) || []).map((/** @type {string} */ k) => idCase('2033-E', k)));
+    for (const lc of LIASSE_CASES.cases) {
+      if (lc.formulaire !== '2033-E') continue;
+      const id = idCase(lc.formulaire, lc.case), x = cases[id];
+      if (!x) continue;
+      if (!comparees.has(id)) nonDues.add(id);
+      cases[id] = comparees.has(id)
+        ? { ...x, non_a_fournir: true, raison: `${x.raison ? `${x.raison} ; ` : ''}case non due (tableau 2033-E non à fournir) : calculée et comparée à la plaquette comme contrôle seulement` }
+        : { ...x, appli: null, statut: 'juste', cause: null, non_a_fournir: true, raison: `${naf.raison} ; ${x.imprime === null ? 'plaquette : case non lue, non comparée' : 'plaquette : montant imprimé non comparé (tableau non dû)'}` };
+    }
+  }
   const cadre = cadreC({ an, cases, global: [...new Set(global)], pme, borne, duree: pme.duree, resultatComptable: journal && controles.equilibre && controles.tous_classes ? arrondiEuro(c.B['310']) : null });
   reecrire(cadre.cases);
   // lot FCI-34-471-2 (M3) : cases calculées après la boucle (résultat fiscal, déficits, cadre C) : la cause d'un statut à cases nommées est
@@ -480,7 +514,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
       if (!x) continue;
       const p = liasse && liasse.cases ? liasse.cases[id] : null;
       /** @type {any} */ let rd;
-      if ((/** @type {any} */ (lc).type || 'montant') !== 'montant') rd = { euros: null, repris_raison: 'case non monétaire : pas de reprise' };
+      // relecture du lot liasse-chelsy-ameliorations-1 (MOYEN 1) : case non due (tableau 2033-E non à fournir) : aucun montant du cabinet repris, hors du compteur
+      if (x.non_a_fournir === true) rd = { euros: null, repris_raison: 'case non due (tableau 2033-E non à fournir) : pas de reprise' };
+      else if ((/** @type {any} */ (lc).type || 'montant') !== 'montant') rd = { euros: null, repris_raison: 'case non monétaire : pas de reprise' };
       else if (pas) rd = { euros: null, repris_raison: pas };
       else if (!p) rd = { euros: null, repris_raison: 'case absente de la plaquette lue' };
       else if (!(p.etat === 'imprime' || p.etat === 'vide-ancre') || !Number.isInteger(p.centimes) || /** @type {number} */ (p.centimes) % 100 !== 0) rd = { euros: null, repris_raison: `case de la plaquette ${p.etat} : non reprise` };
@@ -526,6 +562,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
       const id = idCase(lc.formulaire, lc.case), x = cases[id], type = /** @type {any} */ (lc).type || 'montant';
       if (!x) continue;
       const vide = { calcule: null, calcule_exact: null, imprime: null, ecart: null, partiel: false, aucune_ligne: false, repris: false };
+      // fusion avec le lot liasse-chelsy-ameliorations-1 : case non due (tableau 2033-E non à fournir, hors « comparees »), montant ou non : pas de comparaison,
+      // ce n'est pas un refus de montant (refus null) ; reconnue par l'ensemble posé à la réécriture, jamais par le texte de la raison
+      if (nonDues.has(id)) { cases[id] = { ...x, comparaison: { ...vide, refus: null, raison: RAISON_NON_DUE } }; continue; }
       if (type !== 'montant') { cases[id] = { ...x, comparaison: { ...vide, refus: null, raison: `case qui n'est pas un montant (${type}) : pas d'écart en centimes` } }; continue; }
       // côté imprimé : lu sur la case finale (x.imprime), la raison d'un null dit pourquoi
       const { imprime, raison: raisonImp } = coteImprime(x, liasse, id);
@@ -557,11 +596,39 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length,
     // lot chelsy-c2-compteur : étape 38, justes / en attente d'un papier nommé (liste commune) / bloquantes, sur le journal et le réglage du calcul
-    etape38: compterEtape38(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison }])), LIASSE_CASES, { journal, comptes_a_prouver: cfg.comptes_a_prouver || {} }) };
+    // relecture du lot liasse-chelsy-ameliorations-1 (MOYEN 3) : une case non due (125 comparée en écart ou à prouver comprise) ne bloque jamais l'étape 38 :
+    // rangée parmi les justes, comme les autres cases du tableau non dû (statut de la case inchangé)
+    etape38: compterEtape38(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, x.non_a_fournir === true ? { statut: 'juste', raison: x.raison } : { statut: x.statut, raison: x.raison }])), LIASSE_CASES, { journal, comptes_a_prouver: cfg.comptes_a_prouver || {} }) };
   if (repris !== null) Object.assign(compteur, { repris_depose: repris });
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, pme, borne, cadre);
-  return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+  return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(naf ? { non_a_fournir: naf } : {}), ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+}
+
+/**
+ * Lot liasse-chelsy-ameliorations-1, choix liasse-125-loyer-piece : comptes 613 de l'entité dont le loyer va hors 125 (ligne 146) d'après
+ * la pièce lue (notice 2033-NOT-SD 2026, rubrique 146 ; BOI-CVAE-BASE-20-20 § 160) ; refus = raison qui s'ajoute à celle de la nature.
+ * Borne plus stricte que le texte : début et date d'effet lus au plus tard le 30/06, aucune fin lue avant la clôture, sans sous-location.
+ * @param {{ an: number, entite: string | null, pieces: { sha: string, effet: string | null }[] | null, regle: any, balance: Record<string, any>, lignes: { compte: string }[] }} e
+ * @returns {{ lus: Set<string>, refus: Map<string, string> }}
+ */
+export function loyersEntite({ an, entite, pieces, regle, balance, lignes }) {
+  const lus = new Set(), refus = new Map(), mi = `${an}-06-30`, date = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);
+  for (const x of (regle && regle.entites && entite ? regle.entites[entite] : null) || []) {
+    const comptes = Array.isArray(x && x.comptes) ? x.comptes.map(String) : [];
+    /** @type {string[]} */ const non = [];
+    if (!comptes.length || comptes.some((n) => !n.startsWith('613'))) non.push('compte de loyer hors 613 ou absent du réglage (612 crédit-bail : à prouver)');
+    if (x.bien_corporel !== true) non.push('bien corporel non lu sur la pièce');
+    if (x.plus_de_six_mois !== true) non.push('durée de plus de six mois non lue sur la pièce');
+    if (x.sous_location !== false) non.push('absence de sous-location non lue');
+    if (!date(x.debut) || x.debut > mi) non.push(`début de la convention non lu au plus tard le 30/06/${an}`);
+    if (x.fin !== null && (!date(x.fin) || x.fin <= `${an}-12-31`)) non.push('fin de la convention lue avant la clôture ou illisible');
+    if (!Array.isArray(pieces)) non.push('pièce du loyer non lue (documents de l\'entité absents)');
+    else if (!pieces.some((y) => y && y.sha === x.piece_sha && date(y.effet) && /** @type {string} */ (y.effet) <= mi)) non.push(`pièce du loyer absente des documents lus de l'exercice (empreinte de config/liasse-entite-regles.json, date d'effet au plus tard le 30/06/${an})`);
+    for (const n of comptes) if (!balance[n] || balance[n].statut !== 'prouve' || lignes.some((y) => y.compte === n)) non.push(`compte ${n} absent du journal ou non prouvé`);
+    for (const n of comptes) { if (non.length) refus.set(n, `loyer hors 125 refusé : ${[...new Set(non)].join(' ; ')}`); else lus.add(n); }
+  }
+  return { lus, refus };
 }
 
 /**

@@ -28,7 +28,7 @@ const ZERO = Object.keys(SANS_REGLE.zero);
 
 // préfixes de la règle écrits en dur : en retirer un du réglage fait échouer csr-0 (un faux 0 ne revient pas sans bruit)
 const TIERS = ['40', '41', '42', '43', '44', '45', '46', '47', '48'];
-const PREFIXES = { '2033-A|131': [['21', '23'], []], '2033-A|193': [['267', '268', '27'], []], '2033-A|195': [['16', '17', '269', '279', ...TIERS, '50', '519'], []], '2033-A|197': [TIERS, []], '2033-B|259': [['14', '15', '68'], []], '2033-B|260': [['618', '628', '637', '65'], ['655']] };
+const PREFIXES = { '2033-A|131': [['21', '23'], []], '2033-A|193': [['267', '268', '27'], []], '2033-A|195': [['16', '17', '269', '279', ...TIERS, '50', '519'], []], '2033-A|197': [TIERS, []], '2033-B|259': [['14', '687', '787'], []], '2033-B|260': [['618', '628', '637', '65'], ['655']] };
 const EFFECTIFS = ['376', '651', '657', '861'];
 
 test('csr-0 : réglage égal à la règle : préfixes, exclusion, reports, raisons et effectifs', () => {

@@ -1,0 +1,73 @@
+{
+ "lot": "grand-livre-entite-1",
+ "code": "3eae32626cd0df1130f31a5af371276b5614f122",
+ "donnees": "Inventées seulement (tests/aide-calcul/grand-livre-journaux.mjs, tests/donnees-inventees/grand-livre-avant.json, tests/grand-livre-entite-1.test.js) ; aucune vraie donnée lue ni modifiée.",
+ "cas": [
+  {
+   "cas": "Chelsy 2025, jeu actif rangé : à-nouveaux, lignes de banque, OD de fin (quotes-parts de SCI, inventaire)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-1 » et « gle-op » : réussis (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Jeu « journal-<e> » inventé rangé par le vrai moteur (à-nouveaux repris, banque, OD de quote-part) : un bloc par compte trié, à-nouveaux puis date puis numéro (ordre reçu inversé : même sortie), solde après chaque ligne, débit, crédit, solde, statut et lignes à prouver de chaque compte = balance du jeu, total débit = total crédit, lignes = jambes, « brouillon » sans fiche de gel, date du calcul = celle de la marque de fin, clé du jeu rendue ; « validé » seulement si la fiche de gel désigne ce jeu (« gle-gel »). Vraies données Chelsy 2025 : non essayées (aucun essai sur les vraies données), contrôle en ligne après mise en ligne."
+  },
+  {
+   "cas": "FCI 2025, même appel avec s=fci (besoin de l'action 78)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-2 » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Même fonction pour une autre entité et l'année close 2025 en paramètre ; aucun « chelsy » ni « fci » dans compta/faits/grand-livre.js et api/_compta_grand_livre.js ; écart avec la balance : « grand-livre-different » sans montant (« gle-different »). Vraies données FCI 2025 : non essayées, contrôle en ligne."
+  },
+  {
+   "cas": "LMNP 2025 par op=grand-livre-lmnp après le changement",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-lmnp » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)), et tests/compta-lotA77gm.test.js inchangé (git diff 860bda346..HEAD -- tests/compta-lotA77gm.test.js vide), 15 tests réussis. Même journal inventé : réponse JSON (deepEqual, mêmes champs dans le même ordre) et export CSV identiques à la sortie figée avant le lot (tests/donnees-inventees/grand-livre-avant.json, produite par le code de 860bda346)."
+  },
+  {
+   "cas": "Ligne « repris-n-1 » (soldes de départ repris des comptes approuvés), présente dans le journal Chelsy 2025",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-repris » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Lignes « repris-n-1 » : statut « repris de N-1, jamais une preuve », raison gardée, a_prouver du compte = celui de la balance (prédicat douteuse exporté de journal-entite.js, le même que recompter), solde courant juste, aucun refus ; total du compte « repris de N-1 » à l'export. « gle-different » : balance qui compterait le repris à prouver → refus."
+  },
+  {
+   "cas": "Une ligne ou une écriture manque dans le jeu, ou un centime diffère entre lignes et balance, ou la balance a un compte en trop ou en moins",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-different » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Ligne retirée, écriture retirée, centime changé dans une ligne, centime ou solde changé dans la balance, compte en trop, compte en moins, ligne à prouver non comptée, ligne reprise comptée : chaque fois exactement { code: 'grand-livre-different' }, aucun compte ni montant."
+  },
+  {
+   "cas": "Compte de la balance du cabinet sans aucun mouvement dans le journal de l'appli (absent de la balance de l'appli), ou compte réglé « à prouver » en config sans ligne",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-absent » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Seuls les comptes de la balance rangée sont rendus ; un compte sans ligne (108000) est absent, jamais ajouté à zéro ; un compte en trop dans la balance est refusé (« gle-different »)."
+  },
+  {
+   "cas": "Compte qui n'a que sa ligne d'à-nouveau (aucun mouvement dans l'année)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-absent » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Compte 261000 inventé avec sa seule ligne d'à-nouveau : une ligne, origine « à-nouveau », solde = à-nouveau = solde de la balance, statut tel que rangé (« repris »)."
+  },
+  {
+   "cas": "OD de fin d'année des quotes-parts de SCI (OD-000006, OD-000007), compte courant décidé par chelsy-sci-compte-2",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-qp » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)) ; tests/chelsy-qp-ag.test.js « qp-ag-sci-compte-2 » mis à jour et réussi (TZ=Europe/Paris node --test tests/chelsy-qp-ag.test.js, 0 échec). Compte courant décidé : ligne de compte courant et OD « a-prouver », raison qui commence par « à prouver : contrepartie … (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé ; » puis la raison du PV ; ligne 761000 « prouve » avec sa raison inchangée (lue par corrections-fiscales.js) ; dans le grand livre, raison recopiée telle quelle."
+  },
+  {
+   "cas": "Montants à un centime, soldes négatifs, compte dont le solde revient à zéro, deux jambes du même compte dans une écriture",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-centimes » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Montants d'un centime en entiers ; export « 0,01 » et « -0,01 » ; compte 455002 soldé à zéro présent avec ses deux lignes d'une même écriture, ordre stable, tiers « Tiers deux » (libellé lu dans les auxiliaires du jeu) et « T3 » (code, libellé absent) ; solde négatif 512010 (-9999)."
+  },
+  {
+   "cas": "Exercice sans journal rangé (Chelsy 2024, Chelsy 2026, FCI 2026), entité inconnue ou sans réglage, année illisible ou en double",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op-pannes » et « gle-illisible » : réussis (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Aucun jeu pour l'année (autre année que celle du jeu rangé) : 409 « pas-calcule » ; entité absente, inconnue, « lmnp » ou en double : 400 « entite » ; année absente, illisible, en double ou hors 20xx : 400 « annee » ; aucun montant rendu."
+  },
+  {
+   "cas": "Jeu provisoire (journal-provisoire-<e>) présent pour l'année",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op » et « gle-illisible » : réussis (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Un jeu « journal-provisoire-chelsy » plus récent, avec une balance différente, n'est jamais lu (réponse = grand livre du jeu actif) ; une clé de jeu provisoire passée à la fonction : « journal-illisible »."
+  },
+  {
+   "cas": "Compte sans intitulé dans les réglages de l'entité",
+   "conforme": true,
+   "resultat": "Test bloquant tests/grand-livre-entite-1.test.js « gle-intitules » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Intitulés de l'entité (journal du compte bancaire, nom du compte de tiers ; deux noms pour un compte : aucun), sinon plan comptable général au début le plus long (config/grand-livre.json), sinon vide et listé dans sans_intitule (627000) ; réglages vides : intitulés = PCG seul pour chaque compte, jamais un réglage de la location meublée ; limites de l'entité sans plateformes, gérants ni conciergerie, avec la limite « journal d'avant un changement de ses sources »."
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Test bloquant tests/grand-livre-entite-1.test.js « gle-illisible » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Jeu sans écritures, sans balance (ou balance en liste), sans contrôles ou statuts, d'une autre entité, clé d'une autre année ou provisoire, écriture déséquilibrée, montant non entier, date hors exercice, numéro en double, origine inconnue, date du calcul absente ou illisible : exactement { code: 'journal-illisible' } ; jeu en erreur : { code: 'journal-en-erreur' }.",
+  "service_sature": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op-pannes » : réussi (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Base muette à la lecture du jeu ou de la fiche de gel : 503 « La base ne répond pas, réessayez. », journal du serveur « grand-livre-entite CHELSY <an> lecture-ratee » sans montant, jamais un grand livre vide ni partiel ; une lecture du jeu actif et une de la fiche par appel, rien n'est écrit (GET seul, 405 sinon).",
+  "donnee_absente": "Test bloquant tests/grand-livre-entite-1.test.js « gle-op-pannes », « gle-gel », « gle-centimes », « gle-illisible » : réussis (commande : TZ=Europe/Paris node --test tests/grand-livre-entite-1.test.js (15 tests, 15 réussis, 0 échec)). Aucun jeu journal-<e> pour l'année : 409 « pas-calcule » ; fiche de gel absente, illisible ou d'un autre jeu : « brouillon », jamais « validé » ; libellé de tiers absent : code du tiers ; date du calcul absente : « journal-illisible »."
+ },
+ "npm_test": "npm test sur la fusion 3eae32626 avec origin/claude/envoi-unique-2812 (VERSION_LIASSE_ENTITE = liasse-entite-34 ; 33 et 32 : lots FCI-34-471-2 et FCI-34-causes-1 ; compteur liasse-attente-3) : sortie 0 ; node --test : 11433 tests, 11180 réussis, 0 échec, 253 sautés hors cloud (vrais papiers absents) ; syntaxe, eslint, tsc, zip, pointage et autres contrôles : OK ; tests/grand-livre-entite-1.test.js : 15 réussis, 0 échec (gle-solde : instantané grand-livre-avant.json en version journal-2 du lot FCI-34-471-2, seule différence)"
+}

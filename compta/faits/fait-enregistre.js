@@ -17,7 +17,7 @@
 // (SARL : C. com. L223-31 ; SAS : statuts), lue sur le PV.
 import { arrondiEuro } from '../preuves/liasse.js';
 
-export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation', 'recu-don', 'pv-sci']);
+export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation', 'recu-don', 'pv-sci', 'pages-vues']);
 export const STATUT_IDENTIFIE = 'bilan-n1-identifie';
 /** valeurs obligatoires (chacune avec une citation) par sorte */
 export const CHAMPS_FAIT = /** @type {Record<string, string[]>} */ ({
@@ -26,6 +26,8 @@ export const CHAMPS_FAIT = /** @type {Record<string, string[]>} */ ({
   'recu-don': ['organisme', 'donateur', 'montant', 'date_versement', 'mode'], // lot fait-lu-1
   // lot chelsy-qp-ag : PV de l'AG d'une SCI dont l'entité est associée (denomination = la SCI ; associe = l'entité ; quote_part signée comme imprimée)
   'pv-sci': ['denomination', 'siren', 'exercice_au', 'resultat_net', 'date_decision', 'decision', 'associe', 'parts', 'quote_part', 'attribution'],
+  // lot constat-pages-1 : pages d'un fichier vues à l'œil, « rien à lire » (constat sans citation, seule valeur 'rien-a-lire')
+  'pages-vues': ['pages'],
 });
 const MONTANTS = new Set(['resultat_net', 'total_actif_net', 'total_passif', 'montant', 'quote_part']);
 const DATES = new Set(['du', 'au', 'exercice_du', 'exercice_au', 'date_decision', 'date_versement']);
@@ -61,7 +63,7 @@ export function cleFaitEnregistre({ entite, exercice, sorte, empreinte }) {
 
 /** @param {any} cle @returns {{ entite: string, exercice: number, sorte: string, empreinte: string } | null} */
 export function lireCle(cle) {
-  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation|recu-don|pv-sci):([0-9a-f]{64})$/.exec(String(cle ?? ''));
+  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation|recu-don|pv-sci|pages-vues):([0-9a-f]{64})$/.exec(String(cle ?? ''));
   return m ? { entite: m[1], exercice: Number(m[2]), sorte: m[3], empreinte: m[4] } : null;
 }
 
@@ -78,6 +80,7 @@ function erreursLecture(l, maintenant) {
   else if (!instantVrai(l.lu_par.date)) e.push('date de lecture illisible');
   else if (Date.parse(l.lu_par.date) > maintenant.getTime()) e.push('date de lecture future');
   if (!estObjet(l.valeurs)) return [...e, 'valeurs absentes'];
+  if (l.sorte === 'pages-vues') return [...e, ...erreursPagesVues(l)];
   const cites = new Set((Array.isArray(l.citations) ? l.citations : []).filter((c) => estObjet(c) && typeof c.phrase === 'string' && c.phrase.trim()).map((c) => c.champ));
   for (const k of champsDe(l.sorte)) {
     const v = l.valeurs[k];
@@ -96,6 +99,35 @@ function erreursLecture(l, maintenant) {
     if (l.valeurs.parts !== undefined && (!Number.isInteger(l.valeurs.parts) || l.valeurs.parts <= 0)) e.push('parts illisibles (entier positif attendu)');
     if (Number.isInteger(l.valeurs.quote_part) && Number.isInteger(l.valeurs.resultat_net) && l.valeurs.quote_part * l.valeurs.resultat_net < 0) e.push('quote-part de signe contraire au résultat');
   }
+  return e;
+}
+
+/**
+ * Lot constat-pages-1 : phrase d'une page « rien à lire » sans montant ni chiffre, hors numéro de page (« page N », « N/M », « N de M »,
+ * « N sur M », avec N ≤ M ≤ 999). Contrôlée à la lecture (fait-lu.js) ET sur le fait relu en base (erreursPagesVues). @param {string} phrase
+ */
+export function phraseSansMontant(phrase) {
+  const t = String(phrase).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u00a0\u202f\u2009]/g, ' ');
+  if (/€|\$|\d,\d{2}\b|\b(eur|euros?|montant|total|ttc|ht|prix|somme|solde|cent|cents|mille)\b/.test(t)) return false;
+  let faux = false;
+  const reste = t.replace(/\b(\d{1,3}) ?(\/|de|sur) ?(\d{1,3})\b/g, (_, a, __, b) => { if (Number(a) > Number(b) || Number(a) < 1) faux = true; return ' '; })
+    .replace(/\bpages? ?\d{1,3}\b/g, ' ');
+  return !faux && !/\d/.test(reste);
+}
+
+/** Lot constat-pages-1 : lecture « pages-vues » (une lecture seule, ou le fait fusionné qui porte les citations des deux). @param {any} l */
+function erreursPagesVues(l) {
+  const e = [], p = l.valeurs.pages;
+  const ok = Array.isArray(p) && p.length >= 1 && p.length <= 200 && p.every((/** @type {any} */ x, /** @type {number} */ i) => Number.isInteger(x) && x >= 1 && (i === 0 || x > p[i - 1]));
+  if (!ok) return ['pages illisibles (numéros croissants, sans double, 1 à 200)'];
+  if (l.valeurs.constat !== 'rien-a-lire') e.push('constat autre que « rien-a-lire »');
+  for (const k of Object.keys(l.valeurs)) if (k !== 'pages' && k !== 'constat') e.push(`valeur « ${k} » non prévue pour cette sorte`);
+  if (l.page !== p[0]) e.push('page ≠ première page de la liste');
+  const cs = (Array.isArray(l.citations) ? l.citations : []).filter((/** @type {any} */ c) => estObjet(c));
+  if (cs.some((/** @type {any} */ c) => c.champ !== 'pages' || typeof c.phrase !== 'string' || !c.phrase.trim())) e.push('citation illisible (champ « pages » et phrase attendus)');
+  if (cs.some((/** @type {any} */ c) => !p.includes(c.page))) e.push('citation d\'une page hors de la liste');
+  if (cs.some((/** @type {any} */ c) => typeof c.phrase === 'string' && !phraseSansMontant(c.phrase))) e.push('montant ou chiffre dans la phrase d\'une page dite « rien à lire »');
+  for (const n of p) if (!cs.some((/** @type {any} */ c) => c.page === n)) e.push(`page ${n} sans phrase citée`);
   return e;
 }
 
@@ -127,7 +159,7 @@ export function fusionnerLectures(a, b, maintenant = new Date()) {
  * @param {{ cle: string, valeur: any }[]} faits @param {string} entite @param {number} exercice @param {string} sorte @param {any} empreinte @param {Date} maintenant
  */
 function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
-  const nom = sorte === 'plaquette' ? 'plaquette' : sorte === 'pv-sci' ? 'PV de la SCI' : sorte === 'recu-don' ? 'reçu du don' : 'PV d\'approbation';
+  const nom = sorte === 'plaquette' ? 'plaquette' : sorte === 'pv-sci' ? 'PV de la SCI' : sorte === 'recu-don' ? 'reçu du don' : sorte === 'pages-vues' ? 'pages vues à l\'œil' : 'PV d\'approbation';
   const miens = (faits || []).map((f) => ({ f, k: lireCle(f && f.cle) })).filter((x) => x.k && x.k.entite === entite.toLowerCase() && x.k.exercice === exercice && x.k.sorte === sorte);
   if (!miens.length) return { raison: `${nom} : fait enregistré absent` };
   if (typeof empreinte !== 'string' || !HEX.test(empreinte)) return { raison: `${nom} : empreinte actuelle du fichier absente` };

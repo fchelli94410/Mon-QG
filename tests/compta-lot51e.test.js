@@ -1051,7 +1051,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'chaque reste est affiché pour son compte, avec son sens',
       'le reste d\'une plateforme est montré avec ses causes possibles',
       'un même compte pour deux biens est dit',
-      'la TVA des commissions est dite non calculée'
+      'la TVA des commissions n\'est pas un sujet non calculé des plateformes : elle est jugée par sa famille (tva_commissions)'
     ],
     sans_code: [
       'La taxe de séjour n\'est jamais un loyer.',
@@ -1255,6 +1255,30 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     hors_regle: [
       'Pour cette seule famille, cette règle l\'emporte sur « sans paiement trouvé : jamais écrite ».'
     ]
+  },
+  // lot conciergerie-annuelle-1 (28/12/2026)
+  'lmnp-facture-conciergerie-annuelle': {
+    essais: [
+      'la facture annuelle de conciergerie est lue par le journal de la conciergerie',
+      'la facture annuelle va au 622 pour son total, jamais pour le perçu',
+      'la conciergerie annuelle a son propre compte 467',
+      'écriture au 31 décembre de l\'année imprimée',
+      'la réserve nomme les commissions des plateformes refacturées',
+      'famille incomplète par la compensation non prouvée, écriture à prouver',
+      'reste du 467 sans solde attendu',
+      'facture émise après la clôture : listée 408',
+      'facture d\'une autre année : listée',
+      'facture émise avant le 1er janvier : listée',
+      'deux factures pour la même année : listées par leur raison',
+      'débit de la conciergerie classé en charge : famille refusée',
+      'une ligne Cleerz « conciergerie » n\'entre pas dans la famille annuelle',
+      'le nom tronqué de la conciergerie est reconnu'
+    ],
+    sans_code: [
+      'Le montant perçu imprimé sur la facture n\'est jamais écrit : les loyers bruts sont écrits d\'après les relevés des plateformes (lmnp-loyers-bruts-commissions) et les honoraires en charge, sans compensation entre charges et produits.',
+      'Le compte 401 ne convient que si l\'exploitant paie lui-même la facture.'
+    ],
+    hors_regle: []
   },
   'lmnp-echeance-pret': {
     essais: [

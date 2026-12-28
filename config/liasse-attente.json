@@ -1,5 +1,5 @@
 {
-  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction.",
+  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction. Lot liasse-attente-cases-1 (28/12/2026), version liasse-attente-3 : papiers des cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D ; chaque raison du réglage a deux segments (explication, puis « à lire : ») et les deux sont des motifs du même papier, ancrés sur le texte exact.",
   "_exclues": "Bloquants (ni papier ni contexte) : RAISONS_TIERS.NON_LUE (M1 : réglage ou paramètre absent, aucune requête faite), ABSENT (contradiction entre deux pièces lues, ou nom non extrait : manque de lecture), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT, aucune(n) (banque du tiers lue, aucune ligne : fait lu) ; tout autre détail R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce », « classement possible en … (config alternatives) », « non jugé » hors motif complet ci-dessous, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » ; FAIBLE gardé bloquant : quote-part de perte sans PV (« aucune écriture tant qu'aucun PV ne prouve la perte »), familles de banque 10, 12, 13 et 15 (« pièce à fournir : … ») ; statuts ecart, illisible, erreur-cabinet, repris-n-1 (case ou jambe) ; « PV non lu » sans parenthèse (jeu jur absent ou motif pv non réglé : rien n'a été cherché) et toute autre ligne PV de juridique.js (modèle inconnu, aucun fait lu, refus de lecture, exercice clos non lu, SIREN, date, assemblée hors exercice, signature non vue, deux PV ou plus) ; case citée par « dépend de » hors de la liste commune.",
   "version": "liasse-attente-3",
   "papiers": [
@@ -62,6 +62,42 @@
       "papier": "attestation de détention (liste des associés)",
       "source": "compta/faits/notaire-tiers.js › RAISONS_TIERS.LISTE (l.28)",
       "motifs": ["^versement au notaire par un tiers : liste des associés non lue \\(attestation de détention\\)$"]
+    },
+    {
+      "id": "P-TVA-DECL",
+      "papier": "déclarations de TVA des périodes de l'exercice (CA3 ou CA12), ou preuve du régime de TVA sans déclaration",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|374, 2033-D|378 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
+      "motifs": ["^TVA collectée de l'exercice : jamais tirée des comptes 4457, 44587 ou 4452 \\(une écriture de liquidation contre un autre compte 445 la fausserait\\), ni mise à 0 sans le régime de TVA lu$", "^à lire : déclarations de TVA des périodes de l'exercice \\(CA3 ou CA12\\) ou, sans déclaration, la preuve du régime de TVA \\(franchise ou activité exonérée : avis de situation ou fiche du compte professionnel\\)$", "^TVA déductible sur biens et services de l'exercice : jamais tirée des comptes 44566 ou 44586, hors TVA sur immobilisations \\(44562\\) \\(une écriture de liquidation contre un autre compte 445 la fausserait\\), ni mise à 0 sans le régime de TVA lu$"]
+    },
+    {
+      "id": "P-AIDES-238BIS",
+      "papier": "attestation de l'organisme pour chaque aide reçue, ou déclaration du dirigeant (CGI art. 238 bis, 4)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|398 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
+      "motifs": ["^aides reçues d'organismes agréés \\(CGI art\\. 238 bis, 4\\) : un accompagnement gratuit ou un prêt d'honneur ne passe par aucun compte$", "^à lire : attestation de l'organisme pour chaque aide, ou déclaration du dirigeant sur les aides reçues d'organismes agréés$"]
+    },
+    {
+      "id": "P-PRELEVEMENTS",
+      "papier": "liste des prélèvements du dirigeant, ou sa déclaration qu'il n'y en a aucun",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|399 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
+      "motifs": ["^prélèvements en nature ou financiers du dirigeant, pour lui ou ses salariés, au coût réel ou, pour une société de capitaux, au prix normal de facturation \\(notice 2033-NOT-SD, 399\\)$", "^à lire : liste des prélèvements du dirigeant, ou sa déclaration qu'il n'y en a aucun$"]
+    },
+    {
+      "id": "P-OPTION-IS",
+      "papier": "statuts ou lettre d'option pour l'impôt sur les sociétés, ou 2065 de l'exercice précédent avec son accusé de dépôt",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|690 à 693 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
+      "motifs": ["^revenu brut social des travailleurs indépendants : cadre lu comme réservé aux revenus soumis aux cotisations des indépendants \\(lecture de la notice 2033-NOT-SD 2026, nouveauté « Réforme de l'assiette des cotisations des indépendants »\\), donc case vide pour une société à l'impôt sur les sociétés, jamais 0$", "^à lire : statuts ou lettre d'option pour l'impôt sur les sociétés \\(CGI art\\. 206-3 et 239\\), ou 2065 de l'exercice précédent avec son accusé de dépôt, et absence de renonciation à l'option \\(révocable pendant cinq ans\\)$"]
+    },
+    {
+      "id": "P-PROVISIONS-ND",
+      "papier": "pièce de chaque provision et charge à payer de l'exercice (nature et pourcentage des titres dépréciés)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|780 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
+      "motifs": ["^provisions et charges à payer non déductibles \\(cadre I C, report à la ligne 322 du 2033-B\\)$", "^à lire : pièce de chaque provision et charge à payer de l'exercice et, pour une dépréciation de titres \\(296, 6866\\), leur nature et le pourcentage détenu \\(CGI art\\. 39-1-5°\\)$"]
+    },
+    {
+      "id": "P-SOUSCRIPTION",
+      "papier": "bulletins de souscription en numéraire et attestation de l'investisseur (CGI art. 217 octies), ou déclaration que la société n'est pas une PME innovante",
+      "source": "compta/faits/cases-sans-regle.js › raisonsCredits (comptes crédités ou cités) avec config/liasse-cases-sans-regle.json › credits › 2033-D|397 (lot liasse-cases-d-2) ; les raisons de lecture manquante (aucune écriture de l'exercice, ligne illisible) restent bloquantes",
+      "motifs": ["^comptes? \\d+(?:, \\d+)* : capital, primes ou versements reçus sur augmentation de capital crédités dans l'exercice : investissement reçu possible \\(CGI art\\. 217 octies\\)$", "^à lire : bulletins de souscription en numéraire et attestation de l'investisseur sur l'amortissement exceptionnel \\(CGI art\\. 217 octies\\), ou déclaration du dirigeant que la société n'est pas une PME innovante au sens de cet article$"]
     }
   ],
   "contextes": [

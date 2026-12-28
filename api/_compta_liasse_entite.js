@@ -9,11 +9,28 @@ import { REPRIS } from '../compta/preuves/reprise-n1.js';
 import { casesEntite, VERSION_LIASSE_ENTITE, STATUTS_R1, PHRASE_REPRIS_DEPOSE } from '../compta/faits/liasse-entite.js';
 import { LIASSE_CASES, FORMULAIRES_LIASSE_IS, idCase } from '../compta/faits/liasse-cases.js';
 import { LIASSE_IS } from './_config.js';
+import { REGLES_ENTITE } from '../compta/faits/liasse-entite.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
 import { lignesCadreB } from '../compta/faits/lignes-cadre-b.js';
 import { borneIs } from '../compta/faits/is-bornes.js';
 import { arrondiEuro } from '../compta/preuves/liasse.js';
 import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
+import { nomJeuDocuments } from './_compta_faits_documents.js';
+
+/**
+ * Lot liasse-chelsy-ameliorations-1 : pièces du loyer de l'entité (config/liasse-entite-regles.json › loyers) : clés des jeux
+ * « documents-<e>-<entrée> » de l'exercice (fraîcheur) et documents contrôlés { sha, effet } d'un jeu complet. Aucune entrée : rien lu.
+ * @param {number} an @param {string} E @param {any} faits @returns {Promise<{ cles: (string | null)[], pieces: { sha: string, effet: string | null }[] | null }>}
+ */
+async function piecesLoyer(an, E, faits) {
+  const entrees = [...new Set(((REGLES_ENTITE.loyers.entites || {})[E] || []).map((/** @type {any} */ x) => String(x.entree)))].sort();
+  if (!entrees.length) return { cles: [], pieces: null };
+  const jeux = await Promise.all(entrees.map((id) => faits.jeuActif(nomJeuDocuments(E, id), an)));
+  const pieces = jeux.flatMap((j) => (j && j.valeur && j.valeur.complet === true && Array.isArray(j.valeur.docs) ? j.valeur.docs : [])
+    .filter((/** @type {any} */ x) => Array.isArray(x.a_prouver) && !x.a_prouver.length && x.annee === String(an))
+    .map((/** @type {any} */ x) => ({ sha: String(x.doc).split(':')[1] || '', effet: typeof x.effet === 'string' ? x.effet : null })));
+  return { cles: jeux.map((j) => (j ? j.cle : null)), pieces };
+}
 
 /**
  * @param {number} an @param {string} entite
@@ -45,15 +62,18 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const lue1 = !!v1 && Array.isArray(v1.docs) && v1.docs.length === 1 && !!v1.cases && Object.keys(v1.cases).length > 0;
   // plaquette lue : jugée case par case (son « a_prouver » ne bloque pas, comme pour la plaquette de l'exercice) ; non lue : ses raisons bloquent
   const n1 = !v1 ? null : lue1 ? { cases: v1.cases, a_prouver: [] } : { cases: {}, a_prouver: Array.isArray(v1.a_prouver) && v1.a_prouver.length ? v1.a_prouver : ['aucune ou plusieurs plaquettes rangées'] };
-  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, n1 });
+  // lot liasse-chelsy-ameliorations-1 : pièces du loyer lues et contrôlées (jeux « documents-<e>-<entrée> » complets de l'exercice,
+  // documents sans « à prouver ») : empreinte et date d'effet lues, jamais recalculées
+  const { cles: clesLoyer, pieces } = await piecesLoyer(an, E, faits);
+  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, n1, entite: E, pieces });
   // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
   const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, repris-n-1 (égal, appuyé sur un solde de départ repris des comptes approuvés, jamais prouvé), a-prouver, ecart, erreur-cabinet, illisible',
-    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, liasse_n1: l1 ? l1.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
+    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, liasse_n1: l1 ? l1.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}), ...(clesLoyer.length ? { pieces_loyer: clesLoyer } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
-    ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
+    ...(r.corrections ? { corrections: r.corrections } : {}), ...(r.non_a_fournir ? { non_a_fournir: r.non_a_fournir } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
   };
   const mot = `liasse-appli-${e}`;
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
@@ -95,6 +115,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
   if ('liasse_n1' in src && src.liasse_n1 !== (l1 ? l1.cle : null)) perimes.push('plaquette de l\'exercice précédent rangée à nouveau depuis le calcul'); // lot deficits-is-1
   if ('sci' in src && src.sci !== (sc ? sc.cle : null)) perimes.push('comptes des SCI rangés à nouveau depuis le calcul');
   if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
+  if ('pieces_loyer' in src && JSON.stringify(src.pieces_loyer) !== JSON.stringify((await piecesLoyer(an, String(entite).toUpperCase(), faits)).cles)) perimes.push('pièces du loyer rangées à nouveau depuis le calcul'); // lot liasse-chelsy-ameliorations-1
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);
   const aJour = !perimes.length;
   const cfgR = cfgE === undefined ? journalDe(String(entite).toUpperCase()) : cfgE;
@@ -109,6 +130,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
     if (x && rjs.length > 1) Object.assign(l, { raison_juge: x.raison_juge });
     // lot FCI-34-ecart-2 : comparaison calculé / imprimé / écart (centimes) recopiée du jeu, jamais recalculée ; absente d'un jeu d'une ancienne version
     if (x && x.comparaison && typeof x.comparaison === 'object') { const k = x.comparaison; Object.assign(l, { calcule: k.calcule ?? null, imprime_centimes: k.imprime ?? null, ecart: k.ecart ?? null, raison_ecart: k.raison ?? null, partiel: k.partiel === true, aucune_ligne: k.aucune_ligne === true, calcule_repris: k.repris === true }); }
+    if (x && x.non_a_fournir === true) Object.assign(l, { non_a_fournir: true }); // lot liasse-chelsy-ameliorations-1 : case non due, jamais montrée comme due
     // lot FCI-repris-depose-1 : montant de la plaquette repris à part, seulement avec le réglage liasse_repris
     if (repris) Object.assign(l, { repris_depose: !x ? { euros: null, repris_raison: 'case absente du jeu' } : !aJour ? { euros: null, repris_raison: 'jeu périmé : relancer le robot « Journal de banque »' } : x.repris_depose || { euros: null, repris_raison: 'champ absent : relancer le robot « Journal de banque »' } });
     return aJour ? l : { ...l, perime: true };
@@ -116,7 +138,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
     && (!q || q.split(/\s+/).filter(Boolean).every((m) => bas([l.case, l.libelle, l.raison].join(' ')).includes(m))));
   Object.assign(enPlus, { jeu: actif.cle, a_jour: aJour, ...(aJour ? {} : { raisons_perime: perimes, note: 'statuts calculés sur un journal ou une plaquette antérieurs, ou par une autre version : relancer le robot « Journal de banque »' }),
     compteur: aJour || !v.compteur ? v.compteur : { ...v.compteur, etape38: ETAPE38_PERIMEE }, resultat_avant_is: v.resultat_avant_is || null, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
-    hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)),
+    hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)), ...(v.non_a_fournir ? { non_a_fournir: v.non_a_fournir } : {}),
     ...(repris ? { reprise: { phrase: PHRASE_REPRIS_DEPOSE, cases_reprises: aJour && v.compteur && Number.isInteger(v.compteur.repris_depose) ? v.compteur.repris_depose : null, justes: v.compteur ? v.compteur.justes : null } } : {}),
     impot: v.impot ? { ...v.impot, euros: Number.isInteger(v.impot.centimes) ? arrondiEuro(v.impot.centimes) : null, compte_444: { ...v.impot.compte_444, euros: v.impot.compte_444.centimes === null ? null : arrondiEuro(v.impot.compte_444.centimes) }, ...(aJour ? {} : { perime: true, centimes: null, ...('montants' in v.impot ? { montants: null, partiel: null } : {}), euros: null, statut: 'a-prouver', texte: null, raison: 'impôt calculé sur un journal ou une plaquette antérieurs : relancer le robot « Journal de banque »' }) }
       : { centimes: null, euros: null, statut: null, raison: `statut de l'IS absent du jeu (calcul d'une autre version : ${v.version_code}) : relancer le robot`, compte_444: null },
