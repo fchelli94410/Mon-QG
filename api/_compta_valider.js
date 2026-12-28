@@ -12,7 +12,7 @@ import { grandLivre, grandLivreEntite } from '../compta/faits/grand-livre.js';
 import { etatGel } from '../compta/preuves/journal-fige.js';
 import { etatGelLmnp, memesEcritures } from '../compta/preuves/journal-fige-lmnp.js';
 import { jugerJournal } from '../compta/preuves/journal-validable.js';
-import { controlerRecherche } from '../compta/preuves/recherche-papier.js';
+import { rechercheRangee } from '../compta/preuves/sans-justificatif-liste.js';
 import { lectureValider } from '../compta/preuves/valider-annee.js';
 
 const req = createRequire(import.meta.url), LMNP = 'LMNP';
@@ -20,11 +20,15 @@ const ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entit
 const MESSAGES = /** @type {Record<string, string>} */ ({ ...DU_GRAND_LIVRE, 'journal-valide-illisible': 'Le journal validé de cette année est illisible ou a été modifié.', 'journal-valide-different': 'Le journal gardé n’est plus le journal validé.' });
 const refus = (/** @type {string} */ code) => ({ code });
 
-/** location meublée ; une lecture ratée lève @param {number} an @param {any} o @param {Date} maintenant */
+/** location meublée : lit tout (une lecture ratée lève), puis rend la fonction qui conclut @param {number} an @param {any} o @param {Date} maintenant */
 async function meuble(an, o, maintenant) {
   const depot = o.depot || depotSupabase(), faits = o.faits || depot.faits || creerFaits(stockageQgEtat());
   const [lus, gel] = await Promise.all([lireLmnp(an, { ...o, depot, faits }, { comparaison: CLES(an)[1], recherche: CLE_RECHERCHE + an }), etatGelLmnp(faits, an)]);
-  const { journal: v, cases, comparaison, recherche } = lus;
+  return () => conclureMeuble(an, lus, gel, maintenant);
+}
+/** @param {number} an @param {any} lus @param {any} gel @param {Date} maintenant */
+function conclureMeuble(an, lus, gel, maintenant) {
+  const { journal: v, cases, comparaison } = lus;
   if (gel.etat === 'erreur') return refus('journal-valide-illisible');
   if (gel.etat === 'ok') {
     if (!memesEcritures(an, gel, v)) return refus('journal-valide-different');
@@ -37,13 +41,18 @@ async function meuble(an, o, maintenant) {
   if (gl.code) return refus(gl.code);
   if (recalculer(lus)) return lectureValider({ entite: LMNP, an, gl, perime: true });
   // a_jour non fourni : seules les sources du grand livre sont comparées, pas toutes (fiche) ; jugerJournal en fait une raison
+  const recherche = rechercheRangee(lus.recherche, JUGE)?.resultat ?? null; // rangée avec sa date, que le contrôle du résultat refuse
   const jugement = jugerJournal({ entite: LMNP, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (undefined), journal: v, comparaison: comparaison ?? undefined, recherche });
-  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: controlerRecherche(recherche, JUGE) });
+  return lectureValider({ entite: LMNP, an, gl, jugement, rechercheLue: recherche !== null });
 }
 
-/** société ; une lecture ratée lève @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
+/** société : même découpe @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
 async function societe(E, an, o, maintenant) {
   const faits = o.faits || creerFaits(stockageQgEtat()), [actif, gel] = await Promise.all([faits.jeuActifDate(`journal-${E.toLowerCase()}`, an), etatGel(faits, E, an)]);
+  return () => conclureSociete(E, an, actif, gel, maintenant);
+}
+/** @param {string} E @param {number} an @param {any} actif @param {any} gel @param {Date} maintenant */
+function conclureSociete(E, an, actif, gel, maintenant) {
   if (gel.etat === 'erreur') return refus('journal-valide-illisible');
   if (gel.etat === 'ok' && (!actif || actif.cle !== gel.fiche.cle)) return refus('journal-valide-different');
   const gl = grandLivreEntite(actif, an, E, { cfg: ENTITES[E], gel });
@@ -62,8 +71,10 @@ export async function opValider(requete, res, { send, guard, maintenant = new Da
   if (E !== LMNP && !(E && Object.hasOwn(ENTITES, E))) return send(res, 400, { error: 'entite', message: 'Entité inconnue' });
   const an = annees.length === 1 && /^20\d\d$/.test(annees[0]) ? Number(annees[0]) : null;
   if (!an) return send(res, 400, { error: 'annee', message: 'Année illisible' });
+  /** @type {() => any} */ let conclure;
+  try { conclure = await (E === LMNP ? meuble(an, o, maintenant) : societe(E, an, o, maintenant)); } catch { console.warn('valider-annee', E, an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
   /** @type {any} */ let r;
-  try { r = await (E === LMNP ? meuble(an, o, maintenant) : societe(E, an, o, maintenant)); } catch { console.warn('valider-annee', E, an, 'lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
+  try { r = conclure(); } catch { console.warn('valider-annee', E, an, 'calcul-rate'); return send(res, 500, { error: 'calcul', message: 'L’appli n’a pas pu lire ce journal.' }); } // jamais « la base » pour une faute de l'appli
   if (r.code) { console.log('valider-annee', E, an, r.code); return send(res, 409, { code: r.code, message: MESSAGES[r.code] }); }
   console.log('valider-annee', E, an, r.etat, r.groupes.reduce((/** @type {number} */ s, /** @type {any} */ g) => s + g.points, 0), r.lignes ? r.lignes.total : '-');
   return send(res, 200, r);

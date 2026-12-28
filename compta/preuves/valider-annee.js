@@ -11,8 +11,8 @@ export const GROUPES = Object.freeze([
   { id: 'reponse', titre: 'Réponse attendue', sous: 'Une partie peut encore être réglée par l’appli' },
   { id: 'appli', titre: 'L’appli s’en occupe', sous: '' }]);
 const FRAICHEUR = { ou: 'général', champ: 'à jour', exige: 'mêmes jeux et mêmes versions du code', vu: 'attendu non fourni', nombre: 1 };
-/** codes qui valent un, quel que soit le nombre de choses en cause : nombre non rendu */
-const CODE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+/** champs qui portent un code : il vaut un, quel que soit le nombre de choses en cause ; nombre non rendu */
+const CODE = /\braisons\[\]\.code$/;
 /** phrases connues, par ce qui est vu ; sinon « exigé : vu », tel quel */
 const PHRASES = /** @type {Record<string, string>} */ ({
   'compte d\'attente, choix comptable à faire': 'À trancher au compte d’attente', 'decisions-refusees': 'Un choix enregistré est refusé',
@@ -28,7 +28,7 @@ const texteDe = (/** @type {any} */ x) => (x.champ === 'à jour' ? (x.vu === 'p�
 /** chaque raison dans un groupe et un seul ; points = nombre de raisons, jamais une somme de lignes @param {any[]} raisons */
 const grouper = (raisons) => GROUPES.map((g) => {
   const siennes = raisons.filter((x) => REPONSES.includes(x.vu) === (g.id === 'reponse'));
-  return { ...g, points: siennes.length, raisons: siennes.map((x) => ({ texte: texteDe(x), nombre: x.nombre === 1 && CODE.test(x.vu) ? null : x.nombre, ou: x.ou, champ: x.champ, exige: x.exige, vu: x.vu })) };
+  return { ...g, points: siennes.length, raisons: siennes.map((x) => ({ texte: texteDe(x), nombre: x.nombre === 1 && CODE.test(x.champ) ? null : x.nombre, ou: x.ou, champ: x.champ, exige: x.exige, vu: x.vu })) };
 });
 
 /**

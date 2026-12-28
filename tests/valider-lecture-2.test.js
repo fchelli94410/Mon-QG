@@ -14,6 +14,7 @@ import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
+import { rangerRecherche } from '../api/_compta_recherche.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { guard, setLectureCookie } from '../api/_lib.js';
 import { AN, MAJ, journalLmnp, jeuSociete } from './aide-calcul/grand-livre-journaux.mjs';
@@ -32,7 +33,7 @@ const vus = (/** @type {any} */ r) => r.groupes.flatMap((/** @type {any} */ g) =
 
 // ── module ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test('groupes : chaque raison du jugement dans un groupe et un seul, avec son nombre ; seule la liste fermée attend une réponse', () => {
-  const raisons = [FRAICHE, R('compte d\'attente, choix comptable à faire', 7), R('decisions-refusees'), R('compte d\'attente, recherche du papier à faire', 4), R('compte d\'attente, référence de la ligne en face non rangée', 3, { permanent: true }), R('liasse-perimee')];
+  const raisons = [FRAICHE, R('compte d\'attente, choix comptable à faire', 7), R('decisions-refusees', 1, { champ: '.journal.raisons[].code' }), R('compte d\'attente, recherche du papier à faire', 4), R('compte d\'attente, référence de la ligne en face non rangée', 3, { permanent: true }), R('liasse-perimee')];
   const r = lecture({ jugement: JUG(raisons) });
   assert.deepEqual([r.etat, r.version, r.entite, r.an], ['bloque', VERSION_VALIDER, 'LMNP', AN]);
   assert.deepEqual(r.groupes.map((/** @type {any} */ g) => [g.id, g.titre, g.points]), [['reponse', 'Réponse attendue', 2], ['appli', 'L’appli s’en occupe', 4]]);
@@ -44,6 +45,11 @@ test('groupes : chaque raison du jugement dans un groupe et un seul, avec son no
 test('raison sans phrase connue : montrée telle quelle, où, champ, exigé, vu', () => {
   const x = R('code-tout-neuf', 5, { champ: '.journal.neuf' }), r = lecture({ jugement: JUG([FRAICHE, x]) }), y = groupe(r, 'appli').raisons.find((/** @type {any} */ z) => z.vu === 'code-tout-neuf');
   assert.deepEqual([y.texte, y.ou, y.champ, y.exige, y.vu, y.nombre], ['exigé inventé : code-tout-neuf', 'journal', '.journal.neuf', 'exigé inventé', 'code-tout-neuf', 5]);
+});
+
+test('nombre propre : rendu même quand il vaut un ; tu seulement pour un code', () => {
+  const r = lecture({ jugement: JUG([FRAICHE, R('a-prouver', 1, { champ: '.ecritures[].lignes[].statut' }), R('liasse-perimee', 1, { champ: '.journal.raisons[].code' })]) });
+  assert.deepEqual(groupe(r, 'appli').raisons.slice(1).map((/** @type {any} */ x) => x.nombre), [1, null]);
 });
 
 test('points d\'un groupe = nombre de raisons, jamais une somme de lignes ; le mot « lignes » absent des phrases', () => {
@@ -131,7 +137,8 @@ test('adresse : journal réglé par ses raisons ; mêmes raisons que jugerJourna
   m.faits.ajouter = async () => { ecrits.push('ajouter'); return { ecrites: 0, deja: 0 }; };
   const r = await m.appel(), j = jugerJournal({ entite: 'LMNP', an: AN, jour: '2032-02-05', a_jour: /** @type {any} */ (undefined), journal: m.x.v, comparaison: m.x.comp, recherche: null });
   assert.equal(r.s, 200); assert.equal(r.c.etat, 'bloque'); assert.equal(r.c.maj, MAJ);
-  assert.deepEqual(vus(r.c).map((/** @type {any} */ x) => [x.ou, x.champ, x.vu]).sort(), j.raisons.map((/** @type {any} */ x) => [x.ou, x.champ, x.vu]).sort());
+  const cle = (/** @type {any} */ x) => JSON.stringify([x.ou, x.champ, x.exige, x.vu]), nombre = (/** @type {any} */ x) => (x.nombre === 1 && x.champ.endsWith('raisons[].code') ? null : x.nombre);
+  assert.deepEqual(vus(r.c).map((/** @type {any} */ x) => cle(x) + x.nombre).sort(), j.raisons.map((/** @type {any} */ x) => cle(x) + nombre(x)).sort());
   assert.ok(vus(r.c).some((/** @type {any} */ x) => x.texte === 'Fraîcheur du journal pas entièrement contrôlée'));
   assert.deepEqual([r.c.lignes.total, r.c.lignes.a_prouver, r.c.papiers.mesure], [GL.lignes, GL.a_prouver, 'non-mesure']);
   assert.deepEqual(ecrits, []);
@@ -162,6 +169,34 @@ test('adresse : journal absent, en erreur, illisible, différent de la balance :
   }
 });
 
+/** ligne de banque au compte d'attente, papier pas trouvé ; recherche rangée par la vraie fonction, avec sa date @param {boolean} finie @param {boolean} encore une autre ligne reste sans preuve, raison « lignes-a-prouver » au journal */
+async function attente(finie, encore) {
+  const S = `banque|${'a'.repeat(64)}|1`, d = depotMemoire([]), att = lireJson('config/journal-entites.json').lmnp.attente;
+  const resultat = { v: 1, requetes: 'x', dossiers: finie, pages_blanches: false, lignes: [{ id: `${S}#0`, ligne: 'b'.repeat(64), etat: finie ? 'aucune-piece' : 'mails-non-finis', complet: finie, close: finie, avec: 0 }] };
+  assert.equal((await rangerRecherche({ an: AN, resultat }, { depot: d, porte: async () => {} })).ok, true);
+  const rangee = await d.etatLire(`recherche-papier:${AN}`); assert.ok(rangee.le);
+  let montant = 0;
+  const m = await monde((x) => {
+    const es = x.v.journal.ecritures, e = es.find((/** @type {any} */ y) => y.lignes.some((/** @type {any} */ l) => l.statut === 'a-prouver')), l = e.lignes.find((/** @type {any} */ y) => y.compte === att);
+    montant = l.debit; l.causes = [{ code: 'nature-non-lue', ref: S }]; e.source = S; x.recherche = rangee;
+    if (encore) { es[2].lignes[1].statut = 'a-prouver'; Object.assign(x.v.journal.balance['706100'], { statut: 'a-prouver', a_prouver: 1 }); } // une vente sans preuve, hors du compte d'attente
+    x.v.journal.raisons = [...x.v.journal.raisons.filter((/** @type {any} */ y) => y.code !== 'lignes-a-prouver'), ...(encore ? [{ code: 'lignes-a-prouver', nombre: 2 }] : [])];
+  });
+  return { r: await m.appel(), montant };
+}
+const aFinir = (/** @type {any} */ r) => vus(r.c).some((/** @type {any} */ x) => x.texte === 'Compte d’attente : recherche du papier à finir');
+test('adresse : recherche des papiers rangée avec sa date = lue ; papier attendu compté, montant de la ligne ; recherche pas finie = une raison ; recherche mal formée = « non mesuré »', async () => {
+  const { r, montant } = await attente(true, false);
+  assert.equal(r.s, 200, JSON.stringify(r.c)); assert.deepEqual([r.c.papiers.mesure, r.c.papiers.nombre, r.c.papiers.montant, aFinir(r)], ['mesure', 1, montant, false]);
+  const p = (await attente(false, false)).r; assert.deepEqual([p.c.papiers.mesure, p.c.papiers.nombre, aFinir(p)], ['mesure', 0, true]);
+  const f = await (await monde((x) => { x.recherche = { le: MAJ, v: 1, lignes: [null] }; })).appel(); assert.deepEqual([f.s, f.c.papiers.mesure, f.c.papiers.nombre], [200, 'non-mesure', null]);
+});
+test('adresse : raison « lignes-a-prouver » encore au journal = « au moins »', async () => {
+  const { r, montant } = await attente(true, true);
+  assert.equal(vus(r.c).some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver'), true);
+  assert.deepEqual([r.s, r.c.papiers.mesure, r.c.papiers.nombre, r.c.papiers.montant, r.c.lignes.a_prouver], [200, 'au-moins', 1, montant, 2]);
+});
+
 /** valide pour de faux le journal inventé, par la fonction du gel @param {any} x */
 async function valider(x, le = '2032-02-01T23:30:00.000Z') {
   x.v.journal.an = AN;
@@ -176,6 +211,7 @@ test('année validée abîmée : écritures vivantes différentes, fiche illisib
   for (const [nom, code, f] of /** @type {[string, string, (x: any) => Promise<void>][]} */ ([
     ['écritures vivantes', 'journal-valide-different', async (x) => { await valider(x); x.v = copie(x.v); x.v.journal.ecritures[0].lib = 'autre'; }],
     ['fiche illisible', 'journal-valide-illisible', async (x) => { await x.st.inserer([[cleValidation('LMNP', AN), { version: 'x' }]]); }],
+    ['copie modifiée', 'journal-valide-illisible', async (x) => { const g = await monde(), f = await valider(g.x), y = copie(f.copie[1]); assert.ok(y.journal.includes('LOYER')); y.journal = y.journal.replace('LOYER', 'LOYEX'); await x.st.inserer([[f.copie[0], y], [f.cle, f.fiche]]); }],
     ['copie absente', 'journal-valide-illisible', async (x) => { const g = await monde(); const y = await valider(g.x); await x.st.inserer([[y.cle, y.fiche]]); }]])) {
     const r = await (await monde(f)).appel();
     assert.deepEqual([r.s, r.c.code], [409, code], nom); assert.match(r.c.message, /journal validé/);
@@ -197,6 +233,7 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
   assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, guard: () => false })).s, undefined);
   assert.equal(lectures, 0);
   for (const e of ['lmnp', 'chelsy']) { const r = await appel(`&e=${e}&an=${AN}`, muet); assert.deepEqual([r.s, r.c.error], [503, 'base'], e); assert.doesNotMatch(JSON.stringify([r.c, r.dit]), /secret/); }
+  const k = await m.appel(undefined, { maintenant: new Date(NaN) }); assert.deepEqual([k.s, k.c.error, k.dit], [500, 'calcul', [`valider-annee LMNP ${AN} calcul-rate`]], 'faute de calcul : jamais dite « la base »');
   assert.equal((await m.appel(`&e=lmnp&an=${AN + 1}`)).c.code, 'pas-calcule', 'jamais une autre année');
 });
 
