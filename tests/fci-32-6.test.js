@@ -571,3 +571,10 @@ test('32-6 F1 (FAIBLE 1) : le texte « regle » du jeu classement décrit l\'ét
   assert.match(r, /solde du client au FEC de l'exercice précédent/);
   assert.match(r, /noms à voir jugés tiers par tiers/);
 });
+
+test('32-6 F4 (FAIBLE 4) : deux encaissements du client au même montant, l\'autre hors exercice : aucun lien (toutes années comptées)', () => {
+  const hors = { ...enc('e9', '2026-01-05', 90000, '05.01 Virement Client Alpha'), annee: false }; // inventé
+  const r = jugerC([E1, hors], [ALPHA]);
+  assert.equal(etatV(r, 0), 'vente : facture 901 vue en base, lien à confirmer : plusieurs encaissements du client à ce montant');
+  assert.equal(r.reliees.size, 0);
+});
