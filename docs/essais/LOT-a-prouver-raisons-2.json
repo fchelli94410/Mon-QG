@@ -1,6 +1,6 @@
 {
  "lot": "a-prouver-raisons-2",
- "code": "24d9359e39eb58fb4e4a94270a547b1d81eed45e",
+ "code": "770a8f28982d41e2ea33ef324e51385084136d47",
  "cas": [
   {
    "cas": "Journal LMNP : des lignes de charge « à prouver » de cause nature-non-lue et des lignes au compte d'attente de même cause, toutes de source ligne de banque, recherche finie pour chacune (aucune pièce, mails fouillés en entier, fenêtre close), aucune ligne choisie, rien d'autre",
@@ -140,5 +140,5 @@
    "resultat": "tests/a-prouver-raisons-2.test.js « cas 5 et panne donnée absente » et « cas 15 » (solde absent) : rien levé."
   }
  ],
- "essais": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test tests/a-prouver-raisons-2.test.js : 27 réussis. Les 80 fichiers d'essais qui lisent journal-validable, monde-journaux-justes ou journal.js : 1188 réussis, 0 échec. Recalés dans ce lot (nommés dans la fiche de fin) : tests/attente-raisons-1.test.js (2 deepEqual de en_attente reçoivent le champ lignes) et tests/monde-journaux-justes.js › sansLimite (garde en_attente.lignes). eslint et tsc sans erreur. Aucun essai sur les vraies données (aucun appelant en ligne)."
+ "essais": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test tests/a-prouver-raisons-2.test.js : 29 réussis (dont 2 ajoutés après la relecture : ligne de banque à prouver jamais papier ; sources en double, rien levé). Les 80 fichiers d'essais qui lisent journal-validable, monde-journaux-justes ou journal.js : 1188 réussis, 0 échec. Recalés dans ce lot (nommés dans la fiche de fin) : tests/attente-raisons-1.test.js (2 deepEqual de en_attente reçoivent le champ lignes) et tests/monde-journaux-justes.js › sansLimite (garde en_attente.lignes). eslint et tsc sans erreur. Aucun essai sur les vraies données (aucun appelant en ligne)."
 }
