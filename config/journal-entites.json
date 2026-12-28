@@ -3,6 +3,25 @@
   "journaux_communs": { "OD": "Opérations diverses", "AC": "Achats", "VE": "Ventes", "BR": "Banque reprise du grand livre du cabinet" },
   "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
   "lmnp": {
+    "dettes_reglees": {
+      "_source": "Lot dette-reglee-1 (28/12/2026) : paiement, dans l'exercice, d'une dette fournisseur écrite au 401 à la clôture de l'exercice précédent (compta/preuves/dettes-reglees.js ; règle lmnp-dette-facture-cloture). fenetre : dernier jour où un débit du même montant qu'une dette non réglée ne peut pas devenir une charge ; apres_rejet : jours après un rejet où le paiement peut être représenté.",
+      "fenetre": "03-31",
+      "apres_rejet": 90,
+      "reglee": "règle une facture de l'exercice précédent, déjà en dette au 401 : jamais une charge de l'exercice",
+      "ouverture_sans": "charge absente de l'ouverture reprise : exercice précédent à corriger",
+      "ouverture_a_lettrer": "à lettrer avec l'ouverture, facture par facture",
+      "estime": "408 peut-être estimé pour cette facture",
+      "departager": "408 et dette à départager : la charge extournée au 1er janvier peut être celle de cette facture",
+      "non_reglee": "facture de l'exercice précédent en dette au 401, paiement à prouver",
+      "introuvable": "paiement non retrouvé",
+      "plusieurs": "plusieurs débits du même montant le même jour",
+      "partage": "le même débit irait à deux dettes",
+      "detail": "ligne absente ou détaillée au classement",
+      "rejet": "paiement annulé, ou crédit du même montant dans les jours qui suivent",
+      "autre_piece": "ligne reliée à une autre pièce",
+      "ouvert_408": "charge à payer (408) de l'ouverture non extournée",
+      "non_lues": "dettes de l'exercice précédent non lues : charge peut-être déjà comptée"
+    },
     "_source": "Lot A77a (action 77, 23/12/2026) : journal de la location meublée d'une personne physique, à part de « entites » pour que les robots des sociétés ne le rangent jamais. Comptes 512 « de passage », 108, 467, 471, 580 : règle config/decisions-compta.json › lmnp-journal-passage. comptes et journaux : comptes suivis de config/classement.json ; intermediaires : source de la règle → son compte 467 ; carte : compte soldé de la carte à débit différé ; delai_virement_jours : écart au plus entre les deux côtés d'un virement interne. Aucune donnée réelle ici.",
     "comptes": { "BRED": "512010", "CA": "512020", "LCL": "512030", "N26": "512040", "SG": "512050" },
     "journaux": {

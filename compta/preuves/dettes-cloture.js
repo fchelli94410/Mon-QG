@@ -21,7 +21,7 @@ const PARTS = req('../../config/classement.json').quotesParts || {};
 const PLATEFORMES = /** @type {any[]} */ (req('../../config/intermediaires.json').sources || []).filter((s) => s && s.plateforme).map((s) => net(s.id).split(' ')[0]);
 const SUIVIS = /** @type {any[]} */ (req('../../config/comptes-suivis.json').comptes || []).filter((c) => (c.entites || []).includes('LMNP'));
 /** la banque de l'exercice écrit le nom de la banque, celle de l'année suivante l'identifiant du compte : même identifiant si l'entité n'a qu'un compte à cette banque @param {any} c */
-const idCompte = (c) => { const m = SUIVIS.filter((x) => x.banque === c); return m.length === 1 ? m[0].id : String(c); };
+export const idCompte = (c) => { const m = SUIVIS.filter((x) => x.banque === c); return m.length === 1 ? m[0].id : String(c); };
 const COMPTES = ['401', '408'], TRANSFERT = new RegExp(CFG.transfert);
 /** jours de relevés à lire après un paiement pour y voir son rejet */
 export const CFG_RECUL = /** @type {number} */ (CFG.recul);

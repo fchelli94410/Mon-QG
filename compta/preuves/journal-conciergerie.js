@@ -20,7 +20,7 @@ const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @typ
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-6'; // lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-7'; // lot dette-reglee-1 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
@@ -64,7 +64,9 @@ const partsDe = (l) => (Array.isArray(l) ? new Set(l.map(net)) : null);
 /** lignes de banque au nom de la conciergerie (libellé imprimé) ou classées par sa règle @param {string} id @param {any} e @param {{ test: (t: string) => boolean }} motif */
 function banqueDe(id, e, motif) {
   const regles = new Set(reglesDe(id).map((/** @type {any} */ r) => r.id)), libelles = new Map(e.banque.map((/** @type {any} */ l) => [`${l.compte}|${l.releve}|${l.rang}`, String(l.libelle || '')]));
-  const us = e.classement.filter((/** @type {any} */ u) => u && entier(u.montant) && dateOk(u.date) && u.date.startsWith(`${e.an}-`) && (regles.has(u.regle) || motif.test(libelles.get(String(u.id).replace(/#\d+$/, '')) || '')));
+  // lot dette-reglee-1 : une ligne qui règle une dette de l'exercice précédent n'est plus un paiement de la conciergerie de l'exercice
+  const reglees = e.dettesAvant ? e.dettesAvant.lignes : new Map();
+  const us = e.classement.filter((/** @type {any} */ u) => u && !reglees.has(String(u.id)) && entier(u.montant) && dateOk(u.date) && u.date.startsWith(`${e.an}-`) && (regles.has(u.regle) || motif.test(libelles.get(String(u.id).replace(/#\d+$/, '')) || '')));
   const paiement = (/** @type {any} */ u) => u.montant < 0 && u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle);
   return { paiements: us.filter(paiement), ailleurs: us.filter((/** @type {any} */ u) => u.montant < 0 && !paiement(u)), recus: us.filter((/** @type {any} */ u) => u.montant > 0) };
 }
@@ -106,6 +108,8 @@ function famille(source, e) {
   const an1 = annuelle(source), motif = motifSource(source), non = refus(id, e, motif);
   if (non) return fermer('refusee', non);
 
+  /** débits qui peuvent régler une dette de l'exercice précédent : jamais rapprochés d'une facture de l'exercice, listés */
+  const douteux = new Set(e.dettesAvant ? [...e.dettesAvant.attente.keys(), ...e.dettesAvant.doutes.keys()] : []);
   const quotes = partsDe(e.biensQuotePart), honoraires = String(honorairesDe(e.comptesPieces)), bq = banqueDe(id, e, motif), ctx = contextePieces({ an, cfg: e.comptesPieces, pieces: e.pieces, biensConnus: biens, quotes, credits: [] });
   const au401 = new Set(e.od.map((/** @type {any} */ o) => String(o && o.source)).filter((/** @type {string} */ s) => s.startsWith(`dette-${an}-`)).map((/** @type {string} */ s) => s.slice(`dette-${an}-`.length))), reliees = new Set(e.piecesReliees.map(String));
   const docs = v.docs.map((/** @type {any} */ d) => ({ id: String(d.id), doc: d.doc, sha: empreinteDe(d.doc) }));
@@ -146,7 +150,7 @@ function famille(source, e) {
   };
 
   const payables = v.lignes.filter((/** @type {any} */ l) => dateOk(l.date) && entier(l.montants.ttc) && l.montants.ttc > 0).map((/** @type {any} */ l) => ({ doc: l.doc, date: l.date, ttc: l.montants.ttc }));
-  const paye = rapprocher(payables, bq.paiements, source.banque.apresJours), /** @type {Set<any>} */ regles = new Set();
+  const paye = rapprocher(payables, bq.paiements.filter((/** @type {any} */ u) => !douteux.has(String(u.id))), source.banque.apresJours), /** @type {Set<any>} */ regles = new Set();
   // détail imprimé de chaque facture (lot A26j-5) : lu dans le texte gardé, jamais dans le PDF
   const lus = new Map(v.docs.map((/** @type {any} */ d) => [d.doc, lireLignes(source.faits.lecteur, (e.textes || {})[String(empreinteDe(d.doc))])])), titres = new Set([...lus.values()].map((x) => x.titre).filter((x) => x !== null)), levees = leveesPar(e.comptesPieces);
   const autresBiens = biens.filter((/** @type {any} */ b) => b && !memeBien(b.id, idBien)).flatMap((/** @type {any} */ b) => [b.id, b.nom, b.nomCourt]).filter(Boolean);
@@ -198,7 +202,7 @@ function famille(source, e) {
 /**
  * Écritures des factures mensuelles de conciergerie ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, comptesPieces: any, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null,
- *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null, textes?: Record<string, any> | null }} e
+ *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null, textes?: Record<string, any> | null, dettesAvant?: any }} e
  *   comptes, comptesPieces : config/journal-entites.json › lmnp ; od : écritures de fin d'année gardées (null = liasse périmée ou absente) ; pieces : pièces des documents du jeu, au nom de la conciergerie, reliées ou en dette, avec
  *   leur empreinte ; piecesReliees : clés reliées par le classement ou un verdict tranché (null = non lues), jamais base-liens ;
  *   textes : texte gardé de chaque facture, par empreinte du PDF (null ou absent = détail non lu)

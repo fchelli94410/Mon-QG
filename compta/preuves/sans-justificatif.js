@@ -51,7 +51,7 @@ export function lireDecisions(v) {
 /**
  * Juge les décisions pendant la construction du journal.
  * @param {{ an: number, cfg: any, decisions: any, libelles: any, verdicts: any, biens: Map<string, string> | null, quotes: Set<string> | null,
- *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any> }} e
+ *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any> }} e
  *   cfg : configuration du journal ; libelles : id d'unité → libellé de base-banque ; biens : nom net → identifiant ; quotes : noms nets des
  *   biens à quote-part non prouvée ; deja : montants des charges et dettes écrites ailleurs ; verifiable : ces écritures sont fournies ;
  *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant
@@ -144,6 +144,8 @@ export function jugeDecisions(e) {
     /** contrepartie voulue par l'utilisateur, ou null (pas de décision, ou refusée) @param {any} u unité classée @param {string} datePayee date de la ligne de banque */
     contrepartie(u, datePayee) {
       const id = String(u.id), d = decisions.get(id);
+      // lot dette-reglee-1 : la ligne règle une facture déjà comptée l'exercice précédent : ni question ni choix
+      if (e.reglees && e.reglees.has(id)) { if (d) { vues.add(id); refusees.push({ ligne: id, code: 'deja-en-charge-possible' }); } return null; }
       if (b && u.statut === 'piece-attendue' && u.montant < 0) examiner(u, datePayee);
       if (!d) return null;
       vues.add(id);
