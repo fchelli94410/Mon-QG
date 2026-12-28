@@ -92,11 +92,12 @@ function classerAttente(l, s, rech) {
   const codes = causes.map((x) => champDe(x, 'code')), entier = (/** @type {any} */ n) => Number.isSafeInteger(n) && n >= 0;
   if (codes.some((x) => typeof x !== 'string' || !CAUSES.includes(x)) || !entier(d) || !entier(c) || (d > 0) === (c > 0)) return code;
   if (codes.some((x) => CODES_ATTENTE.code.includes(x))) return code;
-  if (codes.some((x) => CODES_ATTENTE.choix.includes(x))) return { vu: ATT.choix };
+  // fiche, point 1 : source hors banque, deux causes papier mêlées et juges contradictoires vont en code avant tout choix
   const nature = codes.includes('nature-non-lue'), nonVerifie = codes.includes('montant-incertain');
   if (!BANQUE.test(s) || (nature && nonVerifie)) return code;
   const siennes = rech ? rech.lignes.filter((/** @type {any} */ x) => x.id === s || x.id.startsWith(`${s}#`)) : [];
-  if (siennes.some((/** @type {any} */ x) => (nature ? REGLES.has(x.etat) : x.etat === 'aucune-piece'))) return code;
+  if ((nature || nonVerifie) && siennes.some((/** @type {any} */ x) => (nature ? REGLES.has(x.etat) : x.etat === 'aucune-piece'))) return code;
+  if (codes.some((x) => CODES_ATTENTE.choix.includes(x))) return { vu: ATT.choix };
   const faite = !!rech && rech.dossiers === true && siennes.length > 0 && siennes.every((/** @type {any} */ x) => x.avec === 0
     && (nature ? x.etat === 'aucune-piece' && x.complet === true && x.close === true : REGLES.has(x.etat)));
   return faite ? { vu: nature ? PAP : NON_VERIFIE, montant: d + c } : { vu: ATT.recherche };
