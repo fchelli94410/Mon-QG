@@ -1,181 +1,181 @@
 {
  "lot": "recherche-immo-2",
- "code": "4573d9d7994e49369ebb901b6ad5fee08bd0268d",
+ "code": "1c13185b20b052e62299cc352f8a95f0ccbd3c46",
  "cas": [
   {
    "cas": "Acte rangé dans un sous-dossier « acte vente » dont le nom de fichier ne contient pas le mot « acte » (Courbevoie)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « trouve » grâce au chemin relatif"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « trouve » grâce au chemin relatif"
   },
   {
    "cas": "Acte rangé deux niveaux sous un dossier commun à deux logements (Montévrain, « 5 - Commun studio + F2/1 - Achat et prêt »)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « trouve » ; le sous-dossier commun est dans la liste d'achat de ce bien"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « trouve » ; le sous-dossier commun est dans la liste d'achat de ce bien"
   },
   {
    "cas": "Acte de vente nommé « Acte de vente » dans le dossier d'achat (Le Havre, Saint-Maurice, Arles)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « trouve »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « trouve »"
   },
   {
    "cas": "Acte dont le texte est déjà rangé en base (lu une fois par son identifiant OneDrive)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : « trouve » par la même liste (même identifiant) ; jamais « absent-des-dossiers »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : « trouve » par la même liste (même identifiant) ; jamais « absent-des-dossiers »"
   },
   {
    "cas": "Acte reçu seulement en pièce jointe d'un mail, absent des dossiers OneDrive du bien",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : « absent-des-dossiers » avec « mails non fouillés » écrit ; jamais le mot « manquant »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : « absent-des-dossiers » avec « mails non fouillés » écrit ; jamais le mot « manquant »"
   },
   {
    "cas": "Promesse, compromis ou projet d'acte dans le même dossier que l'acte",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais compté comme acte (mot exclu du nom)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais compté comme acte (mot exclu du nom)"
   },
   {
    "cas": "Attestation de vente (avec ou sans prix) ou certificat d'achat rangés dans le dossier « acte vente »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais comptés comme acte (mots exclus du nom), même si le chemin contient « acte » et « vente »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais comptés comme acte (mots exclus du nom), même si le chemin contient « acte » et « vente »"
   },
   {
    "cas": "Annexe, diagnostic, plan, règlement de copropriété ou procuration rangés dans le dossier « acte vente »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais comptés comme acte (mots exclus du nom)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais comptés comme acte (mots exclus du nom)"
   },
   {
    "cas": "Acte de prêt ou mainlevée dans le dossier « Achat, prêt et gros travaux »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : pas un acte (pas de mot de vente, « pret » ou « mainlevee » exclus du nom)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : pas un acte (pas de mot de vente, « pret » ou « mainlevee » exclus du nom)"
   },
   {
    "cas": "Le nom du dossier d'achat contient « prêt » (« 1 - Achat, prêt et gros travaux »)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : les mots exclus ne sont cherchés que dans le nom du fichier : l'acte de ce dossier reste « trouve »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : les mots exclus ne sont cherchés que dans le nom du fichier : l'acte de ce dossier reste « trouve »"
   },
   {
    "cas": "Pluriel « Actes de vente » ou séparateur « _ » (« Acte_de_vente.pdf »)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « trouve » (pluriel listé, découpage sur tout caractère hors lettre ou chiffre)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « trouve » (pluriel listé, découpage sur tout caractère hors lettre ou chiffre)"
   },
   {
    "cas": "Mots collés sans séparateur (« ActeVente.pdf »)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : pas reconnu : « absent-des-dossiers » si rien d'autre, jamais « trouve » à tort"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : pas reconnu : « absent-des-dossiers » si rien d'autre, jamais « trouve » à tort"
   },
   {
    "cas": "Mot « acte » collé à un autre mot (« contacte », « exacte ») dans un nom de fichier",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : pas un acte (mot entier seulement)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : pas un acte (mot entier seulement)"
   },
   {
    "cas": "Deux fichiers candidats pour l'acte d'un même bien (acte et copie, ou acte d'achat et acte d'une revente future)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : tous rendus dans « trouve », aucun choisi ; la cession est jugée ailleurs (D3)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : tous rendus dans « trouve », aucun choisi ; la cession est jugée ailleurs (D3)"
   },
   {
    "cas": "Acte mal rangé dans « 4 - Impôts » ou dans LMNP<aa>/<bien>",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : « trouve » : la recherche porte sur tous les fichiers déjà listés du bien"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : « trouve » : la recherche porte sur tous les fichiers déjà listés du bien"
   },
   {
    "cas": "Aucun décompte de notaire dans les dossiers d'un bien dont les sous-dossiers d'achat sont complets",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : decompte-notaire « absent-des-dossiers », avec les sous-dossiers d'achat lus"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : decompte-notaire « absent-des-dossiers », avec les sous-dossiers d'achat lus"
   },
   {
    "cas": "Décompte nommé « Compte acquéreur », « État de frais » ou « Relevé de compte notaire »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : decompte-notaire « trouve » (variantes)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : decompte-notaire « trouve » (variantes)"
   },
   {
    "cas": "Un sous-dossier d'achat d'un bien en erreur à la liste (OneDrive 429) ou avec un élément non parcouru (trop profond, raccourci)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : ce bien « non-cherche » pour les types non trouvés ; les autres biens inchangés"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : ce bien « non-cherche » pour les types non trouvés ; les autres biens inchangés"
   },
   {
    "cas": "Sous-dossier trop profond dans « 3 - Factures » (hors achat)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : n'empêche pas « absent-des-dossiers » : seule la complétude des sous-dossiers d'achat compte"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : n'empêche pas « absent-des-dossiers » : seule la complétude des sous-dossiers d'achat compte"
   },
   {
    "cas": "Sous-dossier d'achat de config/papiers-achat.json absent de piecesBiens.autres[].sous (jamais parcouru)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : ce bien « non-cherche » ; essai de configuration en échec"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : ce bien « non-cherche » ; essai de configuration en échec"
   },
   {
    "cas": "Fichier au nom sans date en tête (hors motif) dans un dossier d'achat, par exemple une archive du dossier d'achat",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : regardé aussi par son chemin et son nom (horsNom), jamais ouvert"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : regardé aussi par son chemin et son nom (horsNom), jamais ouvert"
   },
   {
    "cas": "Bien du plan comptable sans sous-dossier d'achat dans la configuration",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : « non-cherche » pour tous les types de ce bien"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : « non-cherche » pour tous les types de ce bien"
   },
   {
    "cas": "Liste des pièces des biens indisponible pour tout le passage",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : rien n'est envoyé ; la recherche déjà rangée reste, avec sa date"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : rien n'est envoyé ; la recherche déjà rangée reste, avec sa date"
   },
   {
    "cas": "Fichier d'achat sans rapport (tableau d'amortissement du prêt, offre de prêt) dans le dossier « Achat et prêt »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : aucun type"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : aucun type"
   },
   {
    "cas": "Noms de fichiers d'achat portant des noms de vendeurs",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais au journal du robot ni dans la réponse du serveur : comptes et codes seulement"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais au journal du robot ni dans la réponse du serveur : comptes et codes seulement"
   },
   {
    "cas": "« Décompte de charges » ou « Décompte individuel » du syndic dans « 5 - Copropriété », « Décompte de remboursement anticipé » du prêt dans le dossier d'achat, « décompte de régularisation » dans LMNP<aa>",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais decompte-notaire : portée « achat » seulement, mot de notaire ou d'achat exigé dans le nom, charges, syndic, remboursement, regularisation exclus"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais decompte-notaire : portée « achat » seulement, mot de notaire ou d'achat exigé dans le nom, charges, syndic, remboursement, regularisation exclus"
   },
   {
    "cas": "« État des frais » de syndic ou de relance",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais decompte-notaire (mot de notaire ou d'achat exigé dans le nom, portée « achat »)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais decompte-notaire (mot de notaire ou d'achat exigé dans le nom, portée « achat »)"
   },
   {
    "cas": "Archive .zip du dossier d'achat, non ouverte, dans un sous-dossier d'achat (Montévrain)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : ce sous-dossier incomplet (archive-non-ouverte) : type non trouvé « non-cherche », jamais « absent-des-dossiers »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : ce sous-dossier incomplet (archive-non-ouverte) : type non trouvé « non-cherche », jamais « absent-des-dossiers »"
   },
   {
    "cas": "Facture, quittance, taxe, état daté ou relevé rangés dans le dossier « acte vente »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais comptés comme acte (mots exclus du nom)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais comptés comme acte (mots exclus du nom)"
   },
   {
    "cas": "Acte nommé « Titre de propriété » ou « Acte authentique »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « trouve » (variantes) ; « acte notarié de prêt » écarté (pret exclu)"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « trouve » (variantes) ; « acte notarié de prêt » écarté (pret exclu)"
   },
   {
    "cas": "Copie « archive-<empreinte> » d'un acte, écartée par la liste",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : jamais une pièce ; l'original listé suffit"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : jamais une pièce ; l'original listé suffit"
   },
   {
    "cas": "Nom de bien écrit avec un accent composé autrement (« Montévrain » en NFD)",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : même bien après mise en forme NFC ; essai de configuration"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : même bien après mise en forme NFC ; essai de configuration"
   },
   {
    "cas": "Dossier « 4 - Impôts » ou LMNP<aa>/<bien> du bien en erreur ou non parcouru, aucun acte trouvé ailleurs",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : acte « non-cherche » (portée « bien » incomplète), jamais « absent-des-dossiers »"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : acte « non-cherche » (portée « bien » incomplète), jamais « absent-des-dossiers »"
   },
   {
    "cas": "Vrai acte nommé « Acte de vente en l'état futur d'achèvement » ou « Acte de vente et annexes »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : limite écrite : écarté par un mot exclu ; essai qui montre la limite"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : limite écrite : écarté par un mot exclu ; essai qui montre la limite"
   },
   {
    "cas": "Courrier ou mandat sans mot exclu rangé dans le dossier « acte vente »",
    "conforme": true,
-   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (41 sur 41, TZ=Europe/Paris, sur 4573d9d7994e) ; attendu : compté dans « trouve » avec les autres candidats, aucun choisi ; limite écrite"
+   "resultat": "Essai du même nom vert dans tests/recherche-immo-2.test.js (42 sur 42, TZ=Europe/Paris, sur 1c13185b20b0, refait après la relecture : appel déplacé dans classement.mjs, schéma fermé renforcé) ; attendu : compté dans « trouve » avec les autres candidats, aucun choisi ; limite écrite"
   }
  ]
 }
