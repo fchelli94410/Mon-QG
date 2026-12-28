@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 
-/** @typedef {{ motif: string, prefixes: string[], sauf?: string[], chiffre?: boolean, entree?: boolean, credit?: boolean, bloque?: boolean, dont?: string, hors_mere?: boolean, zero?: boolean, raison: string }} Regle */
+/** @typedef {{ motif: string, prefixes: string[], sauf?: string[], chiffre?: boolean, entree?: boolean, credit?: boolean, bloque?: boolean, sauf_motif?: string, dont?: string, hors_mere?: boolean, zero?: boolean, raison: string }} Regle */
 /** @typedef {{ case: string, zero?: boolean, bloque_zero?: string[], raison_vide?: string, raison_zero?: string, toujours?: { motif: string, raison: string }, regles: Regle[], dont?: [string, string][] }} CaseB */
 /** @typedef {{ motif: string, case: string, dont?: string, hors_mere?: boolean, centimes: number | null, raison: string, comptes?: string[] }} LigneB */
 
@@ -45,6 +45,7 @@ export function verifierCadreB(cb) {
       if (r.dont !== undefined && !/^\d{3}$/.test(String(r.dont))) throw new Error(`cadre_b : dont illisible (${r.motif})`);
       if (r.hors_mere !== undefined && (r.hors_mere !== true || !r.dont)) throw new Error(`cadre_b : hors_mere sans dont (${r.motif})`);
       if (!okTexte(r.raison)) throw new Error(`cadre_b : raison trop courte (${r.motif})`);
+      if (r.sauf_motif !== undefined && (typeof r.sauf_motif !== 'string' || !r.sauf_motif)) throw new Error(`cadre_b : sauf_motif illisible (${r.motif})`);
       if (r.bloque !== undefined && (r.bloque !== true || !r.dont)) throw new Error(`cadre_b : bloque sans dont (${r.motif})`);
     }
     if (c.toujours !== undefined && (!c.toujours || typeof c.toujours.motif !== 'string' || !c.toujours.motif || motifs.has(c.toujours.motif) || !okTexte(c.toujours.raison))) throw new Error(`cadre_b : ligne « toujours » illisible (${c.case})`);
@@ -141,6 +142,7 @@ export function lignesCadreB({ journal, existantes = [], cb = CADRE_B }) {
     const horsMere = new Set(c.regles.filter((r) => r.hors_mere).map((r) => /** @type {string} */ (r.dont)));
     const ajouter = (/** @type {LigneB} */ l) => { const y = l.dont && horsMere.has(l.dont) ? { ...l, hors_mere: true } : l; out.push(y); const k = y.dont || ''; parDont.set(k, [...(parDont.get(k) || []), y]); };
     for (const r of c.regles) {
+      if (r.sauf_motif && existantes.some((x) => x.motif === r.sauf_motif)) continue; // déjà une ligne de ce motif (ex. « don »)
       const k = r.dont || '';
       for (const [n, v] of [...vus.entries()].sort(([a], [b]) => a.localeCompare(b))) {
         if (!debute(n, r.prefixes) || (r.sauf && debute(n, r.sauf))) continue;

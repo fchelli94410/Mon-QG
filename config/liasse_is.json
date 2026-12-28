@@ -1441,11 +1441,13 @@
       "raison": "dividendes : quote-part de frais et charges de 5 % si le régime des sociétés mères s'applique (CGI art. 145 et 216) ; à lire : registre des titres ou statuts de la filiale (au moins 5 % détenus depuis 2 ans) ; dividendes passés en 764 ou 768 possibles aussi (art. 145, seuil de 5 %)"
      },
      {
-      "motif": "dons-6238",
+      "motif": "dons",
       "prefixes": [
-       "6238"
+       "6238",
+       "6713"
       ],
-      "raison": "dons et cotisations : don réintégré puis réduction d'impôt (CGI art. 238 bis) ; à lire : reçu fiscal"
+      "raison": "dons : don réintégré puis réduction d'impôt (CGI art. 238 bis) ; à lire : reçu fiscal (aucune ligne « don » de l'entité)",
+      "sauf_motif": "don"
      },
      {
       "motif": "charges-financieres-autres",
@@ -1493,6 +1495,7 @@
       ],
       "sauf": [
        "6712",
+       "6713",
        "675",
        "678"
       ],

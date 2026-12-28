@@ -334,3 +334,10 @@ test('cadre-b-39 : une ligne par compte et par case : 761 → une en 330 et une 
   assert.equal(l.filter((x) => (x.comptes || []).includes('761')).length, 2);
   assert.equal(l.filter((x) => (x.comptes || []).includes('695')).length, 1);
 });
+
+test('cadre-b-40 : dons (6238, 6713) : ligne sans montant en 330 sans ligne « don » existante ; avec une ligne « don » → rien', () => {
+  let l = lignesCadreB({ journal: jr({ 6238: [10, 0] }, { 6238: [10, 0] }) }); // inventé
+  assert.ok(de(l, '330').some((x) => x.motif === 'dons' && x.centimes === null));
+  l = lignesCadreB({ journal: jr({ 6238: [10, 0] }, { 6238: [10, 0] }), existantes: [{ motif: 'don', case: '330' }] });
+  assert.ok(!l.some((x) => (x.comptes || []).includes('6238')));
+});
