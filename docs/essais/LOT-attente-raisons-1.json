@@ -1,6 +1,6 @@
 {
   "lot": "attente-raisons-1",
-  "code": "4e57fa39a7cf377c2837a7d1240d63d882b8b4f9",
+  "code": "4e3b23a8d0acbe03e0fbb36249a2ebc67bde80cd",
   "cas": [
     {
       "cas": "Ligne 471 à prouver, cause nature-non-lue, recherche faite (dossiers finis, mails fouillés en entier, fenêtre close, aucun montant trouvé, juge « aucune-piece »)",
@@ -95,7 +95,12 @@
     {
       "cas": "Voisins après fusion avec intermediaires-papier-1",
       "conforme": true,
-      "resultat": "node --test attente-raisons-1, intermediaires-papier-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, chelsy-c2-compteur, fci-32-achats-2, forme-journaux : 201 réussis, 0 échec ; tsc et eslint sans erreur sur les fichiers changés"
+      "resultat": "node --test attente-raisons-1, intermediaires-papier-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, chelsy-c2-compteur, fci-32-achats-2, forme-journaux : réussis (attente-raisons-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, intermediaires-papier-1 : 108), 0 échec ; tsc et eslint sans erreur sur les fichiers changés"
+    },
+    {
+      "cas": "Ordre de la fiche : code avant choix (remarque MOYEN de la relecture du code)",
+      "conforme": true,
+      "resultat": "tests/attente-raisons-1.test.js « relecture du code » : gérant avec un choix, choix + deux causes papier, choix + montant non vérifié avec « aucune-piece » donnent « code » permanente ; choix + nature non lue sans contradiction donne « choix » ; vu en échec avant le correctif, réussi après"
     }
   ]
 }
