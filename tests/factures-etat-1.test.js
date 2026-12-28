@@ -57,6 +57,12 @@ test('copies d’une facture : le doute de l’une l’emporte, dans tout ordre'
   for (const ps of [[a, c], [c, a]]) assert.deepEqual(j(ps, [non(a), non(c, 'vendeur-absent-libelle')]), [1, 'lien-vendeur-absent-libelle']);
   for (const ps of [[a, o], [o, a]]) assert.deepEqual(j(ps, [non(a), non(o)]), [1, 'montant-a-verifier']);
   assert.deepEqual(j([a, c], [non(a), non(c)]), [1, 'aucun-paiement']);
+  // deux lectures du même papier qui ne disent pas la même chose, reliées ou non
+  const l = L('2031-05-04', -1200);
+  for (const x of [{ montant: 1500 }, { montant: null }, { date: null }, { date: '2031-05-03' }, { devise: 'USD' }]) {
+    const d = P('2031-05-02', 1200, { empreinte_fichier: a.empreinte_fichier, ...x });
+    for (const ps of [[a, d], [d, a]]) { assert.deepEqual(j(ps, [non(a), non(d)]), [1, 'copies-differentes'], JSON.stringify(x)); assert.equal(liste(ps, [lie(a, [l]), non(d)], [l]).lignes[0].code, 'copies-differentes'); }
+  }
 });
 
 test('un débit pour deux factures : comparé à leur somme ; plus petit ou plus grand : à voir', () => {
@@ -105,7 +111,7 @@ test('jamais non payée : plateforme, appel du syndic, bien en gérance, concier
 });
 
 test('facture qui dit un règlement ou un autre montant à payer : à voir', () => {
-  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne', 'débité le 03/05', 'versement effectué', 'encaissé', 'soldée', 'virement reçu', 'annulée', 'paiement reçu', 'règlement perçu']) {
+  for (const remarque of ['commande, payé', 'facture acquittée', 'déjà prélevé 10,00', 'net à payer le 03/11', 'échéancier joint', 'dont mensualité de facilités', 'réglée en ligne', 'débité le 03/05', 'versement effectué', 'encaissé', 'soldée', 'virement reçu', 'annulée', 'prélèvement automatique le 03', 'carte bancaire', 'reste dû 0', 'paiement reçu', 'règlement perçu']) {
     const p = P('2031-05-02', 1200, { remarque }); assert.deepEqual(dit(p, non(p)), ['a-voir', 'dite-reglee'], remarque);
   }
   const p = P('2031-05-02', 1200, { remarque: 'à payer avant le 09/05/2031, non soldable' }); assert.deepEqual(dit(p, non(p)), ['non-payee', 'aucun-paiement'], 'une échéance n’est pas un règlement');
