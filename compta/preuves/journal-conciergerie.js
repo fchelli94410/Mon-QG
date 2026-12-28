@@ -39,12 +39,15 @@ const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.i
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-/** motif d'une source : facture annuelle = nom de l'intermédiaire, lu sans accents, son premier mot distinctif accepté tronqué (6 lettres),
- * jamais le seul mot « concierg » qui attrape les autres conciergeries ; facture mensuelle = motif de la banque et des règles @param {any} s */
-const motifSource = (s) => {
+/** mots d'un texte, sans accents ni ponctuation */
+const motsDe = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** motif d'une source : facture annuelle = premier mot distinctif du nom de l'intermédiaire (6 lettres au moins), reconnu comme un mot entier du
+ * libellé ou son début tronqué d'au moins 6 lettres, jamais le seul mot « concierg » qui attrape les autres conciergeries ; sans tel mot : « vide »,
+ * la famille est refusée ; facture mensuelle = motif de la banque et des règles @param {any} s */
+export const motifSource = (/** @type {any} */ s) => {
   if (!annuelle(s)) return motifDe(String(s.id));
-  const cle = (String(s.intermediaire || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !/^concierg/.test(m))[0] || '').slice(0, 6);
-  return { test: (/** @type {any} */ t) => cle.length >= 4 && net(t).includes(cle) };
+  const nom = motsDe(s.intermediaire).find((m) => m.length >= 6 && !/^concierg/.test(m)) || '';
+  return { vide: !nom, test: (/** @type {any} */ t) => !!nom && motsDe(t).some((w) => (w.length >= 6 && nom.startsWith(w)) || w.startsWith(nom)) };
 };
 const annuelle = (/** @type {any} */ s) => s.faits.frequence === 'annuelle';
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -67,8 +70,9 @@ function banqueDe(id, e, motif) {
 }
 
 /** pourquoi la famille entière ne peut pas être écrite sans risque de double compte, ou null @param {string} id @param {any} e @param {any} motif */
-function refus(id, e, motif) {
+export function refus(id, e, motif) {
   if (!Object.hasOwn(e.comptes || {}, id)) return 'compte intermédiaire absent de la configuration';
+  if (motif && motif.vide) return 'nom de la conciergerie trop court pour reconnaître ses lignes'; // lot conciergerie-annuelle-1
   if (!honorairesDe(e.comptesPieces)) return 'compte d\'honoraires de la conciergerie absent de la configuration';
   if (!Array.isArray(e.classement) || !Array.isArray(e.banque)) return 'classement de la banque non fourni';
   if (!Array.isArray(e.piecesReliees)) return 'pièces reliées non lues : charge peut-être déjà en banque';
@@ -119,7 +123,7 @@ function famille(source, e) {
     // facture annuelle : période = l'année de l'exercice, du 1er janvier au 31 décembre (jamais un mois)
     const ttc = l.montants.ttc, dernier = an1 ? (String(l.periode) === String(an) ? fin : null) : finDeMois(l.periode), debut = an1 ? `${an}-01-01` : `${l.periode}-01`, ds = docs.filter((/** @type {any} */ d) => d.doc === l.doc);
     if (an1 && !dernier) return { non: 'année facturée illisible ou hors de l\'exercice' };
-    if (!dernier || !String(l.periode).startsWith(`${an}-`) && !an1) return { non: 'mois facturé illisible ou hors de l\'exercice' };
+    if (!dernier || (!String(l.periode).startsWith(`${an}-`) && !an1)) return { non: 'mois facturé illisible ou hors de l\'exercice' };
     if (!entier(ttc) || ttc <= 0) return { non: 'total absent, illisible, nul ou négatif' };
     if (parDoc.get(l.doc) > 1 || parMois.get(l.periode) > 1) return { non: an1 ? 'plusieurs factures pour l\'année : à trancher' : 'plusieurs factures ou document en double pour ce mois : à trancher' };
     if (!dateOk(l.date) || l.date < debut) return { non: 'date de la facture illisible ou avant le mois facturé' };
@@ -163,7 +167,7 @@ function famille(source, e) {
     const causes = causesDe(raisons.map((y) => (u && y === PAIEMENT ? DETAIL_NON_LU : y)), l.doc), x = { statut: raison ? 'a-prouver' : 'reliee', raison, ...(raison ? { causes } : {}) }, charge = (/** @type {number} */ m, /** @type {any} */ y) => ({ compte: honoraires, debit: m, credit: 0, ...y });
     // facture sûre : services reliés, toute autre ligne à prouver pour son montant ; le paiement couvre le tout
     const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: ACHAT, causes: causesDe([ACHAT], l.doc) })];
-    od.push({ journal: PG.code, journalLib: PG.lib, date: an1 ? fin : finDeMois(l.periode), piece: pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
+    od.push({ journal: PG.code, journalLib: PG.lib, date: an1 ? fin : finDeMois(l.periode), piece: an1 && ref ? `Facture annuelle de la conciergerie, année ${l.periode}, ${nomDuBien(biens, idBien)}` : pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
       lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     // lot A77lc : facture sûre et la ligne de banque qui la règle, pour le lettrage (lettrage-lmnp.js) ; jamais une facture encore à prouver
     if (u && !raison) f.reglees.push({ source: String(l.doc), ligne: String(u.id), date: u.date });

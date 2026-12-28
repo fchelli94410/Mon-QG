@@ -95,3 +95,15 @@ test('autre personne sans conciergerie annuelle : rien écrit ; liste des platef
   assert.deepEqual(NON_CALCULEES, ['partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)']);
   assert.equal(VERSION_CONCIERGERIE, 'journal-conciergerie-6'); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-12');
 });
+
+test('motif au nom : un mot entier ou son début tronqué, jamais une ville suivie d\'un autre mot ; nom trop court : famille refusée ; libellé de la pièce', async () => {
+  const { motifSource, refus } = await import('../compta/preuves/journal-conciergerie.js');
+  const m = motifSource(SRC.find((s) => s.id === ID));
+  for (const t of ['PRLV CONCIERGERIE ARLESIEN', 'VIR Conciergerie arlésienne', 'ARLESIENNE']) assert.ok(m.test(t), t);
+  for (const t of ['VIR M CHARLES ISNARD', 'PRLV DGFIP ARLES IMPOTS', 'ARLES - Internet.pdf', 'CONCIERGERIE ARLE', 'VIR CLEERZ CONCIERGERIE']) assert.ok(!m.test(t), t);
+  const impot = faire({ banque: [ligne(1, 'PRLV DGFIP ARLES IMPOTS', `${AN}-10-15`, -900, { pcg: '635120', statut: 'classee' })] }); assert.notEqual(impot.f.etat, 'refusee'); assert.equal(impot.od.length, 1); // inventé
+  assert.ok(!piecesConciergerie([{ cle: 'w#1', vendeur: null, nom: 'ARLES - Internet.pdf' }], [null, null]).length);
+  const court = motifSource({ id: 'x', intermediaire: 'La Conciergerie du Lac', faits: { frequence: 'annuelle' } }); assert.equal(court.vide, true); assert.equal(court.test('LA CONCIERGERIE DU LAC'), false);
+  assert.equal(refus(ID, base(), court), 'nom de la conciergerie trop court pour reconnaître ses lignes'); assert.equal(refus(ID, base(), m), null);
+  assert.equal(faire().od[0].piece, `Facture annuelle de la conciergerie, année ${AN}, Arles`);
+});
