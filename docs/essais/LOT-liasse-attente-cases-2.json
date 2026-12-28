@@ -1,6 +1,6 @@
 {
  "lot": "liasse-attente-cases-2",
- "code": "0cc6b7edd777c9592fcc83336f1d6b6f9f3aa16e",
+ "code": "3bceb42d32e932b737bd11a5609a65312822b059",
  "donnees": "Inventées dans les tests (lignes marquées « inventé ») ; rejeu du compteur hors dépôt sur les statuts et le journal du tri (/tmp/tri, /tmp/sim-l2-run.mjs), aucun fichier réel dans le dépôt, rien modifié en base.",
  "cas": [
   {
@@ -111,6 +111,7 @@
    "resultat": "c2c-24 : contexte lié sans texte, texte vide, sans papier, papier permis inconnu, identifiant illisible, texte en double ou texte qui serait un papier : erreur au chargement (verifierAttente) ; c2c-2 inchangé pour la liste."
   }
  ],
- "compteur_hors_depot": "node /tmp/sim-l2-run.mjs <copie> : HEAD a1a4d2b4 (copie avec liasse-etape38.js et liasse-attente.json de a1a4d2b4) = 236 sur 360 (224 justes, 12 en attente d'un papier, 124 bloquantes) ; ce lot (dépôt à 0cc6b7ed) = 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4 ; exactement 38 cases passent de bloquante à en attente, aucune dans l'autre sens, justes inchangées ; bloquantes identiques à la copie /tmp/sim-l3 de l'avis.",
- "npm_test": "npm test sur 0cc6b7ed : 11443 tests, 11190 réussis, 0 échec (les autres sautés ou à faire, comme avant le lot). Premier passage avant le commit : 1 échec d'écran « 49-2 » (tests/ecrans-gardes.test.js, délai du navigateur sous charge, sans lien avec ce lot), réussi relancé seul (66 sur 66)."
+ "compteur_hors_depot": "node /tmp/sim-l2-run.mjs <copie> : HEAD a1a4d2b4 (copie avec liasse-etape38.js et liasse-attente.json de a1a4d2b4) = 236 sur 360 (224 justes, 12 en attente d'un papier, 124 bloquantes) ; ce lot (dépôt à 0cc6b7ed) = 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4 ; exactement 38 cases passent de bloquante à en attente, aucune dans l'autre sens, justes inchangées ; bloquantes identiques à la copie /tmp/sim-l3 de l'avis. Rejoué sur le dépôt fusionné à 3bceb42d (même statuts et journal du tri) : 274 sur 360 (224 justes, 50 en attente d'un papier, 86 bloquantes), liste liasse-attente-4, identique.",
+ "npm_test": "npm test sur 3bceb42d (fusions comprises) : 11484 tests, 11231 réussis, 0 échec, 253 sautés (comme avant le lot). Avant : npm test sur 0cc6b7ed : 11443 tests, 11190 réussis, 0 échec (les autres sautés ou à faire, comme avant le lot). Premier passage avant le commit : 1 échec d'écran « 49-2 » (tests/ecrans-gardes.test.js, délai du navigateur sous charge, sans lien avec ce lot), réussi relancé seul (66 sur 66).",
+ "versions": "Refait après les fusions de la recette 16a252a5 et du lot FCI-34-ecart-2 (cf227fa3) : version liasse-entite-36 (réunion de FCI-34-ecart-2, 35, et de ce lot, aucun calcul nouveau), liste liasse-attente-4 ; node --test tests/liasse-attente-cases-2.test.js tests/chelsy-c2-compteur.test.js : 32 tests, 0 échec."
 }
