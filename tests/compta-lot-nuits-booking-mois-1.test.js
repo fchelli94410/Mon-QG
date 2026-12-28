@@ -145,7 +145,9 @@ test('calcul : relevé illisible, nom sans mois, établissement inconnu : dits ;
   assert.deepEqual(incomplets(b), [1, 2, 3, 4]); assert.ok(b.aVerifier.some((/** @type {string} */ r) => /avril 2026 illisible/.test(r)));
   assert.ok(bien(calcul([...annee(), piece(null, mois('2026-04'), 'N')])).aVerifier.some((/** @type {string} */ r) => /sans mois lisible/.test(r)));
   assert.ok(bien(calcul(annee({ '2026-04': mois('2026-04', [resa('71', '2026-04-01', '2026-04-02', 1, 'OK', '799999')]) }))).aVerifier.some((/** @type {string} */ r) => /établissement inconnu/.test(r)));
-  assert.deepEqual(bien(calcul([...annee(), piece('2027-03', 'abîmé')])).aVerifier, []);
+  const apres = (/** @type {any[]} */ l) => bien(calcul([...annee(), ...l]));
+  assert.match(apres([piece('2027-02', 'abîmé')]).mois[11].aFournir[0], /février 2027 : illisible/); assert.match(apres([piece('2027-03', mois('2027-03'))]).mois[11].aFournir[0], /février 2027/);
+  assert.equal(apres([piece('2027-02', mois('2027-02', [resa('72', '2027-02-01', '2027-02-02', 1, 'OK', '700001', '')]))]).complet, true, 'février en cours, pas facturé : normal');
 });
 
 const annuel = (/** @type {number} */ nuits, /** @type {number[]} */ q, faits = true) => { const lu = faitsReleveAnnuel('booking', f(Buffer.from([`Property ID,Total booked nights per year,${[1, 2, 3, 4].map((t) => `Number of paid bookings with check-out date in Q${t}`).join(',')}`, `700001,${nuits},${q.join(',')}`].join('\n')), 'A')); return { source: 'a', sorte: 'annuel', plateforme: 'booking', id: 'A', modifie: null, version: 'v', doc: faits ? lu.doc[0] : null, illisible: faits ? null : 'abîmé', faits: faits ? lu.faits : [] }; };
@@ -159,12 +161,18 @@ test('calcul : relevé fiscal annuel présent = lui seul juge ; égal aux relev�
   // le relevé fiscal compte par date de départ : un séjour du Nouvel An n'est vu que dans le relevé de janvier suivant
   const sans = bien(calcul(annee({ '2027-01': null }), [annuel(12, [3, 3, 3, 3])])); assert.equal(sans.complet, false); assert.match(sans.aFournir[0], /janvier 2027/);
   assert.equal(bien(calcul(annee({ '2027-01': mois('2027-01', [resa('81', '2027-01-20', '2027-01-21', 1, 'OK', '700001', '-')]) }), [annuel(12, [3, 3, 3, 3])])).complet, false, 'janvier pas facturé');
+  const vide1 = bien(calcul(annee({ '2027-01': classeur([]) }), [annuel(12, [3, 3, 3, 3])])); assert.equal(vide1.complet, false, 'janvier vide : pris trop tôt ?'); assert.match(vide1.aFournir[0], /janvier 2027/);
 });
 
 test('calcul : même séjour dans le CSV annuel et le relevé mensuel compté une fois ; différent = à vérifier', () => {
   const csv = (/** @type {string} */ depart, /** @type {number} */ n) => { const lu = faitsBookingSejours(f(Buffer.from(`Hotel id,Booking number,Check-in,Check-out,Room nights,Status\n700001,1202603,2026-03-10,${depart},${n},OK`), 'S')); return { source: 's', sorte: 'sejours', plateforme: 'booking', id: 'S', modifie: null, version: 'v', doc: lu.doc[0], illisible: null, faits: lu.faits }; };
   const b = bien(calcul(annee(), [csv('2026-03-11', 1)])); assert.equal(b.total, 12); assert.equal(b.complet, true); assert.equal(b.preuves_annuelles[0].sejours_lus, 12);
   assert.equal(bien(calcul(annee(), [csv('2026-03-12', 2)])).mois[2].etat, 'a-verifier');
+  // un CSV annuel, même du bien, ne dispense d'aucun relevé mensuel attendu
+  const sans = bien(calcul(annee({ '2027-01': null }), [csv('2026-03-11', 1), annuel(12, [3, 3, 3, 3])])); assert.equal(sans.complet, false); assert.equal(sans.preuves_annuelles[0].prouvee, false);
+  // séjour que le relevé arrêté de son mois n'a pas
+  const inconnu = csv('2026-03-11', 1); inconnu.faits = inconnu.faits.map(([k, v]) => [k, { ...v, reference: '999', champs: { ...v.champs, arrivee: '2026-03-15', depart: '2026-03-18', nuits: 3 } }]);
+  const x = bien(calcul(annee(), [inconnu])); assert.equal(x.total, 12); assert.equal(x.mois[2].aVerifier, 3);
 });
 
 test('sans relevé mensuel (2025 et avant) : jeu sans aucun champ ni texte nouveau', () => {
@@ -196,7 +204,7 @@ test('rangement : lu une fois ; dossier suivant borné ; renommage vu ; 2025 ne 
 });
 
 test('réglages réels : fichiers du dossier reconnus, mois lu, nom sans mois gardé et dit', async () => {
-  const noms = [nomDe('2026-03'), nomDe('2026-03').replace('.xls', ' (1).xls'), 'Relevé de réservations mars.xls', 'facture.pdf'];
+  const noms = [nomDe('2026-03'), nomDe('2026-03').replace('.xls', ' (1).XLS'), 'Relevé de réservations mars.xls', 'facture.pdf'];
   const l = await listerPiecesNuits('j', AN, { piecesNuits: REGLES, lecteur: LECTEUR_MOIS, lister: async (/** @type {string} */ _a, /** @type {string} */ d) => (/2026$/.test(d) ? noms.map((nom, i) => ({ nom: nom.normalize('NFD'), id: `i${i}` })) : []) });
   assert.deepEqual(l.map((x) => x.mois), ['2026-03', '2026-03', null]);
   assert.deepEqual(relevesUtiles([{ mois: null }, { mois: '2025-12' }, { mois: '2026-01' }, { mois: '2027-03' }, { mois: '2027-04' }], AN, REGLES.mois_suivants).map((x) => x.mois), [null, '2026-01', '2027-03']);

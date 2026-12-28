@@ -143,12 +143,15 @@ export function sejoursBookingFaits(an, pieces, regles, biens, releves) {
   for (const p of [...lues, ...(mens ? [{ illisible: null, faits: mens.lignes }] : [])]) {
     if (p.illisible) { aProuver.push({ fait: null, bien: null, raison: 'Booking : relevé des réservations illisible, à redéposer' }); continue; }
     for (const [cle, v] of parPosition(p.faits)) {
-      const c = v.champs, b = biens.find((x) => x.nuits && Array.isArray(x.nuits.booking) && x.nuits.booking.map(String).includes(String(c.etablissement)));
+      // séjour du CSV annuel que le relevé arrêté de son mois de départ n'a pas : à vérifier (statut hors de la liste fermée)
+      const absent = mens && p.illisible === null && lues.includes(p) && mens.mois[v.champs.depart.slice(0, 7)]?.etat === 'ok' && !mens.lignes.some(([, w]) => w.reference === v.reference);
+      const c = absent ? { ...v.champs, statut: `${v.champs.statut} (absent du relevé mensuel)` } : v.champs, b = biens.find((x) => x.nuits && Array.isArray(x.nuits.booking) && x.nuits.booking.map(String).includes(String(c.etablissement)));
       if (!b) { if (c.arrivee <= `${an}-12-31` && c.depart > `${an}-01-01`) aProuver.push({ fait: cle, bien: null, raison: 'Booking : établissement inconnu de la configuration' }); continue; }
       const g = groupes.get(v.reference) || []; g.push({ cle, bien: b.id, arrivee: c.arrivee, depart: c.depart, statut: c.statut, nuitees: c.nuits }); groupes.set(v.reference, g);
     }
   }
-  return { sejours: sejoursDe(groupes, 'booking', statuts, an), aProuver, lus: (lues.length > 0 || !!(mens && !mens.attendus.length)) && !lues.some((p) => p.illisible), mens };
+  return { sejours: sejoursDe(groupes, 'booking', statuts, an), aProuver, // des relevés mensuels sont déposés : il n'en faut aucun manquant, même avec un CSV annuel (il peut ne porter qu'un autre bien)
+    lus: (releves && releves.length && mens ? !mens.attendus.length : lues.length > 0) && !lues.some((p) => p.illisible), mens };
 }
 const plateformeDe = (/** @type {string} */ raison) => (raison.startsWith('Abritel') ? 'abritel' : raison.startsWith('Booking') ? 'booking' : 'airbnb');
 

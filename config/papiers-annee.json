@@ -5,8 +5,8 @@
   "nuits": {
     "mois_suivants": 3,
     "sources": [
-      { "id": "booking-mois", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa}/Saint-Maurice/Booking relevés {an}", "motif": "\\.xlsx?$|[Rr][ée]servation", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" },
-      { "id": "booking-mois-suivants", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa+1}/Saint-Maurice/Booking relevés {an+1}", "motif": "\\.xlsx?$|[Rr][ée]servation", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" }
+      { "id": "booking-mois", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa}/Saint-Maurice/Booking relevés {an}", "motif": "\\.[Xx][Ll][Ss][Xx]?$|[Rr][éeÉE][Ss][Ee][Rr][Vv]", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" },
+      { "id": "booking-mois-suivants", "sorte": "mois", "plateforme": "booking", "dossier": "LMNP{aa+1}/Saint-Maurice/Booking relevés {an+1}", "motif": "\\.[Xx][Ll][Ss][Xx]?$|[Rr][éeÉE][Ss][Ee][Rr][Vv]", "mois": "reservationstatements_(\\d{4}-\\d{2})(?!\\d)" }
     ]
   },
   "sources": {

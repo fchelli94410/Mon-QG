@@ -74,7 +74,7 @@ export function faitsBookingMois(f) {
     const arrivee = jour(lire('arrivee'), d1904), depart = jour(lire('depart'), d1904);
     if (ecartJours(arrivee, depart) <= 0) throw refus('départ avant l\'arrivée');
     return /** @type {[string, any]} */ ([cleFait({ type: TYPE_BOOKING_MOIS, sha: s, position: i + 1, version: VERSION_BOOKING_MOIS }),
-      { reference: numero(lire('numero')), texte_sha: texteSha, champs: { etablissement: numero(lire('etablissement')), statut, arrivee, depart, nuits: Number(nuits), facture: /\d/.test(lire('facture')) ? 1 : 0 } }]);
+      { reference: numero(lire('numero')), texte_sha: texteSha, champs: { etablissement: numero(lire('etablissement')), statut, arrivee, depart, nuits: Number(nuits), facture: /[1-9]/.test(lire('facture')) ? 1 : 0 } }]);
   });
   return { doc: /** @type {[string, any]} */ ([cleDoc(s, VERSION_BOOKING_MOIS), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: null, origine: 'tableur', version_code: VERSION_BOOKING_MOIS, texte_sha: texteSha }]), faits };
 }
@@ -88,7 +88,7 @@ export const relevesUtiles = (liste, an, apres) => liste.filter((f) => f.mois ==
 
 const ligne = (/** @type {any} */ v) => JSON.stringify([v.reference, ...['etablissement', 'statut', 'arrivee', 'depart', 'nuits', 'facture'].map((k) => v.champs[k])]);
 /**
- * État de chaque mois et lignes utilisables. etat : ok | non-facture | versions | refuse | illisible
+ * État de chaque mois et lignes utilisables. etat : ok | non-facture | vide | versions | refuse | illisible
  * @param {number} an @param {any[]} pieces relevés du jeu (mois, doc, illisible, faits) @param {Record<string, string>} statuts
  */
 export function etatMois(an, pieces, statuts) {
@@ -104,7 +104,8 @@ export function etatMois(an, pieces, statuts) {
     const versions = new Map(siens.map((x) => [x.faits.map((/** @type {[string, any]} */ [, v]) => ligne(v)).sort().join('\n'), x]));
     const tous = [...versions.values()].map((x) => x.faits), partout = (/** @type {any} */ v) => tous.every((l) => l.some((/** @type {[string, any]} */ [, w]) => ligne(w) === ligne(v)));
     if (versions.size > 1) dit('versions', 'en deux versions différentes : une seule à garder');
-    else mois[p] = { etat: tous[0].every((/** @type {[string, any]} */ [, v]) => v.champs.facture) ? 'ok' : 'non-facture', etablissements: [] };
+    // relevé sans aucune ligne : aucun n° de facture ne montre que le mois est arrêté (il a pu être pris le 1er du mois)
+    else mois[p] = { etat: !tous[0].length ? 'vide' : tous[0].every((/** @type {[string, any]} */ [, v]) => v.champs.facture) ? 'ok' : 'non-facture', etablissements: [] };
     mois[p].etablissements = [...new Set(tous.flat().map(([, v]) => v.champs.etablissement))].sort();
     for (const [cle, v] of tous.flat()) {
       // statut hors de la liste fermée = nuits à vérifier ; 0 nuit écrite pour un séjour maintenu : dates et nuits ne se confirment pas
@@ -117,15 +118,22 @@ export function etatMois(an, pieces, statuts) {
   const dernier = /** @type {string} */ (moisBesoin(an, 12, plusLong).at(-1)), ok = (/** @type {string} */ p) => !!mois[p] && mois[p].etat === 'ok';
   // relevés à lire pour toute l'année : ses douze mois et ceux qui portent encore un séjour de décembre
   const utiles = [...new Set(Array.from({ length: 12 }, (_, i) => moisBesoin(an, i + 1, plusLong)).flat())].sort();
+  // trou : relevé qui manque avant un plus récent, ou présent mais inutilisable, même après les mois utiles (un long séjour peut y être écrit) ;
+  // après eux, un relevé pas encore facturé est normal
+  const lus = Object.keys(mois).sort(), fin = lus.at(-1) || '', trous = [];
+  for (let a = an, m = 1; `${a}-${String(m).padStart(2, '0')}` <= fin; m === 12 ? (a++, m = 1) : m++) {
+    const p = `${a}-${String(m).padStart(2, '0')}`, apres = p < fin;
+    if (utiles.includes(p) ? !ok(p) && apres : mois[p] ? ['illisible', 'refuse', 'versions'].includes(mois[p].etat) : apres) trous.push(p);
+  }
   return { mois, lignes, plusLong, raisons: raisons.filter((r) => r.mois === null || r.mois <= dernier).map((r) => r.raison),
     // tous lus et arrêtés (attendus = []) : leurs séjours peuvent être comparés au relevé fiscal annuel, qui dit les mois à 0 ; il compte par
     // date de départ : sans le relevé de janvier suivant, un séjour du Nouvel An manquerait sans être vu
-    attendus: utiles.filter((p) => !ok(p)), trous: Object.keys(mois).length ? utiles.filter((p) => !ok(p) && Object.keys(mois).some((q) => q > p)) : [] };
+    attendus: [...new Set([...utiles.filter((p) => !ok(p)), ...trous])].sort(), trous };
 }
 
 /** relevés attendus, en clair @param {ReturnType<typeof etatMois>} e */
 export const direAttendus = (e) => (e.attendus.length ? ` ; relevés Booking des réservations à lire en entier : ${e.attendus.map(dire).join(', ')}` : '');
-const DIRE = /** @type {Record<string, string>} */ ({ illisible: 'illisible, à redéposer', refuse: 'à redéposer (un départ n\'est pas dans ce mois)', versions: 'une seule version à garder', 'non-facture': 'à reprendre une fois le mois facturé (ligne sans n° de facture)' });
+const DIRE = /** @type {Record<string, string>} */ ({ vide: 'aucune ligne, rien ne montre que le mois est arrêté ; à reprendre', illisible: 'illisible, à redéposer', refuse: 'à redéposer (un départ n\'est pas dans ce mois)', versions: 'une seule version à garder', 'non-facture': 'à reprendre une fois le mois facturé (ligne sans n° de facture)' });
 /** source « booking-mois » d'un bien pour api/_lmnp_nuits.js › moisCouvert @param {ReturnType<typeof etatMois>} e @param {string[]} etablissements @param {number} an */
 export function sourceMois(e, etablissements, an) {
   const duBien = (/** @type {string} */ p) => e.mois[p].etablissements.some((x) => etablissements.includes(x));
