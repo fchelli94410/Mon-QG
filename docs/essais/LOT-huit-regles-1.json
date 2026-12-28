@@ -1,6 +1,6 @@
 {
  "lot": "huit-regles-1",
- "code": "7a920b9dcc18ba6bbe2a8028c8a432fd9cbd8d02",
+ "code": "97cf532c239304d3536237c70985beb10dc12a38",
  "cas": [
   {
    "cas": "Un nouveau chantier compta lit CLAUDE.md puis le plan",
@@ -15,7 +15,7 @@
   {
    "cas": "Lignes de journal ajoutées par erreur après le tableau de l'annexe du plan",
    "conforme": true,
-   "resultat": "37 lignes trouvées après le tableau, déplacées à la fin du journal ; 304 lignes avant, 304 après, même ordre, une seule différente (l'exemple de nombre à point) ; le tableau est resté dans le plan"
+   "resultat": "37 lignes trouvées après le tableau, déplacées à la fin du journal ; 304 lignes avant, 304 après, même ordre, une seule différente (deux exemples inventés de nombres, écrits sans chiffres décimaux) ; le tableau est resté dans le plan"
   },
   {
    "cas": "Une règle contrôlée par la recette (fiche de lancement, essais, relecture, tests retirés, montants en clair, Urgence) est cherchée dans CLAUDE.md allégé",
