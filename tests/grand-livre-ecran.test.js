@@ -134,7 +134,7 @@ before(async () => {
     try {
       if (u.pathname === '/api/home') {
         etat.lectures++; etat.urls.push(String(req.url));
-        if (etat.forcer) return etat.forcer === 'coupe' ? req.socket.destroy() : etat.forcer === 'muet' ? undefined : etat.forcer === 'coupe-en-route' ? (res.writeHead(200, { 'Content-Type': 'application/json' }), res.write('{"code":')) : rendre(etat.forcer[0], etat.forcer[1], etat.forcer[2]);
+        if (etat.forcer) return etat.forcer === 'coupe' ? req.socket.destroy() : etat.forcer === 'muet' ? undefined : /en-route$/.test(etat.forcer) ? (res.writeHead(200, { 'Content-Type': 'application/json' }), res.write('{"code":'), etat.forcer === 'ferme-en-route' && setTimeout(() => req.socket.destroy(), 100)) : rendre(etat.forcer[0], etat.forcer[1], etat.forcer[2]);
         const o = { send: (/** @type {any} */ _r, /** @type {number} */ s, /** @type {any} */ c) => rendre(s, c), guard: () => true };
         console.log = console.warn = () => {};
         return u.searchParams.get('op') === 'grand-livre-lmnp' ? await opGrandLivre(req, res, { ...o, depot: B.depot, faits: B.faits }) : await opGrandLivreEntite(req, res, { ...o, faits: B.faitsS });
@@ -189,7 +189,7 @@ test('GLP-E2 : filtre et recherche : nombre lu, soldes inchangés, peu de compte
   await p.click('[data-f=""]'); assert.deepEqual(await etats(sans), lignes(sans).slice(0, 100).map((/** @type {any} */ x) => [`${sans}|${x.i}`, R.etat(x.l)]), 'chaque ligne dit son état lu'); assert.equal(await p.locator('.tag', { hasText: /^prouvé/ }).count(), 0); await p.click('[data-f="1"]');
   await p.fill('.rech', 'electricite'); assert.match(await p.textContent('#comptes'), /Rien trouvé/); assert.equal(await p.textContent('#lu[role=status]'), 'Rien trouvé'); await p.click('[data-f=""]'); assert.equal(await p.locator('[data-c]').count() > 0, true); assert.equal(await p.inputValue('.rech'), 'electricite');
   await p.fill('.rech', 'guillemets'); assert.match(await p.textContent('[data-c="606100"]'), /1 ligne montrée sur \d+/); assert.equal(await p.textContent('#lu'), `${await p.locator('[data-c]').count()} comptes trouvés`); assert.match(await p.textContent('[data-l]'), /<img src=x onerror=alert\(1\)> & "guillemets"/); assert.equal(await p.locator('#comptes img').count(), 0);
-  await p.fill('.rech', '615200'); await p.waitForSelector('[data-l^="615200|"]'); assert.match(await p.textContent('#comptes'), /sans libellé/); await p.click('[data-l="615200|0"]'); assert.match(await p.textContent('.det'), /Banquepas encore montrée ici/);
+  await p.fill('.rech', '615200'); await p.waitForSelector('[data-l^="615200|"]'); assert.match(await p.textContent('#comptes'), /sans libellé/); await p.click('[data-l="615200|0"]'); assert.match(await p.textContent('.det'), /Banquepas encore montrée ici/); await p.fill('.rech', '6152'); assert.equal(await p.locator('.det').count(), 0, 'une recherche referme la ligne ouverte');
   await p.fill('.rech', '210000'); await p.click('[data-l]'); assert.match(await p.textContent('.det'), /Banquerepris au 1er janvier.*et 37 autres/); await s.fermer();
 });
 
@@ -203,9 +203,11 @@ test('GLP-E4 : refus, pannes, réponse illisible, session finie, entité ou ann�
   reglage.ms = 0;
   const cas = /** @type {[any, string, RegExp][]} */ ([[[409, { code: 'a-recalculer', message: 'La liasse, puis le journal, doivent d’abord être recalculés.' }], '', /doivent d’abord être recalculés/], [[200, { ...petit(), lignes: null }], '', /illisible/], [[200, 'x', 'text/html'], '', /illisible/], [[401, { error: 'x' }], '', /Reconnectez-vous/], ['coupe', '', /ne répond pas/],
     [null, `?e=inconnue&an=${AN}`, /Société inconnue/], [null, '?e=perso', /Pas de grand livre/], [null, '?an=1999', /Année illisible/], [[500, '<html>', 'text/html'], '', /ne répond pas comme prévu/], [[504, {}], '', /ne répond pas comme prévu/], [null, '?an=2029', /jamais été calculé/], [null, `?e=${SOCIETE}&an=2029`, /jamais été calculé/]]);
-  for (const [forcer, suite, phrase] of cas) { const s = await ouvrir(suite || undefined, { forcer }); await s.p.waitForSelector('.attente[role=alert]'); const t = await s.p.textContent('main'); assert.match(t, phrase); assert.doesNotMatch(t, /€|Sans preuve|2028/); assert.doesNotMatch(await s.p.textContent('.attente'), /\d(?<!2029)/, 'aucun nombre, sauf l’année demandée'); await s.fermer(); }
+  for (const [forcer, suite, phrase] of cas) { const s = await ouvrir(suite || undefined, { forcer }); await s.p.waitForSelector('.attente[role=alert]'); const t = await s.p.textContent('main'); assert.match(t, phrase); assert.doesNotMatch(t, /€|Sans preuve|2028/); assert.doesNotMatch(await s.p.textContent('.attente'), /\d(?<!2029)/, 'aucun nombre, sauf l’année demandée'); if (suite === '?an=1999') assert.doesNotMatch(t, /\d/, 'aucune autre année en tête');
+    assert.ok(await s.p.locator('button, a').evaluateAll((/** @type {any[]} */ b) => b.every((x) => x.getBoundingClientRect().height >= 44)), `44 px : ${phrase}`); await s.fermer(); }
   const s = await ouvrir(undefined, { forcer: [503, { message: 'La base ne répond pas, réessayez.' }] }); await s.p.waitForSelector('[data-a="encore"]'); etat.forcer = null; await s.p.click('[data-a="encore"]'); await s.p.waitForSelector('[data-c]'); await s.fermer();
   const c = await ouvrir(undefined, { forcer: 'coupe-en-route', horloge: true }); await c.p.waitForTimeout(200); await c.p.clock.fastForward(22000); await c.p.waitForSelector('.attente[role=alert]'); assert.match(await c.p.textContent('main'), /trop de temps/, 'réponse commencée puis arrêtée'); await c.fermer();
+  const f = await ouvrir(undefined, { forcer: 'ferme-en-route' }); await f.p.waitForSelector('.attente[role=alert]'); assert.match(await f.p.textContent('main'), /ne répond pas\./, 'fermée au milieu : jamais « illisible »'); await f.fermer();
   const m = await ouvrir(undefined, { forcer: 'muet', horloge: true }); await m.p.waitForTimeout(200); await m.p.clock.fastForward(22000); await m.p.waitForSelector('.attente[role=alert]'); assert.match(await m.p.textContent('main'), /trop de temps/); await m.fermer();
 });
 
@@ -215,9 +217,11 @@ test('GLP-E5 : liste des entités non lue : grand livre montré, sans choix ; t�
   assert.match(readFileSync(await f.path(), 'utf8'), /Grand livre de contrôle 2031, brouillon/);
   for (const [forcer, phrase] of /** @type {[any, RegExp][]} */ ([[[503, { message: 'La base ne répond pas.' }], /base ne répond pas/], [[401, {}], /Reconnectez-vous/], [[400, { message: 'Année refusée.' }], /Année refusée/], [[500, '<html>', 'text/html'], /comme prévu/], [[200, '<html>', 'text/html'], /illisible/], [[200, 'sans date', 'text/csv; charset=utf-8'], /illisible/], ['coupe', /ne répond pas/]])) { etat.forcer = forcer; await p.click('[data-a="csv"]'); await p.waitForFunction((/** @type {string} */ x) => new RegExp(x).test(document.getElementById('message')?.textContent || ''), phrase.source); assert.ok(p.url().includes('/grand-livre')); }
   assert.equal(await p.locator('[data-c]').count() > 0, true, 'coupure ou session finie : la page lue reste');
+  await p.fill('.rech', 'guillemets'); await p.waitForFunction(() => document.querySelectorAll('[data-c]').length < 5); await p.click('[data-f="1"]');
   etat.forcer = [409, { message: 'La liasse, puis le journal, doivent d’abord être recalculés.' }]; await p.click('[data-a="csv"]'); await p.waitForSelector('.attente[role=alert]'); const t = await p.textContent('#app'); assert.match(t, /recalculés/); assert.doesNotMatch(t, /€|Sans preuve/, 'la route refuse ces chiffres : ils quittent l’écran');
   assert.ok(await p.locator('button, a').evaluateAll((/** @type {any[]} */ b) => b.every((x) => x.getBoundingClientRect().height >= 44)), '« Réessayer » et retour : 44 px');
   etat.forcer = null; await p.click('[data-a="encore"]'); await p.waitForSelector('[data-c]');
+  assert.equal(await p.inputValue('.rech'), ''); assert.equal(await p.getAttribute('[data-f=""]', 'aria-pressed'), 'true'); assert.equal(await p.locator('[data-c]').count(), grandLivre(B.v, AN).comptes.length, 'relu : tous les comptes, jamais l’ancienne recherche sans le dire'); assert.equal(await p.locator('[data-l]').count(), 0);
   etat.forcer = [200, `Grand livre\r\nJournal calculé le;2032-02-06T07:30:00.000Z\r\n`, 'text/csv; charset=utf-8']; await p.click('[data-a="csv"]'); await p.waitForSelector('.attente[role=alert]'); const n = await p.textContent('#app'); assert.match(n, /Le journal a été recalculé/); assert.doesNotMatch(n, /€|Sans preuve/); assert.equal(await p.locator('[data-a="encore"]').count(), 1); await s.fermer();
 });
 
@@ -231,5 +235,5 @@ for (const largeur of [390, 1440]) test(`GLP-E6 ${largeur} : dans la page : repr
   const tete = await p.textContent('[data-c="101000"]'); assert.match(tete, /101000 · intitulé non lu/); assert.match(tete, /0,00.€soldé/); await p.click('[data-c="101000"]');
   const t = await p.locator('[data-l]').allTextContents(); assert.match(t[0], /repris de l’an dernier/); assert.match(t[1], /7,00.€ débit, 3,00.€ crédit/); assert.match(t[2], /-9,00.€débit/); assert.match(t[2], /total 0,00.€ soldé/); assert.match(t[3], /0,00.€total 0,00.€ soldé/);
   await p.click('[data-l="101000|0"]'); assert.match(await p.textContent('.det'), /Raisonreprise/); await p.click('[data-l="101000|2"]'); assert.ok(await deborde(p) <= 0, 'nom très long : déborde'); await image('grand-livre-cas');
-  await p.click('button.sel'); const petits = await p.locator('button, a').evaluateAll((/** @type {any[]} */ b) => b.filter((x) => x.getBoundingClientRect().height < 44).map((x) => x.outerHTML.slice(0, 80))); assert.deepEqual(petits, []); await fermer();
+  assert.equal(await p.getByRole('heading', { level: 1 }).count(), 1); await p.click('h1 button.sel'); const petits = await p.locator('button, a').evaluateAll((/** @type {any[]} */ b) => b.filter((x) => x.getBoundingClientRect().height < 44).map((x) => x.outerHTML.slice(0, 80))); assert.deepEqual(petits, []); await fermer();
 });

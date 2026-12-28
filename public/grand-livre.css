@@ -6,12 +6,13 @@ button{cursor:pointer;text-align:left}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1A1C21;outline-offset:2px}
 .page{max-width:860px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(90px + env(safe-area-inset-bottom))}
 .attente{padding:60px 24px;color:#4B5160;text-align:center}
-.attente a{text-decoration:underline}
+.attente a{display:inline-block;min-height:44px;padding:11px 8px;text-decoration:underline}
 .attente .noir,.alerte .noir{margin:18px auto 0;display:block}
 .noir{background:#1A1C21;color:#fff;border-radius:16px;font-weight:700;padding:13px 24px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;position:relative}
 .sel{display:flex;align-items:center;gap:10px;background:#fff;border-radius:26px;padding:5px 16px 5px 5px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:600;min-width:0;overflow-wrap:anywhere}
-.sel h1{font-size:16px;font-weight:600}
+.top h1{font-size:16px;font-weight:600;min-width:0}
+.sel b{display:block;font-weight:600}
 .sel small{display:block;font-size:14px;font-weight:500;color:#4B5160}
 .av{flex:none;width:40px;height:40px;border-radius:50%;background:#1F6FB2;color:#fff;display:grid;place-items:center;font-size:14px}
 .rond{flex:none;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}

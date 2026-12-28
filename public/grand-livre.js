@@ -9,14 +9,14 @@
   /** g : grand livre lu ; ouverts : comptes dépliés, avec le nombre de lignes dessinées ; ligne : « compte|rang » dépliée */
   const S = { g: /** @type {any} */ (null), index: new Map(), liste: /** @type {{ id: string, nom: string }[]} */ ([]), q: '', sansPreuve: false, ouverts: new Map(), ligne: '', menu: false, message: '' };
 
+  /** JSON lu en entier, ou null s'il est mal formé ; lève si la réponse s'arrête en route @param {Response} r */
+  const lireJson = async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return null; } };
   /** GET borné : { statut, corps } ; lève une phrase si la réponse n'arrive pas */
   async function demander(url, corps) {
     const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), ATTENTE_MAX);
     try {
       const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: arret.signal });
-      const lu = r.ok ? await corps(r) : await r.json().catch(() => null);
-      if (arret.signal.aborted) throw new Error('réponse arrêtée en route');
-      return { statut: r.status, corps: lu };
+      return { statut: r.status, corps: r.ok ? await corps(r) : await lireJson(r) };
     } catch { throw new Error(arret.signal.aborted ? 'Le serveur met trop de temps à répondre.' : 'Le serveur ne répond pas.'); } finally { clearTimeout(minuteur); }
   }
   const SESSION = 'Reconnectez-vous à Mon QG, puis revenez ici.';
@@ -26,8 +26,8 @@
   function haut() {
     const nom = nomIci(), choix = S.liste.length > 1;
     const menu = S.menu ? `<nav class="menu" aria-label="Choisir l’entité">${S.liste.map((x) => `<a href="/grand-livre?e=${encodeURIComponent(x.id)}&an=${ici.an}"${x.id.toLowerCase() === ici.entite ? ' aria-current="page"' : ''}>${esc(x.nom)}</a>`).join('')}</nav>` : '';
-    const dedans = `<span class="av" aria-hidden="true">${esc(R.initiales(nom))}</span><span><h1>${esc(nom)}${choix ? ' ▾' : ''}</h1><small>Grand livre ${ici.an}</small></span>`;
-    return `<div class="top">${choix ? `<button class="sel" data-a="menu" aria-expanded="${S.menu}">${dedans}</button>` : `<div class="sel">${dedans}</div>`}<a class="rond" href="${esc(RETOUR)}" aria-label="Retour à la compta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1C21" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>${menu}</div>`;
+    const dedans = `<span class="av" aria-hidden="true">${esc(R.initiales(nom))}</span><span><b>${esc(nom)}${choix ? ' ▾' : ''}</b><small>Grand livre${ici.refus ? '' : ` ${ici.an}`}</small></span>`;
+    return `<div class="top"><h1>${choix ? `<button class="sel" data-a="menu" aria-expanded="${S.menu}">${dedans}</button>` : `<span class="sel">${dedans}</span>`}</h1><a class="rond" href="${esc(RETOUR)}" aria-label="Retour à la compta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1C21" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>${menu}</div>`;
   }
 
   // ——— grand livre lu
@@ -78,10 +78,11 @@
   }
 
   async function charger() {
+    Object.assign(S, { q: '', sansPreuve: false, ouverts: new Map(), ligne: '', message: '' }); // relu : rien de l'ancienne vue, la page ne montre jamais une partie sans le dire
     app.innerHTML = `<main class="page"><div id="haut">${haut()}</div><p class="attente" role="status">Chargement…</p></main>`;
     if (ici.refus) return dire(ici.refus, false);
     try {
-      const r = await demander(R.route(ici), (x) => x.json().catch(() => null));
+      const r = await demander(R.route(ici), lireJson);
       if (r.statut !== 200) return dire(refus(r), r.statut !== 400);
       const g = R.lire(r.corps, ici);
       if (!g) return dire('La réponse est illisible.');
@@ -91,7 +92,7 @@
   }
   /** noms des entités : à part ; non lus = le grand livre s'affiche quand même, sans choix d'entité */
   async function lireListe() {
-    try { const r = await demander('/api/compta-etat?s=liste', (x) => x.json()); if (r.statut === 200) { S.liste = R.entites(r.corps); redessiner('haut', haut()); } } catch { /* nom par défaut gardé */ }
+    try { const r = await demander('/api/compta-etat?s=liste', lireJson); if (r.statut === 200) { S.liste = R.entites(r.corps); redessiner('haut', haut()); } } catch { /* nom par défaut gardé */ }
   }
   let envoi = false;
   async function telecharger() {
