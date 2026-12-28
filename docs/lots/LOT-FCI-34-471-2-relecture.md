@@ -112,3 +112,12 @@ Verdict : pro (relecteur indépendant, ni auteur du lot ni de l'avis de l'expert
 4) docs/essais/LOT-FCI-34-471-2.json : code = e65e9b46709c7e7a6b98454a87c8f46d956d76bf en entier ; les 23 cas sont identiques mot pour mot (et dans l'ordre) aux cas_reels de la fiche de lancement, tous conformes. Entre e65e9b46 et 102ec9e1, seul le fichier d'essais change (docs).
 5) Rien de réel ajouté : aucun montant réel, nom, n° de contrat ou assureur ; les montants des tests sont inventés.
 Remarque (FAIBLE) : le npm test complet cité dans « essais_refaits » (11 313 tests) n'a pas été rejoué ici ; seul le test du lot l'a été.
+
+## Fusion dans l'envoi unique (28/12/2026)
+
+- base : 95619ac3f33353ce9ca3d4874967d98fefc9e140
+- relu : 10d25e03c74763c5ef09522b5f2e541b8af38d44
+
+Relecteur neuf (agent a50921ac94c727b55), sur la fusion à la main fa759c65f233caef270e271951d9df35a2741cad : « pro », 0 grave, 0 moyen, 2 faibles. Huit fichiers de configuration et de choix comparés à trois voies : rien perdu, rien inventé ; empreinte des journaux recalculée hors du test ; aucun effet croisé trouvé ; tests visés : 0 échec. Les vrais montants n'ont pas été rejoués.
+Faibles : le compteur « liasse-attente-3 » a eu trois contenus avant cette réunion, jamais en ligne ; la fusion devait être couverte par cette fiche, c'est fait.
+Après fa759c65, le relu ne contient en plus que la fusion automatique du lot imprimes-81-8, qui a sa fiche, et les essais refaits.
