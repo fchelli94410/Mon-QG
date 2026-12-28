@@ -534,7 +534,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot chelsy-cause-case : cause écrite d'une case en écart, seulement si chaque condition fermée est prouvée (causeEcartCase)
   const rfIds = new Set(RF.map(([k]) => k));
   // lot liasse-ecarts-2 : retour de causeEcartCase gardé par case (statuts des lignes, grand livre et écart en centimes, jamais affichés), un seul appel
-  /** @type {Map<string, NonNullable<ReturnType<typeof causeEcartCase>>>} */ const causesGardees = new Map();
+  /** @type {Map<string, { cause: string, raison: string, statuts_lignes: { compte: string, statut: string }[], gl_centimes?: number, ecart_centimes?: number }>} */ const causesGardees = new Map();
   for (const [id, x] of Object.entries(cases)) {
     if (x.statut !== 'ecart' || x.cause || id in TOTAUX || id in CORR || rfIds.has(id) || IDS_DEFICITS.includes(id)) continue;
     const k = causeEcartCase({ id, imprime: x.imprime, journal, cfg, regles, c });
