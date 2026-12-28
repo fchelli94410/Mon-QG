@@ -534,3 +534,12 @@ test('chelsy-c1 date de pièce 3 : don prouvé puis repassé « à prouver » pa
   // le papier qui manque est listé : sur l'écriture et dans l'entrée des statuts
   assert.equal(st(r).piece_manque.papier, 'copie ou talon du chèque (bénéficiaire) reliant le débit au don');
 });
+
+test('C1-MEC-1 (choix chelsy-reduction-mecenat-compte) : don prouvé, impôt nul : aucune écriture 695 / 699 de réduction au journal ; réduction mécénat de la 2033-B (350) à 0, rien à déduire', () => {
+  const r = run();
+  assert.equal(odDon(r).length, 1, 'OD du don passée');
+  assert.deepEqual(r.journal.ecritures.flatMap((/** @type {any} */ e) => e.lignes).filter((/** @type {any} */ y) => /^69[59]/.test(String(y.compte))).map((/** @type {any} */ y) => y.compte), []);
+  assert.deepEqual(Object.keys(r.journal.balance).filter((c) => /^69[59]/.test(c)), []);
+  const red = correctionsFiscales({ an: AN, cfg: CFG(), journal: { ...r.journal, statuts: r.statuts }, sci: null, sciCle: null }).lignes.filter((l) => l.motif === 'reduction-mecenat');
+  assert.deepEqual(red.map((l) => [l.case, l.centimes]), [['350', 0]]);
+});

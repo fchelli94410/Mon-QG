@@ -205,3 +205,19 @@ test('C1-AN-17 (b′) : journal de l\'entité : contrôle rangé dans controles.
   // même balance des deux côtés hors du 108 d'équilibre : l'écart ne déplace aucun montant
   assert.deepEqual(Object.keys(faux.balance).filter((c) => c !== '108000' && c !== '120000').map((c) => [c, faux.balance[c].solde]), Object.keys(bon.balance).filter((c) => c !== '120000').map((c) => [c, bon.balance[c].solde]));
 });
+
+test('C1-401-1 (choix chelsy-fournisseur-auxiliaire) : paiement d\'un fournisseur : 401000 avec l\'auxiliaire lu par la table d\'alias, relié à son à-nouveau, auxiliaires = solde du 401000 ; aucun alias lu : sans auxiliaire, « à prouver », jamais relié', () => {
+  const A = BRUT.aux_libelle;
+  assert.deepEqual(A.regles, ['chelsy-fournisseurs']);
+  assert.deepEqual(BRUT.reglements.aux_obligatoire, [BRUT.contreparties['chelsy-fournisseurs']]);
+  const f401 = (/** @type {any} */ j) => j.ecritures.find((/** @type {any} */ e) => e.source === 'a4').lignes.find((/** @type {any} */ y) => /^401/.test(y.compte));
+  const j = run().journal, l = f401(j);
+  assert.deepEqual([l.compte, l.aux, l.debit, l.statut], ['401000', 'FCAPEX', 1200, 'reliee']); // inventé
+  // centralisation : total des auxiliaires = solde du 401000
+  const aux = Object.values(j.auxiliaires['401000']).reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.solde, 0);
+  assert.equal(aux, j.balance['401000'].solde);
+  // nom de fournisseur absent de la table : aucun auxiliaire deviné, paiement non relié
+  const autre = LIGNES.map((x) => (x[0] === 'a4' ? lc('a4', 'chelsy-ca-courant', `${AN}-04-05`, -1200, '05.04 Virement Web Autre Facture', 'chelsy-fournisseurs') : x)); // inventé
+  const m = f401(run(autre).journal);
+  assert.deepEqual([m.aux ?? null, m.statut], [null, 'a-prouver']);
+});
