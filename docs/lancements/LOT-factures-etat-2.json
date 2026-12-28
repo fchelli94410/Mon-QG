@@ -1,0 +1,129 @@
+{
+ "lot": "factures-etat-2",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : trancher les factures « à voir » par famille : ce que le code peut lire (montants, liens, remboursements), et le papier nommé pour le reste",
+  "Chaque facture de la liste a un état ; « à voir » devient « à prouver » (règle 2) et nomme toujours le papier qui manque",
+  "Limite de l'année d'avant (relevés pas lus) écrite sur chaque ligne concernée, comme papier manquant ; aucune écriture comptable dans ce lot"
+ ],
+ "existant": "compta/preuves/factures-etat.js (lot factures-etat-1) rend payée / payée ensuite / non payée / à voir. Seul ce module, sa ligne au journal du robot et ses essais changent. Les liens (joindre.js, relier.js), les verdicts, le journal et dettes-cloture.js ne changent pas : aucun chiffre ne bouge. La dette au 401 et son paiement l'année suivante : lot d'après.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas ; passage hors ligne sur les vraies pièces 2025 et 2026 : liste avant / après, aucune facture payée ne change d'état, chaque ligne « à prouver » a son papier ; suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Facture non reliée (montant lu par reconnaissance de caractères, ou vendeur absent du libellé pour le lien) ; un seul débit au même montant ET au nom du vendeur dans TOUTES les lignes lues des années chargées, daté du jour de la facture à la fin du délai",
+   "attendu": "payée, ou payée l'année suivante selon la date ; mêmes contrôles de crédit et de rejet qu'une facture déjà reliée ; un avoir du même vendeur, ou des relevés de ce compte lus moins de 35 jours après le débit (rejet pas encore visible) : à prouver",
+   "piege": false
+  },
+  {
+   "cas": "Même cas, mais un autre débit égal au nom du vendeur à n'importe quelle date (abonnement, autre échéance), débit déjà pris par une autre pièce, débit seul mais daté avant la facture ou après le délai, ou autre pièce au même montant dont le vendeur partage un mot, de toute nature : ticket, privée, autre année ; ou deux factures non reliées qui visent le même débit (vendeurs écrits autrement, par alias)",
+   "attendu": "à prouver, les deux factures dans le dernier cas ; un débit ne sert qu'à une facture ; débit avant la facture : papier « preuve de commande ou d'acompte »",
+   "piege": true
+  },
+  {
+   "cas": "Nom du vendeur en partie seulement dans le libellé : un seul mot sur deux (même métier, autre nom), mot au début d'un mot plus long, sigle ou nom abrégé",
+   "attendu": "à prouver, débit cité ; « au nom du vendeur » = tous ses mots utiles, en mots entiers, ou libellé d'alias de la configuration, ou nom prouvé comme dans dettes-cloture.js (autre virement au même compte du bénéficiaire qui porte le nom entier)",
+   "piege": true
+  },
+  {
+   "cas": "Débit au même montant sans le nom du vendeur : retrait d'espèces, autre commerçant, cotisation",
+   "attendu": "à prouver ; le débit est cité, jamais pris pour le paiement",
+   "piege": true
+  },
+  {
+   "cas": "Chèque au même montant",
+   "attendu": "à prouver ; papier nommé : copie du chèque, avec sa date",
+   "piege": true
+  },
+  {
+   "cas": "Lien refusé pour ambiguïté ou référence de paiement (commande en ligne)",
+   "attendu": "à prouver même si un débit porte le nom et le montant ; papier : détail de la commande",
+   "piege": true
+  },
+  {
+   "cas": "Date de prélèvement imprimée à plus de quatre jours du seul débit possible",
+   "attendu": "à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Débit relié seul à une facture (hors prélèvement), puis un seul crédit entier, au même montant, sur le même compte, dans le délai, chez le même commerçant que le débit (même libellé, hors dates, carte et mot de remboursement), dont le libellé dit un remboursement et non relié à une autre pièce ; aucun autre débit égal de ce commerçant dans toutes les lignes lues",
+   "attendu": "payée, code « remboursee » : payée puis remboursée, les deux dates dites ; jamais une dette",
+   "piege": true
+  },
+  {
+   "cas": "Débit par prélèvement, ou crédit qui dit rejet, retour, impayé, annulation, ou ne dit rien ; sans le nom ; deux crédits ; deux débits égaux ; plusieurs factures ; une partie seulement",
+   "attendu": "à prouver : rejeté ou remboursé ; papier : avis de rejet ou avoir",
+   "piege": true
+  },
+  {
+   "cas": "Payée l'année suivante puis remboursée",
+   "attendu": "à prouver : ni dette ni charge certaine",
+   "piege": true
+  },
+  {
+   "cas": "Facture de commission d'une plateforme, avec ou sans débit à son nom",
+   "attendu": "à prouver, papier : relevé des versements de la plateforme qui montre la commission retenue ; jamais « payée », jamais « non payée ». L'état « retenue » est mis de côté (deux refus) : il demande de lire la retenue sur chaque relevé",
+   "piege": true
+  },
+  {
+   "cas": "Toute ligne « à prouver »",
+   "attendu": "nomme un papier non vide ; un motif sans papier prévu dans le code a le papier général « preuve du paiement » ; montant ou date non lus, copies différentes : une facture lisible",
+   "piege": true
+  },
+  {
+   "cas": "Facture non tranchée dont les 60 jours d'avant touchent l'année d'avant, relevés de cette année-là pas lus",
+   "attendu": "raison et papier disent « relevés de banque » de cette année-là ; relevés lus : rien d'ajouté ; facture déjà reliée et payée : rien d'ajouté ; facture payée par le nouveau rapprochement (débit seul) : la limite est dite dans sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Appel de fonds, part du gérant, échéancier, facture dite réglée, date non lue",
+   "attendu": "à prouver, chacun avec son papier : compte individuel de copropriété, compte rendu du gérant, échéancier, preuve de paiement, facture lisible",
+   "piege": false
+  },
+  {
+   "cas": "Facture de décembre payée en janvier, débit seul au nom et au montant",
+   "attendu": "payée l'année suivante, avec la ligne du paiement : le lot de la dette la lira",
+   "piege": true
+  },
+  {
+   "cas": "Somme des états",
+   "attendu": "payées + payées ensuite + non payées + à prouver = factures listées, sinon rien n'est rangé",
+   "piege": true
+  },
+  {
+   "cas": "Débit seul au nom et au montant, mais relevés d'un compte pas lus jusqu'à la fin du délai, ou troués",
+   "attendu": "à prouver, compte nommé ; relevés de l'année d'avant absents : le débit trouvé vaut, la limite est dite",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liens, banque ou pièces d'une forme inattendue : aucune liste rangée, raison rendue ; l'ancienne liste reste avec sa date.",
+  "service_sature": "Lecture en échec : rien n'est écrit, la raison est rendue à côté du résultat du journal, qui reste rangé et n'échoue pas.",
+  "donnee_absente": "Base de l'année suivante absente : liste faite, les factures non reliées sont « à prouver », papier : relevés de l'année suivante."
+ },
+ "avis_avant_code": {
+  "relecteur": "agents a5e83b5ad0cca49f8, ab76940f95215f304 et ab206cd4f0571221c (« non » : rejet pris pour un remboursement, commission de plateforme dite retenue sans preuve, nom du vendeur en partie ; corrigés, l'état « retenue » mis de côté), puis agent a0a70b4afff01372b (« pro »)",
+  "verdict": "pro",
+  "avis": "Rien de grave. Deux ajouts demandés et intégrés avant l'enregistrement de la fiche : aucun autre débit égal du commerçant dans toutes les lignes lues pour dire « remboursée » ; deux factures qui visent le même débit, alias compris, restent toutes deux à prouver. Faibles : dire « nom d'un seul mot » dans la raison ; papier « facture lisible » pour un montant non lu ou des copies différentes."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot factures-etat-1 fini et relu « pro », base de celui-ci."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil « Planifier la livraison » a donné ce morceau à ce fil seul, le 28/12."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Pièces, liens et lignes déjà rangés en base ; aucun document relu, aucun site ouvert."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire « payée » à tort : il faut un seul débit libre, au montant et au nom, dans le délai, et aucune autre pièce égale ; la liste n'entre dans aucun chiffre."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la clé base-factures n'est lue par aucun calcul."
+  }
+ }
+}
