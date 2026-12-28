@@ -78,7 +78,7 @@ test('GLP-6 : recherche par compte, nom ou montant ; accents, majuscules, espace
   const vus = (/** @type {string} */ q, sansPreuve = false) => R.choisir(g, { q, sansPreuve }).map((/** @type {any} */ x) => `${x.compte.compte}:${x.lignes.length}`).join(' ');
   assert.deepEqual(['elec', 'ÉLEC', 'eau elec', 'elag', 'durand', '6061', '615200'].map((q) => vus(q)), ['606100:2', '606100:2', '606100:2', '615200:1', '615200:1', '606100:2', '615200:2']);
   assert.equal(vus('60,00'), '606100:1'); assert.equal(vus('60'), '606100:2', 'début du compte'); assert.equal(vus('60 jours'), '606100:1', 'un nombre est aussi cherché dans les libellés');
-  for (const q of ['1 200', '1200,00 €', '-1200', '1200,0', '1.200', '1.200,00', '-1.200,00 €', '1200.00']) assert.equal(vus(q), '615200:2', q); assert.equal(vus('60,01'), '615200:1'); assert.equal(vus('60.01'), '615200:1'); assert.equal(R.demande('12.345.678,90').montant, 1234567890); for (const q of ['60,000', '1.20.000', '12.34.5']) assert.equal(R.demande(q).montant, null, q); assert.equal(vus('7,77'), '', 'le total après la ligne ne se cherche pas');
+  for (const q of ['1 200', '1200,00 €', '-1200', '1200,0', '1.200', '1.200,00', '-1.200,00 €', '1200.00']) assert.equal(vus(q), '615200:2', q); assert.equal(vus('60,01'), '615200:1'); assert.equal(vus('60.01'), '615200:1'); assert.equal(R.demande('12.345.678,90').montant, 1234567890); for (const q of ['60,000', '1.20.000', '12.34.5']) assert.equal(R.demande(q).montant, null, q); assert.equal(vus('7,77'), '', 'le total après la ligne ne se cherche pas'); // inventé
   assert.equal(vus('rien du tout'), ''); assert.equal(vus('  '), '606100:2 615200:2'); assert.equal(vus('elec', true), '606100:1'); assert.equal(vus('durand', true), '');
 });
 
