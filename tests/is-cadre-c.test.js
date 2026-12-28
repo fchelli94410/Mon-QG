@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { cadreC, plafondReduit, PHRASE_PARTIEL } from '../compta/faits/cadre-c.js';
 import { casesEntite, statutImpot } from '../compta/faits/liasse-entite.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
+import { estCalculComptable } from '../scripts/controle-lot.mjs';
 import { casesSansCompte } from '../api/_compta_cases_prouvees.js';
 import { impotSocietes } from '../api/_societe_commun.js';
 import { FISCALITE, LIASSE_IS } from '../api/_config.js';
@@ -84,6 +85,7 @@ test('cadre-c-7 : groupe : intégration lue → sans montant, non géré ; non l
   assert.deepEqual([val(r, 'C1-15')[0], val(r, 'C1-normal')[0], r.montants], [null, null, null]); assert.match(raison(r, 'C1-15'), /groupe non géré/);
   const s = run({ '2033-B|370': 1000 }, { pme: pme({ groupe: K('a-prouver', 'x'), libere: K('non-remplie') }) });
   assert.match(s.montants.reserves.join(), /intégration fiscale/);
+  assert.deepEqual(val(s, 'C1-normal'), [1000, 'a-prouver']); assert.match(raison(s, 'C1-normal'), /absence d'intégration fiscale/);
 });
 
 test('cadre-c-8 : borne établie : 370 sans montant → 0 et 0 à prouver, soldes repris dits, déficit sans montant, pas de partiel ; 370 positive → contradiction', () => {
@@ -190,6 +192,10 @@ test('cadre-c-20 : refus (année hors réglage, intégration fiscale, contradict
 
 test('cadre-c-21 : la carte des cases sait que le cadre C ne vient d\'aucun compte', () => {
   for (const k of CODES) assert.ok(casesSansCompte().has(`2065|${k}`), k);
+});
+
+test('cadre-c-22 : la table du cadre C est un fichier de calcul : une règle comptable est exigée pour la changer', () => {
+  assert.equal(estCalculComptable('config/liasse-cadre-c.json'), true); assert.equal(estCalculComptable('compta/faits/cadre-c.js'), true);
 });
 
 test('cadre-c-19 : dans la liasse d\'une entité : chaque case du cadre C a sa raison propre, l\'impôt porte montants et partiel, à prouver', () => {

@@ -109,7 +109,7 @@ export function cadreC({ an, cases, global, pme, borne = null, duree = null, res
   if (benefice === 0) deux(0, 0);
   else if (etabli) deux(0, 0, [`bénéfice nul établi par la borne haute du résultat fiscal (${borne.borne} €), résultat exact à prouver${borne.appui ? ` ; ${borne.appui}` : ''}`]);
   else if (benefice === null) { const t = `reprise de la case ${B370}, sans montant${y && y.raison ? ` : ${y.raison}` : ''}${r.regime ? '' : ` ; conditions du taux réduit à prouver : ${r.manquent.join(' ; ')}`}`; vide('C1-15', t); vide('C1-normal', t); }
-  else if (r.regime === 'normal') deux(0, benefice);
+  else if (r.regime === 'normal') deux(0, benefice, r.groupeLu ? [] : [SANS_GROUPE]);
   else {
     const p = duree ? plafondReduit(duree) : null;
     const t = r.regime === null ? `conditions du taux réduit à prouver (CGI art. 219 I-b) : ${r.manquent.join(' ; ')}` : !duree ? 'durée de l\'exercice non lue : plafond du taux réduit non calculé' : p === null ? 'exercice de plus de 12 mois : non géré (BOI-IS-LIQ-20-20 § 60)' : null;
