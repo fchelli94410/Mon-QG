@@ -134,7 +134,7 @@ test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écri
   const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-11');
 });
 
-test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
+test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, partage par nuits Booking ; TVA des commissions hors de cette liste, dite par sa famille (lot listes-fixes-1)', () => {
   const r = F(); for (const re of [/conciergerie/, /nuits/, /Booking/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.ok(!r.non_calculees.some((x) => /TVA/.test(x)), 'lot listes-fixes-1 : TVA dite par tva_commissions'); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
 });
 
