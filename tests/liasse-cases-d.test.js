@@ -1,4 +1,4 @@
-// Lot liasse-cases-d-1 (28/12/2026), choix cases-d-divers : cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D (société à l'IS),
+// Lots liasse-cases-d-1 et -2 (28/12/2026), choix cases-d-divers : cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D (société à l'IS),
 // pièce nommée, 397 à 0 seulement sans crédit de l'exercice sur le capital ; « lot suivant » remplacé. Données inventées.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
