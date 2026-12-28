@@ -1,6 +1,6 @@
 {
  "lot": "valider-clic-2",
- "code": "dfb51afbd6a5e932e56e0ff549ebf913812b379e",
+ "code": "e1bd5db8b0f8a3251b353909de9242a7370ab916",
  "cas": [
   {
    "cas": "Année prête, un clic sur « Valider »",
@@ -30,7 +30,7 @@
   {
    "cas": "Double toucher, Entrée tenue, clic pendant l'envoi",
    "conforme": true,
-   "resultat": "VC2-E1 : double clic dans le même instant, clic forcé et Entrée pendant l'envoi : une confirmation, un POST"
+   "resultat": "VC2-E1 : double clic dans le même instant, clic forcé, Entrée, et clic avec le bouton dégrisé à la main pendant l'envoi : une confirmation, un POST"
   },
   {
    "cas": "Le journal a changé, ou un point bloque depuis l'affichage (409)",
@@ -55,12 +55,12 @@
   {
    "cas": "POST réussi mais relecture GET ratée",
    "conforme": true,
-   "resultat": "VC2-E5 : coupée, illisible, base en panne : phrase, « Réessayer » relit sans renvoyer de POST"
+   "resultat": "VC2-E5 : coupée, illisible, base en panne : phrase, « Réessayer » relit sans renvoyer de POST ; VC2-E8 : le doute reste dit après « Réessayer »"
   },
   {
    "cas": "Validée ailleurs entre l'affichage et le clic (autre onglet)",
    "conforme": true,
-   "resultat": "VC2-E6 : date de la première validation, fiche inchangée ; autre calcul : phrase du serveur (VC2-1)"
+   "resultat": "VC2-E6 : même calcul : date de la première validation, fiche inchangée ; VC2-E9 : autre calcul : « Validée » et la phrase du serveur en alerte, capture regardée"
   },
   {
    "cas": "Session finie, sauvegarde trop vieille, demande refusée (401, 423, 403)",
@@ -75,7 +75,7 @@
   {
    "cas": "Lecteur d'écran et clavier pendant l'envoi",
    "conforme": true,
-   "resultat": "VC2-E1 et E4 : phrase en role status puis alert ; focus sur le résumé de l'année validée, ou sur le bouton"
+   "resultat": "VC2-E1, E5 et E8 : phrase en role status, qui reçoit le focus pendant l'envoi, puis alert ; focus ensuite sur le résumé, le bouton ou la phrase, jamais perdu"
   },
   {
    "cas": "Corps que la plateforme n'arrive pas à lire (accesseur qui lève)",
