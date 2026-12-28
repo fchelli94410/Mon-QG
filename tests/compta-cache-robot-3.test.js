@@ -44,8 +44,8 @@ test('contrat : chaque champ rendu par lirePdf est connu du schéma (un champ aj
   const ret = /return \{([^}]*)\};\s*$/.exec(corps.trim())?.[1];
   assert.ok(ret, 'retour de lirePdf trouvé');
   const champs = ret.split(',').map((s) => s.split(':')[0].trim()).filter(Boolean);
-  assert.deepEqual(champs, ['texte', 'relues', 'nonLues', 'vierges', 'sansOrientation']);
-  const v = Object.fromEntries([['v', 'lec-1'], ['vt', 'txt-1'], ...champs.map((k) => [k, k === 'texte' ? 'x' : 0])]);
+  assert.deepEqual(champs, ['texte', 'relues', 'nonLues', 'vierges', 'sansOrientation', 'pagesVierges', 'pagesNonLues']); // lot constat-pages-1
+  const v = Object.fromEntries([['v', 'lec-1'], ['vt', 'txt-1'], ...champs.map((k) => [k, k === 'texte' ? 'x' : k.startsWith('pages') ? [] : 0])]);
   assert.ok(valeurControlee('lecture', `pdf:${SHA_A}`, v), `forme ${JSON.stringify(Object.keys(v))} acceptée`);
 });
 

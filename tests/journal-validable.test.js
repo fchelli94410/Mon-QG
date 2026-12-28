@@ -54,9 +54,9 @@ const abime = (/** @type {(v: any) => void} */ f, /** @type {any} */ plus = {}, 
 const abimeS = (/** @type {(v: any) => void} */ f, /** @type {any} */ plus = {}) => { const v = societe(); f(v); return dit(S(v, plus)); };
 
 test('journal entièrement juste, exercice fini, dit à jour : validable, sans raison', () => {
-  assert.deepEqual(S(societe()), { validable: true, raisons: [] });
-  assert.deepEqual(S(societe('CHELSY'), { entite: 'chelsy' }), { validable: true, raisons: [] });
-  assert.deepEqual(M(meuble()), { validable: true, raisons: [] });
+  assert.deepEqual(S(societe()), { validable: true, raisons: [], en_attente: { nombre: 0, montant: 0, par_raison: [] }, pret: false });
+  assert.deepEqual(S(societe('CHELSY'), { entite: 'chelsy' }), { validable: true, raisons: [], en_attente: { nombre: 0, montant: 0, par_raison: [] }, pret: false });
+  assert.deepEqual(M(meuble()), { validable: true, raisons: [], en_attente: { nombre: 0, montant: 0, par_raison: [] }, pret: false });
   assert.ok(!JSON.stringify(meuble().plateformes.restes).includes('egal'), 'forme du vrai code : jamais « egal » pour une plateforme');
 });
 

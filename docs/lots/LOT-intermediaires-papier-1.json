@@ -1,0 +1,149 @@
+{
+ "lot": "intermediaires-papier-1",
+ "objet": "Étape 77, point 2 : solde d'un gérant comparé à ses comptes rendus ; la raison permanente « solde pas comparé au papier » n'est plus donnée pour un gérant rapproché",
+ "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+ "relecteur": "a5b680bd3dc8f789b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+ "relu": "310d801ad0989ed6209dd3ec475dfe5d3fdae66d",
+ "rapport": "docs/lots/LOT-intermediaires-papier-1-relecture.md",
+ "rapport_sha256": "3da29ec1db9cf87a08090ed775a527932ed6ce2ec9043b16e29ce8208dad1ecd",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-gerant-solde-papier"
+ ],
+ "regles_en_attente": [],
+ "sans_test": [],
+ "tests_retires": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, point 2 (ordre du fil « Planifier la livraison », 28/12 6 h 17 UTC) : les soldes des intermédiaires jamais comparés au papier de l'intermédiaire ; code pur, sans papier ni décision de Franck : un compte de gérant dont le solde est vraiment rapproché de ses comptes rendus ne porte plus la raison permanente « solde pas comparé au papier de l'intermédiaire »",
+    "fait": true,
+    "preuve": "compta/preuves/journal-validable.js › gerantCompare (5 conditions de la règle lmnp-gerant-solde-papier) ; fait « ouverture_reprise » rangé par compta/preuves/journal-gerants.js (journal-gerants-14) ; tests/intermediaires-papier-1.test.js 12/12 ; relu « pro » (0 grave, 2 moyens pour le lot suivant)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Gérant sans récapitulatif : 12 comptes rendus lus qui se suivent, solde de fin lu, ouverture reprise par l'écriture d'ouverture du gérant, virements rapprochés un pour un, 467 égal au solde attendu",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « cas réel » : aucune raison, validable ; vraie base (SQL de lecture, journal LMNP 2025 de 00 h 07 UTC) pour le gérant sans récapitulatif : 12 mois, contrôle egal, 0 virement absent, 0 non imprimé, egal vrai, solde imprimé = fin de la famille, attendu égal, compte unique et dans la balance, écriture d'ouverture passée (réserve d6 présente) : conditions remplies dès que le fait sera rangé au prochain calcul"
+   },
+   {
+    "cas": "Même gérant, 467 différent d'un centime du solde attendu",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « 467 différent d'un centime » : une seule raison « écart entre le solde du compte et le papier du gérant », sans « permanent », journal non validable"
+   },
+   {
+    "cas": "Ouverture non reprise (ni à-nouveaux ni écriture d'ouverture) et solde imprimé de début différent de 0, 467 égal à l'attendu",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « chaque condition manquante seule » (ouverture non reprise) : raison permanente ; premier test : fait faux quand l'écriture d'ouverture n'est pas passée"
+   },
+   {
+    "cas": "Solde imprimé de début à 0, sans à-nouveaux",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js premier test : début imprimé à 0, sans à-nouveaux : ouverture_reprise vrai"
+   },
+   {
+    "cas": "À-nouveaux du 467 présents mais à débit égal au crédit, début imprimé différent de 0",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js premier test : à-nouveaux du 467 à débit égal au crédit : ouverture_reprise faux ; second test : attendu inchangé (comportement d'avant gardé)"
+   },
+   {
+    "cas": "Un virement imprimé absent de la banque, ou un virement de banque non imprimé",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « chaque condition manquante seule » : un virement absent de la banque, puis un non imprimé : raison permanente"
+   },
+   {
+    "cas": "Gérant à autres lots, début imprimé différent de 0 (cas réel)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « gérant à autres lots » : ouverture non reprise : raison permanente ; vraie base : gérant à autres lots, début imprimé différent de 0, attendu calculé (donc aucun à-nouveau non nul du compte) : fait faux après recalcul, reste permanent"
+   },
+   {
+    "cas": "Gérant à autres lots, début imprimé à 0, 12 mois rapprochés de ses récapitulatifs, 467 égal à l'attendu",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « gérant à autres lots » : début 0, attendu calculé, égal : aucune raison"
+   },
+   {
+    "cas": "11 comptes rendus lus, soldes imprimés qui ne se suivent pas, ou solde imprimé de fin non lu (null)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « chaque condition manquante seule » : 11 mois, contrôle « ecart », fin null, fin en texte, soldes absents : raison permanente"
+   },
+   {
+    "cas": "Compte du gérant absent de la balance (solde pris à 0 par restesIntermediaires) avec un attendu de 0",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « compte absent de la balance » : attendu 0, solde 0 : raison permanente"
+   },
+   {
+    "cas": "Même compte 467 réglé pour deux intermédiaires",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « même compte réglé pour deux intermédiaires » : raison permanente comptée 2 (le gérant et l'autre)"
+   },
+   {
+    "cas": "Conciergerie, egal vrai (cas réel)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « conciergerie et gérant non rapproché des vrais réglages » : avec les vrais réglages, les autres intermédiaires restent permanents ; vraie base : la conciergerie n'a pas de famille au journal des gérants"
+   },
+   {
+    "cas": "Famille absente du journal des gérants, famille sans gerant vrai, famille inconnue, ou journal d'avant ce lot sans le champ d'ouverture",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « deux familles du même nom… » : famille absente, en double, inconnue : permanente ; « chaque condition » : champ d'ouverture absent (journal d'avant ce lot) et famille sans gerant vrai : permanente"
+   },
+   {
+    "cas": "Plateforme (somme due lue, écart 0)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « conciergerie… » : plateforme avec un solde imprimé : « à trancher » comme avant ; tests/journal-validable.test.js (plateformes jugées par la somme due) : vert"
+   },
+   {
+    "cas": "Champs illisibles (mois non entier, fin en texte, egal absent, virements absents)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « pannes » : soldes, virements, attendu, ouverture_reprise, autres_lots illisibles, egal absent, null ou en texte : jamais d'exception, raison permanente ; familles en texte : pas d'exception"
+   },
+   {
+    "cas": "Virement imprimé en décembre et reçu en banque en janvier de l'année suivante, ou virement de décembre de l'année d'avant reçu en janvier",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « chaque condition manquante seule » : virement imprimé absent de la banque (en route en fin d'année) et virement de banque non imprimé (début d'année) : raison permanente ; le compte des virements vient du rapprochement existant (fenêtre du code, inchangée)"
+   },
+   {
+    "cas": "À-nouveaux non lus et solde imprimé de début différent de 0, dans chacune des deux branches (avec ou sans récapitulatif)",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js premier test : à-nouveaux non lus avec début différent de 0 : fait faux ; « gérant à autres lots » non repris : permanente"
+   },
+   {
+    "cas": "Écriture d'ouverture du gérant non passée (avec sa raison) et début imprimé différent de 0",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js premier test : exploitant illisible (écriture d'ouverture non passée), début différent de 0 : fait faux ; « chaque condition » : ouverture non reprise : permanente"
+   },
+   {
+    "cas": "À-nouveaux du 467 à débit différent du crédit, d'un montant différent du début imprimé",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js premier test : à-nouveaux d'un autre montant que le début : ouverture_reprise vrai ; « 467 différent d'un centime » : écart, non permanent (même chemin)"
+   },
+   {
+    "cas": "Lignes de compte de libellé inconnu : contrôle des soldes « egal » mais soldes non suivis, solde attendu absent",
+    "fait": true,
+    "preuve": "tests/intermediaires-papier-1.test.js « chaque condition manquante seule » : attendu non calculé (libellés inconnus, soldes non suivis) : raison permanente ; tests/d6-ouverture-havre-1.test.js (soldes non suivis, attendu null) : vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/intermediaires-papier-1.test.js « pannes » : soldes, virements, attendu, ouverture_reprise, autres_lots, egal illisibles : jamais d'exception, raison permanente",
+   "service_sature": "sans objet : fonction pure, aucun réseau ; le fait est calculé pendant le calcul existant du journal des gérants",
+   "donnee_absente": "famille absente, journal d'avant ce lot sans le champ, à-nouveaux non lus : raison permanente (tests « deux familles… », « chaque condition… », premier test)"
+  },
+  "preuve_de_fin": [
+   {
+    "point": "Tests du juge sur des journaux inventés pour chaque cas ci-dessous (dont chaque condition manquante prise seule) ; tests voisins (journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, journal des gérants) à 0 échec ; règle lmnp-gerant-solde-papier au journal des choix avec sa panne qui fait échouer un test nommé ; contrôle en ligne après le premier calcul LMNP 2025 qui suit la mise en ligne : nombre de comptes portant la raison permanente, attendu 2 (la conciergerie et le gérant à autres lots dont le début imprimé n'est pas 0) si le gérant sans récapitulatif est lu comme dans la base de 00 h 07 UTC (12 mois, contrôle « egal », 0 virement absent de la banque, 0 non imprimé, egal vrai, ouverture passée par l'écriture du gérant), sinon 3 avec la condition manquante nommée, lu en base sans rien modifier.",
+    "fait": false,
+    "raison": "tests, voisins et panne faits ; en ligne : à lire au premier calcul LMNP 2025 qui suit la mise en ligne (controle_en_ligne), attendu 2 comptes avec la raison permanente"
+   }
+  ],
+  "reste": [
+   "MOYEN 1 de la relecture : autres lots, début 0, virement imprimé de janvier sans banque : à exiger au lot suivant",
+   "MOYEN 2 : début 0 et à-nouveaux non lus : fait vrai, à trancher par écrit au lot suivant"
+  ],
+  "tests": "tests/intermediaires-papier-1.test.js 12/12 (10 échouaient avant le code) ; voisins : 39 fichiers et 16 fichiers lisant decisions-compta, mêmes échecs avant et après (réglages privés absents du poste), empreinte figée de forme-journaux mise à jour ; panne de tests/regles-choix.json vérifiée (le test nommé échoue) ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
+  "retour_arriere": "git revert du lot : la raison redevient permanente pour tout gérant ; le fait « ouverture_reprise » disparaît au calcul suivant ; aucun montant ni statut changé",
+  "controle_en_ligne": "après le premier calcul LMNP 2025 qui suit la mise en ligne : base-journal-lmnp:2025 › gerants.familles[].ouverture_reprise rangé (version journal-gerants-14), puis jugerJournal : raison « solde pas comparé au papier de l'intermédiaire » comptée 2 (conciergerie et gérant à autres lots), aucune raison « écart » pour le gérant sans récapitulatif ; lecture seule, rien envoyé"
+ }
+}

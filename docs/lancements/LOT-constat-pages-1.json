@@ -1,0 +1,137 @@
+{
+  "lot": "constat-pages-1",
+  "demande": [
+    "Planifier (28/12, ordre recopié) : « au lieu d'un détecteur général de pages vides, regarde à l'œil les pages concernées […] Pour chacune : image vue en entier, constat « rien à lire » ou texte recopié (stylet, tampon, montant), empreinte du fichier et numéro de page, fait par toi et contrôlé par un relecteur neuf qui n'a pas ton constat. Le code n'a plus qu'à accepter un « constat de lecture » rangé, lié à l'empreinte : si le fichier change, le constat tombe. »",
+    "Planifier : « Regarde s'il existe déjà un rangement pour un fait lu à l'œil (recu-don de Chelsy : « enregistre:chelsy:2025:recu-don », contrôlé par deux agents) et réutilise-le. Aucune image ni aucun montant dans le dépôt. »",
+    "Planifier (6 h 51 UTC) : « une page vraiment blanche : constat rangé une fois (empreinte, page), dossier fini ; […] rien n'est déclaré « aucune pièce » tant que le dossier n'est pas fini. »"
+  ],
+  "existant": "Cherché dans le dépôt (grep enregistre:, fait-enregistre, relireParOcr, piecesBlanches) et en base (requêtes d'agrégats). Réutilisé : compta/faits/fait-enregistre.js (clé enregistre:<entité>:<an>:<sorte>:<empreinte>, deux lectures d'agents distincts, accord, fichier changé = le fait tombe), compta/faits/fait-lu.js (contrôle des citations), api/_compta_fait_lu.js (outil noter_fait_lu, insertion seule, jamais remplacé ; exige piece_lue:<empreinte> avec l'identifiant du fichier : présent pour les 41 PDF), compta/preuves/relier.js › relireParOcr (pages vierges et non lues, aujourd'hui en NOMBRES seulement), compta/preuves/pieces-classement.mjs (piecesBlanches, ocrPartiels, sansVraiTexte → dossiersComplets), api/compta.js (ops du robot). Constats déjà faits hors dépôt : /mnt/project-files/refaire-zero/preparation/constats-pages/ (41 PDF, 282 pages de moins de 40 lettres vues par un agent, 48 « rien à lire » ; contrôle à l'aveugle des 48 par un 2e agent : 47 d'accord, 1 douteux).",
+  "mesure": "Base, 28/12 (SQL d'agrégats) : 41 lectures rangées cache-robot:lecture:pdf:<sha> avec page vierge ou non lue (22 avec vierges, 21 avec nonLues, dont 2 PDF coupés à 30 pages d'OCR) ; 41/41 ont leur piece_lue:<sha> avec l'identifiant OneDrive. Les pages en cause ne sont PAS rangées par numéro (seulement des nombres) : impossible de lier un constat à une page sans changer relireParOcr. Par comptage seul (hors dépôt) : 17 PDF ont toutes leurs pages de moins de 40 lettres « rien à lire » chez les deux agents ; 24 ont aussi des pages « à lire ».",
+  "plan": [
+    "1. relier.js › relireParOcr rend en plus pagesVierges et pagesNonLues : numéros (à partir de 1, croissants, sans double) des pages comptées dans vierges et nonLues ; nombres et texte rendus inchangés. Page non essayée à cause du plafond (essais >= max) : dans pagesNonLues. Nombre de pages inconnu (nPages null) et rien lu : le nonLues ajouté (Math.max) n'a PAS de numéro, donc pagesNonLues.length < nonLues. lecture.mjs › lirePdf transmet les deux listes. Schéma de la lecture rangée (api/_compta_cache_robot.js) : listes facultatives, entiers ≥ 1 croissants sans double, pagesVierges.length ≤ vierges et pagesNonLues.length ≤ nonLues (jamais refusée pour un écart de longueur, donc jamais relue à chaque passage).",
+    "2. COUVERTURE (une seule fonction pure, testée) : une pièce PDF est couverte seulement si les deux listes sont présentes, pagesVierges.length === vierges, pagesNonLues.length === nonLues, et chaque numéro des deux listes est dans les pages du fait de SON empreinte. Sinon (une page hors du fait, longueurs différentes, listes absentes) : rien ne change pour cette pièce.",
+    "3. Effet d'une pièce couverte dans pieces-classement.mjs : seuls changent les compteurs piecesBlanches, ocrPartiels, sansVraiTexte (la pièce n'y entre pas) et ce que voit le juge (dossiers finis) ; y.complet envoyé à piecesrobot garde le calcul machine (!nonLues), donc texte-piece.complet et ses usages (api/_compta_base.js) ne changent pas. y.ocr reste EXACTEMENT le calcul d'aujourd'hui (relues > 0 || nonLues > 0 || vierges > 0) : le texte OCR n'est jamais rangé comme vrai texte (api/_compta_pieces_robot.js) et la pièce reste dans « scans » pour le second lecteur. La couverture ne modifie jamais l.lec ni la lecture rangée ; lecture.mjs › lectureSansOcr et reemploiLecture inchangés (une lecture à page vierge ou non lue n'est jamais « sans OCR »).",
+    "4. Version : lecture.mjs change, donc versionLecture change : chaque pièce lue par OCR est relue UNE fois (pièces des biens : 166 lectures rangées avec OCR sur 908 en base ; pièces jointes des mails non complètes : 821 sur 2 052 lectures rangées, mesuré en base le 28/12, retéléchargées une fois par l'op mailpj ; attestations d'intérêts lues par le robot ; nombres réels écrits au journal du passage). Poids mesuré sur 42 PDF téléchargés : 51 Mo (1,2 Mo en moyenne) ; estimation pour 166 pièces : environ 0,2 Go, loin des 10 Go gratuits par 30 jours ; temps de calcul côté Vercel = téléchargements seulement (OCR fait sur le robot GitHub, gratuit). Appli en pause (402) : appels refusés, pièces comptées injoignables comme aujourd'hui, rien de retéléchargé, relecture au passage suivant. ocr-page.js et scans.mjs inchangés à l'octet (VERSION_SCANS, test compta-a-valider:225). Estimation (non mesurée) pour les 821 pièces jointes : quelques centaines de Mo et de l'ordre de 30 à 45 min de calcul Vercel une seule fois, sur 4 h gratuites par 30 jours ; OCR des 166 PDF sur le robot GitHub (jusqu'à 30 pages chacun), gratuit, dans les délais existants du job.",
+    "5. fait-enregistre.js : sorte « pages-vues » (SORTES_FAIT, lireCle, CHAMPS_FAIT : ['pages']) ; valeurs { pages: [entiers ≥ 1, croissants, sans double, 1 à 200], constat: 'rien-a-lire' (seule valeur permise, sans citation exigée) } ; « page » de la lecture = première page de la liste (comparée entre A et B comme aujourd'hui) ; une citation par page : { champ: 'pages', page: n, phrase } avec n dans la liste ; « chaque page citée une fois » contrôlé sur CHAQUE lecture seule (fait-lu.js › controlerLectureCitee) ; sur le fait fusionné (deux lectures, donc deux citations par page) on exige seulement que chaque page soit citée et que toute citation porte une page de la liste ; exception écrite dans fait-enregistre.js (erreursLecture) ET fait-lu.js : « constat » sans citation, seule valeur 'rien-a-lire' (autre valeur refusée, testé) ; nom affiché dans trouver : « pages vues à l'œil » ; les deux lectures doivent avoir la même liste. fusionnerLectures et trouver inchangés pour les autres sortes. Pas de montant (MONTANTS) ni de date pour cette sorte.",
+    "6. fait-lu.js : genre « page » : phrase non cherchée dans le texte (comme « signature ») ; contrôle d'année imprimée (l.197-198) sauté pour cette sorte seulement ; phrase REFUSÉE si elle contient €, « eur », « euro », « montant », « total », « ttc », « ht » (mot entier, après normalisation), une virgule suivie de deux chiffres, ou un nombre autre que dans « page N », « N/M », « N / M », « N de M ». texte_verifie toujours faux pour ces faits (dit au résultat). api/_compta_fait_lu.js : entité « lmnp » acceptée pour la sorte « pages-vues » seulement (les autres sortes gardent les entités de journal-entites). api/_outils_notes.js : une ligne de plus dans la description de noter_fait_lu (les sessions déjà ouvertes ne la voient pas ; l'outil accepte quand même la sorte, c'est le serveur qui contrôle).",
+    "7. Rangement après mise en ligne : par noter_fait_lu (lectures A et B), clé enregistre:lmnp:2025:pages-vues:<empreinte>, insertion seule. Seuls les fichiers dont toutes les pages « rien à lire » sont d'accord entre A et B (la page douteuse est exclue de la liste). Un fait faux ne se retire que par un lot de code (insertion seule) : dit dans la fin. Aucune image, aucun montant, aucun nom dans le dépôt. Les phrases données à noter_fait_lu sont réécrites (« page N : rien à lire, entièrement blanche » / « page N : seulement le numéro de page »), jamais le détail brut des constats (qui contient chiffres et adresses).",
+    "8. Op « pagesvues&an= » (lecture seule) : ajoutée à api/_compta_acces.js › ACCES_COMPTA avec la garde CLASSEMENT (pas TROIS), à la garde du workflow dans api/compta.js et au test tests/compta-garde.test.js ; rend [{ empreinte, pages }] des faits « pages-vues » de l'entité lmnp et de l'an, revalidés par faitEnregistre (deux agents, accord, dates, champs) ; fait illisible = ignoré et compté (« faits refusés »). Test : un appel du robot « journal » ou « intermédiaires » est refusé.",
+    "9. Journal du Classement : « N pièce(s) dont les pages non lues ont été vues à l'œil (constat rangé), M faits refusés ».",
+    "10. Hors lot, écrit dans la fin : pages « à lire » avec texte recopié (stylet, tampon, montant) non couvrables (24 PDF restent lus en partie) ; 45 pages au-delà du plafond de 30 pages d'OCR ; page douteuse ; 37 fichiers au nom non daté ; 106 lignes de mails ; faits d'un autre exercice (2026 demandera ses faits). Le dossier reste « non fini » tant qu'ils restent. Tests existants qui comparent le retour exact de relireParOcr (tests/compta-juger-pieces.test.js, tests/compta-ocr-a3b.test.js) mis à jour pour les deux listes : dit dans la fin."
+  ],
+  "preuve_de_fin": "Tests verts (relireParOcr rend les numéros ; fait « pages-vues » refusé si listes différentes, un agent, montant dans la phrase, fichier changé ; pièce couverte en entier / en partie ; op pagesvues) ; VERSION_SCANS inchangée ; après mise en ligne, faits rangés pour les fichiers dont les deux agents sont d'accord, puis au journal du Classement LMNP 2025 suivant : nombre de « pièces à page blanche » + « scans lus en partie » + « sans vrai texte » plus bas qu'avant (22 + 16 + 8 au passage 51344334828), et « N pièce(s) vues à l'œil » > 0 ; aucune pièce comptée lue en entier si une de ses pages en cause n'est pas dans le fait.",
+  "cas_reels": [
+    {
+      "cas": "Facture EDF scannée de 4 pages : 3 pages lues par OCR, la 4e ne porte que « Page 4/4 » ; les deux agents disent page 4 « rien à lire »",
+      "attendu": "fait rangé pages [4] ; le robot rend pagesNonLues [4] ; pièce lue en entier, hors « scans lus en partie »",
+      "piege": false
+    },
+    {
+      "cas": "Avis d'échéance de 2 pages dont la 2e est vraiment blanche (verso)",
+      "attendu": "pagesVierges [2] couverte par le fait ; hors « pièces à page blanche »",
+      "piege": false
+    },
+    {
+      "cas": "Fichier à deux pages blanches (2 vierges)",
+      "attendu": "fait pages [p, q] ; les deux couvertes ; pièce lue en entier",
+      "piege": false
+    },
+    {
+      "cas": "Le robot rend pagesNonLues [3] mais le fait ne couvre que la page 4 (la page 3 porte du texte que l'OCR n'a pas lu)",
+      "attendu": "pièce toujours lue en partie ; rien ne change",
+      "piege": true
+    },
+    {
+      "cas": "Page dite douteuse par le 2e agent (texte fantôme très pâle)",
+      "attendu": "aucun fait pour cette page (les deux listes doivent être égales) ; pièce toujours non lue en entier",
+      "piege": true
+    },
+    {
+      "cas": "Page portant seulement un montant imprimé en couleur pâle (vu « à lire » par un agent)",
+      "attendu": "aucun fait « rien à lire » ; une phrase citant un montant est refusée par noter_fait_lu ; pièce toujours lue en partie",
+      "piege": true
+    },
+    {
+      "cas": "Fichier remplacé dans OneDrive après le constat (autre empreinte)",
+      "attendu": "le fait ne porte pas l'empreinte nouvelle : pages non couvertes, pièce non lue en entier",
+      "piege": true
+    },
+    {
+      "cas": "Deux lectures du même agent, ou listes de pages différentes entre A et B",
+      "attendu": "noter_fait_lu refuse (« deux agents distincts exigés » / « lectures différentes : pages »), rien rangé",
+      "piege": true
+    },
+    {
+      "cas": "Lecture rangée avant ce lot (sans numéros de pages)",
+      "attendu": "jamais couverte ; relue une fois grâce à la nouvelle version de lecture, puis couverte si le fait la couvre",
+      "piege": true
+    },
+    {
+      "cas": "PDF coupé au plafond de 30 pages d'OCR (25 pages non lues)",
+      "attendu": "pagesNonLues liste les 25 ; aucun fait ne les couvre (texte à lire) : reste lu en partie",
+      "piege": true
+    },
+    {
+      "cas": "Nombre de pages du PDF inconnu et rien lu",
+      "attendu": "pagesNonLues [] avec nonLues ≥ 1 : jamais couverte",
+      "piege": true
+    },
+    {
+      "cas": "Fait rangé à la main illisible ou avec un seul agent en base",
+      "attendu": "op pagesvues l'ignore et le compte en « faits refusés » ; la pièce reste non lue en entier",
+      "piege": true
+    },
+    {
+      "cas": "Facture couverte de 4 pages dont 3 lues par OCR (relues 3) et 1 vue à l'œil",
+      "attendu": "y.ocr vrai comme avant, pièce gardée dans « scans » pour le second lecteur ; seul y.complet devient vrai",
+      "piege": true
+    },
+    {
+      "cas": "Nombre de pages inconnu, page OCR vierge, fait [1] rangé",
+      "attendu": "pagesVierges [1], pagesNonLues [] avec nonLues 1 : longueurs différentes, pièce non couverte",
+      "piege": true
+    },
+    {
+      "cas": "Phrase de constat « page 2 : total 38,17 € » donnée comme « rien à lire »",
+      "attendu": "noter_fait_lu refuse (montant dans la phrase), rien rangé",
+      "piege": true
+    },
+    {
+      "cas": "Fait rangé par noter_fait_lu (lectures A et B, deux citations par page), relu par l'op pagesvues puis appliqué à la pièce",
+      "attendu": "fait accepté par faitEnregistre, rendu par pagesvues, pièce couverte (test aller-retour)",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "op pagesvues vide, tronquée ou en erreur : le robot fait comme sans fait (aucune pièce couverte), écrit « constats de pages non lus » au journal ; jamais une pièce dite lue en entier sans le fait relu.",
+    "service_sature": "Appel pagesvues sans réponse dans le délai (course, comme piecesbiens) : aucune pièce couverte, « constats de pages non lus » au journal. Relecture unique des pièces OCR : délais existants du robot (pièce non relue = injoignable, comme avant) ; Vercel en pause (402) : rien retéléchargé, relecture au passage suivant.",
+    "donnee_absente": "Aucun fait pour une empreinte, ou lecture rangée sans numéros de pages : la pièce garde son état d'avant (page blanche ou lue en partie) ; « aucune-piece » reste impossible tant que le dossier n'est pas fini (règle existante inchangée)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a75b22eb7cd8e66aa (relecteur indépendant, développeur senior et expert-comptable, ni auteur ni relecteur de la v1)",
+    "verdict": "pro",
+    "avis": "v1 « non » (agent a2fdd7c990d5cfd1c : y.ocr, page inconnue). v2 « pro », 0 GRAVE : y.ocr inchangé, couverture à longueurs égales, réemploi sûr, VERSION_SCANS intacte. MOYEN intégrés avant code : citations par page contrôlées par lecture seule et non sur le fait fusionné (sinon N = 0), exception « constat » sans citation dans les deux fichiers, y.complet machine gardé pour piecesrobot, pièces jointes non complètes comptées (821). FAIBLE intégrés : « ht » mot entier, nom dans trouver, tests de relireParOcr, garde robot journal, phrases réécrites. Cas et pannes : couvrent les risques, pannes prudentes ; cas aller-retour ajouté."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Constats faits et contrôlés à l'aveugle hors dépôt (refaire-zero/preparation/constats-pages/) ; outil noter_fait_lu en ligne ; piece_lue présent pour les 41 empreintes."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé le 28/12 avant tout code (git diff origin/recette...origin/claude/<branche> sur relier.js, lecture.mjs, pieces-classement.mjs, fait-enregistre.js, fait-lu.js, api/compta.js, api/_compta_acces.js, api/_compta_cache_robot.js, api/_compta_fait_lu.js) : une seule branche non fusionnée touche ces fichiers, claude/provisoire-depuis-base-1 (api/compta.js, dernier commit 24/12, arrêtée) ; aucune autre. La fusion de recette avant envoi refait le contrôle."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Base en lecture (SQL d'agrégats), outil noter_fait_lu pour ranger après mise en ligne, téléchargement OneDrive par Microsoft 365 pour les constats."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux « lu en entier » évité : couverture page par page, même empreinte, deux agents, listes égales, montant refusé dans la phrase ; relecture unique des pièces OCR bornée par les délais existants ; ocr-page.js et scans.mjs non touchés (VERSION_SCANS)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : lecture.mjs revient, versionLecture change, les pièces OCR sont relues une fois et redeviennent non couvertes ; les faits rangés restent en base sans effet (plus aucun code ne les lit). Un fait faux seul : lot de code qui l'écarte (insertion seule, jamais remplacé)."
+    }
+  }
+}

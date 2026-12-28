@@ -265,9 +265,11 @@ function proposer(e, juger) {
   if (e.cloture !== 'ouvert') blocages.push({ code: 'cloture-a-prouver' });
   if (!commun.jour) blocages.push({ code: 'jour-absent' }); else if (commun.jour <= fin) blocages.push({ code: 'exercice-pas-fini' });
   if (e.a_jour !== true) blocages.push({ code: 'recalcul-pas-a-jour' });
-  /** @type {{ validable: boolean, raisons: any[] }} */ let j;
+  /** @type {{ validable: boolean, raisons: any[], en_attente?: any, pret?: boolean }} */ let j;
   try { j = juger({ entite: E, an, jour: e.jour, a_jour: e.a_jour, journal: e.recalcul.valeur, ...(e.comparaison === undefined ? {} : { comparaison: e.comparaison }) }); } catch { j = { validable: false, raisons: [] }; }
-  if (!j || j.validable !== true) blocages.push({ code: 'recalcul-non-validable', raisons: (j && j.raisons) || [] });
+  // lot attente-raisons-1 : lignes « papier attendu » et « prêt » transmis, pour qu'un blocage sans raison se lise ; rien n'est validé pour autant
+  const enAttente = j && j.en_attente && Number.isSafeInteger(j.en_attente.nombre) ? j.en_attente : { nombre: 0, montant: 0, par_raison: [] };
+  if (!j || j.validable !== true) blocages.push({ code: 'recalcul-non-validable', raisons: (j && j.raisons) || [], en_attente: enAttente, pret: !!j && j.pret === true });
   if (blocages.length) return rendre('bloque', { ...commun, blocages });
 
   // 6. écritures : pour chaque source, inverse puis juste ; un remplacement garde les deux ensemble

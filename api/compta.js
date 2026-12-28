@@ -119,6 +119,10 @@ async function repondre(req, res) {
       const { rangerPiecesRobot } = await import('./_compta_pieces_robot.js'); // lot 14 : lectures du robot rangées ; réponse en comptes seulement
       return send(res, 200, await rangerPiecesRobot(await corps(req)));
     }
+    if (op === 'pagesvues') { // lot constat-pages-1 : pages vues à l'œil, empreintes et numéros seulement
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      return send(res, 200, await (await import('./_compta_pages_vues.js')).pagesVues(Number(u.get('an'))));
+    }
     if (op === 'scansrobot' && req.method === 'POST') {
       // action 14 : scans lus par deux lecteurs, rangés puis jugés ; réponse en comptes seulement (robot vérifié par opAutorisee)
       const { repondreScans } = await import('./_compta_scans.js');

@@ -55,8 +55,11 @@ export function valeurControlee(genre, cle, v, large = false) {
     // lot A-3b-1 : vt = version « texte » (lecteurs sans OCR, lecture.mjs › versionTexte) ; vierges = pages blanches d'un PDF
     const vt = !Object.hasOwn(v || {}, 'vt') || version(v.vt);
     // lot robot-cache-3 : sansOrientation = pages OCR sans orientation détectée (lot A-3b-2, lecture.mjs › lirePdf) ; refusé avant ce lot (relu à chaque passage)
-    if (sorte === 'pdf') return exactement(v, ['v', 'texte', 'relues', 'nonLues'], ['vt', 'vierges', 'sansOrientation']) && version(v.v) && vt && chaine(v.texte, MAX_T) && entier(v.relues) && entier(v.nonLues)
-      && (!Object.hasOwn(v, 'vierges') || entier(v.vierges)) && (!Object.hasOwn(v, 'sansOrientation') || entier(v.sansOrientation)) ? v : null;
+    // lot constat-pages-1 : numéros des pages vierges et non lues (croissants, sans double, pas plus nombreux que les compteurs)
+    const numeros = (/** @type {any} */ l, /** @type {any} */ n) => Array.isArray(l) && Number.isInteger(n) && l.length <= n && l.every((/** @type {any} */ x, /** @type {number} */ i) => Number.isInteger(x) && x >= 1 && x <= 100000 && (i === 0 || x > l[i - 1]));
+    if (sorte === 'pdf') return exactement(v, ['v', 'texte', 'relues', 'nonLues'], ['vt', 'vierges', 'sansOrientation', 'pagesVierges', 'pagesNonLues']) && version(v.v) && vt && chaine(v.texte, MAX_T) && entier(v.relues) && entier(v.nonLues)
+      && (!Object.hasOwn(v, 'vierges') || entier(v.vierges)) && (!Object.hasOwn(v, 'sansOrientation') || entier(v.sansOrientation))
+      && (!Object.hasOwn(v, 'pagesVierges') || numeros(v.pagesVierges, v.vierges ?? 0)) && (!Object.hasOwn(v, 'pagesNonLues') || numeros(v.pagesNonLues, v.nonLues)) ? v : null;
     if (sorte === 'export') return exactement(v, ['v', 'texte'], ['vt']) && version(v.v) && vt && (v.texte === null || chaine(v.texte, MAX_T)) ? v : null;
     if (sorte === 'pj') {
       const ok = exactement(v, ['v', 'textes', 'complet', 'causes'], ['vt']) && version(v.v) && vt && typeof v.complet === 'boolean' && causesListe(v.causes, N)

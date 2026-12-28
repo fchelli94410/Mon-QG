@@ -10,6 +10,7 @@ import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.j
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
 import { causesNonRangement, cleFouille, cleLecture, clePJ, ID_ONEDRIVE, sha256 } from './cache-robot.js';
 import { construireRecherche, envoyerRecherche } from './recherche-papier.js';
+import { pieceCouverte } from './pages-vues.js';
 import { readFileSync } from 'node:fs';
 
 // lot A-3b-2 : règles de lien et liste fermée des raisons « à prouver » du juge des lignes « pièce »
@@ -113,6 +114,11 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     const f = cache.obtenir('fichier', x.id), s = /\.pdf$/i.test(x.nom) ? 'pdf' : /\.(csv|txt)$/i.test(x.nom) ? 'export' : 'pj';
     return f && x.modifie && f.modifie === x.modifie ? cleLecture(s, f.sha, extDe(x.nom)) : null;
   }).filter((/** @type {string|null} */ c) => c !== null));
+  // lot constat-pages-1 : pages vues à l'œil (deux agents, fait rangé) ; panne = comme sans fait
+  const pv = await course(appel(`op=pagesvues&an=${an}`), D.part, { ok: false });
+  const vues = pv && pv.ok && Array.isArray(pv.faits) ? new Map(pv.faits.filter((/** @type {any} */ f) => f && typeof f.empreinte === 'string').map((/** @type {any} */ f) => [f.empreinte, f.pages])) : null;
+  if (!vues) log('constats de pages non lus (pages vues à l\'œil ignorées cette fois)');
+  let vuesOeil = 0;
   /** @type {any[]} */ const lues = [], horsNomLus = [], autreAnneeLus = [];
   let autresInjoignables = 0, horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0, vierges = 0, piecesBlanches = 0, sansOrientation = 0;
   /** @type {Record<string, number>} */ const causesHorsNom = {};
@@ -150,9 +156,12 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
       if (l.neuf) aRanger.push({ y, sha: l.sha, x, l }); else noter(x, sorte, l);
       if (autre) { autreAnneeLus.push(y); continue; }
       if (l.lec.relues) ocr++;
-      if (l.lec.vierges) { vierges += l.lec.vierges; piecesBlanches++; } // lot A-3b-1 : pages blanches ; lot A-3b-2 : jamais une preuve d'absence
       if (l.lec.sansOrientation) sansOrientation += l.lec.sansOrientation; // lot A-3b-2 : détection d'orientation en échec
-      if (l.lec.nonLues) { if (l.lec.relues) ocrPartiels++; else sansVraiTexte++; }
+      if (vues && pieceCouverte(l.lec, vues.get(l.sha))) vuesOeil++; // lot constat-pages-1 : chaque page en cause vue à l'œil ; y inchangé
+      else {
+        if (l.lec.vierges) { vierges += l.lec.vierges; piecesBlanches++; } // lot A-3b-1 : pages blanches ; lot A-3b-2 : jamais une preuve d'absence
+        if (l.lec.nonLues) { if (l.lec.relues) ocrPartiels++; else sansVraiTexte++; }
+      }
       (horsNom ? horsNomLus : lues).push(y);
     }
     const r = await rangerLues(aRanger.map((a) => ({ ...a.y, sha256: a.sha })), appel);
@@ -302,7 +311,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   // lot A-3b-2 : 0 ligne classée hors règle, sinon erreur bloquante (ids seulement, jamais de montant ni de libellé)
   for (const m of ecartsJugePieces({ lp, jp }, attendues.length)) log(`::error::juge des pièces : ${m}`);
   log(`juge des lignes « pièce » (étape 5, ${JUGE_PIECES.version}) : reliées ${jp.compte.reliee} (par règle : ${liste(regles) || 'aucune'}), à prouver ${jp.compte.aProuver} (par raison : ${liste(raisons) || 'aucune'} ; « aucune-piece » = prudence, non déductible) ; hors règle ${jp.horsRegle ? jp.horsRegle.length : '?'} ; OCR : ${piecesBlanches} pièce(s) à page blanche, ${sansOrientation} page(s) à orientation indisponible ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
-  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${vuesOeil} pièce(s) dont les pages non lues ont été vues à l'œil (constat rangé), ${vues ? (Number.isInteger(pv.refuses) ? pv.refuses : 0) : '?'} fait(s) refusé(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   // action 14 : PDF à pages scannées, comparés ensuite par un second lecteur (compta/preuves/scans.mjs)
   const scans = [...lues, ...horsNomLus, ...autreAnneeLus].filter((y) => y.pdf && y.ocr);
   return { lp, jp, r, scans, telecharger, recherche, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
