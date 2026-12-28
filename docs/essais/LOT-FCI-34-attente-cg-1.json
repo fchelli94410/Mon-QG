@@ -1,0 +1,81 @@
+{
+  "lot": "FCI-34-attente-cg-1",
+  "code": "8af32c7314b221aca10db5dd9d1041d3dd396fe0",
+  "cas": [
+    {
+      "cas": "Case calculée de l'entité dont les seules causes sont la banque reprise (contrôles tous vrais sauf le solde en cours d'exercice non vérifié, pièce nommée et recherche notée) et le compte 471000 (2 lignes, chacune avec sa pièce nommée et sa recherche notée).",
+      "conforme": true,
+      "resultat": "Test cg-1 (vraie chaîne : journalEntite, controlerBanqueCabinet, casesEntite, compterEtape38, données inventées) : contrôles [vrai ×5, capture null], recherche notée ; causes globales = segment fixe ; capture non vérifiée ; pièce qui la lève, et « dépend de compte 471000 à prouver » ; les cases qui n'ont que ces causes sont en attente des papiers P-RELEVES-BANQUE, P-APPEL-ASSUREUR et P-DECOMPTE-DETTE ; 0 juste ; statuts et montants (appli) identiques case par case au même jeu lu à l'ancienne (et bloquantes à l'ancienne)."
+    },
+    {
+      "cas": "Jeu réel de l'entité 2025, recalculé (journal puis liasse) avec le code du lot : valeur de chacun des six contrôles de la banque reprise et recherche des deux papiers 471 telles qu'elles sont en base et en config.",
+      "conforme": true,
+      "resultat": "Essai réel (lecture seule, SELECT sur qg_etat ; détail hors dépôt dans /mnt/project-files/refaire-zero/fci/lot-34-attente-cg-1-essai-reel.md) sur le journal FCI 2025 rangé et la liasse rangée : six contrôles réels = 5 vrais et la capture non vérifiée (null) ; recherche de la banque notée ; ligne de la dette : pièce P-DECOMPTE-DETTE posée ; ligne de l'assureur : « recherche non notée » (3 candidats non lus, G1). Étape 38 avant (base, liste 6) : 0 justes, 14 en attente, 346 bloquantes ; après (liste 7) : 0, 14, 346 ; 0 case changée. Écart avec « environ 180 » : la ligne de l'assureur au compte d'attente reste bloquante tant que sa recherche n'est pas finie ; banque seule : en attente. Limite : les 317 cases à causes globales jugées sur ces seules causes (bloquantes avant et après, résultat exact pour elles)."
+    },
+    {
+      "cas": "Données inventées : cause globale de banque reprise dont la pièce est nommée mais sans recherche notée (champ recherche absent, vide ou date mal formée), ou entrée 471 dont le papier est nommé sans recherche.",
+      "conforme": true,
+      "resultat": "Tests cg-3 et cg-12 : recherche absente, vide, objet vide, date hors calendrier ou mal écrite, candidats non lus ≠ 0 ou absent : recherche_notee faux, cause « … (recherche non notée) » gardée dans segments_hors_liste, cases bloquantes ; entrée 471 sans recherche : aucune pièce posée, raison « pièce qui la lève : <papier> (recherche non notée) » sur la jambe. Défaut trouvé par le test et corrigé : une date hors calendrier faisait lever une erreur (vraieDate), maintenant « non notée »."
+    },
+    {
+      "cas": "Données inventées : recherche notée de bonne forme mais dont la référence ne désigne aucun fichier ni jeu réel (chemin inventé, clé de base inexistante).",
+      "conforme": true,
+      "resultat": "Test cg-4 : ref inventée de bonne forme (/mnt/project-files/… ou jeu:…) acceptée par rechercheNotee : contrôle de forme seulement, limite écrite dans le commentaire du code et la note de config ; formes fausses refusées (autre lieu, « ; », résultat autre). La vérité de chaque ref reste au relecteur et au contrôle en ligne."
+    },
+    {
+      "cas": "Données inventées : cause globale mêlée à une cause de code sur la même case (contrôle faux « virement interne non soldé », jours non repris, branche « aucun mouvement repris », ou autre segment de code comme un détail non calculé).",
+      "conforme": true,
+      "resultat": "Test cg-5 : virement interne non soldé, jours non repris, compte non soldé, ouverture non lue, réception non vérifiée : segment « contrôle de la banque reprise faux : … » hors liste, cases bloquantes ; branche « aucun mouvement repris » sans champ structuré : bloquante ; autre segment de code ajouté à la même raison : bloquante (jumeau sans ce segment : en attente)."
+    },
+    {
+      "cas": "Données inventées : ancienne liste et ancien réglage : jeu rangé sous liasse-attente-6 ou liasse-entite-39, leve_attente du 471 encore en texte unique « pièce qui la lève : appel de cotisation … et pour toute autre ligne … », ou statut de banque sans champ leve (journal d'avant le lot).",
+      "conforme": true,
+      "resultat": "Test cg-6 : versions liasse-entite-40, liasse-attente-7, journal-4 (ancien jeu périmé par sa version) ; leve_attente en texte unique : aucune pièce posée et cause « compte d'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config », bloquante ; statut de banque sans leve : « non nommée en config », bloquante."
+    },
+    {
+      "cas": "Données inventées : case à 0 (zéro prouvé par l'absence de compte, ou montant de l'appli nul) qui porte seulement la cause globale.",
+      "conforme": true,
+      "resultat": "Test cg-7 : cases à 0 ou sans montant montré qui ne portent que les causes globales : en attente quand tout est tenu, bloquantes quand un contrôle est faux ; statut a-prouver ; montant identique dans les deux cas ; jamais juste."
+    },
+    {
+      "cas": "Données inventées : compte 471000 avec une seule ligne nommée sur deux, une troisième ligne sans entrée, une ligne qui correspond à deux entrées, ou une jambe 471 en statut autre que a-prouver (écart, reprise).",
+      "conforme": true,
+      "resultat": "Test cg-8 : une seule entrée sur deux, troisième ligne sans entrée, ligne attrapée par deux entrées, jambe en écart ou reprise : « dépend de compte 471000 à prouver » bloquant (règle compte() existante, aucun 2e calcul) ; jumeau avec les deux lignes nommées : en attente."
+    },
+    {
+      "cas": "Données inventées : écriture de la ligne 471 qui porte déjà une autre pièce manquante (pieceManque posé par un autre traitement, clé = source de l'écriture), ou deux lignes 471 sur la même écriture.",
+      "conforme": true,
+      "resultat": "Test cg-9 (poserPiecesAttente direct) : écriture qui porte déjà une pièce manquante : gardée telle quelle ; écriture à deux jambes au compte d'attente : rien posé ; compte jugé bloquant."
+    },
+    {
+      "cas": "Chelsy inchangé : jeu Chelsy (aucune banque reprise du cabinet, aucun leve_attente) passé dans le code du lot.",
+      "conforme": true,
+      "resultat": "Test cg-10 : jeu sans banque reprise ni leve_attente : aucune pièce posée, cause « compte d'attente … : non nommée en config » comme avant, compteur 0 / 14 / 346 identique à celui du code de base sur le même jeu inventé (prototype lancé avant le code) ; seule la version de la liste change. Sur les vraies données, la config de l'autre société n'a ni banque_cabinet ni leve_attente : texte de ses causes inchangé par construction (non recalculé en base ici)."
+    },
+    {
+      "cas": "Données inventées : segment fixe « banque reprise du cabinet : mouvements repris … » sur une case dont la pièce de la banque est absente de la raison (contexte lié seul).",
+      "conforme": true,
+      "resultat": "Test cg-11 : segment fixe seul, ou avec la capture non vérifiée, sans la pièce de la banque : bloquant ; avec la pièce : en attente ; un papier venu d'une référence (compte 471000) ne vaut pas pour le contexte lié."
+    },
+    {
+      "cas": "Données inventées : entrée 471 dont la recherche est notée de bonne forme mais dont la note référencée liste encore des candidats « à lire (pas encore lus) » (cas réel de la ligne de l'assureur au 28/12 : note recherche-papiers-471-2025.md).",
+      "conforme": true,
+      "resultat": "Test cg-12 : candidats_non_lus 3, 1, absent, « 0 » texte, −1 : recherche non notée, aucune pièce, bloquante. Config réelle (test cg-2) : l'entrée de l'assureur n'a aucune recherche ni ref ; la note recherche-papiers-471-2025.md liste toujours 3 candidats non lus."
+    },
+    {
+      "cas": "Données inventées : ligne 471 qui porte la pièce nommée (pieceManque de cas 471) ET une autre cause de code dans sa raison (montant différent d'une échéance, virement sans jambe en face, essai annulé non apparié).",
+      "conforme": true,
+      "resultat": "Test cg-13 : autre cause posée sur la jambe (réglage lignes_a_prouver) ou mise en attente pour « plusieurs tiers » : aucune pièce posée (raison différente de RAISON_SANS_TIERS, relue après tous les marquages), compte bloquant ; jumeau : raison seule de la mise en attente → pièce posée."
+    },
+    {
+      "cas": "Données inventées : entrée 471 de l'exercice 2025 appliquée au journal 2026 (même libellé chez l'assureur), ou entrée dont la règle attrape deux lignes du même exercice.",
+      "conforme": true,
+      "resultat": "Test cg-14 : entrée d'un autre exercice : rien posé pour sa ligne (l'autre ligne garde la sienne) ; entrée qui attrape deux lignes : aucune des deux n'a de pièce ; mots du libellé : seule la ligne qui les porte est attrapée."
+    },
+    {
+      "cas": "Données inventées : capture du solde en cours d'exercice rangée en base, avec un solde différent du solde du journal à cette date (ou date absente).",
+      "conforme": true,
+      "resultat": "Test cg-15 : capture rangée (clé fait:…) et égale au solde du journal à sa date : contrôle vrai, texte retiré de la cause, cases en attente ; solde différent, date absente, clé absente, solde non entier : contrôle faux, segment hors liste, bloquante ; aucune capture : null (non vérifié), jamais vrai. Sur les vraies données : aucune capture rangée (le serveur n'en passe pas encore)."
+    }
+  ]
+}
