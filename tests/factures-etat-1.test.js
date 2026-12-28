@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { facturesEtat, finDuDelai } from '../compta/preuves/factures-etat.js';
 import { joindre } from '../compta/preuves/joindre.js';
 import { avecCodes } from '../compta/preuves/raisons.js';
-import { BIENS_GERES, CLE_FACTURES, INTERMEDIAIRES, PLATEFORMES, avecFactures, rangerFacturesEtat } from '../api/_factures_etat.js';
+import { BIENS_GERES, CLE_FACTURES, INTERMEDIAIRES, PLATEFORMES, avecFactures, rangerFacturesEtat } from '../api/_compta_factures_etat.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { messageJournalLmnp } from '../compta/preuves/journal-message.js';
 

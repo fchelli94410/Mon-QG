@@ -147,7 +147,7 @@ async function repondre(req, res) {
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') {
       const an = Number(u.get('an')), journal = await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(an);
-      return send(res, 200, await import('./_factures_etat.js').then((m) => m.avecFactures(journal, an)).catch(() => journal)); // lot factures-etat-1 : puis l'état des factures, jamais au prix du journal
+      return send(res, 200, await import('./_compta_factures_etat.js').then((m) => m.avecFactures(journal, an)).catch(() => journal)); // lot factures-etat-1 : puis l'état des factures, jamais au prix du journal
     }
     // lot societes-base : calculs d'une société qui lisent seulement la base, donc avant la demande de jeton ; un passage depuis la base envoie
     // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)

@@ -8,7 +8,8 @@ import { depotSupabase } from './_pieces.js';
 import { facturesEtat } from '../compta/preuves/factures-etat.js';
 import { net } from '../compta/preuves/joindre.js';
 
-const SOURCES = /** @type {any[]} */ (createRequire(import.meta.url)('../config/intermediaires.json').sources || []);
+const req = createRequire(import.meta.url);
+const SOURCES = /** @type {any[]} */ (req('../config/intermediaires.json').sources || []);
 /** plateformes qui retiennent leur commission : premier mot de leur source, comme dettes-cloture.js */
 export const PLATEFORMES = [...new Set(SOURCES.filter((s) => s.plateforme).map((s) => net(s.id).split(' ')[0]))];
 /** biens confiés à un gérant (compte 467 de la source) ; une conciergerie envoie sa facture, elle n'est pas un gérant */
