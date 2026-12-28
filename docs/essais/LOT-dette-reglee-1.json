@@ -1,6 +1,6 @@
 {
  "lot": "dette-reglee-1",
- "code": "20f92f1904155be841700dbb79e7d2632b253c9b",
+ "code": "ccdf46f52227316885ec2bdec6c4525892448531",
  "cas": [
   {
    "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
@@ -40,7 +40,7 @@
   {
    "cas": "L'ouverture porte des 408 (tous comptes et auxiliaires additionnés) au moins aussi grands que la dette : la charge peut y être, seule ou regroupée avec d'autres, quel que soit le 401 d'ouverture",
    "conforme": true,
-   "resultat": "tests/dette-reglee-1.test.js : « cas 8 », vert"
+   "resultat": "tests/dette-reglee-1.test.js : « cas 8 » et « seconde relecture : un 408 ne répond qu'une fois », verts"
   },
   {
    "cas": "Mêmes 408, mais chaque écriture extournée est prouvée être une autre facture : montant différent de la dette, et un seul débit de N+1 à son montant exact, autre que le paiement, classé dans un compte de charge, qui ne sert qu'à cette écriture",
