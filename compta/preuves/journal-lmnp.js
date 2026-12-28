@@ -169,6 +169,9 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const aJustifier = (/** @type {string} */ raison) => ({ contre: cfg.attente, prouve: false, raison, lib: A_JUSTIFIER });
   const vs = verdicts && verdicts.ok ? verdicts.parLigne.get(String(u.id)) || [] : [], v = vs.length === 1 ? vs[0] : null;
   if (u.statut === 'a-prouver') return aJustifier(u.raison || 'à prouver selon le classement');
+  // lot virements-2026-1 : pièce venue de l'année d'avant, de la location ou privée ; reprise depuis en N-1, elle ne prouve plus cette ligne
+  const avantDe = (/** @type {any} */ c) => (x.pieces.parCle && x.pieces.parCle.get(String(c))) || [];
+  if (v && Array.isArray(v.reportees) && v.reportees.some((/** @type {any} */ c) => avantDe(c).length !== 1)) return aJustifier('facture de l\'année d\'avant introuvable ou en double : pièce à relier');
   // lot virements-2026-1 : virement rendu par la banque ; les deux lignes au compte d'attente, ou aucune (paire refaite ici, égale au verdict)
   const face = virements.couples.get(String(u.id).replace(/#0$/, '')), rendu = virements.rendus.has(String(u.id).replace(/#0$/, ''));
   if (rendu && u.statut === 'annulee') return { contre: cfg.attente, prouve: true, raison: null, lib: 'Opération annulée', annule: `${face}#0` };
@@ -215,11 +218,9 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   }
   if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
   if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
-  // lot virements-2026-1 : facture venue de l'année d'avant ; absente (reprise depuis en N-1) ou datée hors de l'exercice : jamais une charge de l'année
+  // lot virements-2026-1 : facture venue de l'année d'avant ; datée hors de l'exercice : jamais une charge de l'année
   for (const c of v && Array.isArray(v.reportees) ? v.reportees : []) {
-    const ps = (x.pieces.parCle && x.pieces.parCle.get(String(c))) || [];
-    if (ps.length !== 1) return aJustifier('facture de l\'année d\'avant introuvable ou en double : pièce à relier');
-    if (!String(ps[0].date ?? '').startsWith(`${x.an}-`)) return aJustifier('facture datée d\'un autre exercice : charge ou dette à trancher');
+    if (!String(avantDe(c)[0].date ?? '').startsWith(`${x.an}-`)) return aJustifier('facture datée d\'un autre exercice : charge ou dette à trancher');
   }
   /** @type {string[]} */ const raisons = [];
   if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);

@@ -38,7 +38,7 @@
       ],
       "banques": {
         "beneficiaire": "^pour: ",
-        "reference": "^(?:ref: |ref\\.client:)?(\\d{20}\\d*)$",
+        "reference": "^(?:ref: |ref\\.client:)?(?!0+$)(\\d{20}\\d*)$",
         "code": "^chez: ([a-z]{6}[a-z0-9]{2})(?:[a-z0-9]{3})?$|^([a-z]{4}(?:fr|be|de|lu|es|it|nl|ie|gb)[a-z0-9]{2})(?:[a-z0-9]{3})?$|\\bbq ([a-z]{4}) cpt\\b",
         "codes": { "bred": "BRED", "agri": "CA", "crly": "LCL", "ntsb": "N26", "soge": "SG" },
         "noms": {

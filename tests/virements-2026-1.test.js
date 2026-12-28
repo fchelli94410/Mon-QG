@@ -7,11 +7,13 @@ import { jugeVirements, virementsRendus, PLUSIEURS, REGLAGE_ILLISIBLE } from '..
 import { jugerLignes, REGLAGE_REMBOURSES } from '../compta/preuves/verdicts.js';
 import { aReporter, BANQUE_ABSENTE, piecesDAvant, relierReportees, REPETE } from '../compta/preuves/pieces-reportees.js';
 import { AU_DELA, APRES_LA_FIN, joindre } from '../compta/preuves/joindre.js';
-import { jeuClassement } from '../compta/faits/classement.js';
-import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { VERSION_JEU_CLASSEMENT, empreinteConfig, jeuClassement } from '../compta/faits/classement.js';
+import { empreinteVerdicts, verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
+import { CLES } from '../api/_compta_journal_lmnp.js';
+import * as MONDE from './monde-sans-justificatif.js';
 
 const req = createRequire(import.meta.url);
 const CFGV = req('../config/classement.json'), LMNP = req('../config/journal-entites.json').lmnp, REGLAGES = LMNP.virements_internes, DELAI = LMNP.delai_virement_jours, SOURCES = req('../config/intermediaires.json').sources;
@@ -25,82 +27,83 @@ const REF = '0'.repeat(20) + '1234', REF2 = '0'.repeat(20) + '5678'; // inventé
 const EMIS = (/** @type {string} */ suite) => `000001 VIR INSTANTANE EMIS | ${suite}`;
 
 test('virement émis le même jour que deux crédits de même montant : la référence commune choisit, l\'autre crédit reste à prouver', () => {
-  const d = L('SG', '07-07', -500, EMIS(`POUR: LCL DUPONT | 07 07 BQ CRLY CPT X | REF: 12 | REF: ${REF} | CHEZ: CRLYFRPPXXX`));
-  assert.deepEqual(dit(d, L('CA', '07-07', 500, '07.07 Virement De M. Dupont'), L('LCL', '07-07', 500, `VIR INST M DUPONT 07.07.31 | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
+  const d = L('SG', '05-07', -500, EMIS(`POUR: LCL DUPONT | 07 05 BQ CRLY CPT X | REF: 12 | REF: ${REF} | CHEZ: CRLYFRPPXXX`));
+  assert.deepEqual(dit(d, L('CA', '05-07', 500, '07.05 Virement De M. Dupont'), L('LCL', '05-07', 500, `VIR INST M DUPONT 07.05.31 | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
   // la référence seule suffit, même plus loin de deux jours
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(`REF: ${REF}`)), L('CA', '07-07', 500, '07.07 Virement De M. Dupont'), L('LCL', '07-09', 500, `VIREMENT | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(`REF: ${REF}`)), L('CA', '05-07', 500, '07.05 Virement De M. Dupont'), L('LCL', '05-09', 500, `VIREMENT | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
 });
 
 test('banque destinataire nommée sans référence : reliée au bon compte ; seul crédit sur un autre compte : jamais une paire', () => {
-  for (const t of ['POUR: LCL DUPONT', 'POUR: M DUPONT | CHEZ: CRLYFRPP', 'POUR: M DUPONT | 07 07 BQ CRLY CPT X']) {
-    assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(t)), L('LCL', '07-08', 500, 'VIREMENT M DUPONT | REF.CLIENT:NOTPROVIDED')), ['paire', 'paire'], t);
-    assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(t)), L('CA', '07-07', 500, '07.07 Virement De M. Dupont')), [null, null], t);
+  for (const t of ['POUR: LCL DUPONT', 'POUR: M DUPONT | CHEZ: CRLYFRPP', 'POUR: M DUPONT | 07 05 BQ CRLY CPT X']) {
+    assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(t)), L('LCL', '05-08', 500, 'VIREMENT M DUPONT | REF.CLIENT:NOTPROVIDED')), ['paire', 'paire'], t);
+    assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(t)), L('CA', '05-07', 500, '07.05 Virement De M. Dupont')), [null, null], t);
   }
-  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Vir Inst vers dupont Sg | ¨'), L('BRED', '07-07', 500, 'Virement reçu'), L('SG', '07-08', 500, 'VIR INST RE 12 | DE: M. DUPONT')), ['paire', null, 'paire']);
-  assert.deepEqual(dit(L('N26', '07-07', -500, 'LCL DUPONT'), L('N26', '07-07', -500, 'BRED DUPONT'), L('LCL', '07-07', 500, 'VIR INST'), L('BRED', '07-07', 500, 'Virement instantané reçu 12 | ntsbfrm1xxx')), ['paire', 'paire', 'paire', 'paire']);
+  assert.deepEqual(dit(L('CA', '05-07', -500, '07.05 Virement Vir Inst vers dupont Sg | ¨'), L('BRED', '05-07', 500, 'Virement reçu'), L('SG', '05-08', 500, 'VIR INST RE 12 | DE: M. DUPONT')), ['paire', null, 'paire']);
+  assert.deepEqual(dit(L('N26', '05-07', -500, 'LCL DUPONT'), L('N26', '05-07', -500, 'BRED DUPONT'), L('LCL', '05-07', 500, 'VIR INST'), L('BRED', '05-07', 500, 'Virement instantané reçu 12 | ntsbfrm1xxx')), ['paire', 'paire', 'paire', 'paire']);
 });
 
 test('banque émettrice nommée au crédit : un débit d\'un troisième compte n\'est jamais la paire', () => {
-  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Web dupont zz'), L('BRED', '07-07', 500, 'Virement SEPA reçu 12 | m dupont | sogefrpp')), [null, null]);
-  assert.deepEqual(dit(L('SG', '07-06', -500, 'VIR PERM | POUR: M DUPONT'), L('BRED', '07-07', 500, 'Virement SEPA reçu 12 | m dupont | sogefrpp')), ['paire', 'paire']);
+  assert.deepEqual(dit(L('CA', '05-07', -500, '07.05 Virement Web dupont zz'), L('BRED', '05-07', 500, 'Virement SEPA reçu 12 | m dupont | sogefrpp')), [null, null]);
+  assert.deepEqual(dit(L('SG', '05-06', -500, 'VIR PERM | POUR: M DUPONT'), L('BRED', '05-07', 500, 'Virement SEPA reçu 12 | m dupont | sogefrpp')), ['paire', 'paire']);
 });
 
 test('références différentes, passe-partout, communes à banque contraire, répétées', () => {
-  const V = (/** @type {string} */ r) => L('LCL', '07-07', 500, `VIREMENT M DUPONT | REF.CLIENT:${r}`);
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(`REF: ${REF}`)), V(REF2)), [null, null]);
+  const V = (/** @type {string} */ r) => L('LCL', '05-07', 500, `VIREMENT M DUPONT | REF.CLIENT:${r}`);
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(`REF: ${REF}`)), V(REF2)), [null, null]);
   // passe-partout : ne départage pas deux crédits
-  assert.deepEqual(dit(L('BRED', '07-07', -500, 'Virement SEPA émis | notprovided'), V('NOTPROVIDED'), L('CA', '07-07', 500, '07.07 Virement De M. Dupont')), ['doute', 'doute', 'doute']);
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(`POUR: BRED | REF: ${REF}`)), V(REF)), [null, null], 'banque contraire');
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS(`REF: ${REF}`)), V(REF), V(REF)), ['doute', 'doute', 'doute'], 'même référence sur deux crédits');
-  assert.deepEqual(dit(L('SG', '07-01', -500, EMIS(`REF: ${REF}`)), V(REF)), [null, null], 'hors délai');
-  assert.deepEqual(dit(L('SG', '07-07', -501, EMIS(`REF: ${REF}`)), V(REF)), [null, null], 'autre montant');
+  assert.deepEqual(dit(L('BRED', '05-07', -500, 'Virement SEPA émis | notprovided'), V('NOTPROVIDED'), L('CA', '05-07', 500, '07.05 Virement De M. Dupont')), ['doute', 'doute', 'doute']);
+  const Z = '0'.repeat(22); assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(`REF: ${Z}`)), V(Z), L('CA', '05-07', 500, 'x')), ['doute', 'doute', 'doute'], 'référence faite de zéros');
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(`POUR: BRED | REF: ${REF}`)), V(REF)), [null, null], 'banque contraire');
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS(`REF: ${REF}`)), V(REF), V(REF)), ['doute', 'doute', 'doute'], 'même référence sur deux crédits');
+  assert.deepEqual(dit(L('SG', '05-01', -500, EMIS(`REF: ${REF}`)), V(REF)), [null, null], 'hors délai');
+  assert.deepEqual(dit(L('SG', '05-07', -501, EMIS(`REF: ${REF}`)), V(REF)), [null, null], 'autre montant');
 });
 
 test('égalité que rien ne départage : rien de prouvé, raison dite ; groupe complet : toutes les lignes reliées', () => {
-  assert.deepEqual(dit(L('SG', '07-07', -500, 'VIR PERM'), L('CA', '07-08', 500, 'x'), L('LCL', '07-06', 500, 'y')), ['doute', 'doute', 'doute']);
-  assert.deepEqual(dit(L('SG', '07-07', -500, 'VIR PERM'), L('CA', '07-07', -500, 'z'), L('LCL', '07-07', 500, 'y')), ['doute', 'doute', 'doute']);
-  assert.deepEqual(dit(L('SG', '07-07', -500, 'VIR'), L('SG', '07-07', -500, 'VIR'), L('N26', '07-06', 500, 'M DUPONT'), L('N26', '07-08', 500, 'M DUPONT')), ['paire', 'paire', 'paire', 'paire']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, 'VIR PERM'), L('CA', '05-08', 500, 'x'), L('LCL', '05-06', 500, 'y')), ['doute', 'doute', 'doute']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, 'VIR PERM'), L('CA', '05-07', -500, 'z'), L('LCL', '05-07', 500, 'y')), ['doute', 'doute', 'doute']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, 'VIR'), L('SG', '05-07', -500, 'VIR'), L('N26', '05-06', 500, 'M DUPONT'), L('N26', '05-08', 500, 'M DUPONT')), ['paire', 'paire', 'paire', 'paire']);
   // un crédit que sa référence relie n'est pas pris par un débit de même jour
-  assert.deepEqual(dit(L('SG', '07-05', -500, EMIS(`REF: ${REF}`)), L('CA', '07-07', -500, 'z'), L('LCL', '07-07', 500, `y | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
+  assert.deepEqual(dit(L('SG', '05-05', -500, EMIS(`REF: ${REF}`)), L('CA', '05-07', -500, 'z'), L('LCL', '05-07', 500, `y | REF.CLIENT:${REF}`)), ['paire', null, 'paire']);
 });
 
 test('le motif du virement ne nomme jamais la banque ; banque absente du réglage = non suivie, jamais « non nommée »', () => {
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS('POUR: M DUPONT | MOTIF: pret LCL n26 bred')), L('BRED', '07-07', 500, 'Virement reçu')), ['paire', 'paire']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS('POUR: M DUPONT | MOTIF: pret LCL n26 bred')), L('BRED', '05-07', 500, 'Virement reçu')), ['paire', 'paire']);
   // motif libre sans mot « motif » devant : le nom d'une banque n'y est pas lu, la vraie paire reste et la fausse n'existe pas
-  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Web m dupont | lcl loyer'), L('N26', '07-07', 500, 'M DUPONT'), L('LCL', '07-10', 500, 'VIREMENT')), ['paire', 'paire', null]);
-  assert.deepEqual(dit(L('CA', '07-07', -500, '07.07 Virement Web dupont sg | bred avance'), L('SG', '07-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
-  assert.deepEqual(dit(L('BRED', '07-07', -500, 'Virement SEPA émis | lcl avance | sogefrppxxx'), L('SG', '07-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS('POUR: M DUPONT | CHEZ: ZZZZFRPP')), L('BRED', '07-07', 500, 'Virement reçu')), [null, null]);
-  assert.deepEqual(dit(L('SG', '07-07', -500, 'VIR'), L('BRED', '07-07', 500, 'Virement reçu | zzzzfrppxxx')), [null, null]);
+  assert.deepEqual(dit(L('CA', '05-07', -500, '07.05 Virement Web m dupont | lcl loyer'), L('N26', '05-07', 500, 'M DUPONT'), L('LCL', '05-10', 500, 'VIREMENT')), ['paire', 'paire', null]);
+  assert.deepEqual(dit(L('CA', '05-07', -500, '07.05 Virement Web dupont sg | bred avance'), L('SG', '05-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
+  assert.deepEqual(dit(L('BRED', '05-07', -500, 'Virement SEPA émis | lcl avance | sogefrppxxx'), L('SG', '05-07', 500, 'VIR INST RE 12')), ['paire', 'paire']);
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS('POUR: M DUPONT | CHEZ: ZZZZFRPP')), L('BRED', '05-07', 500, 'Virement reçu')), [null, null]);
+  assert.deepEqual(dit(L('SG', '05-07', -500, 'VIR'), L('BRED', '05-07', 500, 'Virement reçu | zzzzfrppxxx')), [null, null]);
   // second compte de la même banque, non suivi
-  assert.deepEqual(dit(L('SG', '07-07', -500, EMIS('POUR: M DUPONT | CHEZ: SOGEFRPP')), L('BRED', '07-07', 500, 'Virement reçu')), [null, null]);
+  assert.deepEqual(dit(L('SG', '05-07', -500, EMIS('POUR: M DUPONT | CHEZ: SOGEFRPP')), L('BRED', '05-07', 500, 'Virement reçu')), [null, null]);
 });
 
 test('réglage des banques mal formé : rien de prouvé, raison dite', () => {
-  const B = REGLAGES.banques, l = [L('SG', '07-07', -500, 'VIR'), L('BRED', '07-07', 500, 'y')];
+  const B = REGLAGES.banques, l = [L('SG', '05-07', -500, 'VIR'), L('BRED', '05-07', 500, 'y')];
   for (const banques of [undefined, null, {}, { ...B, codes: {} }, { ...B, noms: {} }, { ...B, beneficiaire: '' }, { ...B, code: '(' }, { ...B, reference: '' }, { ...B, noms: { SG: '' } }, { ...B, codes: { soge: 5 } }]) { const r = J(l, { ...REGLAGES, banques }); assert.equal(r.raison, REGLAGE_ILLISIBLE); assert.equal(r.sort.size, 0); }
   assert.equal(J(l, { ...REGLAGES, annulations: [{ ...REGLAGES.annulations[0], largeur: '44' }] }).raison, REGLAGE_ILLISIBLE);
 });
 
 // ---------- virements rendus par la banque ----------
 const PIECE = { regle: 'proches', type: 'piece' }, OPT = { delai: DELAI, reglages: REGLAGES, regles: REGLES };
-const INST = '26.07 Virement Vir Inst vers zoe dupontel | ¨', ANNUL = '26.07 Annul. Vir Inst vers zoe dupontel', WEB = '27.07 Virement Web zoe dupontel', COUPE = '26.07 Rejet Rejet Recu Virt Sepa zoe dupontel'.slice(0, 44);
+const INST = '26.05 Virement Vir Inst vers zoe dupontel | ¨', ANNUL = '26.05 Annul. Vir Inst vers zoe dupontel', WEB = '27.05 Virement Web zoe dupontel', COUPE = '26.05 Rejet Rejet Recu Virt Sepa zoe dupontel'.slice(0, 44);
 
 test('largeur de colonne : nom coupé admis seulement quand le libellé remplit la colonne', () => {
   assert.equal(COUPE.length, REGLAGES.annulations[1].largeur); assert.ok(!COUPE.endsWith('dupontel'));
-  const rendu = (/** @type {string} */ web, /** @type {string} */ rejet) => { const d = L('CA', '07-26', -900, web, PIECE), c = L('CA', '07-29', 900, rejet); return virementsRendus([d, c], OPT).get(d.id) === c; };
-  assert.ok(rendu(WEB, COUPE)); assert.ok(!rendu(WEB, COUPE.slice(0, 41)), 'colonne pas remplie'); assert.ok(!rendu('27.07 Virement Web zoe durand', COUPE), 'autre nom');
+  const rendu = (/** @type {string} */ web, /** @type {string} */ rejet) => { const d = L('CA', '05-26', -900, web, PIECE), c = L('CA', '05-29', 900, rejet); return virementsRendus([d, c], OPT).get(d.id) === c; };
+  assert.ok(rendu(WEB, COUPE)); assert.ok(!rendu(WEB, COUPE.slice(0, 41)), 'colonne pas remplie'); assert.ok(!rendu('27.05 Virement Web zoe durand', COUPE), 'autre nom');
 });
 
 test('même jour, instantané annulé et ordinaire rejeté : chaque débit « pièce attendue » avec son crédit, jamais dans une paire', () => {
-  const i = L('CA', '07-26', -900, INST, PIECE), w = L('CA', '07-26', -900, WEB, PIECE), a = L('CA', '07-26', 900, ANNUL), r = L('CA', '07-29', 900, COUPE);
+  const i = L('CA', '05-26', -900, INST, PIECE), w = L('CA', '05-26', -900, WEB, PIECE), a = L('CA', '05-26', 900, ANNUL), r = L('CA', '05-29', 900, COUPE);
   assert.deepEqual([...virementsRendus([w, r, a, i], OPT)].map(([d, c]) => [d, c.id]).sort(), [[i.id, a.id], [w.id, r.id]].sort());
   // sans annulation : le débit ne prend pas la place du vrai débit et n'est jamais relié
-  const p = { ...L('CA', '07-07', -500, 'x', PIECE), piece: true }, v = L('SG', '07-08', -500, 'VIR'), c = L('BRED', '07-07', 500, 'y');
+  const p = { ...L('CA', '05-07', -500, 'x', PIECE), piece: true }, v = L('SG', '05-08', -500, 'VIR'), c = L('BRED', '05-07', 500, 'y');
   assert.deepEqual(dit(p, v, c), [null, 'paire', 'paire']); assert.deepEqual(dit(p, c), [null, null]);
   assert.equal(virementsRendus([p, c], OPT).size, 0);
   // rejet de janvier : une seule des deux lignes dans l'année ; crédit daté avant ; part de carte
-  assert.equal(virementsRendus([w], OPT).size, 0); assert.equal(virementsRendus([L('CA', '07-30', -900, WEB, PIECE), r], OPT).size, 0);
+  assert.equal(virementsRendus([w], OPT).size, 0); assert.equal(virementsRendus([L('CA', '05-30', -900, WEB, PIECE), r], OPT).size, 0);
   assert.equal(virementsRendus([{ ...w, id: 'CA|r|99#1' }, r], OPT).size, 0); assert.equal(virementsRendus([w, r], { ...OPT, reglages: undefined }).size, 0);
 });
 
@@ -118,7 +121,7 @@ const chaine = (/** @type {any[]} */ lignes, /** @type {any} */ o = {}) => {
 const ABSENT = 'virement interne : compte en face absent';
 
 test('au journal : les deux lignes d\'un virement rendu au compte d\'attente, prouvées, solde nul, listées en annulation', () => {
-  const d = L('CA', '07-26', -900, INST, PIECE), c = L('CA', '07-26', 900, ANNUL), r = chaine([d, c]);
+  const d = L('CA', '05-26', -900, INST, PIECE), c = L('CA', '05-26', 900, ANNUL), r = chaine([d, c]);
   assert.equal(r.verdict(d).verdict, 'annule'); assert.equal(r.verdict(d).contrepartie, c.id); assert.match(r.verdict(d).raison, /annulé ou rejeté par la banque/); assert.equal(r.verdict(c), undefined);
   assert.equal(r.statut(d), 'annulee'); assert.equal(r.statut(c), 'classee');
   for (const l of [d, c]) assert.deepEqual(r.face(l), [LMNP.attente, 'reliee', null]);
@@ -126,7 +129,7 @@ test('au journal : les deux lignes d\'un virement rendu au compte d\'attente, pr
 });
 
 test('au journal : verdicts absents, périmés ou sans la marque : les deux lignes à prouver, jamais une seule annulée', () => {
-  const d = L('CA', '07-26', -900, INST, PIECE), c = L('CA', '07-26', 900, ANNUL);
+  const d = L('CA', '05-26', -900, INST, PIECE), c = L('CA', '05-26', 900, ANNUL);
   const sansMarque = jugerLignes([d, c], [], []);
   for (const o of [{ bv: { version: 'verdicts-0' } }, { journal: null }, { journal: { maj: 'l', banque_maj: 'b', ...sansMarque } }]) {
     const r = chaine([d, c], o); assert.equal(r.face(d)[1], 'a-prouver'); assert.deepEqual(r.face(c), [LMNP.exploitant, 'a-prouver', ABSENT]);
@@ -134,7 +137,7 @@ test('au journal : verdicts absents, périmés ou sans la marque : les deux lign
 });
 
 test('au journal : débit déjà relié à sa pièce : jamais rendu, le crédit reste à prouver ; égalité dite dans la raison', () => {
-  const d = L('CA', '07-26', -900, INST, PIECE), c = L('CA', '07-26', 900, ANNUL), piece = { cle: 'p#1', domaine: 'lmnp', type: 'facture', vendeur: 'Zoe Dupontel', date: `${AN}-07-20`, montant: 900, montant_verifie: true };
+  const d = L('CA', '05-26', -900, INST, PIECE), c = L('CA', '05-26', 900, ANNUL), piece = { cle: 'p#1', domaine: 'lmnp', type: 'facture', vendeur: 'Zoe Dupontel', date: `${AN}-07-20`, montant: 900, montant_verifie: true };
   const r = chaine([d, c], { pieces: [piece], liens: [{ piece: 'p#1', ligne: d.id }] });
   assert.equal(r.verdict(d).verdict, 'reliee'); assert.deepEqual(r.face(c), [LMNP.exploitant, 'a-prouver', ABSENT]);
   const l = [L('SG', '03-07', -500, 'virement fictif'), L('CA', '03-07', 500, 'virement fictif'), L('LCL', '03-07', 500, 'virement fictif')], q = chaine(l);
@@ -144,7 +147,8 @@ test('au journal : débit déjà relié à sa pièce : jamais rendu, le crédit 
 // ---------- factures de l'année d'avant payées dans l'année ----------
 const P = (/** @type {string} */ cle, /** @type {string} */ date, /** @type {number} */ montant, vendeur = 'Zorblax', o = {}) => ({ cle, domaine: 'lmnp', type: 'facture', vendeur, date, montant, montant_verifie: true, empreinte_fichier: `e-${cle}`, ...o });
 const D = (/** @type {string} */ jour, /** @type {number} */ montant, libelle = 'PRLV ZORBLAX', o = {}) => L('SG', jour, montant, libelle, { type: 'piece', regle: 'r', ...o });
-const reporter = async (/** @type {any} */ { avant, liensAvant, pieces = [], lignes, banqueAvant = [D('10-10', -12345)] }) => {
+/** dernière ligne lue du compte en N-1 : sans rapport */ const FIN = { ...D('12-31', -12345), id: 'SG|q|9#0', date: `${AN - 1}-12-31` };
+const reporter = async (/** @type {any} */ { avant, liensAvant, pieces = [], lignes, banqueAvant = [FIN] }) => {
   const lues = /** @type {string[]} */ ([]), liens = joindre(pieces, lignes);
   const r = await relierReportees({ an: AN, pieces, lignes, liens, options: { groupes: CFGV.paiementsGroupes }, juger: (l, p) => jugerLignes(lignes, l, p), lire: async (c) => { lues.push(c); return c === `base-liens:${AN - 1}` ? (liensAvant === undefined ? { liens: avant.map((/** @type {any} */ p) => ({ piece: p.cle, ligne: null, raison: AU_DELA })) } : liensAvant) : { lignes: banqueAvant }; }, lirePieces: async (a) => { lues.push(`pieces:${a}`); return avant; } });
   return { ...r, lues, de: (/** @type {any} */ l) => r.verdicts.verdicts.find((/** @type {any} */ v) => v.ligne === l.id) };
@@ -185,12 +189,12 @@ test('facture proposée mais non reliée : la raison de la ligne la nomme', asyn
 });
 
 test('abonnement au même prix à cheval sur deux années : non relié, sauf date de prélèvement imprimée', async () => {
-  const l = D('01-28', -700), banqueAvant = [{ ...D('01-28', -700), id: 'SG|q|1#0', date: `${AN - 1}-10-28` }];
+  const l = D('01-28', -700), banqueAvant = [{ ...D('01-28', -700), id: 'SG|q|1#0', date: `${AN - 1}-10-28` }, FIN];
   const r = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant });
   assert.equal(r.de(l).verdict, 'a-prouver'); assert.ok(r.de(l).raison.includes(REPETE));
   // même prix payé par un autre compte ou rangé par une autre règle ; banque de l'année d'avant absente ou vide
-  for (const m of [{ compte: 'CA' }, { regle: 'autre' }]) assert.ok((await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: [{ ...banqueAvant[0], ...m }] })).de(l).raison.includes(REPETE));
-  for (const b of [[], null]) { const q = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: b }); assert.equal(q.de(l).verdict, 'a-prouver'); assert.ok(q.de(l).raison.includes(BANQUE_ABSENTE)); }
+  for (const m of [{ compte: 'CA' }, { regle: 'autre' }]) assert.ok((await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: [{ ...banqueAvant[0], ...m }, FIN] })).de(l).raison.includes(REPETE));
+  for (const b of [[], null, [{ ...FIN, date: `${AN - 1}-11-30` }], [{ ...FIN, compte: 'CA' }]]) { const q = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700)], lignes: [l], banqueAvant: b }); assert.equal(q.de(l).verdict, 'a-prouver'); assert.ok(q.de(l).raison.includes(BANQUE_ABSENTE)); }
   const s = await reporter({ avant: [P('a#1', `${AN}-01-20`, 700, 'Zorblax', { preleve_le: `${AN}-01-28` })], lignes: [l], banqueAvant });
   assert.equal(s.de(l).verdict, 'reliee');
 });
@@ -205,7 +209,7 @@ test('pièces d\'avant pour le journal : seulement celles encore sans ligne en N
 
 test('en base : année d\'avant jamais écrite, lien reporté rangé à part ; lecture de l\'année d\'avant ratée : rien d\'écrit', async () => {
   const d = depotMemoire(), l = D('01-04', -700), o = { depot: d, porte: async () => {}, maintenant: () => 'le' };
-  d.etat.set(`base-banque:${AN - 1}`, { lignes: [D('10-10', -12345)] });
+  d.etat.set(`base-banque:${AN - 1}`, { lignes: [FIN] });
   d.etat.set(`base-pieces-index:lmnp:${AN - 1}`, { ids: ['F1'], nb: { F1: 1 } });
   d.etat.set(`base-pieces:lmnp:${AN - 1}:F1`, { fichier: 'F1', nom: 'f.pdf', pieces: [{ rang: 1, type: 'facture', vendeur: 'Zorblax', date: `${AN - 1}-12-20`, montant: 700, montant_verifie: true }] });
   const avant = { maj: 'a', liens: [{ piece: 'F1#1', ligne: null, regle: null, raison: AU_DELA }] }; d.etat.set(`base-liens:${AN - 1}`, structuredClone(avant));
@@ -225,6 +229,11 @@ test('au journal : facture de l\'année d\'avant reliée à une ligne de janvier
   assert.equal(propre[0], LMNP.comptes_pieces.couples.find((/** @type {any} */ c) => c.nature === 'conciergerie').compte);
 });
 
+test('pièce privée de l\'année d\'avant : marquée comme venue d\'avant', async () => {
+  const l = D('01-04', -700), r = await reporter({ avant: [P('a#1', `${AN - 1}-12-20`, 700, 'Zorblax', { domaine: 'perso' })], lignes: [l] });
+  assert.deepEqual([r.de(l).verdict, r.de(l).reportees], ['perso', ['a#1']]);
+});
+
 test('débit déjà remboursé par le même marchand : l\'annulation de la banque ne prend pas sa place', () => {
   const d = D('02-01', -500, 'CARTE ZORBLAX'), c = D('02-05', 500, 'REMBT CARTE ZORBLAX'), autre = L('SG', '02-03', 500, 'annulation');
   const v = jugerLignes([d, c, autre], [], [], {}, REGLAGE_REMBOURSES, new Map([[d.id, autre]])).verdicts.find((x) => x.ligne === d.id);
@@ -235,7 +244,7 @@ test('au journal, règle à compte fixe : facture de l\'année d\'avant absente,
   const regle = { ...CFGV.regles.find((/** @type {any} */ r) => r.categorie.compte === '218420'), libelle: 'zorblax' }, bien = regle.categorie.bien || 'b1', cfg = { ...CFGV, regles: [regle] };
   const l = L('CA', '01-08', -700, 'PRLV ZORBLAX', { regle: regle.id, type: 'lmnp', pcg: regle.categorie.compte, categorie: regle.categorie });
   const f = async (/** @type {string} */ date, /** @type {(p: any) => any[]} */ rendues) => {
-    const p = P('a#1', date, 700, 'Zorblax', { bien }), r = await reporter({ avant: [p], lignes: [l] }), bv = { maj: 'l', banque_maj: 'b', ...r.verdicts };
+    const p = P('a#1', date, 700, 'Zorblax', { bien }), r = await reporter({ avant: [p], lignes: [l], banqueAvant: [{ ...FIN, compte: 'CA' }] }), bv = { maj: 'l', banque_maj: 'b', ...r.verdicts };
     assert.deepEqual([r.de(l).verdict, r.de(l).reportees], ['reliee', ['a#1']]);
     const banque = [{ compte: 'CA', releve: l.id.split('|')[1], rang: Number(l.id.split('|')[2].replace('#0', '')), date: l.date, montant: l.montant, libelle: l.libelle }];
     const jeu = jeuClassement(AN, { journal: banque, cfg, sources: SOURCES, lignes: [l], verdicts: bv, banqueMaj: 'b', liensMaj: 'l' }, new Date(`${AN}-12-20T10:00:00.000Z`)).jeu[1];
@@ -246,4 +255,27 @@ test('au journal, règle à compte fixe : facture de l\'année d\'avant absente,
     const x = await f(date, rendues); assert.deepEqual(x.slice(0, 2), [LMNP.attente, 'a-prouver']); assert.match(x[2], raison);
   }
   assert.deepEqual(await f(`${AN}-01-02`, (p) => [p]), ['218420', 'reliee', '']);
+});
+
+test('en base : virement rendu par la banque : le débit est jugé annulé, avec sa contrepartie', async () => {
+  const d = depotMemoire(), i = L('CA', '05-26', -900, INST, PIECE), a = L('CA', '05-26', 900, ANNUL);
+  assert.equal((await rangerBanque({ an: AN, lignes: [i, a] }, { depot: d, porte: async () => {}, maintenant: () => 'le' })).ok, true);
+  const v = d.etat.get(`base-verdicts:${AN}`).verdicts.find((/** @type {any} */ x) => x.ligne === i.id); assert.deepEqual([v.verdict, v.contrepartie, v.virement_rendu], ['annule', a.id, true]);
+});
+
+test('journal rangé : la facture de l\'année d\'avant est lue en N-1 ; reprise depuis en N-1, elle ne prouve plus rien, privée comprise', async () => {
+  const cat = { type: 'lmnp', compte: '218420', bien: 'b1' }, cfgClassement = { ...MONDE.CFGC, regles: [...MONDE.CFGC.regles, { id: 'fixe', sens: 'debit', categorie: cat }] }, A = MONDE.AN, OUVERTE = { ligne: null, raison: AU_DELA }, REPRISE = { ligne: 'A|q|1#0', raison: null };
+  const essai = async (/** @type {string} */ date, /** @type {any} */ lien, prive = false) => {
+    const verdict = { verdict: prive ? 'perso' : 'reliee', raison: 'x', pieces: ['F1#1'], montant_ocr: false, biens: ['b1'], domaines: [prive ? 'perso' : 'lmnp'], reportees: ['F1#1'] };
+    const m = await MONDE.monde({ cfgClassement, lignes: [MONDE.P(1, -700, { regle: 'fixe', date: `${A}-01-08`, verdict })], sansCalcul: true }), d = m.depot;
+    await m.jeu('classement', A, { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(cfgClassement), verdicts_sha: empreinteVerdicts(m.vs), lignes: m.us.map((/** @type {any} */ u) => ({ ...u, type: 'lmnp', pcg: '218420', statut: prive ? 'perso' : 'classee', bien: 'b1' })) }, '2026-01-03');
+    d.etat.set(`base-pieces-index:lmnp:${A - 1}`, { ids: ['F1'], nb: { F1: 1 } }); d.etat.set(`base-liens:${A - 1}`, { maj: 'a', liens: [{ piece: 'F1#1', ...lien }] });
+    d.etat.set(`base-pieces:lmnp:${A - 1}:F1`, { fichier: 'F1', nom: 'f', pieces: [{ rang: 1, type: 'facture', vendeur: 'Zorblax', date, montant: 700, montant_verifie: true, bien: 'b1' }] });
+    assert.equal((await m.calculer()).ok, true); const e = d.etat.get(CLES(A)[0]).journal.ecritures.filter((/** @type {any} */ x) => /^A\|/.test(String(x.source))); assert.equal(e.length, 1);
+    const y = e[0].lignes.find((/** @type {any} */ x) => !String(x.compte).startsWith('512')); return [y.compte, y.statut, String(y.raison ?? '')];
+  };
+  assert.equal((await essai(`${A}-01-02`, OUVERTE))[0], '218420');
+  const avant = await essai(`${A - 1}-12-20`, OUVERTE); assert.equal(avant[1], 'a-prouver'); assert.match(avant[2], /autre exercice/);
+  for (const prive of [false, true]) { const x = await essai(`${A}-01-02`, REPRISE, prive); assert.equal(x[1], 'a-prouver'); assert.match(x[2], /introuvable/); }
+  assert.deepEqual((await essai(`${A}-01-02`, OUVERTE, true)).slice(1), ['reliee', '']);
 });
