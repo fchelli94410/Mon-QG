@@ -34,10 +34,11 @@ test('cadre-b-2 : grand livre du cabinet non lu → aucune ligne à 0 (absence n
   assert.match(de(l, '322')[0].raison, /grand livre du cabinet non lu/);
 });
 
-test('cadre-b-3 : deux sources lues, aucun compte → 0 prouvé pour 318, 322, 324, 251, 249, 247, 248 et les « dont » de 39 decies ; sans montant pour 316, 330, 350, tonnage et régimes', () => {
+test('cadre-b-3 : deux sources lues, aucun compte → 0 prouvé pour 318, 322, 324, 251, 249, 247, 248 ; sans montant pour 316, 330, 350, tonnage, régimes et les « dont » de 39 decies (jamais 0 déduit de l’absence d’un compte 21)', () => {
   const l = lignesCadreB({ journal: jr() });
   for (const k of ['318', '322', '324', '251']) { const x = de(l, k); assert.equal(x.length, 1, k); assert.equal(x[0].centimes, 0, k); assert.match(x[0].raison, /aucun compte .* au journal de l'appli ni au grand livre du cabinet/, k); }
-  for (const [m, d] of [['251', '249'], ['330', '247'], ['330', '248'], ['350', '655'], ['350', '990']]) assert.equal(de(l, m, d)[0].centimes, 0, d);
+  for (const [m, d] of [['251', '249'], ['330', '247'], ['330', '248']]) assert.equal(de(l, m, d)[0].centimes, 0, d);
+  for (const d of ['655', '643', '645', '647', '648', '641', '990', '649']) { const x = de(l, '350', d); assert.equal(x.length, 1, d); assert.equal(x[0].centimes, null, d); assert.match(x[0].raison, /crédit-bail/, d); }
   for (const k of ['316', '330', '350', '997', '998', '999']) assert.ok(de(l, k).length === 1 && de(l, k)[0].centimes === null, k);
   for (const d of ['986', '987', '989', '127', '138', '991', '181', '345', '344', '992', '993']) { const x = de(l, '342', d); assert.equal(x.length, 1, d); assert.equal(x[0].centimes, null); assert.match(x[0].raison, /CGI art\./); }
 });
@@ -168,13 +169,13 @@ test('cadre-b-17 : produit d\'impôt vu au seul cabinet (699 crédité) → lign
   assert.ok(!de(l, '350').some((x) => x.motif === 'produit-impot-cabinet'));
 });
 
-test('cadre-b-18 : 251 et 39 decies : tout compte 21 débité (2181 compris) empêche le 0 ; 324 : 696 ou 698 débité → nature à lire ; 695 crédité au seul cabinet → une ligne-renvoi sans montant en 324 et la ligne de 350', () => {
+test('cadre-b-18 : 251 et 39 decies : tout compte 21 débité (2181 compris) empêche le 0 ; 324 : 696 ou 698 débité → nature à lire ; 695 crédité au seul cabinet → sa seule ligne en 350, 324 sans montant (compte vu)', () => {
   let l = lignesCadreB({ journal: jr({}, { 2181: [10, 0] }) });
   assert.equal(de(l, '251')[0].centimes, null); assert.equal(de(l, '350', '655')[0].centimes, null);
   l = lignesCadreB({ journal: jr({}, { 696: [10, 0] }) });
   assert.equal(de(l, '324')[0].motif, 'impot-nature'); assert.equal(de(l, '324')[0].centimes, null);
   l = lignesCadreB({ journal: jr({}, { 695: [0, 10] }) });
-  const a = de(l, '324'); assert.equal(a.length, 1); assert.match(a[0].raison, /ligne de la case 350/);
+  const a = de(l, '324'); assert.equal(a.length, 1); assert.equal(a[0].centimes, null); assert.match(a[0].raison, /produit d'impôt en 350/);
   assert.equal(de(l, '350').filter((x) => x.comptes && x.comptes.includes('695')).length, 1);
 });
 
@@ -182,4 +183,35 @@ test('cadre-b-19 : reprise de provision (781) → 350 sans montant ; moins-value
   const l = lignesCadreB({ journal: jr({ 781: [0, 10] }, { 675: [10, 0] }) }); // inventé
   assert.ok(de(l, '350').some((x) => x.motif === 'reprise-provision' && x.centimes === null));
   assert.ok(de(l, '330').some((x) => x.motif === 'cession-titres' && x.centimes === null));
+});
+
+test('cadre-b-20 : correspondance du cabinet (champ appli) : un compte du cabinet rangé sous un compte de l\'appli déjà pris ne rouvre rien ; rangé sous un autre compte → ligne qui le dit ; écart calculé sur les lignes rangées', () => {
+  const ec = [{ origine: 'od', source: 'qp-x', lignes: [{ compte: '655', debit: 10, credit: 0 }] }]; // inventé
+  const j = jr({ 655: [10, 0] }, {}, ec); j.comparaison.lignes = [{ gl: '1010', gl_debit: 0, gl_credit: 1 }, { gl: '661', gl_debit: 10, gl_credit: 0, appli: ['655'] }];
+  let l = lignesCadreB({ journal: j });
+  assert.equal(de(l, '330', '247').length, 1); assert.equal(de(l, '330', '247')[0].centimes, null); assert.match(de(l, '330', '247')[0].raison, /tous pris/);
+  const k = jr({ 512: [10, 0] }); k.comparaison.lignes = [{ gl: '1010', gl_debit: 0, gl_credit: 1 }, { gl: '503', gl_debit: 10, gl_credit: 0, appli: ['512'] }];
+  l = lignesCadreB({ journal: k });
+  const x = de(l, '330', '248'); assert.equal(x.length, 1); assert.equal(x[0].centimes, null); assert.match(x[0].raison, /rangé en 512 au journal de l'appli/);
+  const m = jr({ 6712: [10, 0] }); m.comparaison.lignes = [{ gl: '1010', gl_debit: 0, gl_credit: 1 }, { gl: '671', gl_debit: 10, gl_credit: 0, appli: ['6712'] }];
+  l = lignesCadreB({ journal: m });
+  const y = de(l, '330').filter((z) => z.motif === 'amende'); assert.equal(y.length, 1); assert.equal(y[0].centimes, 10); assert.doesNotMatch(y[0].raison, /montants différents/); assert.match(y[0].raison, /journal de l'appli et grand livre du cabinet/);
+});
+
+test('cadre-b-21 : un compte 695 débité et crédité au journal → une seule ligne (350), aucune en 324 ; 695 seulement débité → seulement 324 chiffré', () => {
+  let l = lignesCadreB({ journal: jr({ 695: [30, 10] }) }); // inventé
+  const tous = l.filter((x) => (x.comptes || []).includes('695')); assert.equal(tous.length, 1); assert.equal(tous[0].case, '350');
+  l = lignesCadreB({ journal: jr({ 695: [30, 0] }) });
+  const d = l.filter((x) => (x.comptes || []).includes('695')); assert.equal(d.length, 1); assert.equal(d[0].case, '324'); assert.equal(d[0].centimes, 30);
+});
+
+test('cadre-b-22 : 0 de 324 avec la seule CFE : la raison dit que seuls des comptes admis sont vus ; 78 seul empêche le 0 de 322 ; titres immobilisés (27) → 248 ; 668 → 247', () => {
+  let l = lignesCadreB({ journal: jr({ 63511: [10, 0] }) }); // inventé
+  assert.equal(de(l, '324')[0].centimes, 0); assert.match(de(l, '324')[0].raison, /seuls des comptes admis par la règle : 63511/);
+  l = lignesCadreB({ journal: jr({}, { 1010: [0, 1], 7815: [0, 10] }) });
+  assert.equal(de(l, '322').length, 1); assert.equal(de(l, '322')[0].centimes, null); assert.match(de(l, '322')[0].raison, /7815/);
+  l = lignesCadreB({ journal: jr({ 2721: [10, 0] }) });
+  assert.equal(de(l, '330', '248')[0].motif, 'ecart-opc'); assert.equal(de(l, '330', '248')[0].centimes, null);
+  l = lignesCadreB({ journal: jr({ 6688: [10, 0] }) });
+  assert.equal(de(l, '330', '247')[0].motif, 'interets-autres'); assert.equal(de(l, '330', '247')[0].centimes, null);
 });

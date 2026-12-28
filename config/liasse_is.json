@@ -1321,6 +1321,9 @@
    {
     "case": "322",
     "zero": true,
+    "bloque_zero": [
+     "78"
+    ],
     "regles": [
      {
       "motif": "provision",
@@ -1437,13 +1440,23 @@
       "raison": "intérêts : fraction excédentaire non calculée (CGI art. 39-1-3° : taux maximal de l'exercice publié par l'administration et capital entièrement libéré ; art. 212 : sommes mises à disposition par des sociétés liées) ; à lire : prêteur, contrat ou convention de compte courant, statuts"
      },
      {
+      "motif": "interets-autres",
+      "dont": "247",
+      "zero": true,
+      "prefixes": [
+       "668"
+      ],
+      "raison": "autre charge financière : intérêts possibles d'une somme mise à disposition (CGI art. 39-1-3° et 212) ; à lire : nature de la charge sur la pièce"
+     },
+     {
       "motif": "ecart-opc",
       "dont": "248",
       "zero": true,
       "prefixes": [
-       "50"
+       "50",
+       "27"
       ],
-      "raison": "valeurs mobilières de placement : parts ou actions d'OPC à identifier, écart de valeur liquidative entre l'ouverture et la clôture (CGI art. 209-0 A) non calculé ; à lire : relevé de portefeuille"
+      "raison": "valeurs mobilières de placement ou titres immobilisés : parts ou actions d'OPC à identifier, écart de valeur liquidative entre l'ouverture et la clôture (CGI art. 209-0 A) non calculé ; à lire : relevé de portefeuille"
      }
     ]
    },
@@ -1590,7 +1603,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies du CGI possible (biens acquis du 15/04/2015 au 14/04/2017) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "655"
      },
@@ -1599,7 +1611,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies A du CGI possible (poids lourds et véhicules utilitaires à énergie propre) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "643"
      },
@@ -1608,7 +1619,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies B du CGI possible (transformation numérique et robotisation, biens acquis en 2019 et 2020) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "645"
      },
@@ -1617,7 +1627,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies C du CGI possible (navires et bateaux à propulsion décarbonée) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "647"
      },
@@ -1626,7 +1635,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies D du CGI possible (équipements sans hydrofluorocarbures, biens acquis de 2019 à 2022) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "648"
      },
@@ -1635,7 +1643,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies E du CGI possible (simulateurs de conduite acquis du 09/05/2019 au 08/05/2021) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "641"
      },
@@ -1644,7 +1651,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies F du CGI possible (engins non routiers, biens acquis de 2020 à 2022 et de 2024 à 2026) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "990"
      },
@@ -1653,7 +1659,6 @@
       "prefixes": [
        "21"
       ],
-      "zero": true,
       "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies G du CGI possible (commerce de détail de gazole non routier, biens acquis de 2020 à 2022) ; à lire : facture, nature et date d'acquisition du bien",
       "dont": "649"
      }

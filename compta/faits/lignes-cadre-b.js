@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 
 /** @typedef {{ motif: string, prefixes: string[], sauf?: string[], chiffre?: boolean, entree?: boolean, credit?: boolean, dont?: string, hors_mere?: boolean, zero?: boolean, raison: string }} Regle */
-/** @typedef {{ case: string, zero?: boolean, raison_vide?: string, regles: Regle[], dont?: [string, string][] }} CaseB */
+/** @typedef {{ case: string, zero?: boolean, bloque_zero?: string[], raison_vide?: string, regles: Regle[], dont?: [string, string][] }} CaseB */
 /** @typedef {{ motif: string, case: string, dont?: string, hors_mere?: boolean, centimes: number | null, raison: string, comptes?: string[] }} LigneB */
 
 const okTexte = (/** @type {any} */ t) => typeof t === 'string' && t.trim().length >= 15;
@@ -33,6 +33,7 @@ export function verifierCadreB(cb) {
     if (vus.has(c.case)) throw new Error(`cadre_b : case en double (${c.case})`);
     vus.add(c.case);
     if (!Array.isArray(c.regles)) throw new Error(`cadre_b : règles absentes (${c.case})`);
+    if (c.bloque_zero !== undefined && (!Array.isArray(c.bloque_zero) || !c.bloque_zero.length || c.bloque_zero.some((/** @type {any} */ x) => typeof x !== 'string' || !/^\d+$/.test(x)))) throw new Error(`cadre_b : bloque_zero illisible (${c.case})`);
     if (!c.regles.length && !c.zero && !okTexte(c.raison_vide) && !Array.isArray(c.dont)) throw new Error(`cadre_b : case ${c.case} sans règle ni raison`);
     for (const r of c.regles) {
       if (!r || typeof r.motif !== 'string' || !r.motif) throw new Error(`cadre_b : motif absent (${c.case})`);
@@ -88,14 +89,22 @@ export function lignesCadreB({ journal, existantes = [], cb = CADRE_B }) {
   const toutPris = (/** @type {string} */ n) => { const x = mv.get(n); return !!x && x.tous > 0 && x.pris === x.tous; };
   /** @type {Map<string, { journal: boolean, gl: boolean, glDebit: number, glCredit: number }>} */ const vus = new Map();
   for (const [n, x] of Object.entries(balance)) if ((x.debit || 0) || (x.credit || 0)) vus.set(n, { journal: true, gl: false, glDebit: 0, glCredit: 0 });
+  // grand livre du cabinet : une ligne rangée sous d'autres comptes de l'appli (table de correspondance, champ « appli ») compte
+  // pour ces comptes ; son numéro de cabinet est gardé à part (renommes) pour ne jamais rouvrir une écriture déjà prise
+  /** @type {Map<string, string[]>} */ const renommes = new Map();
   for (const l of gl || []) {
     const n = String(l.gl || ''); if (!n || !((l.gl_debit || 0) || (l.gl_credit || 0))) continue;
-    const v = vus.get(n) || { journal: false, gl: false, glDebit: 0, glCredit: 0 }; v.gl = true; v.glDebit = l.gl_debit || 0; v.glCredit = l.gl_credit || 0; vus.set(n, v);
+    const appli = Array.isArray(l.appli) && l.appli.length ? l.appli.map(String) : [n];
+    if (appli.some((a) => a !== n)) renommes.set(n, appli);
+    for (const a of appli) {
+      const v = vus.get(a) || { journal: false, gl: false, glDebit: 0, glCredit: 0 }; v.gl = true; v.glDebit += l.gl_debit || 0; v.glCredit += l.gl_credit || 0; vus.set(a, v);
+    }
   }
   // compte 69 à solde créditeur : déjà la ligne « produit-impot » (corrections-fiscales.js), jamais une seconde ligne
   const produitImpot = (/** @type {string} */ n) => /^69/.test(n) && !!balance[n] && balance[n].credit - balance[n].debit > 0;
-  // compte 69 crédité vu au seul grand livre du cabinet : une seule ligne, en 350 (« produit-impot-cabinet »), jamais une seconde en 324
-  const produitCabinet = (/** @type {string} */ n, /** @type {{ journal: boolean, gl: boolean, glCredit: number }} */ v) => /^69/.test(n) && !v.journal && v.gl && v.glCredit > 0;
+  // compte 69 crédité (au journal ou au grand livre du cabinet) : une seule ligne, en 350 (« produit-impot » si solde créditeur au
+  // journal, sinon « produit-impot-cabinet ») ; aucune ligne en 324, même pour la part débitrice (un compte = une ligne)
+  const credite69 = (/** @type {string} */ n, /** @type {{ journal: boolean, gl: boolean, glCredit: number }} */ v) => /^69/.test(n) && ((v.journal && (balance[n].credit || 0) > 0) || (v.gl && v.glCredit > 0));
 
   for (const c of cb.cases) {
     /** @type {Map<string, LigneB[]>} */ const parDont = new Map(); // '' = case mère
@@ -111,15 +120,19 @@ export function lignesCadreB({ journal, existantes = [], cb = CADRE_B }) {
         trouves.add(k); trouves.add('');
         if (v.journal && toutPris(n)) continue; // écritures déjà prises par un motif existant (notaire, don, quote-part de SCI)
         if (produitImpot(n) && c.case === '350') continue; // déjà la ligne « produit-impot » de la case 350
-        if (produitCabinet(n, v) && c.case !== '350') { ajouter({ motif: r.motif, case: c.case, ...(r.dont ? { dont: r.dont } : {}), centimes: null, raison: `compte ${n} crédité au grand livre du cabinet seulement : produit d'impôt possible, ligne de la case 350 (aucune seconde ligne)`, comptes: [n] }); continue; }
-        if (produitImpot(n)) { ajouter({ motif: r.motif, case: c.case, ...(r.dont ? { dont: r.dont } : {}), centimes: null, raison: `compte ${n} créditeur : produit d'impôt, ligne de la case 350 (aucune seconde ligne)`, comptes: [n] }); continue; }
+        if (credite69(n, v) && c.case !== '350') continue; // sa ligne est en 350
         const ou = v.journal && v.gl ? 'journal de l\'appli et grand livre du cabinet' : v.journal ? 'journal de l\'appli seulement' : 'grand livre du cabinet seulement, absent du journal de l\'appli';
         const b = balance[n];
-        const glL = (gl || []).find((x) => String(x.gl) === n);
-        const ecart = v.journal && v.gl && b && glL && (b.debit !== (glL.gl_debit || 0) || b.credit !== (glL.gl_credit || 0)) ? ' ; montants différents entre le journal et le grand livre du cabinet' : '';
+        const ecart = v.journal && v.gl && b && (b.debit !== v.glDebit || b.credit !== v.glCredit) ? ' ; montants différents entre le journal et le grand livre du cabinet' : '';
         const chiffrable = !!r.chiffre && v.journal && !!b && (b.credit || 0) === 0 && Number.isInteger(b.debit) && b.debit >= 0;
         const pas = r.chiffre && !chiffrable ? (v.journal ? ' ; crédit sur le compte (extourne ou remboursement possible) : montant non calculé' : ' ; montant non calculé (compte absent du journal de l\'appli)') : '';
         ajouter({ motif: r.motif, case: c.case, ...(r.dont ? { dont: r.dont } : {}), centimes: chiffrable ? b.debit : null, raison: `compte ${n} (${ou}) : ${r.raison}${ecart}${pas}`, comptes: [n] });
+      }
+      for (const [n, appli] of renommes) {
+        if (!debute(n, r.prefixes) || (r.sauf && debute(n, r.sauf))) continue;
+        trouves.add(k); trouves.add('');
+        if (appli.every((x) => toutPris(x)) || appli.some((x) => debute(x, r.prefixes))) continue; // déjà prise, ou déjà vue sous son compte de l'appli
+        ajouter({ motif: r.motif, case: c.case, ...(r.dont ? { dont: r.dont } : {}), centimes: null, raison: `compte ${n} du grand livre du cabinet, rangé en ${appli.join(', ')} au journal de l'appli (table de correspondance) : ${r.raison}${r.chiffre ? ' ; montant non calculé' : ''}`, comptes: [n] });
       }
     }
     // « dont » de régime : une ligne sans montant par régime non écrit
@@ -132,15 +145,23 @@ export function lignesCadreB({ journal, existantes = [], cb = CADRE_B }) {
       if (trouves.has(k)) ajouter({ motif: 'cadre-b', case: c.case, dont: k, centimes: null, raison: 'comptes vus, tous pris par une autre ligne : rien à ajouter non prouvé' });
       else if (pasLu) ajouter({ motif: 'cadre-b', case: c.case, dont: k, centimes: null, raison: pasLu });
       else if (zero) ajouter({ motif: 'cadre-b', case: c.case, dont: k, centimes: 0, raison: `aucun compte ${[...new Set(c.regles.filter((r) => r.dont === k).flatMap((r) => r.prefixes))].join(', ')} au journal de l'appli ni au grand livre du cabinet` });
-      else ajouter({ motif: 'cadre-b', case: c.case, dont: k, centimes: null, raison: 'aucun compte trouvé, aucune preuve d\'absence' });
+      else {
+        const rs = c.regles.filter((r) => r.dont === k);
+        ajouter({ motif: 'cadre-b', case: c.case, dont: k, centimes: null, raison: `aucun compte ${[...new Set(rs.flatMap((r) => r.prefixes))].join(', ')} vu, ce qui ne prouve pas l'absence de droit (bien pris en crédit-bail ou en location avec option d'achat compris) ; ${rs[0].raison}` });
+      }
     }
     // case mère sans aucune ligne (ni ici ni dans les corrections existantes) : 0 prouvé, ou sans montant avec sa raison
     // case à liste ouverte (raison_vide : 330, 350) : seules ses lignes propres comptent (un « dont » à 0 ne vaut jamais la case) ;
     // grille (342) : ses « dont » ; un « dont » hors_mere (249) ne compte jamais
     if ([...parDont.entries()].some(([k, l]) => (k === '' || !c.raison_vide) && l.some((y) => !y.hors_mere)) || existantes.some((l) => l.case === c.case)) continue;
     if (pasLu) ajouter({ motif: 'cadre-b', case: c.case, centimes: null, raison: c.raison_vide ? `${pasLu} ; ${c.raison_vide}` : pasLu });
-    else if (trouves.has('')) ajouter({ motif: 'cadre-b', case: c.case, centimes: null, raison: 'comptes vus, tous pris par des lignes existantes (notaire, don, quote-part de SCI) : rien d\'autre trouvé, non prouvé' });
-    else if (c.zero) ajouter({ motif: 'cadre-b', case: c.case, centimes: 0, raison: `aucun compte ${[...new Set(c.regles.filter((r) => !r.dont).flatMap((r) => r.prefixes))].join(', ')} au journal de l'appli ni au grand livre du cabinet (${c.regles.filter((r) => !r.dont).map((r) => r.motif).join(', ')})` });
+    else if (c.bloque_zero && [...vus.keys(), ...renommes.keys()].some((n) => debute(n, /** @type {string[]} */ (c.bloque_zero)))) ajouter({ motif: 'cadre-b', case: c.case, centimes: null, raison: `compte ${[...vus.keys(), ...renommes.keys()].filter((n) => debute(n, /** @type {string[]} */ (c.bloque_zero))).sort().join(', ')} vu : sa contrepartie de l'exercice n'est pas lue, absence non prouvée` });
+    else if (trouves.has('')) ajouter({ motif: 'cadre-b', case: c.case, centimes: null, raison: 'comptes vus, tous pris par des lignes existantes (notaire, don, quote-part de SCI, produit d\'impôt en 350) : rien d\'autre trouvé, non prouvé' });
+    else if (c.zero) {
+      const admis = [...vus.keys()].filter((n) => c.regles.some((r) => !r.dont && debute(n, r.prefixes) && r.sauf && debute(n, r.sauf))).sort();
+      const sauf = admis.length ? ` ; seuls des comptes admis par la règle : ${admis.join(', ')}` : '';
+      ajouter({ motif: 'cadre-b', case: c.case, centimes: 0, raison: `aucun compte ${[...new Set(c.regles.filter((r) => !r.dont).flatMap((r) => r.prefixes))].join(', ')}${c.regles.some((r) => !r.dont && r.sauf) ? ' non admis' : ''} au journal de l'appli ni au grand livre du cabinet (${c.regles.filter((r) => !r.dont).map((r) => r.motif).join(', ')})${sauf}` });
+    }
     else ajouter({ motif: 'cadre-b', case: c.case, centimes: null, raison: /** @type {string} */ (c.raison_vide) });
   }
   return out;
