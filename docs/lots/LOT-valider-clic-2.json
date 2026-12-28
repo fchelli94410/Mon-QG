@@ -15,9 +15,7 @@
  ],
  "regles_comptables": "aucune : aucun montant ni compte ne change",
  "maquettes": "public/valider-annee.html : écran 3 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
- "tests_retires": [
-  "VCL-10 (tests/valider-clic-1.test.js) : remplacé par VC2-3 (tests/valider-clic-2.test.js), plus fort : code exact et témoin"
- ],
+ "tests_retires": "tests/valider-clic-1.test.js : VCL-10 retiré, remplacé par VC2-3 (tests/valider-clic-2.test.js), plus fort : code de refus exact et témoin sans validation",
  "fin": {
   "points": [
    {
@@ -164,8 +162,8 @@
   "reste": [
    "Rendre le calcul validé à la lecture d'une année validée",
    "Validation des sociétés",
-   "Compter les libellés que la sauvegarde masquerait avant la première vraie validation",
-   "Dire à Franck que la phrase des papiers attendus a changé"
+   "Dire à Franck que la phrase des papiers attendus a changé",
+   "Libellés que la sauvegarde masquerait : recherche large en base le 28/12 sur les journaux 2025 et 2026, aucun texte suspect ; à refaire juste avant la première vraie validation"
   ]
  }
 }
