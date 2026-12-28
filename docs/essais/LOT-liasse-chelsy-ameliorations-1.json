@@ -1,0 +1,133 @@
+{
+ "lot": "liasse-chelsy-ameliorations-1",
+ "code": "ba3358f9ff64ec74eba098630e821c9000b23e82",
+ "donnees": "Inventées seulement (tests/liasse-ameliorations.test.js, lignes marquées « inventé ») ; aucune vraie donnée lue ni modifiée.",
+ "cas": [
+  {
+   "cas": "Chelsy 2025 : compte courant de SCI avec alternative 267, remboursé en partie par la banque, solde débiteur à la clôture",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-c3-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Données inventées : compte courant 455001 avec alternative 267000, crédité par la banque : les 17 cases 578-599 et 2033-A 184 à prouver, raison « remboursement = sortie d'actif possible » (garde « cessions » de la recette, inchangée). Règle liasse-cadre3-remboursement en attente."
+  },
+  {
+   "cas": "FCI 2025 : aucun crédit de classe 2 ni compte de cession",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-c3-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Journal inventé sans crédit de classe 2 ni compte de cession : 578-599 juste à 0, 184 juste à 0."
+  },
+  {
+   "cas": "FCI : compte 6811 de dotation aux amortissements, aucun 14, 687 ni 787",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-259-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Dotation 681100 / 281800 seule : 259 juste à 0. Préfixes de la config : « am-259-0 » (14, 687, 787)."
+  },
+  {
+   "cas": "Compte 687250 ou compte parent 140000 présent, même soldé ou cité seulement en alternative",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-259-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). 687250, 140000, 680000 et 787200, soldés ou cités en alternative : 259 à prouver, sans montant, compte nommé dans la raison."
+  },
+  {
+   "cas": "Compte 1518 (provision pour risques) seul",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-259-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Provision 681500 / 151800 seule : 259 juste à 0."
+  },
+  {
+   "cas": "Chelsy : loyer 613 au journal, pièce lue dont l'empreinte est celle de la config, bien corporel et durée de plus de six mois lus, date d'effet avant le 30/06, sans sous-location",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-1 », « am-api-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Loyer 613200 inventé, pièce à l'empreinte de la config, effet avant le 30/06, bien corporel, plus de six mois, sans sous-location : loyer en 146, 125 sans lui et comparée ; « am-api-1 » : pièce lue dans le jeu des documents de l'exercice par le robot."
+  },
+  {
+   "cas": "Pièce absente des documents lus de l'exercice, ou empreinte différente de la config",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-3 », « am-api-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Pièce absente, empreinte différente, effet absent ou jeu de documents absent, incomplet, à prouver ou d'une autre année : 125 et 146 à prouver, raison « pièce du loyer », 146 sans montant."
+  },
+  {
+   "cas": "Pièce lue sans bien corporel désigné, ou durée de six mois au plus",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-4 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). bien_corporel faux ou plus_de_six_mois faux : 125 et 146 à prouver, 146 sans montant."
+  },
+  {
+   "cas": "Pièce lue avec une date d'effet après le 30/06 de l'exercice, une fin lue avant la clôture, ou une sous-location",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-4 », « am-125-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Début après le 30/06, fin lue avant la clôture, sous-location : 125 et 146 à prouver, jamais un zéro ; effet de la pièce après le 30/06 : idem (« am-125-3 »)."
+  },
+  {
+   "cas": "Compte de loyer au journal absent de la liste de la config (second bail)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Second compte 613500 absent de la liste, crédit-bail 612000, statut du 613200 non prouvé : 125 et 146 à prouver."
+  },
+  {
+   "cas": "125 calculée et montant de la plaquette différent",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-125-6 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Plaquette 31 € contre 30 € calculés : statut « ecart », raison « appli 30 €, plaquette 31 € », jamais juste."
+  },
+  {
+   "cas": "Chelsy : société sans vente, exercice de 12 mois lu par conditionsPme, à-nouveaux au 1er janvier, petits intérêts en 768, cases 210, 214, 218, 230, 280 justes",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Journal inventé sans vente, à-nouveaux, intérêts 768000, cases 210, 214, 218, 230, 280 justes : chaque case du 2033-E « non à fournir », sans valeur (appli null) ; 125 calculée, raison « non due »."
+  },
+  {
+   "cas": "Borne 2033-E différente de la case 2033-B 210 (ou de 210 + 214 + 218) : 230 et 280 non nuls",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-1 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Borne = 210 + 214 + 218 + 230 + 280 en centimes (somme inventée vérifiée au centime) ; statut, raison et source du taux réduit identiques avec et sans 280."
+  },
+  {
+   "cas": "Case 2033-B 210 ou 230 (ou 214, 218, 280) pas « juste », ou sans centimes",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-2 », « am-naf-4 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Chaque case 210, 214, 218, 230, 280 à prouver, reprise, en écart, illisible, sans centimes ou négative : borne sans montant, case nommée ; dans casesEntite : règle refusée, raison « 2033-B 280 »."
+  },
+  {
+   "cas": "Holding sans vente avec un gros produit financier en 76 (case 280), au-dessus du seuil",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Produit financier 761000 inventé au-dessus du seuil (case 280) : règle inactive, raison écrite, cases du 2033-E identiques au calcul sans la règle."
+  },
+  {
+   "cas": "Compte 775 de l'ancien PCG ou 77 de cession présent au journal",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-5 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Comptes 775000, 771800, 787000 au journal, ou 775000 en alternative : règle refusée, compte nommé."
+  },
+  {
+   "cas": "FCI : ventes 706 au-dessus du seuil",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Ventes 706000 inventées au-dessus du seuil (case 218) : règle inactive, cases du 2033-E identiques au calcul sans la règle, conditions du taux réduit PME identiques."
+  },
+  {
+   "cas": "Premier exercice ou exercice d'une autre durée que 12 mois (conditionsPme › duree null ou duree_raison)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-6 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Journal sans à-nouveaux (premier exercice), pièce juridique absente, exercice non civil : règle refusée, raison « durée » ; aucun prorata."
+  },
+  {
+   "cas": "Commission sur vente 6222 débitée, ou crédit d'un 411 sans contrepartie de banque ni de charge",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-7 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Débit 622200 : refus « commission » ; crédit 411000 contre 401000 ou 467000 : refus « sans contrepartie : compte 411000 »."
+  },
+  {
+   "cas": "Plaquette qui imprime un chiffre d'affaires au-dessus de la borne, ou un montant dans une case de la liste",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-8 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Plaquette avec 218 non nulle (écart) ou imprimée au-dessus de la borne en centimes, ou montant en 2033-E 022 : règle refusée, aucune case « non à fournir »."
+  },
+  {
+   "cas": "Borne exactement égale au seuil ; borne au seuil plus un centime",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-3 », « am-naf-2 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). exige2033E(seuil) faux, exige2033E(seuil + 0,01) vrai ; dans casesEntite : borne au seuil = non à fournir ; un centime de plus = inactive, raison « au-dessus du seuil », cases du 2033-E inchangées."
+  },
+  {
+   "cas": "Seuil 2033-E absent de config/fiscalite.json",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Seuil retiré de la config pendant le test : exige2033E lève une erreur qui nomme le seuil ; jamais « non exigé »."
+  },
+  {
+   "cas": "Cause générale de l'entité (banque reprise du cabinet)",
+   "conforme": true,
+   "resultat": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Plaquette absente, journal absent, banque reprise sans solde (cause générale) : règle non appliquée ; 259, 125, 146 et tout le 2033-E à prouver."
+  },
+  {
+   "cas": "Jeu LMNP (fin-lmnp, fec-complet, liasse LMNP) avant / après le lot",
+   "conforme": true,
+   "resultat": "Pas de test d'empreinte des jeux LMNP : preuve par le dépôt. « git diff --quiet 217a96800f43ccd88eca2c0b0199b7b2195dd545 HEAD -- config/liasse_is.json » : aucun changement (code de sortie 0), donc empreinte LMNP et cases LMNP inchangées ; « am-src » : aucune entrée 2033-A|184 dans config/liasse-dependances.json ; tests LMNP de npm test (fin-lmnp, fec-complet, liasse LMNP) réussis. Contrôle en ligne des clés jeu LMNP de qg_etat après la mise en ligne (controle_en_ligne)."
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Test bloquant tests/liasse-ameliorations.test.js « am-borne-2 », « am-125-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Case de la borne « illisible » ou en écart : borne sans montant, règle refusée ; pièce du loyer non lue en entier (jeu incomplet ou à prouver, « am-api-1 ») : 125 et 146 à prouver ; plaquette illisible : non comparée (« C2-2b1b-6 » de tests/chelsy-c2-2b1b-liasse-entite.test.js).",
+  "service_sature": "Sans objet : fonctions pures sur le journal et la config déjà lus, aucun appel réseau ajouté (git diff du lot : aucun fetch ajouté).",
+  "donnee_absente": "Test bloquant tests/liasse-ameliorations.test.js « am-naf-9 », « am-naf-6 », « am-125-3 », « am-borne-2 », « am-borne-3 » : réussi (commande : TZ=Europe/Paris node --test tests/liasse-ameliorations.test.js (26 tests, 26 réussis, 0 échec)). Journal, plaquette, pièce du loyer, case de la borne, durée lue par conditionsPme ou seuil absents : règle refusée ou case à prouver, jamais 0 ni « non à fournir »."
+ },
+ "npm_test": "npm test sur ba3358f9f : sortie 0 ; node --test : 11295 tests, 11042 réussis, 0 échec, le reste sautés hors cloud (vrais papiers absents) ; syntaxe, eslint (0 erreur), tsc, relances, nuit, lmnp, gestion, perso, zip, pointage : OK"
+}
