@@ -1,0 +1,136 @@
+{
+ "lot": "valider-clic-1",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'enregistrement de la validation d'une année de la location meublée, côté serveur. Le bouton de la page est le lot d'après.",
+  "Planifier la livraison, 28/12 : « « Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque. »",
+  "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+  "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »"
+ ],
+ "existant": "validerJournalLmnp (compta/preuves/journal-fige-lmnp.js) prépare la copie et la fiche mais refuse un journal « prêt » avec des papiers attendus, et rien ne les range ; etatGelLmnp les relit et les vérifie ; remettreLmnp remet le journal validé ; le rangement de nuit refuse déjà d'écrire par-dessus. Route op=valider-annee en GET (api/_compta_valider.js) : jugement, fraîcheur, contrôles lus. Porte d'écriture et file : api/_porte.js. Modèle de POST réservé à la personne connectée : api/_compta_ecarts.js. Copie par faits.ajouter, fiche par inserer du même stockage (api/_faits.js, sans écrasement), la porte d'écriture passée avant les deux ; jamais etatEcrire pour la copie ni la fiche (remettreLmnp, lui, réécrit les trois clés vivantes). L'essai de valider-lecture-2 qui attend 405 sur POST devient 401 sans session.",
+ "maquette": "Aucun écran changé dans ce lot ; le bouton suivra l'écran 3 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, base en mémoire et données inventées, par la vraie route : POST puis GET, puis le vrai rangement de nuit sur l'année validée. npm test à 0 échec ; relecture « pro » par un autre agent, avec un essai de sécurité. En ligne : aucun POST par Claude ; vérifier seulement qu'aucune clé « journal-valide: » n'existe et qu'une demande sans session est refusée.",
+ "cas_reels": [
+  {
+   "cas": "Année prête, papiers attendus ou non, personne connectée",
+   "attendu": "copie rangée d'abord, fiche ensuite, puis relecture entière : réponse « validée » avec sa date ; GET suivant : état « valide », mêmes écritures",
+   "piege": false
+  },
+  {
+   "cas": "Papiers attendus au moment de la validation",
+   "attendu": "la fiche recopie « papiers » tel que lectureValider le rend et que la page le montre (mesure, nombre, montant, motifs, motifs non mesurés) ; non mesuré = null, jamais 0 ; aucun second compte ; ce sont les papiers relus au clic (la recherche a sa propre clé et peut changer), et la réponse les rend pour que la page montre ceux qui sont enregistrés",
+   "piege": true
+  },
+  {
+   "cas": "Une raison bloque encore, au moment du clic",
+   "attendu": "409, rien d'écrit ; seul critère : l'état « pret » rendu par conclureMeuble, refait au clic ; ni « validable » ni « pret » du jugement ne sont lus à part ; les trois valeurs copiées viennent de cette même lecture",
+   "piege": true
+  },
+  {
+   "cas": "Le contrôle complet date d'avant-hier, ou un des quatre contrôles n'est pas lu",
+   "attendu": "409, rien d'écrit : l'état relu n'est pas « prêt »",
+   "piege": true
+  },
+  {
+   "cas": "Le journal a été recalculé entre l'affichage et le clic",
+   "attendu": "la demande porte le « calcul » affiché ; différent de celui relu : 409 « le journal a changé », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Double clic, deux onglets, ou réponse perdue puis nouvel essai",
+   "attendu": "une seule fiche ; le second reçoit « déjà validée » avec la date de la première si le calcul demandé est celui de la copie validée ; sinon 409 « déjà validée, autre calcul » ; la fiche n'est jamais réécrite. Si le journal vivant est faux (remise ratée la première fois), la remise est retentée : « déjà validée » seulement si copie, fiche et journal vivant sont relus justes, sinon 503 « à vérifier »",
+   "piege": true
+  },
+  {
+   "cas": "Deux serveurs en même temps",
+   "attendu": "insertion sans écrasement : la fiche relue est la même pour les deux ; la fiche relue décide : même calcul que demandé = « déjà validée », autre calcul = 409 « déjà validée, autre calcul »",
+   "piege": true
+  },
+  {
+   "cas": "Le rangement de nuit écrit un autre journal entre la lecture et la fiche",
+   "attendu": "après la copie et juste avant la fiche : toute la lecture (lireLmnp) et la conclusion (conclureMeuble) sont refaites : même calcul et « pret », sinon 409, pas de fiche ; après la fiche, le journal vivant est relu et remis depuis la copie ; remise réussie : « validée » ; remise refusée ou ratée : 503 « à vérifier », jamais « validée »",
+   "piege": true
+  },
+  {
+   "cas": "Copie écrite mais fiche ratée",
+   "attendu": "année pas validée ; la copie seule ne veut rien dire ; nouvel essai possible",
+   "piege": true
+  },
+  {
+   "cas": "Fiche écrite mais relecture ratée",
+   "attendu": "réponse 503 « à vérifier », jamais « validée » ni « rien n'est enregistré » ; le GET suivant dit la vérité",
+   "piege": true
+  },
+  {
+   "cas": "Robot, clé de robot, ou personne non connectée",
+   "attendu": "401 : seule une session de personne valide ; la clé des robots ne suffit pas ; cookie abîmé : 401, jamais une erreur du serveur",
+   "piege": true
+  },
+  {
+   "cas": "Demande venue d'un autre site (Origin d'un autre hôte, Sec-Fetch-Site autre que same-origin) ou corps qui n'est pas du JSON",
+   "attendu": "refus, rien d'écrit, même avec une session : Origin absent ou d'un autre hôte : 403 ; Sec-Fetch-Site présent et autre que same-origin : 403 ; Content-Type autre que application/json : 400",
+   "piege": true
+  },
+  {
+   "cas": "Journal de la taille réelle : environ 2 Mo pour journal et comparaison, mesurés en base le 28/12, copie envoyée en une fois",
+   "attendu": "essai à cette taille : copie, fiche et relecture justes ; durée dite",
+   "piege": true
+  },
+  {
+   "cas": "Sauvegarde puis restauration de la base",
+   "attendu": "essai par la vraie copie de ligne de la sauvegarde (copierEtat), masquage compris : copie et fiche remises = année « valide » ; si la sauvegarde changerait la copie (libellé pris pour un secret) : 409 nommé, rien d'écrit ; fiche sans sa copie : erreur, jamais « pas validée »",
+   "piege": true
+  },
+  {
+   "cas": "Validation faite entre minuit et 1 h, heure de Paris",
+   "attendu": "le jour écrit et le jour montré sont celui de Paris, pas celui de Londres",
+   "piege": true
+  },
+  {
+   "cas": "Société, entité inconnue, année illisible, corps illisible, champ en trop",
+   "attendu": "400 et phrase ; une société : « pas encore possible », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Année pas finie, ou fiche de validation illisible",
+   "attendu": "409, rien d'écrit ; une fiche illisible n'est jamais remplacée",
+   "piege": true
+  },
+  {
+   "cas": "GET de la page, après ce lot",
+   "attendu": "inchangé, sauf « calcul » rendu quand l'état est « prêt » ; aucune écriture possible par GET",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Corps exact { e, an, calcul }, 1 Ko au plus, contrôlé après la session, taille comptée pendant la lecture ou sur le corps déjà lu : sinon 400, rien d'écrit. Copie ou fiche relues différentes : 503 « à vérifier », jamais « validée ».",
+  "service_sature": "Lecture en échec : 503, rien d'écrit. Sauvegarde trop vieille ou non vérifiable : 423 et phrase, rien d'écrit. Écriture en échec : 503, et la relecture dit si la fiche existe.",
+  "donnee_absente": "Journal, comparaison ou cases absents : 409, comme à la lecture."
+ },
+ "avis_avant_code": {
+  "relecteur": "deux agents indépendants neufs (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : deux comptes des papiers, remise ratée contradictoire, autre calcul déjà validé non dit ; corrigés. Second avis « pro », 0 grave : masquage de la sauvegarde, nouvelle tentative de remise, papiers relus au clic, lecture refaite juste avant la fiche, demande venue d'un autre site ; tous écrits dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot valider-ecran-3 relu « pro », même branche ; ses points sont repris : essai de « prêt » par la vraie route."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_valider.js, api/home.js (une ligne : isLoggedIn), compta/preuves/journal-fige-lmnp.js, compta/preuves/valider-annee.js, tests ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune fiche de validation n'existe en base aujourd'hui, à recompter avant l'envoi ; formes rangées regardées le 28/12."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un libellé pris pour un secret par la sauvegarde bloquerait la validation : à compter sur les vrais journaux avant que le bouton serve. Valider une vraie année par erreur : essais en mémoire seulement, POST réservé à la session d'une personne, aucune vraie année prête. Figer un journal qui n'est pas celui affiché : calcul affiché exigé, copie faite des valeurs relues, relecture entière."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : plus aucune validation possible ; une fiche déjà posée reste lue comme aujourd'hui, elle n'est jamais effacée par l'appli."
+  }
+ }
+}
