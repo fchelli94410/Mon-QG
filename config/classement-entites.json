@@ -668,7 +668,8 @@
             4
           ],
           "couverture": "annuelle",
-          "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année). Lot FCI-B3-78a5a : attestation de paiement de cotisation (n° d’adhésion en chiffres seuls, lu après « CONTRAT » dans le libellé) acceptée."
+          "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année). Lot FCI-B3-78a5a : attestation de paiement de cotisation (n° d’adhésion en chiffres seuls, lu après « CONTRAT » dans le libellé) acceptée. Lot FCI-34-471-2 (F3) : règle du jeu propre à l’entrée (regle) : période partielle d’un contrat commencé en cours d’année.",
+          "regle": "relevés annuels et attestations des contrats d’assurance de l’entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; un document par contrat et par année (clé = n° imprimé) ; année = celle de la période imprimée ; une attestation d’un contrat commencé en cours d’année couvre l’exercice si sa période imprimée commence dans l’exercice et finit au 31/12 de la même année, versements tous datés dans cette période ; complet = tous les fichiers listés lus, ceux de l’exercice (ou de période illisible) contrôlés"
         },
         {
           "id": "loyer",

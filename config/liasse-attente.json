@@ -52,6 +52,12 @@
       "motifs": ["^versement au notaire par un tiers : relevés du compte du tiers non lus sur toute la fenêtre$"]
     },
     {
+      "id": "P-RELEVES-BANQUE",
+      "papier": "relevés manquants du compte de banque repris du cabinet, jusqu'au relevé de clôture, et lettre de clôture du compte",
+      "source": "compta/faits/journal-entite.js › texteLeve (texte config/journal-entites.json › entites.<société>.banque_cabinet.leve, nom de banque dans banque_cabinet.banque) ; segment « pièce qui la lève : … » écrit par compta/faits/liasse-entite.js (cause globale sans compte cité) ; lot FCI-34-causes-1 (M4 : motif générique, aucun nom de banque ici ; les autres morceaux de la cause, dont la capture non lue, restent bloquants)",
+      "motifs": ["^pièce qui la lève : relevés [^;()«»]+ de [^;()«»]+ à [^;()«»]+ \\(jusqu'au relevé de clôture\\) et lettre de clôture du compte$"]
+    },
+    {
       "id": "P-ATTESTATION",
       "papier": "attestation de détention (liste des associés)",
       "source": "compta/faits/notaire-tiers.js › RAISONS_TIERS.LISTE (l.28)",

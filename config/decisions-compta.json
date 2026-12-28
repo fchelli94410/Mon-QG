@@ -911,6 +911,19 @@
       "relecteur": "agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1)",
       "rapport": "docs/lots/LOT-intermediaires-papier-1-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "fci-prevoyance-gerant",
+      "date": "2026-12-28",
+      "choix": "Cotisation de prévoyance du gérant majoritaire payée par la société à l’impôt sur les sociétés : compte de charges sociales de l’exploitant (646, sous-compte de prévoyance du plan de la société), que l’adhérent imprimé du contrat soit la société ou le gérant lui-même (prise en charge d’une dépense personnelle du dirigeant = rémunération en espèces) ; le compte courant 455 est aussi défendable, ce n’est pas une contradiction avec le cabinet. La nature (prévoyance ou retraite) est lue sur le document de l’assureur, jamais déduite du libellé de banque ; une ligne sans contrat lu reste au compte d’attente. Déduction chez la société à deux conditions : montant déclaré dans la rémunération du gérant (CGI art. 62) et rémunération non excessive (CGI art. 39-1-1°) ; tant que la décision de rémunération de l’exercice de l’associé unique et la déclaration 2042 de l’exercice du gérant ne sont pas lues, les cases du résultat fiscal et de l’impôt (2033-B 316, 352, 354, 370, 372, 306 ; 2065 bénéfice imposable et déficit) restent à prouver avec ces pièces nommées. Limite : l’assuré imprimé n’est pas vérifié (une prévoyance d’un salarié irait aussi à ce compte).",
+      "source": "BOI-RSA-GER-10-20 (version du 02/03/2016) § 10 ; CGI art. 62, 154 bis et 39-1-1° (non relus : page Légifrance refusée) ; PCG 2025 comptes 646 et 455.",
+      "date_texte": "2016-03-02",
+      "passage": "« telles que, notamment, impôts, cotisations sociales obligatoires ou facultatives, primes d'assurances »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent a00c4e54ff01d9003)",
+      "rapport": "docs/lots/LOT-FCI-34-471-2-regle.md",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-471-2)"
     }
   ]
 }
