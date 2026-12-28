@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { controlerLectureCitee } from '../compta/faits/fait-lu.js';
 import { fusionnerLectures, faitEnregistre, lireCle } from '../compta/faits/fait-enregistre.js';
-import { quotesPartsLues, RAISON_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
+import { quotesPartsLues, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
+import { decouperRaison } from '../compta/faits/liasse-etape38.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
 import { noterFaitLu } from '../api/_compta_fait_lu.js';
 import { clePiece } from '../api/_verite.js';
@@ -100,6 +101,14 @@ test('qp-ag-sci-compte-2 (lot chelsy-sci-compte-2, cas 19 et 12 ; lot grand-livr
   assert.equal(d.od.length, 1);
   assert.equal(d.od[0].statut, 'a-prouver');
   assert.match(d.od[0].raison, /^à prouver : contrepartie .*\(règle chelsy-qp-sci-decision-ag\) ; produit seul prouvé ; PV de l'AG du 2030-05-15 lu/); assert.doesNotMatch(d.od[0].raison, /nature du compte courant/);
+  // lot chelsy-notaire-ordre-2 (MOYEN 1 de l'avis) : le papier attendu est nommé dans un segment propre, juste après la contrepartie ;
+  // nouvel attendu des segments : contrepartie ; papier ; règle ; produit seul prouvé ; preuve du PV ; statut et montants inchangés
+  assert.equal(PAPIER_QP_CONTREPARTIE, 'à fournir : relevé du compte courant de la société chez la SCI (ou extrait de son grand livre) montrant l\'inscription de la quote-part, ou paiement en banque de la quote-part');
+  const segs = /** @type {string[]} */ (decouperRaison(d.od[0].raison));
+  assert.deepEqual(segs.slice(0, 4), ['à prouver : contrepartie du produit au compte courant, sans paiement en banque', PAPIER_QP_CONTREPARTIE, 'l\'écriture reste « à prouver » tant que sa contrepartie l\'est (règle chelsy-qp-sci-decision-ag)', 'produit seul prouvé']);
+  assert.match(segs[4], /^PV de l'AG du 2030-05-15 lu/);
+  assert.equal(d.od[0].lignes[0].debit, d.od[0].lignes[1].credit);
+  assert.doesNotMatch(q().od[0].raison, /à fournir : relevé du compte courant/, 'compte courant non décidé : raison inchangée');
   assert.equal(d.od[0].raison, `${RAISON_QP_CONTREPARTIE} ; ${d.od[0].lignes[1].raison}`);
   assert.deepEqual(d.od[0].lignes.map((/** @type {any} */ l) => [l.compte, l.statut, l.raison]), [['467010', 'a-prouver', d.od[0].raison], ['761000', 'prouve', d.od[0].lignes[1].raison]]);
   assert.match(d.od[0].lignes[1].raison, /^PV de l'AG du 2030-05-15 lu.*prouvés/);

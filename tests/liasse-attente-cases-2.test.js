@@ -46,11 +46,11 @@ const raison = (/** @type {string} */ id) => /** @type {string} */ (R.cases[id].
 const seule = (/** @type {string} */ id, /** @type {string} */ r) => compterEtape38({ [id]: { statut: 'a-prouver', raison: r } }, { cases: [{ formulaire: id.split('|')[0], case: id.split('|')[1] }] });
 const etat = (/** @type {any} */ e) => (e.bloquantes ? 'bloquante' : e.en_attente ? 'attente' : 'juste');
 
-test('la2-0 : vraie liste chargée (motifs au drapeau u), version liasse-attente-4, anciens papiers gardés, huit papiers ajoutés', () => {
+test('la2-0 : vraie liste chargée (motifs au drapeau u), version liasse-attente-5, anciens papiers gardés, huit papiers ajoutés', () => {
   assert.doesNotThrow(() => verifierAttente(req('../config/liasse-attente.json')));
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-4');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-5');
   for (const id of NOUVEAUX) assert.ok(LIASSE_ATTENTE.papiers.some((p) => p.id === id), id);
-  assert.equal(LIASSE_ATTENTE.papiers.length, 23);
+  assert.equal(LIASSE_ATTENTE.papiers.length, 24); // 24 : P-QP-CONTREPARTIE (lot chelsy-notaire-ordre-2)
   assert.equal(Object.keys(ATTENDU).length, 38);
 });
 

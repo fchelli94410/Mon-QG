@@ -33,7 +33,7 @@ const B = (/** @type {string} */ k) => idCase('2033-B', k), A = (/** @type {stri
 const NEUF = ['207000', '205000', '211000', '213000', '215000', '218100', '218200', '218300', '261000']; // une immobilisation par ligne du 2033-C (inventé)
 
 test('ecart-2 T1 : écart = calculé − imprimé, en centimes, signé (positif et négatif) ; version 34', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-37');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-38');
   const r = run(journal([OUV(), banque([['627000', 50000]])]), plaquette({ [B('242')]: 30000, [A('040')]: 90000 })); // inventé
   assert.deepEqual([K(r, B('242')).calcule, K(r, B('242')).imprime, K(r, B('242')).ecart], [50000, 30000, 20000]);
   assert.deepEqual([K(r, A('040')).calcule, K(r, A('040')).imprime, K(r, A('040')).ecart], [70000, 90000, -20000]);
