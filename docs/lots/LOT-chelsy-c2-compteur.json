@@ -1,0 +1,143 @@
+{
+ "lot": "chelsy-c2-compteur",
+ "objet": "Étape 38 (Chelsy et FCI) : compteur justes / en attente d'un papier nommé (liste fermée commune) / bloquantes, sans changer aucun statut ni montant",
+ "auteur": "fil Claude « Chelsy 2025 » (lot chelsy-c2-compteur)",
+ "relecteur": "relecteur indépendant a3274775bbcb5a73f, aee5c32f87e4d60b7, a31207f06820a7411",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Première relecture (28/12/2026, relu 7f25cd6c) : « Verdict : non ». GRAVE G1 : motif P-PV-APPROB de config/liasse-attente.json avec « \\(.+\\) » qui comptait « en attente » des manques de config, de lecture ou de jugement sur le PV ; MOYEN M-a : raison de config d'un compte de comptes_a_prouver pas comptée comme cause (case du compte bloquante, alternative en attente). Corrigés en 837225d6 (relecture 2 « pro »), puis MOYEN M-b corrigé en 5214d6b4 (« pro »). Rapport du refus : docs/lots/LOT-chelsy-c2-compteur-relecture-refus-1.md."
+  }
+ ],
+ "regles_comptables": "aucune : compteur de statuts de l'étape 38 seulement ; aucun chiffre, aucun statut de case ni aucune règle de config/decisions-compta.json n'est ajouté ou changé (liste des papiers attendus dans config/liasse-attente.json, pas une règle comptable)",
+ "regles_en_attente": [],
+ "limites": [
+  "Aucun test ne relie config/liasse-attente.json à VERSION_LIASSE_ENTITE : une liste changée plus tard sans changer la version ne rend pas périmé un jeu déjà rangé (relecture 2, FAIBLE).",
+  "La forme « compte <x> : … » d'un réglage vaut contexte dans la raison de toute case (choix C-ALTERNATIVE validé avant le code) ; un papier reste exigé (relecture 2, FAIBLE).",
+  "Un PV daté hors exercice lu par erreur clos = N-1 par l'autre lecteur devient bloquant (sens sûr, non vérifiable sans les vrais textes ; relecture de 5214d6b4, FAIBLE)."
+ ],
+ "base": "0eb51797226e4964e36509f3072eca03598f6b08",
+ "relu": "7c4d9c419898a01c834cead192b12388989017cb",
+ "rapport": "docs/lots/LOT-chelsy-c2-compteur-relecture.md",
+ "rapport_sha256": "041902485a16d73ace5e98318c333d8753bdcc9df3e3e19bf9561f018ef6f9ef",
+ "fin": {
+  "points": [
+   {
+    "demande": "Règle de Franck du 28/12/2026 0 h 32 : « Il y a aucun papier qui bloque la fin d'une étape… Si un papier il manque, on le met en attente et on le trouvera plus tard. » Ses règles de preuve restent inchangées : chiffre = document + banque au centime, sinon « à prouver » ; rien d'inventé.",
+    "fait": true,
+    "preuve": "compta/faits/liasse-etape38.js (compterEtape38) : une case « à prouver » dont chaque cause attend un papier de la liste fermée est comptée « en attente », pas bloquante ; le papier est nommé (champ papiers) ; les règles de preuve ne changent pas (aucun statut ni montant de case changé, compterCases inchangé). tests/chelsy-c2-compteur.test.js l.219 « c2c-13 », l.72 « c2c-4 », l.105 « c2c-6 »."
+   },
+   {
+    "demande": "Le compteur de l'étape 38 (compta/faits/liasse-cases.js › compterCases, l.40-50, qui compte seulement « juste » ; test tests/liasse-cases.test.js l.47-50) compte « juste OU en attente d'un papier NOMMÉ » ; une case « à prouver » sans papier nommé (manque de code, règle absente, lecture fausse) reste bloquante.",
+    "fait": true,
+    "preuve": "Compteur de l'étape 38 = compteur.etape38 (compta/faits/liasse-etape38.js, rangé par compta/faits/liasse-entite.js, version liasse-entite-24) : justes, en_attente (cause = papier nommé de la liste), bloquantes (manque de code, règle absente, lecture fausse, raison hors liste, case sans cause). compterCases et tests/liasse-cases.test.js l.47-50 inchangés : module à part pour garder l'empreinte du juge de la plaquette (écart de place accepté par le relecteur, FAIBLE). tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » (justes 1, en_attente 1, bloquantes 2, total 4), l.152 « c2c-9 », l.124 « c2c-7 »."
+   },
+   {
+    "demande": "« Papier nommé » défini par une liste FERMÉE, lue dans le code (raisons existantes : R-HISTO, ABSENT, « PV … non lu », convention, décompte…) ; une raison hors liste = bloquante.",
+    "fait": true,
+    "preuve": "config/liasse-attente.json : liste fermée commune de 8 papiers (P-ATTESTATION, P-BANQUE-TIERS, P-CONV-CC, P-CONV-DAT, P-FEC-HISTO, P-NOTAIRE, P-PV-APPROB, P-PV-SCI), motifs ancrés, source de chaque motif, aucun « .+ » ni « .* » (correction G1) ; raison hors liste = bloquante. tests/chelsy-c2-compteur.test.js l.37 « c2c-1 », l.48 « c2c-2 », l.307 « c2c-19 », l.400 « c2c-22 » (PV rangé mais écarté : bloquant)."
+   },
+   {
+    "demande": "Le compteur affiche séparément : juste / en attente d'un papier (avec la liste des papiers) / bloquant.",
+    "fait": true,
+    "preuve": "compteur.etape38.affichage « N sur T (j justes, a en attente d'un papier, b bloquantes) », liste papiers [{ id, papier, cases, cases_en_attente }] et bloquantes_ids. tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » (affichage '2 sur 4 (1 justes, 1 en attente d'un papier, 2 bloquantes)', papiers P-CONV-CC), l.235 « c2c-14 » (segments hors liste)."
+   },
+   {
+    "demande": "Même liste pour FCI et Chelsy : test « FCI et Chelsy même liste ».",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.246 « c2c-15 » : FCI et Chelsy, mêmes raisons inventées : même objet liste importé, même etape38 ; l.37 « c2c-1 » : aucune clé par société."
+   },
+   {
+    "demande": "Ne pas toucher la validation du journal (compta/preuves/journal-validable.js) : la question est posée à Franck par le coordinateur.",
+    "fait": true,
+    "preuve": "compta/preuves/journal-validable.js inchangé : git diff 0eb51797..5214d6b4 -- compta/preuves/journal-validable.js vide (vérifié le 28/12) ; tests/chelsy-c2-compteur.test.js l.287 « c2c-18 » (liasse-etape38.js ne cite pas journal-validable, liasse-cases.js ne cite pas etape38)."
+   },
+   {
+    "demande": "Vérifier si l'appli a un écran qui montre ce compteur (public/ ou api/), sans en créer : non vérifié sinon.",
+    "fait": true,
+    "preuve": "Vérifié le 28/12 au commit 5214d6b4 : aucun écran ne montre ce compteur (grep « etape38 » dans public/ : aucun résultat) ; seul api/_compta_liasse_entite.js l.107 le rend dans la réponse de chercherLiasseEntite (jeu périmé = « calcul à refaire », c2c-17). Aucun écran créé."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Case à prouver dont la seule raison est « compte <n> : <alternative de config> ; convention du DAT non rangée »",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.105 « c2c-6 » (conventions de config/journal-entites.json lues, jamais recopiées : « compte <n> : <alternative> ; convention du DAT non rangée » = en attente, papier P-CONV-DAT) et l.364 « c2c-20 » (réglage réaliste DAT + compte courant : la case du compte et celle de l'alternative en attente, papier listé avec la case)."
+   },
+   {
+    "cas": "Case de SCI en R-HISTO avec détail « FEC <an> non rangé ; FEC de … non lus (lecture arrêtée au premier exercice manquant) »",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.72 « c2c-4 » : R-HISTO « FEC non rangé » sous ses trois formes, dont « FEC de … non lus (lecture arrêtée au premier exercice manquant) » : en attente, papier P-FEC-HISTO ; le « ; » entre parenthèses ne coupe pas le segment."
+   },
+   {
+    "cas": "Case R-HISTO dont le détail est « subdivision déjà mouvementée » ou « à-nouveau différent de la clôture du FEC »",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.92 « c2c-5 » : autres détails R-HISTO (subdivision déjà mouvementée, à-nouveau différent de la clôture du FEC…) = bloquants."
+   },
+   {
+    "cas": "Case « juste » dont un compte voisin de la même case de bilan dépend d'un papier",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » : case juste comptée une seule fois (justes 1, en_attente 1, bloquantes 2, total 4) ; la somme justes + en_attente + bloquantes = total est vérifiée dans chaque essai (aide somme())."
+   },
+   {
+    "cas": "Case à prouver avec deux raisons : « convention non rangée » et « lot suivant »",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.124 « c2c-7 » : deux raisons, un papier et « lot suivant » = bloquante ; le papier reste cité dans la liste des papiers de la case."
+   },
+   {
+    "cas": "Case « dépend de <case> à prouver » dont la case citée est en attente d'un papier",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.134 « c2c-8 » : « dépend de <case> à prouver » prend l'état de la case citée (règle du pire) : case citée en attente = en attente, même papier repris."
+   },
+   {
+    "cas": "Case « dépend de <case> à prouver » dont la case citée est bloquante, ou absente de la liste, ou en boucle",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.134 « c2c-8 » (case citée bloquante, absente ou en boucle = bloquante) et l.390 « c2c-21 » (case citée hors de la liste commune = bloquante)."
+   },
+   {
+    "cas": "Case « compte <n> à prouver » dont une ligne du journal à prouver a une raison hors liste",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.152 « c2c-9 » : « compte <n> à prouver » : en attente seulement si toutes ses causes attendent un papier ; une ligne du journal à prouver dont la raison est hors liste rend la case bloquante."
+   },
+   {
+    "cas": "Raison périmée : jeu liasse-appli calculé sur un ancien journal, une ancienne plaquette ou une autre version (a_jour faux)",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.271 « c2c-17 » : jeu périmé (a_jour faux) : etape38 « calcul à refaire », nombres à null, aucune case dite en attente (api/_compta_liasse_entite.js)."
+   },
+   {
+    "cas": "Raison RAISONS_TIERS.ABSENT (payeur absent de la liste lue des associés)",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.171 « c2c-10 » : RAISONS_TIERS.ABSENT bloquante (comme NON_LUE, ILLISIBLE, AMBIGU…), seules COUVERTURE et LISTE en attente ; aucun avis contraire du relecteur avant code."
+   },
+   {
+    "cas": "Texte d'une constante source modifié dans le code (par exemple RAISONS_SCI.HISTO reformulé)",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.72 « c2c-4 » (l.86-89 : gabarits de compta/faits/compte-sci.js lus dans le vrai fichier, un changement de texte casse le test), l.183 « c2c-11 » et l.307 « c2c-19 » (textes PV rendus par les vraies fonctions de juridique.js et affectation.js) : une constante reformulée fait échouer le test, jamais de passage silencieux."
+   },
+   {
+    "cas": "FCI et Chelsy, mêmes raisons inventées sur les mêmes cases",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.246 « c2c-15 » : FCI et Chelsy, mêmes raisons inventées sur les mêmes cases : même objet liste importé, même etape38 ; l.37 « c2c-1 » : aucune clé par société dans config/liasse-attente.json."
+   },
+   {
+    "cas": "Case à prouver dont la raison est seulement un segment de contexte (« avance en compte courant : 455 si …, 267 si … ») sans papier",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.105 « c2c-6 » : contexte seul (« compte <n> : <contexte> » sans papier, ou contexte d'un autre compte) = bloquante, jamais en attente."
+   },
+   {
+    "cas": "Case de statut ecart, illisible, erreur-cabinet ou repris-n-1",
+    "fait": true,
+    "preuve": "tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » : statuts ecart, illisible, erreur-cabinet, repris-n-1 = bloquants même avec une raison qui nomme un papier ; l.390 « c2c-21 » : statut de la jambe du journal (ecart, illisible, erreur-cabinet, repris-n-1, absent) = bloquant."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/chelsy-c2-compteur.test.js l.63 « c2c-3 » : raison vide, non texte ou segment vide = case bloquante (raison illisible), jamais en attente ; l.48 « c2c-2 » : config/liasse-attente.json illisible (JSON faux, motif invalide ou non ancré, entrée sans papier ou sans source, id en double, clé par société) = erreur claire au chargement (verifierAttente).",
+   "service_sature": "Sans objet pour ce lot : l'accès à la base (rangerLiasseEntite, chercherLiasseEntite) n'est pas changé, seul le compteur ajouté au jeu rangé l'est ; Supabase saturé = rien de rangé, ancien jeu gardé, réessai au passage suivant de la cadence (comportement d'avant, aucun test nouveau).",
+   "donnee_absente": "tests/chelsy-c2-compteur.test.js l.271 « c2c-17 » : jeu périmé ou calculé sur un autre journal = etape38 « calcul à refaire », nombres à null, aucune case dite en attente ; l.152 « c2c-9 » et l.262 « c2c-16 » : référence « compte <n> à prouver » résolue sur le journal du calcul, absente = bloquante ; l.390 « c2c-21 » : statut absent ou jambe introuvable = bloquante."
+  },
+  "tests": "Au commit 5214d6b4 (worktree détaché, TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c2-compteur.test.js (22 essais, c2c-1 à c2c-22), tests/liasse-cases.test.js, les 7 tests de version (chelsy-c2-2c6, chelsy-c2-rf28, chelsy-cause-case, chelsy-cause-case-2, e48-calc, fci-repris-depose, reprise-n1-branche), chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec. npm test : 11282 tests, 11029 réussis, 0 échec (chiffres du coordinateur, 28/12/2026, au commit e24071fe qui contient ce lot). Test ajouté : tests/chelsy-c2-compteur.test.js ; tests de version passés à liasse-entite-24 ; aucun test retiré ni sauté.",
+  "retour_arriere": "git revert des commits de code du lot (7f25cd6c, 837225d6, 5214d6b4), avec sa propre fiche : compterCases inchangé de toute façon, compteur.etape38 disparaît, VERSION_LIASSE_ENTITE redescend, le robot recalcule la liasse au passage suivant ; aucune donnée en base modifiée hors du jeu liasse-appli recalculé ; config/liasse-attente.json part avec.",
+  "controle_en_ligne": "Après la mise en ligne et un passage du robot « Journal de banque » CHELSY 2025, sans rien modifier ni envoyer : lire par clé exacte le jeu actif liasse-appli-chelsy:2025 : version_code liasse-entite-26 (25 de ce lot après la fusion de main qui a pris 24, puis 26 du lot chelsy-cause-repris-1 poussé avec lui), a_jour vrai ; compteur.etape38 présent ; justes + en_attente + bloquantes = 360 ; etape38.justes = compteur.justes ; chaque papier listé appartient à config/liasse-attente.json ; segments_hors_liste relus à la main (aucun segment de « lot suivant » ou « aucune règle » compté en attente) ; même contrôle sur liasse-appli-fci:2025 ; dire le résultat tel quel, y compris si l'étape 38 n'est pas « N sur N »."
+ }
+}

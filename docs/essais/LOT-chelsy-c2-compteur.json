@@ -1,0 +1,76 @@
+{
+ "lot": "chelsy-c2-compteur",
+ "code": "5214d6b48df0e97fab07f550af620c556f7332be",
+ "cas": [
+  {
+   "cas": "Case à prouver dont la seule raison est « compte <n> : <alternative de config> ; convention du DAT non rangée »",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.105 « c2c-6 » (conventions de config/journal-entites.json lues, jamais recopiées : « compte <n> : <alternative> ; convention du DAT non rangée » = en attente, papier P-CONV-DAT) et l.364 « c2c-20 » (réglage réaliste DAT + compte courant : la case du compte et celle de l'alternative en attente, papier listé avec la case). Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case de SCI en R-HISTO avec détail « FEC <an> non rangé ; FEC de … non lus (lecture arrêtée au premier exercice manquant) »",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.72 « c2c-4 » : R-HISTO « FEC non rangé » sous ses trois formes, dont « FEC de … non lus (lecture arrêtée au premier exercice manquant) » : en attente, papier P-FEC-HISTO ; le « ; » entre parenthèses ne coupe pas le segment. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case R-HISTO dont le détail est « subdivision déjà mouvementée » ou « à-nouveau différent de la clôture du FEC »",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.92 « c2c-5 » : autres détails R-HISTO (subdivision déjà mouvementée, à-nouveau différent de la clôture du FEC…) = bloquants. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case « juste » dont un compte voisin de la même case de bilan dépend d'un papier",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » : case juste comptée une seule fois (justes 1, en_attente 1, bloquantes 2, total 4) ; la somme justes + en_attente + bloquantes = total est vérifiée dans chaque essai (aide somme()). Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case à prouver avec deux raisons : « convention non rangée » et « lot suivant »",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.124 « c2c-7 » : deux raisons, un papier et « lot suivant » = bloquante ; le papier reste cité dans la liste des papiers de la case. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case « dépend de <case> à prouver » dont la case citée est en attente d'un papier",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.134 « c2c-8 » : « dépend de <case> à prouver » prend l'état de la case citée (règle du pire) : case citée en attente = en attente, même papier repris. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case « dépend de <case> à prouver » dont la case citée est bloquante, ou absente de la liste, ou en boucle",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.134 « c2c-8 » (case citée bloquante, absente ou en boucle = bloquante) et l.390 « c2c-21 » (case citée hors de la liste commune = bloquante). Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case « compte <n> à prouver » dont une ligne du journal à prouver a une raison hors liste",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.152 « c2c-9 » : « compte <n> à prouver » : en attente seulement si toutes ses causes attendent un papier ; une ligne du journal à prouver dont la raison est hors liste rend la case bloquante. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Raison périmée : jeu liasse-appli calculé sur un ancien journal, une ancienne plaquette ou une autre version (a_jour faux)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.271 « c2c-17 » : jeu périmé (a_jour faux) : etape38 « calcul à refaire », nombres à null, aucune case dite en attente (api/_compta_liasse_entite.js). Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Raison RAISONS_TIERS.ABSENT (payeur absent de la liste lue des associés)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.171 « c2c-10 » : RAISONS_TIERS.ABSENT bloquante (comme NON_LUE, ILLISIBLE, AMBIGU…), seules COUVERTURE et LISTE en attente ; aucun avis contraire du relecteur avant code. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Texte d'une constante source modifié dans le code (par exemple RAISONS_SCI.HISTO reformulé)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.72 « c2c-4 » (l.86-89 : gabarits de compta/faits/compte-sci.js lus dans le vrai fichier, un changement de texte casse le test), l.183 « c2c-11 » et l.307 « c2c-19 » (textes PV rendus par les vraies fonctions de juridique.js et affectation.js) : une constante reformulée fait échouer le test, jamais de passage silencieux. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "FCI et Chelsy, mêmes raisons inventées sur les mêmes cases",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.246 « c2c-15 » : FCI et Chelsy, mêmes raisons inventées sur les mêmes cases : même objet liste importé, même etape38 ; l.37 « c2c-1 » : aucune clé par société dans config/liasse-attente.json. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case à prouver dont la raison est seulement un segment de contexte (« avance en compte courant : 455 si …, 267 si … ») sans papier",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.105 « c2c-6 » : contexte seul (« compte <n> : <contexte> » sans papier, ou contexte d'un autre compte) = bloquante, jamais en attente. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  },
+  {
+   "cas": "Case de statut ecart, illisible, erreur-cabinet ou repris-n-1",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-compteur.test.js l.219 « c2c-13 » : statuts ecart, illisible, erreur-cabinet, repris-n-1 = bloquants même avec une raison qui nomme un papier ; l.390 « c2c-21 » : statut de la jambe du journal (ecart, illisible, erreur-cabinet, repris-n-1, absent) = bloquant. Lancé le 28/12 dans un worktree détaché au commit 5214d6b4 (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : chelsy-c2-compteur, liasse-cases et les 7 tests de version, chelsy-c2-aff, chelsy-c2-aff2 : 126 tests, 126 réussis, 0 échec."
+  }
+ ]
+}

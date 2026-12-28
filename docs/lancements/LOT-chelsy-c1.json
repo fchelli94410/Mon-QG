@@ -1,0 +1,209 @@
+{
+  "lot": "chelsy-c1",
+  "version_fiche": "v1 (27/12/2026), rédigée sans code, lecture seule sur origin/main aa8f236817e46f20b0e16146eb577ca75a65958a et en base (Supabase, clés exactes). But : rendre l'étape 79 (Chelsy 2025, journal en brouillard) cochable. Bilan d'avant (agent a4d6825683b436037) : b′, c′, d′, comparaison, tests journal-moteur et chelsy-c1-journal faits ; manquent a′ (cinq choix), la date de pièce du don (77 c) et la fiche de fin de l'étape. — v2 (28/12/2026) : lot renommé « chelsy-c1 » (fiche de lancement docs/lancements/LOT-chelsy-c1.json, fin docs/lots/LOT-chelsy-c1.json, nom exigé par le critère de 79 ; aucun fichier LOT-chelsy-c1.* sur main ni sur une branche claude/* le 28/12 ; l'ancien lot « chelsyC1 » (docs/lots/LOT-chelsyC1*.json) est un autre nom, sa plage base..relu ne couvre aucun commit de ce lot) ; remarques MOYEN du relecteur avant code intégrées (sixième choix « fournisseur auxiliaire », fait TVA séparé de la règle, date de pièce du don précisée, test 71i-2 gardé, preuves de b′ c′ d′ par test).",
+  "demande": [
+    "Coordinateur 27/12/2026 : cocher l'étape 79 (Chelsy 2025, journal en brouillard de l'appli et comparaison au grand livre) ; règle de Franck du 27/12 : aucun papier ne bloque la fin d'une étape, un papier manquant est mis en attente avec sa raison.",
+    "(a′) Écrire dans config/decisions-compta.json, chacun avec sa source officielle (PCG, CGI ou règlement ANC, jamais « comme le cabinet »), son passage, sa date de texte, sa première année 2025 et le verdict « pro » d'un expert-comptable indépendant (rapport docs/lots/LOT-chelsy-c1-expert.md) : société à l'IS ; 512000 compte courant et 512100 compte excédent (subdivisions de 512) ; virement entre deux comptes de l'entité par 580000 ; société non assujettie à la TVA (charges TTC, aucun compte 445), le fait « non assujettie » lu sur une pièce nommée ou « à prouver » avec le papier qui manque ; compte de la réduction d'impôt mécénat (règlement ANC 2022-06), avec la confirmation du compte du don (choix chelsy-don-charge, non doublé) au regard de ce règlement ; un compte individuel par fournisseur (numéro auxiliaire du 401, table d'alias config aux_libelle, déjà codée : choix à écrire et juger).",
+    "(a′) Test bloquant sur données inventées : aucun compte 445 au journal de l'entité non assujettie (et un journal inventé qui en porte un est refusé).",
+    "(c) de 77 : chaque écriture du journal Chelsy 2025 a une date de pièce : l'OD du don « prouve » prend comme date de pièce la date de versement imprimée sur le reçu fiscal (champ date_versement du fait recu-don lu, égale à la date_piece de la fiche du même fichier, contrôle de compta/faits/don-fait.js l.207) ; aucune date pour un don « à prouver » ni pour un don venu des seules fiches IA (test 71i-2 de tests/chelsy-c1-journal.test.js l.292-309 gardé sans changement) ; base-fec-forme:chelsy:2025 sans erreur date-piece-non-rangee.",
+    "(c)/(f) de 77 : les 7 erreurs libelle-a-verifier (lignes de comptes encore « à prouver » avec une alternative : deux comptes de SCI et le dépôt à terme) sont mises en attente avec leur raison et le papier ou la donnée qui manque ; aucun libellé emprunté ni deviné.",
+    "Fiche de fin de l'étape 79 : chaque point de « Fini quand » (a′ avec chacun de ses sous-points, b′, c′, c et f de 77, d′ avec chacun de ses sous-points, comparaison) recopié avec sa preuve (nom du test et ligne, clé de base) ou « fait: false » et sa raison ; un sous-point sans test sur main = manque de code, ajouté à ce lot ou dit « fait: false » (l'étape 79 n'est alors pas cochée) ; écrite dans docs/lots/LOT-chelsy-c1.json (fiche de fin de ce lot, nom donné par le critère)."
+  ],
+  "existant": "Lu sur origin/main aa8f2368 (27/12/2026), lecture seule. (1) config/decisions-compta.json (60 choix) : choix Chelsy « pro » déjà présents, à ne pas doubler : chelsy-courus-imprimes, chelsy-courus-prorata, chelsy-fnp-408, chelsy-don-charge, chelsy-dat-classement (512200 « à prouver », passage PCG art. 1215-51 sur les subdivisions de 512 déjà recopié), chelsy-sci-compte puis chelsy-sci-compte-2, chelsy-don-reintegre, chelsy-corrections-qp-sci, chelsy-qp-sci-sans-pv, chelsy-qp-sci-decision-ag, chelsy-notaire-frais, chelsy-notaire-tiers-preuve, chelsy-don-annee ; généraux : a-nouveau-repris-bilan-approuve, societe-reprise-charges-avance. ABSENTS (recherche sur id, choix et source : 580, 445, assujetti, impôt sur les sociétés, 2022-06, mécénat, excédent) : société à l'IS, 512 courant / excédent, virement 580, non assujettie à la TVA, compte de la réduction mécénat. (2) config/journal-entites.json › entites.CHELSY : comptes { chelsy-ca-courant: 512000, chelsy-ca-excedent: 512100, chelsy-ca-dat: 512200 } ; journaux BQ1 / BQ2 / BQ3 ; virement_interne 580000 ; attente 471000 ; od.is.compte 444000 ; od.don { charge 623800, dette 401000, aux, regle_annee chelsy-don-annee } ; natures_pieces = [{ interne, OD, debuts [« extourne- »] }] ; alternatives 455000/455001/455002 → 267000, 512200 → 508000, 655000 → 661000. (3) scripts/controle-lot.mjs l.204-232 (defautsRegles) : chaque règle citée dans regles_comptables doit avoir choix, source officielle, date_texte, passage, premiere_annee, verdict « pro », auteur, relecteur nommé ≠ auteur ≠ relecteur du code, rapport docs/lots/LOT-….md dont la 1re ligne est « Verdict : pro », une ligne « Choix <id> : pro (expert-comptable, <relecteur>) », et qui recopie choix, source, passage et « Première année : 2025 ». (4) compta/preuves/forme-fec.js (forme-fec-8) l.72 autreNumero (correspondance, alternatives, valeurs de reprise) ; l.116-127 libRenumerote : compte qui a une alternative = aucun libellé (« équivalence non unique ») ⇒ erreur libelle-a-verifier par LIGNE (l.186) ; l.160-172 date de pièce : banque = ligne du relevé, à-nouveau = date d'écriture, natures_pieces = date-piece-interne, pieceDate lue = date-piece-lue, sinon date-piece-non-rangee compté par LIGNE. (5) compta/faits/don-fait.js l.157 : OD du don { journal OD, date = date de versement lue sur le reçu (lu.date, l.182 / l.193), piece, source don-<id>, statut } SANS pieceDate, pieceManque seulement si « à prouver » ; compta/faits/journal-entite.js l.453-461 l'ajoute aux OD. (6) api/_compta_fec_forme.js l.106 : forme calculée avec cfgSelonJournal (comptes de SCI décidés au journal). (7) Tests : tests/journal-moteur.test.js, tests/chelsy-c1-journal.test.js, tests/chelsy-c1.test.js ; aucun test sur l'absence de 445. (8) docs/lots/ : LOT-chelsyC1.json (+ fusion, fusion2) sans champ fin ; LOT-chelsy-c1.json absent. (9) Fiche à part refaire-zero/chelsy/fiche-fec-seul-1.json (FEC 2016-2023 à ranger : donnée qui manque aux deux comptes de SCI). LU EN BASE le 27/12/2026 (clés exactes, une requête à la fois) : base-fec-forme:chelsy:2025 (maj 27/12 16:08 UTC, forme-fec-8, journal jeu:journal-chelsy:2025:8ff8aa19…) : statut forme-en-erreur, 62 écritures, 143 lignes, erreurs { libelle-a-verifier 7, date-piece-non-rangee 2 }, alertes { date-piece-apres-ecriture 4, lettrage-retire-sans-date 2 } ; détail tiré du jeu journal (comptes et statuts seulement, aucun montant) : date-piece-non-rangee 2 = les 2 lignes d'UNE écriture, l'OD du don (OD-000008, statut « prouve », sans pieceDate ni pieceManque) ; libelle-a-verifier 7 = 5 lignes du compte 455001 (à-nouveau 1, banque 3, OD de quote-part 1) + 1 ligne du compte 455002 (à-nouveau) + 1 ligne du compte 512200 (à-nouveau), tous comptes à alternative ; aucune ligne 445 au journal ; 4 lignes 580. AJOUT DU RELECTEUR AVANT CODE (28/12/2026, lu sur origin/main aa8f2368) : (10) config/journal-entites.json › entites.CHELSY.aux_libelle = { regles [chelsy-fournisseurs], alias { CAPEX → FCAPEX } }, reglements { comptes [401000, 444000], aux_obligatoire [401000] }, comparer_aux [401000], od.don.aux FDON, od.fnp.aux_factures FCAPEX ; code compta/faits/journal-entite.js l.138-144 (ligne de banque sans alias lu = « à prouver ») : le compte individuel par fournisseur est codé, mais AUCUN choix de decisions-compta.json ne le porte (recherche auxiliaire, alias, fournisseur : seulement des choix lmnp-*). (11) config/chelsy.json › tva = { assujettie: false, source « balance Fideliance 2025 : aucun compte 445 », aConfirmer « à confirmer auprès du SIE » } : le fait « non assujettie » n'est aujourd'hui tiré que de la balance du cabinet (source refusée pour un choix) ; api/_societes_suivi.js signale déjà un 445 mouvementé. (12) tests/chelsy-c1-journal.test.js l.307 : « fiche remplie par IA ou reçu du don : jamais une date lue » (journal sans fait, fiches IA seules) : reste vrai et inchangé. (13) Choix déjà écrits qui couvrent d'autres sous-points de (a′) : dépôt à terme chelsy-dat-classement ; intérêts courus du dépôt à terme et du compte excédent chelsy-courus-imprimes, chelsy-courus-prorata (518800 / 768000) ; 503 réservé aux actions : config reprise 503000 → 512200 ; comptes courants et créance sur SCI chelsy-sci-compte, chelsy-sci-compte-2, chelsy-notaire-tiers-preuve ; sens des sous-comptes : comptes_a_prouver ; don chelsy-don-charge, chelsy-don-annee.",
+  "choix_a_faire_juger": [
+    {
+      "id": "chelsy-societe-is",
+      "choix": "La société est soumise à l'impôt sur les sociétés : charge d'impôt au 695, dette ou créance d'IS au 444 (od.is.compte), acomptes et solde lus sur les relevés ; aucune écriture d'IS en C1 (lot C2)",
+      "pistes_de_source": "à lire et recopier par l'expert : CGI art. 206-1 (champ de l'IS selon la forme, forme lue sur les statuts rangés jur-chelsy:2025) ; PCG, liste des comptes (695, 444)"
+    },
+    {
+      "id": "chelsy-banques-512",
+      "choix": "Un compte bancaire = une subdivision distincte de 512 : 512000 compte courant (journal BQ1), 512100 compte excédent (journal BQ2) ; le dépôt à terme reste au choix chelsy-dat-classement",
+      "pistes_de_source": "PCG art. 1215-51, passage déjà recopié dans chelsy-dat-classement (version au 1er janvier 2025)"
+    },
+    {
+      "id": "chelsy-virement-580",
+      "choix": "Virement entre deux comptes de l'entité : deux écritures, une par journal de banque, chacune contre 580000, rapprochées par la règle « ligne inverse » de l'action 36 ; 580000 soldé au 31/12, sinon lignes non rapprochées listées",
+      "pistes_de_source": "à lire par l'expert : PCG, liste des comptes et commentaire du compte 58 « Virements internes » (article exact à recopier)"
+    },
+    {
+      "id": "chelsy-sans-tva",
+      "choix": "Règle : une société non assujettie à la TVA compte ses charges et immobilisations toutes taxes comprises, aucun compte 445 au journal (test bloquant). Fait : « Chelsy non assujettie » lu sur une pièce nommée par l'expert (par exemple réponse du SIE, statuts ou déclarations déposées) ; tant qu'aucune pièce n'est lue, le fait reste « à prouver : confirmation du SIE » (config/chelsy.json › tva.aConfirmer), jamais prouvé par la balance du cabinet ; la règle et le test s'appliquent quand même (papier en attente, ne bloque pas 79).",
+      "pistes_de_source": "à lire par l'expert : CGI art. 256 A (assujetti) et 271 (droit à déduction) ; PCG, coût d'acquisition avec les taxes non récupérables (article exact à recopier)"
+    },
+    {
+      "id": "chelsy-reduction-mecenat-compte",
+      "choix": "Compte de la réduction d'impôt mécénat (écriture passée en C2 après le calcul de l'IS, jamais en C1) : compte et article à fixer par l'expert ; l'expert confirme au même passage que le compte du don déjà choisi (chelsy-don-charge, 623800) est conforme au plan de comptes issu du règlement ANC 2022-06, sans doubler ce choix (écart = changement de méthode dit, lot à part).",
+      "pistes_de_source": "règlement ANC 2022-06 (article et compte exacts à lire et recopier par l'expert ; rien n'est supposé ici)"
+    },
+    {
+      "id": "chelsy-fournisseur-auxiliaire",
+      "choix": "Un compte individuel par fournisseur : chaque ligne du 401000 porte le numéro auxiliaire du fournisseur, lu par la table d'alias fermée config aux_libelle (nom imprimé dans le libellé de la ligne de banque ou sur la pièce) ; aucun alias lu = ligne « à prouver », jamais un auxiliaire deviné (code existant journal-entite.js l.138-144, reglements.aux_obligatoire 401000)",
+      "pistes_de_source": "à lire et recopier par l'expert : PCG, liste des comptes et article de fonctionnement des comptes de tiers 40 (subdivisions par tiers ; article exact à recopier) ; C. com. art. R123-177 ou autre texte sur le suivi par tiers seulement s'il est lu"
+    }
+  ],
+  "erreurs_de_forme": [
+    {
+      "erreur": "date-piece-non-rangee",
+      "nombre": 2,
+      "ou": "OD du don (une écriture, 2 lignes), statut « prouve »",
+      "cause": "compta/faits/don-fait.js l.157 n'écrit pas pieceDate alors que la date du versement est lue sur le reçu (fait recu-don)",
+      "verdict": "corrigeable en code sans papier : pieceDate = date lue du reçu quand le don est « prouve » (date-piece-lue) ; « à prouver » inchangé (pieceManque)"
+    },
+    {
+      "erreur": "libelle-a-verifier",
+      "nombre": 6,
+      "ou": "comptes 455001 (5 lignes) et 455002 (1 ligne), comptes courants de deux SCI",
+      "cause": "compte « à prouver » avec alternative 267000 (règle chelsy-sci-compte-2, cas R-HISTO : historique du compte depuis son ouverture non rangé) ; forme-fec refuse tout libellé à un compte à alternative",
+      "verdict": "donnée manquante, pas un papier de Franck : FEC 2016-2023 du cabinet à ranger (lot à part fiche-fec-seul-1) ; en attente avec cette raison, ne bloque pas 79 ; raison recopiée telle que la ligne du journal la porte (champ raison du jeu journal-chelsy:2025 actif, lu par clé exacte), jamais réécrite (config comptes_a_prouver dit « convention non rangée » pour 455001 : la fin cite les deux si les deux sont portés)"
+    },
+    {
+      "erreur": "libelle-a-verifier",
+      "nombre": 1,
+      "ou": "compte 512200, dépôt à terme (à-nouveau)",
+      "cause": "classement « à prouver » 512 / 508 (choix chelsy-dat-classement) : convention du dépôt à terme non lue",
+      "verdict": "papier manquant (convention du dépôt à terme) ; en attente avec cette raison, ne bloque pas 79"
+    }
+  ],
+  "le_critere_exige_il_forme_ok": "Non mot pour mot. 79 : « (c) et (f) de 77 appliqués … numéros sans trou, grand livre et balance ; FEC de contrôle non transmissible ». 77(c) : « chaque écriture a une référence et une date de pièce » ⇒ la date de pièce du don est exigée (corrigée par ce lot). 77(f) : « FEC 2025 de l'appli sorti de ce journal seul, marqué « FEC de contrôle, non transmissible » ; contrôle complet du format : action 71 » ⇒ le libellé des comptes relève de l'action 71 ; les 7 libelle-a-verifier sont en attente avec raison (règle de Franck du 27/12), statut attendu après le lot : forme-en-erreur avec seulement libelle-a-verifier 7, dit tel quel.",
+  "preuve_de_fin": "(1) Six choix ajoutés à config/decisions-compta.json, verdict « pro » d'un expert-comptable nommé, ni auteur ni relecteur du code, rapport docs/lots/LOT-chelsy-c1-expert.md (1re ligne « Verdict : pro », une ligne « Choix <id> : pro (expert-comptable, <relecteur>) » par choix, choix, source, passage, « Première année : 2025 » recopiés) ; regles_comptables de la fiche de fin = ces six identifiants ; un choix refusé deux fois va en regles_en_attente avec sa raison (consigne 22). (2) tests/chelsy-c1-journal.test.js (ou un fichier nouveau pris par npm test) : aucun compte 445 au journal construit depuis la config Chelsy sur données inventées ; journal inventé avec une ligne 445 refusé ; OD du don « prouve » avec pieceDate = date du reçu ; don « à prouver » sans pieceDate. npm test 0 échec ; node scripts/tests-ecran.mjs sans test sauté. (3) En ligne, après un passage du robot « Journal de banque » CHELSY 2025 : base-fec-forme:chelsy:2025 lu par clé exacte : erreurs = { libelle-a-verifier: 7 } seulement, plus de date-piece-non-rangee, dits date-piece-lue + 2 ; mêmes 62 écritures et 143 lignes ; journal-chelsy:2025 : balance inchangée, 0 ligne 445. (4) docs/lots/LOT-chelsy-c1.json › fin : chaque point de « Fini quand » de 79 (a′, b′, c′, c et f de 77, d′, comparaison) avec sa preuve (fichier de test et ligne, clé de base) ou fait: false et raison ; les 7 libellés en attente (raison : FEC 2016-2023 non rangés ; convention du dépôt à terme absente) ; chaque sous-point de b′, c′, d′ et de la comparaison cité par nom de test et ligne sur main (jamais « bilan d'un agent ») : l'étape 79 est cochable seulement si aucun n'est « fait: false » pour manque de code. (5) Test 71i-2 (tests/chelsy-c1-journal.test.js l.292-309) inchangé et vert ; nouveau test : fait recu-don lu et « prouve » ⇒ pieceDate = date_versement ; fiche IA seule ⇒ aucune pieceDate. (6) Choix chelsy-sans-tva : fait lu sur une pièce nommée, ou regles_en_attente / « à prouver : confirmation du SIE » écrit dans la fin.",
+  "cas_reels": [
+    {
+      "cas": "OD du don de 2025 au statut « prouve », reçu fiscal lu en base avec sa date de versement",
+      "attendu": "pieceDate = date lue du reçu ; forme : date-piece-lue, aucune date-piece-non-rangee",
+      "piege": false
+    },
+    {
+      "cas": "Don « à prouver » (reçu absent ou non relié, pieceManque posé)",
+      "attendu": "aucune pieceDate inventée : erreur date-piece-<cas> et entrée pieces_a_relier comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Reçu lu dont la date est illisible ou hors calendrier",
+      "attendu": "aucune pieceDate ; date-piece-non-rangee gardée et dite, jamais une date déduite de la banque",
+      "piege": true
+    },
+    {
+      "cas": "Journal Chelsy 2025 construit depuis la config réelle sur faits inventés : charges payées par banque",
+      "attendu": "charges TTC au compte de charge, 0 ligne 445 (test bloquant)",
+      "piege": false
+    },
+    {
+      "cas": "Journal inventé auquel on ajoute une ligne 445660",
+      "attendu": "le test « aucun 445 » échoue (il mord)",
+      "piege": true
+    },
+    {
+      "cas": "Virement du compte courant vers le compte excédent, deux lignes inverses le même jour",
+      "attendu": "deux écritures BQ1 et BQ2 contre 580000, 580000 soldé au 31/12",
+      "piege": false
+    },
+    {
+      "cas": "Virement dont la ligne inverse est sur l'année suivante ou absente",
+      "attendu": "580000 non soldé au 31/12, ligne listée « non rapprochée », jamais soldée à la main",
+      "piege": true
+    },
+    {
+      "cas": "Lignes des comptes de deux SCI encore « à prouver » (historique 2016-2023 non rangé)",
+      "attendu": "libelle-a-verifier gardé, aucun libellé emprunté ; en attente avec la raison « FEC 2016-2023 non rangés »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'à-nouveau du dépôt à terme (512 ou 508 non arrêté)",
+      "attendu": "libelle-a-verifier gardé ; en attente « convention du dépôt à terme non lue »",
+      "piege": true
+    },
+    {
+      "cas": "Un des cinq choix sans verdict « pro » de l'expert, ou rapport qui ne recopie pas la règle",
+      "attendu": "controle-lot refuse ; le choix passe en regles_en_attente avec sa raison, le code n'en dépend pas",
+      "piege": true
+    },
+    {
+      "cas": "Robot relancé deux fois sur le même journal",
+      "attendu": "même calcul (empreinte identique), aucune écriture ni erreur nouvelle",
+      "piege": true
+    },
+    {
+      "cas": "Don venu des seules fiches IA (aucun fait recu-don lu), comme le test 71i-2",
+      "attendu": "aucune pieceDate, pièce à relier « lecture-ia » comme avant ; test 71i-2 inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque d'un fournisseur dont aucun nom de la table d'alias n'est dans le libellé",
+      "attendu": "ligne 401000 « à prouver » (auxiliaire du tiers non lu), aucun auxiliaire deviné",
+      "piege": true
+    },
+    {
+      "cas": "Fait « non assujettie à la TVA » sans pièce lue (seule la balance du cabinet sans 445)",
+      "attendu": "règle appliquée (0 ligne 445, test), fait dit « à prouver : confirmation du SIE », jamais « prouvé » par la balance du cabinet",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu journal, gl ou FEC N-1 illisible ou tronqué : rangerFormeFec rend lecture-ratee, rien n'est écrit, l'ancien résultat reste avec son empreinte (jamais un résultat partiel présenté comme complet) ; reçu du don illisible : pas de pieceDate.",
+    "service_sature": "Supabase muet ou saturé : le robot échoue sans rien écrire (rangerFormeFec ne lève jamais, rend ok: false), réessai au passage suivant de la cadence ; aucun appel en boucle.",
+    "donnee_absente": "Reçu du don absent : don « à prouver » avec pieceManque, aucune date ; FEC 2016-2023 absents : comptes de SCI en R-HISTO, libellé en attente ; convention du dépôt à terme absente : 512200 « à prouver », libellé en attente ; choix sans verdict « pro » : regles_en_attente."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code 28/12/2026 (chef de projet, lead développeur, expert-comptable)",
+    "verdict": "pro",
+    "avis": "Pro, aucune GRAVE. Vérifié sur origin/main aa8f2368 : les cinq choix sont absents de config/decisions-compta.json (60 choix, aucun doublon) ; les 7 libelle-a-verifier viennent de forme-fec.js l.116-117 (compte à alternative = aucun libellé) et 77(f) renvoie le format complet à l'action 71 : en attente avec raison, pas bloquants ; don-fait.js l.157 n'écrit pas pieceDate, date_versement lue (l.192-193) et égale à la date_piece de la fiche (l.207). MOYEN intégrés : (1) critère (a′) « un compte individuel par fournisseur » codé (aux_libelle, aux_obligatoire 401000) mais sans choix écrit : sixième choix chelsy-fournisseur-auxiliaire et deux cas ; (2) config/chelsy.json tva : « non assujettie » tiré de la balance du cabinet (à confirmer au SIE) : règle et fait séparés, fait « à prouver » sans pièce, cas piège ajouté ; (3) date de pièce = date de versement imprimée sur le reçu (pas une date d'émission non lue) ; test 71i-2 l.307 gardé, cas IA seul ajouté ; (4) b′, c′, d′, comparaison prouvés par test et ligne, pas par le bilan d'un agent ; sous-point sans test = manque de code ; (5) compte du don confirmé au regard d'ANC 2022-06 dans le choix mécénat, sans doubler chelsy-don-charge ; (6) noms : LOT-chelsy-c1 (lancement, fin), rapport LOT-chelsy-c1-expert.md ; raison des 455 recopiée de la ligne du journal. FAIBLE : le test « aucun 445 » vérifie aussi que entites.CHELSY n'a ni ventes ni fnp_tva."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Étapes 36 et 73 finies (79 « après 36 et 73 ») ; b′, c′, d′ et comparaison faits selon le bilan de l'agent a4d6825683b436037 ; jeux journal-chelsy:2025 et base-fec-forme:chelsy:2025 présents en base le 27/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers visés : config/decisions-compta.json (ajout de 5 entrées), compta/faits/don-fait.js (une ligne : pieceDate), un test Chelsy, docs/lots/. 265 branches claude/* listées par git ls-remote : l'auteur vérifie au premier commit qu'aucun fil ouvert (fec-seul, sci-compte-2) ne change don-fait.js ; decisions-compta.json reçoit des ajouts seuls (fusion sans conflit de lignes). Le relecteur a vérifié le 28/12 sur les 284 branches distantes : aucun fichier docs/lancements/LOT-chelsy-c1.* ni docs/lots/LOT-chelsy-c1.*."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture Supabase par clé exacte vérifiée le 27/12 (qg_etat, colonnes cle / valeur) ; aucun papier nouveau nécessaire ; expert-comptable = agent indépendant à lancer avant le code."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une pieceDate fausse : prise seulement sur un don « prouve » dont la date est une vraie date AAAA-MM-JJ lue ; aucun montant ni compte ne change (balance comparée avant / après au centime) ; choix non « pro » = aucun effet sur le code."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (avec sa fiche) ; les entrées de decisions-compta.json ajoutées seules se retirent par revert ; base : le robot réécrit base-fec-forme:chelsy:2025 au passage suivant."
+    }
+  },
+  "controle_en_ligne": "Après la mise en ligne et un passage du robot « Journal de banque » CHELSY 2025 (lecture seule, rien modifié ni envoyé) : base-fec-forme:chelsy:2025 par clé exacte : erreurs = libelle-a-verifier 7 seulement, plus de date-piece-non-rangee, 62 écritures, 143 lignes, sources.journal = clé du jeu journal actif ; jeu journal-chelsy:2025 actif : 0 ligne 445, balance équilibrée, 580000 soldé ; écran Journal de banque CHELSY 2025 : mêmes nombres.",
+  "fin_attendue_etape_79": [
+    {
+      "point": "(a′) choix écrits avec source et verdict « pro »",
+      "preuve_attendue": "Sous-point par sous-point : IS chelsy-societe-is ; 512 courant / excédent chelsy-banques-512 ; dépôt à terme chelsy-dat-classement ; intérêts courus chelsy-courus-imprimes et chelsy-courus-prorata ; 503 réservé aux actions : config reprise 503000 → 512200 et écart listé ; virement chelsy-virement-580 ; TVA chelsy-sans-tva ; comptes courants et SCI chelsy-sci-compte, chelsy-sci-compte-2, chelsy-notaire-tiers-preuve ; fournisseur chelsy-fournisseur-auxiliaire ; don et mécénat chelsy-don-charge, chelsy-don-annee, chelsy-reduction-mecenat-compte ; rapport docs/lots/LOT-chelsy-c1-expert.md ; controle-lot vert"
+    },
+    {
+      "point": "(a′) aucun compte 445 (test)",
+      "preuve_attendue": "test bloquant nommé dans la fiche de fin + 0 ligne 445 en base"
+    },
+    {
+      "point": "(b′) écritures depuis les faits en base",
+      "preuve_attendue": "nom du test et ligne sur main pour chaque sous-point du critère (pour d′ : équilibre, solde = relevé à chaque arrêté, dépôt à terme, soldes au 31/12 de 35, 580 = 0 ou lignes listées, compte « à prouver » ⇒ cases dépendantes « à prouver » en 38 avec un compte de solde nul, loyers du bureau action 8) ; sans test = manque de code, ajouté à ce lot ou fait: false (bilan a4d6825683b436037 = piste, pas preuve)"
+    },
+    {
+      "point": "(c′) OD de fin d'exercice",
+      "preuve_attendue": "nom du test et ligne sur main pour chaque sous-point du critère (pour d′ : équilibre, solde = relevé à chaque arrêté, dépôt à terme, soldes au 31/12 de 35, 580 = 0 ou lignes listées, compte « à prouver » ⇒ cases dépendantes « à prouver » en 38 avec un compte de solde nul, loyers du bureau action 8) ; sans test = manque de code, ajouté à ce lot ou fait: false (bilan a4d6825683b436037 = piste, pas preuve)"
+    },
+    {
+      "point": "(c) de 77 : référence et date de pièce de chaque écriture",
+      "preuve_attendue": "base-fec-forme:chelsy:2025 sans date-piece-non-rangee"
+    },
+    {
+      "point": "(f) de 77 : FEC de contrôle non transmissible",
+      "preuve_attendue": "transmissible: false, ordre_validation non-verifiable ; libelle-a-verifier 7 en attente (action 71 : format complet), raison écrite"
+    },
+    {
+      "point": "(d′) équilibre et soldes",
+      "preuve_attendue": "nom du test et ligne sur main pour chaque sous-point du critère (pour d′ : équilibre, solde = relevé à chaque arrêté, dépôt à terme, soldes au 31/12 de 35, 580 = 0 ou lignes listées, compte « à prouver » ⇒ cases dépendantes « à prouver » en 38 avec un compte de solde nul, loyers du bureau action 8) ; sans test = manque de code, ajouté à ce lot ou fait: false (bilan a4d6825683b436037 = piste, pas preuve)"
+    },
+    {
+      "point": "Comparaison au grand livre",
+      "preuve_attendue": "nom du test et ligne sur main pour chaque sous-point du critère (pour d′ : équilibre, solde = relevé à chaque arrêté, dépôt à terme, soldes au 31/12 de 35, 580 = 0 ou lignes listées, compte « à prouver » ⇒ cases dépendantes « à prouver » en 38 avec un compte de solde nul, loyers du bureau action 8) ; sans test = manque de code, ajouté à ce lot ou fait: false (bilan a4d6825683b436037 = piste, pas preuve)"
+    }
+  ]
+}

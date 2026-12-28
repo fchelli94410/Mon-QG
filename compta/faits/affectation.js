@@ -17,7 +17,8 @@ export function affectationN1({ an, cfg, jur, ouverture }) {
   const nonProuve = (/** @type {string} */ raison) => ({ od: [], statut: { quoi, statut: 'a-prouver', raison, comptes } });
   const pv = jur && jur.pv_affectation;
   if (!pv) {
-    const r = ((jur && jur.a_prouver) || []).filter((x) => /^PV/.test(x));
+    // lot chelsy-c2-compteur (M-b) : la pièce au nom qui passe le motif pv et un autre (ignorée) est dite dans la parenthèse
+    const r = ((jur && jur.a_prouver) || []).filter((x) => /^PV/.test(x) || /^pièce dont le nom passe deux motifs \([^)]*\bpv\b[^)]*\) : ignorée$/.test(x));
     return nonProuve(`PV non lu${r.length ? ` (${r.join(' ; ')})` : ''}`);
   }
   if (pv.clos !== an - 1) return nonProuve('PV d\'un autre exercice que N-1');

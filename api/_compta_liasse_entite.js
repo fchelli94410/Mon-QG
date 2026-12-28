@@ -73,6 +73,8 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
  * passage (l'ancien journal reste actif), n'est pas vu ici ; le robot le dit dans sa ligne (::error:: journal) et recalcule au passage suivant. Valeurs en euros arrondis : aucune somme rendue.
  * @param {number} an @param {string} entite @param {any} a @param {string} q @param {ReturnType<typeof creerFaits> | null} faits @param {any} [cfgE] réglage de l'entité (essais)
  */
+/** lot chelsy-c2-compteur : jeu périmé = étape 38 non montrée (aucune case dite en attente sur une raison périmée) */
+const ETAPE38_PERIMEE = Object.freeze({ a_jour: false, justes: null, en_attente: null, bloquantes: null, total: null, affichage: 'calcul à refaire : relancer le robot « Journal de banque »', papiers: [], bloquantes_ids: [], segments_hors_liste: [] });
 export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undefined) {
   if (!faits) return { erreur: 'base des faits pas branchée' };
   if (a.statut && !STATUTS_R1.includes(String(a.statut))) return { erreur: `statut inconnu : ${STATUTS_R1.join(', ')}` };
@@ -110,7 +112,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
   }).filter((l) => (!a.statut || l.statut === a.statut) && (!a.theme || l.case === a.theme || l.formulaire === a.theme) && (!a.type || l.formulaire === a.type)
     && (!q || q.split(/\s+/).filter(Boolean).every((m) => bas([l.case, l.libelle, l.raison].join(' ')).includes(m))));
   Object.assign(enPlus, { jeu: actif.cle, a_jour: aJour, ...(aJour ? {} : { raisons_perime: perimes, note: 'statuts calculés sur un journal ou une plaquette antérieurs, ou par une autre version : relancer le robot « Journal de banque »' }),
-    compteur: v.compteur, resultat_avant_is: v.resultat_avant_is || null, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
+    compteur: aJour || !v.compteur ? v.compteur : { ...v.compteur, etape38: ETAPE38_PERIMEE }, resultat_avant_is: v.resultat_avant_is || null, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
     hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)),
     ...(repris ? { reprise: { phrase: PHRASE_REPRIS_DEPOSE, cases_reprises: aJour && v.compteur && Number.isInteger(v.compteur.repris_depose) ? v.compteur.repris_depose : null, justes: v.compteur ? v.compteur.justes : null } } : {}),
     impot: v.impot ? { ...v.impot, euros: Number.isInteger(v.impot.centimes) ? arrondiEuro(v.impot.centimes) : null, compte_444: { ...v.impot.compte_444, euros: v.impot.compte_444.centimes === null ? null : arrondiEuro(v.impot.compte_444.centimes) }, ...(aJour ? {} : { perime: true, centimes: null, euros: null, statut: 'a-prouver', texte: null, raison: 'impôt calculé sur un journal ou une plaquette antérieurs : relancer le robot « Journal de banque »' }) }

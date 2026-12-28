@@ -1,0 +1,76 @@
+{
+ "lot": "chelsy-c1",
+ "code": "20195f4892ee242b5d02285fcdaefda6755fa265",
+ "cas": [
+  {
+   "cas": "OD du don de 2025 au statut « prouve », reçu fiscal lu en base avec sa date de versement",
+   "conforme": true,
+   "resultat": "tests/chelsy-don-fait.test.js l.483 « chelsy-c1 date de pièce 1 » : OD du don « prouve », pieceDate = date_versement du fait recu-don = date_piece de la fiche du même fichier, aucun pieceManque ; forme : date-piece-lue (≥ 2 lignes), aucune date-piece-non-rangee ni alerte piece-manque-et-date. Lancé le 28/12 au commit 8176990c : vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Don « à prouver » (reçu absent ou non relié, pieceManque posé)",
+   "conforme": false,
+   "resultat": "tests/chelsy-don-fait.test.js l.498 « chelsy-c1 date de pièce 2 (pièges) » et tests/chelsy-don-fait.test.js l.521 « chelsy-c1 date de pièce 3 » : aucune pieceDate (donateur, fichier, année, banque-autre-piece), pieceManque posé : TENU. Mais NON TENU pour la partie « erreur date-piece-<cas> et entrée pieces_a_relier » : essai fait le 28/12 au commit 8176990c (formeFec sur l'OD de chaque cas) : cas donateur, annee, fait-refuse et banque-autre-piece = erreur date-piece-non-rangee (2), alerte piece-manque-illisible (2), aucune entrée pieces_a_relier, car CAS_MANQUE de compta/preuves/forme-fec.js l.22 ne connaît que releve-non-relie et lecture-ia (relecture de la correction, FAIBLE). Seul le cas lecture-ia donne date-piece-lecture-ia et son entrée pieces_a_relier. Aucune date inventée, aucun chiffre faux. Suite : lot suivant (ajouter les cas du don à CAS_MANQUE, avec sa fiche). Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec. Essai formeFec refait le 28/12 au commit 20195f48 sur l'OD de chaque cas : donateur, annee, fait-refuse et banque-autre-piece = erreur date-piece-non-rangee (2), alerte piece-manque-illisible (2), aucune entrée pieces_a_relier ; lecture-ia = date-piece-lecture-ia (2) et 1 entrée pieces_a_relier ; CAS_MANQUE inchangé (compta/preuves/forme-fec.js l.22) : toujours NON TENU."
+  },
+  {
+   "cas": "Reçu lu dont la date est illisible ou hors calendrier",
+   "conforme": true,
+   "resultat": "tests/chelsy-don-fait.test.js l.498 « chelsy-c1 date de pièce 2 (pièges) » : date_versement « 2025-02-30 », « 20/12/2025 », vide ou null = fait refusé (fait-refuse), aucune pieceDate, jamais la date du débit en banque ; essai formeFec au commit 8176990c : date-piece-non-rangee 2 (gardée et dite), date-piece-lue 0. Vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Journal Chelsy 2025 construit depuis la config réelle sur faits inventés : charges payées par banque",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-fin.test.js l.42 « C1-TVA-1 » : journal construit depuis config/journal-entites.json › CHELSY réelle, faits inventés : 0 ligne 445 au journal et à la balance ; charges payées en banque au montant entier (deux jambes, charge = montant de la ligne). Vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Journal inventé auquel on ajoute une ligne 445660",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-fin.test.js l.55 « C1-TVA-2 » : ligne 445660 ajoutée à un journal inventé : le contrôle la trouve (['OD-999999 445660']) ; réglage réel sans ventes, sans fnp_tva, sans aucun 445. Vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Virement du compte courant vers le compte excédent, deux lignes inverses le même jour",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-fin.test.js l.82 « C1-580-1 » (1re partie) : virement du compte courant vers l'excédent le même jour : deux écritures BQ1 et BQ2 contre 580000, lignes reliées, controles.virement_interne_solde = 0. Vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Virement dont la ligne inverse est sur l'année suivante ou absente",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-fin.test.js l.82 « C1-580-1 » (2e partie) : moitié du virement absente de l'exercice : 580 non soldé (solde dit), controles.ok faux, compte 580 « à prouver », ligne listée dans controles.a_prouver, aucune écriture qui solde le 580. Vert. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Lignes des comptes de deux SCI encore « à prouver » (historique 2016-2023 non rangé)",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js l.41 « libellé de compte : … autre numéro chez le cabinet = compté, jamais inventé » (455001 et 512200 → libelle-a-verifier) et tests/fci-71e-renumerotes.test.js l.32 « cas 3 : compte avec alternatives : « libelle-a-verifier » » : compte à alternative (455001) = libelle-a-verifier, aucun libellé emprunté au FEC N-1 ni au grand livre. Mise en attente écrite dans la fin (raison : FEC 2016-2023 non rangés au lancement ; rangés en base le 28/12, à revoir au prochain passage du robot). Verts. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne d'à-nouveau du dépôt à terme (512 ou 508 non arrêté)",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js l.41 « libellé de compte : … autre numéro chez le cabinet = compté, jamais inventé » (455001 et 512200 → libelle-a-verifier) et tests/fci-71e-renumerotes.test.js l.32 « cas 3 : compte avec alternatives : « libelle-a-verifier » » : 512200 (alternative 508000) = libelle-a-verifier ; tests/chelsy-c1-journal.test.js l.82 « C1-J-1 » : balance 512200 « à prouver » (convention du dépôt à terme non rangée). Attente écrite dans la fin : convention du dépôt à terme non lue. Verts. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Un des cinq choix sans verdict « pro » de l'expert, ou rapport qui ne recopie pas la règle",
+   "conforme": true,
+   "resultat": "tests/controle-lot-criteres.test.js l.56 « texte officiel, date, passage, année, avis : chaque manque est nommé » et l.76 « règle ajoutée ou changée dans le journal : citée, ou mise en attente avec sa raison » : controle-lot refuse un choix sans verdict « pro » ou dont le rapport ne recopie pas la règle. Cas réel : premier avis « non » (mécénat) et « non jugé » (fournisseur) : ces deux choix n'étaient pas écrits et allaient en attente ; second expert-comptable indépendant (adf48cd8031d52aac) : « pro » sur les deux (commit e24071fe), rapport docs/lots/LOT-chelsy-c1-expert.md recopie choix, source, passage, « Première année : 2025 » ; node scripts/controle-lot.mjs sur les 6 choix : aucun défaut de règle. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Robot relancé deux fois sur le même journal",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js l.123 « rangement : … deuxième passage déjà rangé » : 2e passage deja: true, 0 écriture en base ; tests/chelsy-don-fait.test.js l.483 « chelsy-c1 date de pièce 1 » : relancé deux fois = même OD, même date de pièce ; essai au commit 8176990c : deux journalEntite sur les mêmes faits = journal identique (JSON égal). Verts. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Don venu des seules fiches IA (aucun fait recu-don lu), comme le test 71i-2",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-journal.test.js l.292 « 71i-2 » inchangé et vert ; tests/chelsy-don-fait.test.js l.498 « chelsy-c1 date de pièce 2 (pièges) » (fiche IA seule, dons absent ou faits vides) : aucune pieceDate, pieceManque lecture-ia ; formeFec : date-piece-lecture-ia ≥ 2 et entrée pieces_a_relier (cas lecture-ia, papier « reçu fiscal du don … »), aucune date-piece-non-rangee. Verts. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Ligne de banque d'un fournisseur dont aucun nom de la table d'alias n'est dans le libellé",
+   "conforme": true,
+   "resultat": "Essai au commit 8176990c (journalEntite, config réelle CHELSY, ligne inventée règle chelsy-fournisseurs sans nom de la table d'alias) : ligne 401000 « a-prouver », aucun auxiliaire (aux null), aucun lettrage ; même ligne avec le nom de l'alias : auxiliaire de la table d'alias, reliée. Tests : tests/chelsy-regl.test.js l.56 « REGL-6 (piège) : 401 sans auxiliaire → à prouver » et tests/chelsy-c1-journal.test.js l.82 « C1-J-1 » (alias lu). Limite : CHELSY n'a pas aux_libelle.obligatoire, la raison portée est celle de la ligne de classement, pas le texte « auxiliaire du tiers non lu » ; choix chelsy-fournisseur-auxiliaire jugé « pro » par le second expert (e24071fe) ; tests/chelsy-c1-fin.test.js l.214 « C1-401-1 » : nom absent de la table d'alias = aucun auxiliaire, « a-prouver » ; nom lu = auxiliaire de la table, relié, total des auxiliaires = solde 401000. Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  },
+  {
+   "cas": "Fait « non assujettie à la TVA » sans pièce lue (seule la balance du cabinet sans 445)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-fin.test.js l.42 « C1-TVA-1 » : règle appliquée, 0 ligne 445. Fait : choix chelsy-sans-tva (config/decisions-compta.json) dit « tant qu'aucune pièce n'est lue, le fait reste à prouver » ; config/chelsy.json › tva.aConfirmer « à confirmer auprès du SIE » ; aucune case ni statut « prouvé » tiré de la balance du cabinet. Limite : aucun test ne lit ce statut du fait (texte du choix et de la config seulement). Relancé le 28/12 au commit 20195f48 (dernier code du lot : fusion de origin/main c38f533b et test C1-LOYER-1), dans une copie de travail à ce commit (TZ=Europe/Paris, réglages inventés par tests/syntaxe.sh) : tests/chelsy-c1-fin, chelsy-don-fait, chelsy-c1-journal, compta-fec-forme, fci-71e-renumerotes, chelsy-regl, controle-lot-criteres, journal-moteur, forme-journaux, chelsy-sci-compte-2, compta-lot51e, chelsy36-classement : 209 tests, 209 réussis, 0 échec."
+  }
+ ]
+}
