@@ -1,0 +1,106 @@
+{
+ "lot": "valider-clic-2",
+ "code": "dfb51afbd6a5e932e56e0ff549ebf913812b379e",
+ "cas": [
+  {
+   "cas": "Année prête, un clic sur « Valider »",
+   "conforme": true,
+   "resultat": "VC2-E1 à 390 et 1440 : confirmation, un seul POST en JSON, « Validation en cours… », puis « Validée » après la seconde lecture ; moins de 5 secondes ; captures regardées"
+  },
+  {
+   "cas": "Confirmation annulée",
+   "conforme": true,
+   "resultat": "VC2-E2 : aucun POST, état et focus gardés ; un nouveau clic redemande puis valide"
+  },
+  {
+   "cas": "Papiers de la fiche de forme inconnue",
+   "conforme": true,
+   "resultat": "VC2-E7 et VC2-1 : « Validée », phrase « illisibles », aucun nombre"
+  },
+  {
+   "cas": "Page nouvelle, réponse d'avant (papiers null sur une année validée)",
+   "conforme": true,
+   "resultat": "VC2-1 : papiers null ou absents : année lue, bloc absent"
+  },
+  {
+   "cas": "Papiers attendus au jour de la validation",
+   "conforme": true,
+   "resultat": "VC2-E1 : titre « Papier attendu au jour de la validation », trois lignes et leur montant égaux à la fiche"
+  },
+  {
+   "cas": "Double toucher, Entrée tenue, clic pendant l'envoi",
+   "conforme": true,
+   "resultat": "VC2-E1 : double clic dans le même instant, clic forcé et Entrée pendant l'envoi : une confirmation, un POST"
+  },
+  {
+   "cas": "Le journal a changé, ou un point bloque depuis l'affichage (409)",
+   "conforme": true,
+   "resultat": "VC2-E3 : phrase du serveur, état relu, rien d'enregistré ; second clic avec le nouveau calcul : validée ; point qui bloque : « Brouillon », bouton grisé"
+  },
+  {
+   "cas": "Réponse du POST perdue, trop lente ou 503 « à vérifier »",
+   "conforme": true,
+   "resultat": "VC2-E4 : cinq réponses perdues ou fausses et une réponse muette (60 s d'horloge) : « On ne sait pas encore… » ; quand la fiche existe : « Validée »"
+  },
+  {
+   "cas": "POST répondu 200 mais le GET dit encore « prêt »",
+   "conforme": true,
+   "resultat": "VC2-E4, cas « 200 seul » : jamais « Validée »"
+  },
+  {
+   "cas": "Après le POST, le GET rend 409 (journal validé illisible ou différent)",
+   "conforme": true,
+   "resultat": "VC2-E5, cas « 409 » : phrase du serveur, pas de barre du bas"
+  },
+  {
+   "cas": "POST réussi mais relecture GET ratée",
+   "conforme": true,
+   "resultat": "VC2-E5 : coupée, illisible, base en panne : phrase, « Réessayer » relit sans renvoyer de POST"
+  },
+  {
+   "cas": "Validée ailleurs entre l'affichage et le clic (autre onglet)",
+   "conforme": true,
+   "resultat": "VC2-E6 : date de la première validation, fiche inchangée ; autre calcul : phrase du serveur (VC2-1)"
+  },
+  {
+   "cas": "Session finie, sauvegarde trop vieille, demande refusée (401, 423, 403)",
+   "conforme": true,
+   "resultat": "VC2-E6 : 401 : la phrase de la page et son lien seulement ; 423 : phrase du serveur ; 403 : phrase du serveur (règle, VC2-1)"
+  },
+  {
+   "cas": "Année qui bloque, année validée, société, ou réponse « prêt » sans calcul lisible",
+   "conforme": true,
+   "resultat": "VC2-1 : demande nulle pour bloque, valide, société et calcul absent, avec la raison ; calcul de forme inconnue : réponse illisible ; VAE-E1 : bouton grisé"
+  },
+  {
+   "cas": "Lecteur d'écran et clavier pendant l'envoi",
+   "conforme": true,
+   "resultat": "VC2-E1 et E4 : phrase en role status puis alert ; focus sur le résumé de l'année validée, ou sur le bouton"
+  },
+  {
+   "cas": "Corps que la plateforme n'arrive pas à lire (accesseur qui lève)",
+   "conforme": true,
+   "resultat": "VC2-2 : accesseur qui lève : 400, aucune exception, rien d'écrit"
+  },
+  {
+   "cas": "Corps de plus de 1 Ko déjà lu en objet, sans longueur annoncée",
+   "conforme": true,
+   "resultat": "VC2-2 : objet et texte de plus de 1 Ko : 400 ; des espaces en trop, déjà ôtés par la plateforme, ne se voient plus et ne changent rien"
+  },
+  {
+   "cas": "Branchements de production, par api/home.js, base imitée derrière fetch",
+   "conforme": true,
+   "resultat": "VC2-4 : prêt, 401 sans écriture, 423 sauvegarde vieille, 200, « valide » ; deux ajouts « ignore-duplicates » ; cinq branchements retirés un à un : l'essai échoue à chaque fois"
+  },
+  {
+   "cas": "Rangement de nuit après la validation",
+   "conforme": true,
+   "resultat": "VC2-3 : « journal-fige-refuse » et trois clés inchangées ; témoin sans validation : le journal est bien remplacé"
+  },
+  {
+   "cas": "Phrase des papiers attendus de l'écran 3",
+   "conforme": true,
+   "resultat": "VC2-E1 : motif sans papier (opérations hors comptes suivis) et papier attendu, même phrase ; plus aucune phrase sur les déclarations"
+  }
+ ]
+}
