@@ -30,6 +30,7 @@ import { faitsReleveAssureur, lectureAssureur, VERSION_ASSUREUR } from '../compt
 import { faitsRapportConventions, lectureConventions, VERSION_CONVENTIONS } from '../compta/faits/rapport-conventions.js';
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
 import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compta/faits/releve-cessions.js';
+import { faitsRelevePortefeuille, lecturePortefeuille, exerciceDeArrete, VERSION_PORTEFEUILLE } from '../compta/faits/releve-portefeuille.js'; // lot FCI-34-portefeuille-1
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
@@ -80,6 +81,11 @@ export const LECTEURS = {
     nom: (nom, lu) => (lu.au && String(nom).startsWith(`${lu.au.slice(0, 4)} - `) ? [] : ['nom du fichier différent de l\'année imprimée']),
     plus: (lu) => ({ cessions: lu.cessions.length }), annee: (lu) => (lu.au ? lu.au.slice(0, 4) : null),
     couvre: (lu, an) => !!lu.du && !!lu.au && lu.du <= `${an}-01-01` && lu.au >= `${an}-12-31` },
+  // lot FCI-34-portefeuille-1 : relevé de portefeuille titres (couverture « arrete ») : exercice = celui dont la clôture précède ou est la
+  // date d'arrêté imprimée (31/12 inclus) ; nom « AAAA-MM-JJ - … » = date d'arrêté ; délai après la clôture jugé par le journal (réglage)
+  'releve-portefeuille-ca': { version: VERSION_PORTEFEUILLE, type: 'releve-portefeuille', faits: faitsRelevePortefeuille, lecture: lecturePortefeuille,
+    nom: (nom, lu) => (lu.arrete && String(nom).startsWith(`${lu.arrete} - `) ? [] : ['nom du fichier différent de la date d\'arrêté imprimée']),
+    plus: (lu) => ({ arrete: lu.arrete, position: lu.position }), annee: (lu) => exerciceDeArrete(lu.arrete), couvre: (lu, an) => exerciceDeArrete(lu.arrete) === String(an) },
   'tableau-pret-ca': { version: VERSION_TABLEAU, type: 'tableau-pret', faits: faitsTableauPret, lecture: lectureTableau, nom: () => [],
     plus: (lu) => ({ echeances: lu.echeances.length }),
     annee: (lu, an) => (lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) ? String(an) : null),
@@ -226,7 +232,8 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
   const cfg = entreeDe(entite, entree), L = cfg && LECTEURS[cfg.lecteur];
   if (!cfg || !L) return { ok: false, erreur: 'entrée de documents inconnue' };
-  const annuelle = PAR_EXERCICE.includes(cfg.couverture), contrat = cfg.couverture === 'contrat', aucune = cfg.couverture === 'aucune';
+  // lot FCI-34-portefeuille-1 : couverture « arrete » traitée comme annuelle (année = exercice de la date d'arrêté), sauf la règle des deux documents
+  const arrete = cfg.couverture === 'arrete', annuelle = PAR_EXERCICE.includes(cfg.couverture) || arrete, contrat = cfg.couverture === 'contrat', aucune = cfg.couverture === 'aucune';
   const t0 = Date.now(), faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuDocuments(entite, cfg.id);
   // siren « societe » = celui de la fiche de la société (config/<entité>.json, source unique), jamais recopié ; absent = rien n'est lu
   // (lot achats-fci-lecture-1 : la raison « SIREN » resterait dans les contrôles déjà rangés après la correction de la fiche)
@@ -294,7 +301,13 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   }
   // lot FCI-31d-1 : contrôles d'ensemble du lecteur (factures émises : copie, n° en double, doublon possible, séquence)
   const ensemble = L.ensemble ? L.ensemble(lectures, an) : null;
-  if (annuelle) {
+  if (arrete) {
+    // lot FCI-34-portefeuille-1 (avis avant code (b)) : deux relevés pour le même exercice : le plus proche du 31/12 décide (jugé par le
+    // journal, portefeuilleControle), les autres sont listés « ecarte » sans être à prouver ; deux relevés différents arrêtés le même jour
+    // (le plus proche) : les deux à prouver ; jamais deux positions additionnées
+    for (const x of docs) if (x.annee && x.du && docs.some((y) => y !== x && y.annee === x.annee && y.du === x.du)) x.a_prouver.push('deux relevés différents arrêtés le même jour');
+    for (const x of docs) if (x.annee && x.du && docs.some((y) => y !== x && y.annee === x.annee && y.du && y.du < x.du)) x.ecarte = 'relevé plus loin de la clôture qu\'un autre relevé de l\'exercice';
+  } else if (annuelle) {
     // lot FCI-31b-2 : deux documents de la même entrée pour la même année = les deux « en double » (aucun ne prouve)
     // lot FCI-31e-1 : lecteur à clé (contrat) : en double = même année ET même clé ; clé illisible = jamais « en double » (déjà à prouver)
     for (const x of docs) if (x.annee && docs.some((y) => y !== x && y.annee === x.annee && (!L.cle || (x.cle && y.cle === x.cle)))) x.a_prouver.push('document en double pour la même année');
@@ -318,7 +331,9 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const douteux = horsMotif.filter((f) => nomDouteux(cfg, f.nom)).length;
   const incomplet = [...(cfg.attendu && !fichiers.length ? ['aucun document : dossier vide ou absent'] : []), ...(douteux ? [`${douteux} fichier(s) au nom hors motif qui peuvent être des documents attendus`] : [])];
   const contenu = {
-    regle: cfg.regle ? String(cfg.regle) : aucune
+    regle: cfg.regle ? String(cfg.regle) : arrete
+      ? 'relevés de portefeuille de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = exercice dont la clôture précède ou est la date d\'arrêté (31/12 inclus) ; deux relevés du même exercice : le plus proche du 31/12 décide, les autres listés ; deux relevés différents arrêtés le même jour : à prouver ; complet = tous les fichiers listés lus, ceux de l\'exercice contrôlés, un relevé contrôlé de l\'exercice'
+      : aucune
       ? 'notes de frais et relevés de km de l\'entité (dossier de l\'exercice et ses sous-dossiers) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; aucune période attendue ; les autres fichiers du dossier sont listés non lus avec leur raison ; complet = tous les fichiers du motif lus et contrôlés'
       : contrat
       ? 'documents de contrat de l\'entité (tableau d\'amortissement) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = exercice si une échéance du document y tombe ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, et un document contrôlé couvre l\'exercice s\'il a une échéance (exercice sans échéance : rien d\'attendu)'
@@ -376,6 +391,46 @@ export async function annuelsControles(an, entite, faits) {
     out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc, lecture });
   }
   return out;
+}
+
+/**
+ * Lot FCI-34-portefeuille-1 : document annuel CONTRÔLÉ d'une année donnée (exercice par défaut, ou l'exercice suivant : un fichier du dossier
+ * AAAA+1 est lu et contrôlé par le passage de l'exercice AAAA) tiré du jeu actif « documents-<e>-<id> » de l'EXERCICE (jeu déjà attendu
+ * et contrôlé par le passage depuis la base), faits déjà rangés, aucune relecture ; null si l'entrée, le jeu ou un seul document contrôlé
+ * de cette année manque (même règle qu'annuelsControles : un seul document).
+ * @param {number} an @param {string} entite @param {string} id @param {any} faits @param {number} [annee]
+ * @returns {Promise<{ doc: string, lecture: any } | null>}
+ */
+export async function annuelDuJeu(an, entite, id, faits, annee = an) {
+  const e = entreesDe(entite).find((x) => x.id === id && PAR_EXERCICE.includes(x.couverture) && LECTEURS[x.lecteur]);
+  if (!e) return null;
+  const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+  if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return null;
+  const ok = /** @type {any[]} */ (actif.valeur.docs || []).filter((x) => !x.a_prouver.length && x.annee === String(annee));
+  if (ok.length !== 1) return null;
+  return { doc: ok[0].doc, lecture: L.lecture((await faits.faitsDuDoc(L.type, ok[0].doc)).filter(([, y]) => y.texte_sha === ok[0].texte_sha)) };
+}
+
+/**
+ * Lot FCI-34-portefeuille-1 (fiche LOT-FCI-34-portefeuille-1, avis avant code (b)) : relevé de portefeuille de l'exercice (entrée « id » à
+ * couverture « arrete »), tiré du jeu actif « documents-<e>-<id> » de l'exercice, faits déjà rangés (aucune relecture du PDF) : le relevé
+ * le plus proche du 31/12 parmi ceux de l'exercice décide, même à prouver (jamais un repli sur un plus lointain) ; les autres sont listés.
+ * lu = false (avec la raison) : entrée absente, jeu absent ou d'une autre version, ou fichier du dossier non envoyé ou non lu (un relevé
+ * plus proche a pu échapper). releve = null : aucun relevé de l'exercice.
+ * @param {number} an @param {string} entite @param {string} id @param {any} faits
+ * @returns {Promise<{ lu: false, raison: string, jeu?: string | null } | { lu: true, jeu: string, releve: null | { doc: string, arrete: string, position: 'vide' | null, aProuver: string[] }, autres: string[] }>}
+ */
+export async function portefeuilleControle(an, entite, id, faits) {
+  const e = entreesDe(entite).find((x) => x.id === id && x.couverture === 'arrete' && LECTEURS[x.lecteur]);
+  if (!e) return { lu: false, raison: 'entrée du relevé de portefeuille absente du réglage' };
+  const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+  if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return { lu: false, raison: 'relevé de portefeuille non rangé', jeu: actif ? actif.cle : null };
+  const v = actif.valeur;
+  if ((v.manquants || []).length || (v.non_lus || []).length) return { lu: false, raison: 'fichier du dossier des relevés de portefeuille non envoyé ou non lu', jeu: actif.cle };
+  const de = /** @type {any[]} */ (v.docs || []).filter((x) => x.annee === String(an) && x.du).sort((x, y) => String(x.du).localeCompare(String(y.du)));
+  if (!de.length) return { lu: true, jeu: actif.cle, releve: null, autres: [] };
+  const x = de[0], lu = x.a_prouver.length ? null : L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+  return { lu: true, jeu: actif.cle, releve: { doc: x.doc, arrete: String(x.du), position: lu ? lu.position : null, aProuver: [...x.a_prouver] }, autres: de.slice(1).map((y) => String(y.doc)) };
 }
 
 /**
