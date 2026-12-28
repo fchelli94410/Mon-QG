@@ -26,7 +26,7 @@ function plaquette(m = {}, vides = []) {
 }
 const ESSAI = 'ENTITE-ESSAI'; // inventé
 const regles = (/** @type {any} */ naf = {}, /** @type {any} */ loyers = undefined) => ({ ...LIASSE_IS, valeur_ajoutee: { ...LIASSE_IS.valeur_ajoutee, non_a_fournir: { ...LIASSE_IS.valeur_ajoutee.non_a_fournir, entites: { [ESSAI]: true }, ...naf }, ...(loyers ? { loyers } : {}) } });
-const run = (/** @type {any} */ j, /** @type {any} */ o = {}) => casesEntite({ an: AN, cfg: o.cfg || CFG, journal: j, liasse: o.p === undefined ? plaquette() : o.p, regles: o.regles || LIASSE_IS, entite: o.entite }).cases;
+const run = (/** @type {any} */ j, /** @type {any} */ o = {}) => casesEntite({ an: AN, cfg: o.cfg || CFG, journal: j, liasse: o.p === undefined ? plaquette() : o.p, regles: o.regles || LIASSE_IS, entite: o.entite, pieces: o.pieces }).cases;
 const banque = (/** @type {string} */ n, /** @type {number} */ d, /** @type {number} */ c, lib = 'opération inventée') => OD(d ? [L(n, d, 0), L('512000', 0, d)] : [L('512000', c, 0), L(n, 0, c)], lib);
 const st = (/** @type {any} */ c, /** @type {string[]} */ ids, /** @type {string} */ s, /** @type {string} */ m) => { for (const id of ids) assert.equal(c[id].statut, s, `${m} ${id} : ${c[id].raison}`); };
 const CIII = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-C' && c.cadre.startsWith('III - ')).map((c) => `${c.formulaire}|${c.case}`);
@@ -193,17 +193,18 @@ test('Z-NAF-8 : cause globale (contrôles faux) : aucune case zéro prouvé ni n
   for (const id of [...NAF, '2033-B|259', ...EFF]) assert.notEqual(c[id].statut, 'juste', id);
 });
 
-const LOY = { entites: { [ESSAI]: [{ comptes: ['613200'], piece: 'convention inventée', debut: `${AN - 3}-03-12`, bien_corporel: true, sous_location: false, fin: null }] } };
+const LOY = { entites: { [ESSAI]: [{ comptes: ['613200'], piece: 'convention inventée', piece_sha: 'a'.repeat(64), entree: 'loyer', debut: `${AN - 3}-03-12`, bien_corporel: true, sous_location: false, fin: null }] } };
+const PIECES = [{ sha: 'a'.repeat(64), effet: `${AN - 5}-05-01` }]; // inventé
 test('Z-LOYER : convention lue (plus de 6 mois, aucune sous-location) : 125 sans la raison des loyers, 146 classée ; convention absente : raison gardée', () => {
   const sans = run(journal(PETIT()), { regles: regles({ entites: {} }), entite: ESSAI });
   assert.match(sans['2033-E|125'].raison, /loyers 612 \/ 613/);
-  const avec = run(journal(PETIT()), { regles: regles({ entites: {} }, LOY), entite: ESSAI });
+  const avec = run(journal(PETIT()), { regles: regles({ entites: {} }, LOY), entite: ESSAI, pieces: PIECES });
   assert.doesNotMatch(String(avec['2033-E|125'].raison), /loyers 612 \/ 613/);
   assert.equal(avec['2033-E|146'].appli, 60);
   const recente = { entites: { [ESSAI]: [{ ...LOY.entites[ESSAI][0], debut: `${AN}-07-01` }] } };
-  assert.match(run(journal(PETIT()), { regles: regles({ entites: {} }, recente), entite: ESSAI })['2033-E|125'].raison, /loyers 612 \/ 613/);
+  assert.match(run(journal(PETIT()), { regles: regles({ entites: {} }, recente), entite: ESSAI, pieces: PIECES })['2033-E|125'].raison, /loyers 612 \/ 613/);
   const sous = { entites: { [ESSAI]: [{ ...LOY.entites[ESSAI][0], sous_location: true }] } };
-  assert.match(run(journal(PETIT()), { regles: regles({ entites: {} }, sous), entite: ESSAI })['2033-E|125'].raison, /loyers 612 \/ 613/);
+  assert.match(run(journal(PETIT()), { regles: regles({ entites: {} }, sous), entite: ESSAI, pieces: PIECES })['2033-E|125'].raison, /loyers 612 \/ 613/);
 });
 
 test('Z-133 : sans la règle non à fournir : ligne 635800 à prouver, raison nommant le relevé du notaire, jamais une part déduite', () => {
@@ -234,5 +235,70 @@ test('Z-BRANCHE : le robot passe l\'entité : entité de la liste, journal sans 
     const v = (await faits.jeuActif(`liasse-appli-${e}`, AN)).valeur;
     assert.equal('non_a_fournir' in v, attendu, E);
     if (attendu) { assert.equal(v.non_a_fournir.applique, false); assert.match(v.non_a_fournir.raison, /source illisible|cause globale/); }
+  }
+});
+
+// relecture « pro » du lot (3 MOYEN), corrections dans le même lot
+test('Z-260-BAL (MOYEN 1) : journal sans écritures lisibles mais balance avec 622600 « APPEL DE COTISATION » : 260 à prouver, jamais 0 supposé', () => {
+  const bal = (/** @type {any} */ extra) => ({ balance: { '512000': { debit: 30000, credit: 1000, solde: 29000, statut: 'prouve' }, '101300': { debit: 0, credit: 30000, solde: -30000, statut: 'prouve' }, '622600': { debit: 1000, credit: 0, solde: 1000, statut: 'prouve', ...extra } }, statuts: [], controles: { ok: true, a_prouver: [], soldes_banque: [] } });
+  for (const [m, j] of /** @type {const} */ ([['absentes', bal({ lib: 'APPEL DE COTISATION' })], ['vides', { ...bal({ lib: 'APPEL DE COTISATION' }), ecritures: [] }], ['ouverture seule', { ...bal({ libelle: 'APPEL DE COTISATION' }), ecritures: [OUV] }], ['sans libellé', { ...bal({}), ecritures: [] }]])) {
+    const c = run(j);
+    assert.equal(c['2033-B|260'].statut, 'a-prouver', `${m} : ${c['2033-B|260'].raison}`);
+    assert.notEqual(c['2033-B|260'].appli, 0, m);
+  }
+  // libellé lu sur la balance même avec des écritures
+  const j = journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')]); j.balance['622600'].lib = 'APPEL DE COTISATION';
+  assert.equal(run(j)['2033-B|260'].statut, 'a-prouver');
+  st(run(journal([OUV, banque('622600', 1000, 0, 'honoraires inventés')])), ['2033-B|260'], 'juste', 'écritures lues sans cotisation');
+});
+
+const TOUT_E = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-E').map((c) => `2033-E|${c.case}`);
+test('Z-NAF-TOUT (MOYEN 2) : règle appliquée : tout le tableau 2033-E (137, 152, effectifs…) appli null « non à fournir », plus aucun écart ; refusée : raison ajoutée', () => {
+  assert.equal(LIASSE_IS.valeur_ajoutee.non_a_fournir.tableau, '2033-E');
+  const c = run(journal(PETIT()), { regles: regles(), entite: ESSAI, p: plaquette({ '2033-E|152': 8000, '2033-E|137': -8000 }) });
+  for (const id of TOUT_E) { assert.equal(c[id].statut, 'juste', `${id} ${c[id].raison}`); assert.equal(c[id].appli, null, id); assert.match(c[id].raison, /^non à fournir/, id); }
+  assert.match(c['2033-E|152'].raison, /montant imprimé, non comparé/);
+  const r = run(journal([...PETIT(), banque('622200', 500, 0)]), { regles: regles(), entite: ESSAI });
+  for (const id of ['2033-E|152', '2033-E|137']) { assert.notEqual(r[id].statut, 'juste', id); assert.match(r[id].raison, /non à fournir refusé/, id); }
+  const fci = run(journal(PETIT()), { entite: 'FCI' });
+  for (const id of TOUT_E) assert.doesNotMatch(String(fci[id].raison), /non à fournir/, id);
+});
+
+const SHA = 'a'.repeat(64); // inventé
+const LOYP = LOY;
+const runP = (/** @type {any} */ pieces, /** @type {any} */ loy = LOYP) => casesEntite({ an: AN, cfg: CFG, journal: journal(PETIT()), liasse: plaquette(), regles: regles({ entites: {} }, loy), entite: ESSAI, pieces });
+test('Z-LOYER-PIECE (MOYEN 3) : la convention citée (empreinte) doit être parmi les pièces lues de l\'entité, effet au plus tard le 30/06 ; sinon 125 et 146 à prouver', () => {
+  const ok = runP([{ sha: SHA, effet: `${AN - 5}-05-01` }]).cases;
+  assert.doesNotMatch(String(ok['2033-E|125'].raison), /loyers 612 \/ 613/); assert.equal(ok['2033-E|146'].appli, 60);
+  for (const [m, p] of /** @type {const} */ ([['aucune pièce', undefined], ['liste vide', []], ['autre empreinte', [{ sha: 'b'.repeat(64), effet: `${AN - 5}-05-01` }]], ['effet après le 30/06', [{ sha: SHA, effet: `${AN}-07-01` }]], ['effet illisible', [{ sha: SHA, effet: null }]]])) {
+    const c = runP(p).cases;
+    for (const id of ['2033-E|125', '2033-E|146']) assert.match(String(c[id].raison), /convention non retrouvée parmi les pièces lues/, `${m} ${id}`);
+    assert.equal(c['2033-E|146'].statut, 'a-prouver', m);
+  }
+  // empreinte absente de la config : erreur au chargement
+  assert.throws(() => verifierReglesLot({ ...LIASSE_IS, valeur_ajoutee: { ...LIASSE_IS.valeur_ajoutee, loyers: { entites: { CHELSY: [{ ...LIASSE_IS.valeur_ajoutee.loyers.entites.CHELSY[0], piece_sha: 'x' }] } } } }));
+  const cfgL = LIASSE_IS.valeur_ajoutee.loyers.entites.CHELSY[0];
+  assert.match(cfgL.piece_sha, /^[0-9a-f]{64}$/); assert.match(cfgL.piece, new RegExp(cfgL.piece_sha.slice(0, 8)));
+});
+
+test('Z-BRANCHE-LOYER (MOYEN 3) : le robot passe les pièces lues du jeu « documents-<e>-<entrée> » (complet, contrôlées) : 146 classée ; jeu absent : convention non retrouvée', async () => {
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js');
+  const { rangerLiasseEntite } = await import('../api/_compta_liasse_entite.js');
+  const x = LIASSE_IS.valeur_ajoutee.loyers.entites.CHELSY[0];
+  const j = journal(PETIT());
+  for (const avec of [true, false]) {
+    const faits = creerFaits(stockageMemoire());
+    const k = cleJeu('journal-chelsy', AN, j);
+    /** @type {[string, any][]} */ const paires = [[k, j], [cleFin('journal-chelsy', AN, new Date('2026-01-02T00:00:00Z')), { jeu: k }]];
+    if (avec) {
+      const d = { complet: true, docs: [{ doc: `doc:${x.piece_sha}:convention-loyer-v1`, effet: `${AN - 5}-05-01`, a_prouver: [], couvre: true }] }; // inventé
+      const kd = cleJeu(`documents-chelsy-${x.entree}`, AN, d);
+      paires.push([kd, d], [cleFin(`documents-chelsy-${x.entree}`, AN, new Date('2026-01-02T00:00:00Z')), { jeu: kd }]);
+    }
+    await faits.ajouter(paires);
+    await rangerLiasseEntite(AN, 'CHELSY', { faits, cfg: CFG, maintenant: new Date('2026-01-03T00:00:00Z') });
+    const v = (await faits.jeuActif('liasse-appli-chelsy', AN)).valeur;
+    assert.equal(/convention non retrouvée/.test(String(v.cases['2033-E|125'].raison)), !avec, `avec=${avec} ${v.cases['2033-E|125'].raison}`);
+    assert.ok('pieces_loyer' in v.sources);
   }
 });

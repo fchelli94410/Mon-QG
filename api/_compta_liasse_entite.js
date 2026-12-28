@@ -40,13 +40,19 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
   // lot chelsyC2-isb : borne haute du résultat fiscal (impôt nul établi) ; seulement si un réglage od.is_bornes existe
   const borne = cfg.od && cfg.od.is_bornes ? borneIs({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : null;
-  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, entite: E });
+  // relecture du lot chelsy-c2-zero (MOYEN 3) : pièces du loyer lues et contrôlées (jeu « documents-<e>-<entrée> » complet, documents sans
+  // « à prouver ») : empreinte et date d'effet lues, jamais recalculées
+  const entrees = [...new Set(((((LIASSE_IS.valeur_ajoutee || {}).loyers || {}).entites || {})[E] || []).map((/** @type {any} */ x) => String(x.entree)))];
+  const docsJ = await Promise.all(entrees.map((id) => faits.jeuActif(`documents-${e}-${id}`, an)));
+  const pieces = docsJ.flatMap((j) => (j && j.valeur && j.valeur.complet === true && Array.isArray(j.valeur.docs) ? j.valeur.docs : [])
+    .filter((/** @type {any} */ x) => Array.isArray(x.a_prouver) && !x.a_prouver.length).map((/** @type {any} */ x) => ({ sha: String(x.doc).split(':')[1] || '', effet: typeof x.effet === 'string' ? x.effet : null })));
+  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, entite: E, pieces });
   // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
   const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, repris-n-1 (égal, appuyé sur un solde de départ repris des comptes approuvés, jamais prouvé), a-prouver, ecart, erreur-cabinet, illisible',
-    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
+    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}), ...(entrees.length ? { pieces_loyer: docsJ.map((j) => (j ? j.cle : null)) } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
     ...(r.corrections ? { corrections: r.corrections } : {}), ...(r.non_a_fournir ? { non_a_fournir: r.non_a_fournir } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
   };
@@ -89,6 +95,11 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
   if (src.liasse !== (li ? li.cle : null)) perimes.push('plaquette rangée à nouveau depuis le calcul');
   if ('sci' in src && src.sci !== (sc ? sc.cle : null)) perimes.push('comptes des SCI rangés à nouveau depuis le calcul');
   if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
+  if (Array.isArray(src.pieces_loyer)) {
+    const ids = [...new Set(((((LIASSE_IS.valeur_ajoutee || {}).loyers || {}).entites || {})[String(entite).toUpperCase()] || []).map((/** @type {any} */ x) => String(x.entree)))];
+    const cles = (await Promise.all(ids.map((id) => faits.jeuActif(`documents-${e}-${id}`, an)))).map((j) => (j ? j.cle : null));
+    if (JSON.stringify(cles) !== JSON.stringify(src.pieces_loyer)) perimes.push('pièces du loyer rangées à nouveau depuis le calcul');
+  }
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);
   const aJour = !perimes.length;
   const cfgR = cfgE === undefined ? journalDe(String(entite).toUpperCase()) : cfgE;

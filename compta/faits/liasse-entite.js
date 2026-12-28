@@ -126,13 +126,18 @@ export function verifierReglesLot(r) {
   if (naf) {
     if (!naf.entites || typeof naf.entites !== 'object' || Array.isArray(naf.entites) || Object.entries(naf.entites).some(([e, v]) => !ENT.includes(e) || v !== true)) err('entité inconnue dans valeur_ajoutee.non_a_fournir.entites');
     if (!Array.isArray(naf.cases) || !naf.cases.length || naf.cases.some((/** @type {string} */ k) => !connue('2033-E', k))) err('case inconnue dans valeur_ajoutee.non_a_fournir.cases');
+    if (naf.tableau !== undefined && (naf.tableau !== '2033-E' || typeof naf._tableau !== 'string' || !naf._tableau.trim())) err('tableau non à fournir : seul 2033-E permis, avec sa source (_tableau)');
     for (const c of ['commission', 'surveilles', 'charge_ou_actif', 'banques', 'couverture']) pref(naf[c], `non_a_fournir.${c}`);
     if (!naf.borne) err('borne absente'); else { pref(naf.borne.nets, 'borne.nets'); pref(naf.borne.entiers, 'borne.entiers'); }
     if (!Array.isArray(naf.ca_plaquette) || naf.ca_plaquette.some((/** @type {string} */ id) => !connue(...(/** @type {[string, string]} */ (String(id).split('|')))))) err('case inconnue dans non_a_fournir.ca_plaquette');
   }
   for (const [e, l] of Object.entries((va.loyers && va.loyers.entites) || {})) {
     if (!ENT.includes(e)) err(`entité inconnue dans valeur_ajoutee.loyers (${e})`);
-    for (const x of /** @type {any[]} */ (l)) { pref(x.comptes, `loyers ${e}`); if (typeof x.piece !== 'string' || !x.piece.trim()) err(`pièce du loyer manquante (${e})`); }
+    for (const x of /** @type {any[]} */ (l)) {
+      pref(x.comptes, `loyers ${e}`); if (typeof x.piece !== 'string' || !x.piece.trim()) err(`pièce du loyer manquante (${e})`);
+      if (typeof x.piece_sha !== 'string' || !/^[0-9a-f]{64}$/.test(x.piece_sha)) err(`empreinte de la pièce du loyer manquante ou illisible (${e})`);
+      if (typeof x.entree !== 'string' || !/^[a-z0-9-]+$/.test(x.entree)) err(`entrée des documents du loyer manquante (${e})`);
+    }
   }
   return true;
 }
@@ -158,9 +163,9 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
- *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null, entite?: string | null }} e
+ *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null, entite?: string | null, pieces?: { sha: string, effet: string | null }[] | null }} e
  */
-export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, entite = null }) {
+export function casesEntite({ an, cfg: brut, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null, entite = null, pieces = null }) {
   // lot chelsy-sci-compte-2 : comptes courants des SCI décidés lus dans le jeu journal (jamais recalculés) ; journal sans décision : réglage brut
   const cfg = cfgSelonJournal(brut, journal);
   const balance = (journal && journal.balance) || {};
@@ -271,13 +276,18 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // bien corporel, sans sous-location, en cours depuis plus de six mois à la clôture (début au plus tard le 30 juin), non résiliée, chaque compte cité au journal et prouvé
   const lignesDoute = (journal && journal.controles && journal.controles.a_prouver) || [];
   /** @type {Set<string>} */ const loyersLus = new Set();
+  /** @type {Set<string>} */ const loyersSansPiece = new Set();
   for (const x of (VAR && VAR.loyers && VAR.loyers.entites && entite ? VAR.loyers.entites[entite] : null) || []) {
     if (!x || x.bien_corporel !== true || x.sous_location !== false || x.fin != null || typeof x.debut !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x.debut) || x.debut > `${an}-06-30` || !Array.isArray(x.comptes) || !x.comptes.length) continue;
+    // relecture du lot (MOYEN 3) : la pièce citée (empreinte) doit être parmi les pièces lues et contrôlées de l'entité (jeu
+    // « documents-<e>-<entree> »), avec une date d'effet lue au plus tard le 30 juin de l'exercice ; sinon le loyer n'est pas classé
+    if (!(pieces || []).some((/** @type {any} */ y) => y && y.sha === x.piece_sha && typeof y.effet === 'string' && /^\d{4}-\d\d-\d\d$/.test(y.effet) && y.effet <= `${an}-06-30`)) { for (const n of x.comptes) loyersSansPiece.add(n); continue; }
     if (x.comptes.every((/** @type {string} */ n) => balance[n] && balance[n].statut === 'prouve' && !lignesDoute.some((/** @type {any} */ y) => y.compte === n))) for (const n of x.comptes) loyersLus.add(n);
   }
   if (VAR) for (const n of connus) {
     for (const nr of VAR.nature) if (nr.p.some((/** @type {string} */ x) => n.startsWith(x)) && !(nr.loyer && loyersLus.has(n))) {
       for (const k of nr.cases) marquer(idCase('2033-E', k), `compte ${n} : ${nr.raison}`);
+      if (nr.loyer && loyersSansPiece.has(n)) for (const k of nr.cases) marquer(idCase('2033-E', k), `compte ${n} : convention non retrouvée parmi les pièces lues de l'entité (empreinte de la config, date d'effet au plus tard le 30/06)`);
       for (const k of nr.sans_valeur ? nr.cases : (nr.sans_valeur_cases || [])) sansValeurVA.add(idCase('2033-E', k));
     }
     if (horsRegleValeurAjoutee(n, VAR)) for (const id of IDS_VA) marquer(id, `compte ${n} sans ligne ni exclusion de la valeur ajoutée (config/liasse_is.json › valeur_ajoutee)`);
@@ -336,6 +346,18 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
         if (!z.libelles.p.some((x) => String(l.compte).startsWith(x))) continue;
         const t = `${/** @type {any} */ (e).lib || ''} ${/** @type {any} */ (l).libelle || ''}`.toLowerCase();
         if (z.libelles.mots.some((w) => t.includes(w.toLowerCase()))) for (const k of z.cases) marquer(idCase(z.formulaire, k), `ligne ${l.compte} au libellé d'appel de cotisation : case non calculée`);
+      }
+    }
+    // relecture du lot (MOYEN 1) : libellés de la balance lus aussi ; un compte des préfixes qui bouge dans l'année sans aucune ligne
+    // d'écriture lisible (écritures absentes, vides ou ouverture seule) : libellé non vu, jamais un 0 supposé
+    if (z.libelles && journal) {
+      const lignesVues = new Set(ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => (e.lignes || []).map((/** @type {any} */ l) => l.compte)));
+      for (const [n, x] of Object.entries(balance)) {
+        if (!z.libelles.p.some((p) => n.startsWith(p))) continue;
+        const t = `${/** @type {any} */ (x).lib || ''} ${/** @type {any} */ (x).libelle || ''}`.toLowerCase();
+        if (z.libelles.mots.some((w) => t.includes(w.toLowerCase()))) for (const k of z.cases) marquer(idCase(z.formulaire, k), `compte ${n} au libellé d'appel de cotisation (balance) : case non calculée`);
+        const o = ouv[n];
+        if (!lignesVues.has(n) && (!o || o.debit !== x.debit || o.credit !== x.credit)) for (const k of z.cases) marquer(idCase(z.formulaire, k), `compte ${n} sans écriture lisible dans l'année : libellé non vu, appel de cotisation possible`);
       }
     }
   }
@@ -404,10 +426,15 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   }
   // lot chelsy-c2-zero : 2033-E non à fournir sous le seuil (compta/faits/non-a-fournir.js) ; refusée : cases inchangées, raison ajoutée
   const naf = nonAFournir({ an, entite, cfg, journal, liasse, regle: VAR && VAR.non_a_fournir, global });
-  if (naf) for (const k of (VAR && VAR.non_a_fournir && VAR.non_a_fournir.cases) || []) {
-    const id = idCase('2033-E', k), x = cases[id];
+  // relecture du lot (MOYEN 2) : « tableau » = tout le formulaire non dû (config/fiscalite.json › formulairesRSI.regle2033E : effectifs et
+  // valeur ajoutée) ; « cases » = cases dont un montant imprimé contredit la borne (compta/faits/non-a-fournir.js) ; les autres cases
+  // du tableau gardent le montant imprimé du cabinet, non comparé
+  const NAFR = (VAR && VAR.non_a_fournir) || {}, NAFC = (NAFR.cases || []).map((/** @type {string} */ k) => idCase('2033-E', k));
+  const NAFT = [...new Set([...NAFC, ...LIASSE_CASES.cases.filter((x) => NAFR.tableau && x.formulaire === NAFR.tableau).map((x) => idCase(x.formulaire, x.case))])];
+  if (naf) for (const id of NAFT) {
+    const x = cases[id];
     if (!x) continue;
-    if (naf.applique) { const p = liasse && liasse.cases ? liasse.cases[id] : null; cases[id] = { ...x, ...(p && p.etat === 'vide-ancre' ? { imprime: null } : {}), appli: null, statut: 'juste', raison: `${naf.raison} ; ${p && p.etat === 'imprime' && p.centimes === 0 ? 'plaquette : 0 imprimé, concordance' : p && p.etat === 'vide-ancre' ? 'plaquette : case vide, non comparée' : 'plaquette : case non lue, non comparée'}` }; }
+    if (naf.applique) { const p = liasse && liasse.cases ? liasse.cases[id] : null; cases[id] = { ...x, ...(p && p.etat === 'vide-ancre' ? { imprime: null } : {}), appli: null, statut: 'juste', cause: null, raison: `${naf.raison} ; ${p && p.etat === 'imprime' && p.centimes === 0 ? 'plaquette : 0 imprimé, concordance' : p && p.etat === 'vide-ancre' ? 'plaquette : case vide, non comparée' : p && p.etat === 'imprime' && !NAFC.includes(id) ? 'plaquette : montant imprimé, non comparé (tableau non dû)' : 'plaquette : case non lue, non comparée'}` }; }
     else if (x.statut !== 'juste') cases[id] = { ...x, raison: `${x.raison ? `${x.raison} ; ` : ''}non à fournir refusé : ${naf.raison}` };
   }
   // lots C2-2b3a / 2b3b-2 : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver » ;
