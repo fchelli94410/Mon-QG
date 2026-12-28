@@ -83,7 +83,7 @@ test('cas 5 : deux débits le même jour, ou deux dettes pour une ligne : jamais
 });
 
 test('cas 6 : paiement rejeté : paiement, rejet et représentation hors des charges, jusqu\'à 90 jours après le rejet', () => {
-  const m = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-01-22`, M, 'recu'], ['SG', `${AN}-04-20`, -M, 'charge'], ['SG', `${AN}-04-23`, -M, 'charge']] });
+  const m = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-01-22`, M, 'recu'], ['SG', `${AN}-04-22`, -M, 'charge'], ['SG', `${AN}-04-23`, -M, 'charge']] });
   attente(m, 0, T.rejet); attente(m, 1, T.rejet); attente(m, 2, T.rejet); assert.equal(m.contre(3).compte, '614000');
   const annulee = monde({ lignes: [['SG', JAN, -M, 'charge', { statut: 'annulee' }]] }); assert.equal(annulee.contre(0).compte, ATT); assert.equal(annulee.r.dettes[0].sort, 'non-reglee');
   const tard = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-02-24`, M, 'recu']] }); assert.equal(tard.contre(0).compte, FRS); // 36 jours
