@@ -1,0 +1,147 @@
+{
+ "lot": "valider-lecture-2",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (deuxième relecture du 28/12/2026, lot valider-lecture-2)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ac817e270705eca08c4d26f79116b73a07e9f8d0",
+ "relu": "ba7970f706fd07c218afd443fdb2e0cf0fba591c",
+ "rapport": "docs/lots/LOT-valider-lecture-2-relecture.md",
+ "rapport_sha256": "393055d0c8216e44482b10d3940526f1d31f1b0938e51eff0832b2ecb08dac29",
+ "refus": [
+  {
+   "raison": "Première relecture (c4c0916b) : recherche des papiers rangée avec sa date, toujours refusée par la route"
+  }
+ ],
+ "regles_comptables": "aucune : lecture, aucun montant ni compte ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : la lecture qui nourrit l'état « des points bloquent », et l'année déjà validée. L'état « prêt », avec le contrôle complet de fraîcheur du journal, puis l'écran, puis le clic « Valider », sont des lots à part. Reprise réduite de la fiche valider-lecture-1, refusée deux fois avant code, jamais codée.",
+    "fait": true,
+    "preuve": "Route op=valider-annee : états « bloque » et « valide » ; ni « prêt », ni écran, ni clic (essais « jugement sans aucune raison », « garde »)"
+   },
+   {
+    "demande": "« « Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque. »",
+    "fait": true,
+    "preuve": "Raisons lues dans jugerJournal, chacune dans un groupe ; papiers attendus à part, « ne bloque pas » (essais « groupes », « papiers attendus »)"
+   },
+   {
+    "demande": "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "fait": true,
+    "preuve": "Nombres et montants rendus par la route, tirés du journal et du grand livre lus en base (essais « barre », « journal réglé »)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année et entité en paramètre ; aucune société nommée dans le code (essais « adresse, société », « garde »)"
+   },
+   {
+    "demande": "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. » Ce lot n'écrit rien en base et ne rend aucun moyen de valider.",
+    "fait": true,
+    "preuve": "Aucune écriture : essai « journal réglé » (écritures comptées : aucune) et essai « garde » (aucun appel d'écriture dans le code) ; données inventées"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "GET /api/home?op=valider-annee&e=<entité>&an=<année>, location meublée, journal avec des raisons (l'état d'aujourd'hui)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Route appelée sur un journal inventé à jour de ses sources : 200, « bloque », les raisons rendues sont exactement celles de jugerJournal, lignes et à prouver égales au grand livre ; papiers à part (essai « adresse : journal réglé par ses raisons »)"
+   },
+   {
+    "cas": "Groupe « Réponse attendue »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Six raisons inventées : les deux de la liste fermée en « Réponse attendue », les quatre autres dans « L'appli s'en occupe » ; limite dans le sous-titre du groupe (essai « groupes »)"
+   },
+   {
+    "cas": "Raison sans phrase connue (code neuf, champ inconnu)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Code inventé : où, champ, exigé, vu et nombre rendus tels quels (essai « raison sans phrase connue »)"
+   },
+   {
+    "cas": "Nombres des deux premiers groupes : une raison peut compter des lignes, des relevés ou un contrôle, et une même ligne peut être dans deux raisons",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Points = 1 et 2 pour 1 et 2 raisons, malgré 12 et 40 en nombres propres ; mot « lignes » absent des titres et phrases ; code rendu sans nombre, autre nombre valant un gardé (essais « points d'un groupe », « groupes », « nombre propre »)"
+   },
+   {
+    "cas": "Papier attendu, location meublée : motifs mesurés et motifs « mesure: false » de jugerJournal (en_attente)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Deux motifs mesurés additionnés, motif non mesuré à part et dit « montant non mesuré » ; en_attente.nombre jamais repris, empreintes absentes ; par la route, recherche rangée par la vraie fonction : un papier, montant de sa ligne (essais « papiers attendus : mesurés », « recherche des papiers rangée »)"
+   },
+   {
+    "cas": "Papier attendu, location meublée, compte incomplet : recherche des papiers absente ou refusée par controlerRecherche ; ou raison « lignes-a-prouver » encore présente (les papiers hors compte d'attente ne sont alors pas comptés)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Recherche non lue : nombre et montant vides, « Pas mesuré » ; raison lignes-a-prouver : « Au moins » ; les deux aussi par la route (essais « papiers attendus incomplets », « recherche des papiers rangée », « lignes-a-prouver encore au journal »)"
+   },
+   {
+    "cas": "Papier attendu, société : jugerJournal ne les mesure pas",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Société inventée par la vraie route : « non-mesure », nombre vide (essais « société » et « adresse, société »)"
+   },
+   {
+    "cas": "Location meublée : journal changé de source depuis son calcul (« à recalculer » du grand livre : classement, verdicts, libellés, relevés, liasse, choix, réglages, code), les clés étant du même calcul",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Liasse, relevés et version du code changés : 200, une raison « Le journal est à recalculer », ni lignes ni papiers (essai « source changée »)"
+   },
+   {
+    "cas": "Aucune de ces sources n'a changé, mais les autres (FEC, ouverture, prêts, pièces, veille, plateformes, gérants, conciergerie, TVA) ne sont pas comparées ; société : rien n'est comparé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Raison « Fraîcheur du journal pas entièrement contrôlée » présente, location meublée et société (essais « journal réglé » et « adresse, société »)"
+   },
+   {
+    "cas": "Jugement sans aucune raison, donné au module par un essai (impossible par la route : la fraîcheur bloque toujours)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Jugements inventés « validable » et « prêt » sans raison : état « bloque », raison de fraîcheur ajoutée (essai « jugement sans aucune raison »)"
+   },
+   {
+    "cas": "Barre de l'écran : la maquette dit « N lignes sur M ont leur papier et leur paiement ». Le statut « prouvé » du journal couvre un relevé, une pièce reliée, une reprise de N-1 ou un calcul de l'appli",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Trois nombres, somme = lignes du grand livre ; reprises des deux sortes ; statut inconnu ou somme fausse : aucun nombre ; phrase sans papier, paiement, pièce ni relevé (essais « barre » et « société »)"
+   },
+   {
+    "cas": "Location meublée : calcul du journal absent, cases absentes ou d'un autre calcul, comparaison présente mais d'un autre calcul, ou réécriture en cours. Ordre des contrôles : fiche de gel ; journal absent ou en erreur ; calculs différents ; journal illisible ou différent de la balance ; source changée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Six mondes inventés (cases ou comparaison d'un autre calcul, sans calcul, absentes, en cours) : 409 a-recalculer sans montant ; comparaison absente : 200 et raison (essai « calculs différents »)"
+   },
+   {
+    "cas": "Journal jamais calculé, en erreur, illisible, ou grand livre différent de la balance",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Quatre mondes inventés : 409, code et phrase seuls (essai « journal absent, en erreur, illisible »)"
+   },
+   {
+    "cas": "Année déjà validée : fiche de gel lue et vérifiée avant tout le reste",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Gel fait par validerJournalLmnp sur données inventées, à 23 h 30 UTC : date du lendemain à Paris, aucune raison, même avec une source changée ; écritures différentes, fiche illisible, copie modifiée ou absente, autre jeu de société : 409 (essais « année validée », « année validée abîmée », « adresse, société »)"
+   },
+   {
+    "cas": "Exercice en cours, avant le 1er janvier suivant, heure de Paris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : 31 décembre 23 h 59 à Paris : raison présente ; deux minutes plus tard : absente (essai « exercice en cours »)"
+   },
+   {
+    "cas": "Année ou entité absente, double ou inconnue ; autre méthode que GET ; appel sans connexion ; robot de lecture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : 400 et 405 sans une seule lecture en base, 401 sans connexion, 403 avec le témoin du robot (essais « demandes fausses » et « garde »)"
+   },
+   {
+    "cas": "Réponse et journal du serveur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-lecture-2.json : Libellés, tiers et comptes inventés cherchés dans la réponse : absents ; une seule ligne au journal, entité, année, état et nombres (essai « journal réglé »)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essais « journal absent, en erreur, illisible » (409) et « recherche mal formée » (« non mesuré »)",
+   "service_sature": "Essai « demandes fausses et pannes » : 503, phrase, rien de l'erreur",
+   "donnee_absente": "Essais « journal absent » (409), « comparaison absente » (une raison), « papiers attendus incomplets » (« non mesuré »)"
+  },
+  "tests": "npm test complet du 28/12/2026 sur ba7970f7 : 11829 tests, 11575 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : la route disparaît ; aucun autre écran ne la lit",
+  "controle_en_ligne": "Lecture seule, session connectée : réponse de la location meublée 2025 et 2026 comparée au grand livre du même calcul ; lignes à prouver égales ; papiers mesurés si la recherche est rangée",
+  "reste": [
+   "État « prêt » et contrôle complet de la fraîcheur : lot suivant",
+   "Écran : lot valider-ecran-1",
+   "Clic « Valider » : lot à part",
+   "Les quatre points FAIBLE de la relecture"
+  ]
+ }
+}
