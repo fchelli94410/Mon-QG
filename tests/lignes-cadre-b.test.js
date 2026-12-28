@@ -177,3 +177,9 @@ test('cadre-b-18 : 251 et 39 decies : tout compte 21 débité (2181 compris) emp
   const a = de(l, '324'); assert.equal(a.length, 1); assert.match(a[0].raison, /ligne de la case 350/);
   assert.equal(de(l, '350').filter((x) => x.comptes && x.comptes.includes('695')).length, 1);
 });
+
+test('cadre-b-19 : reprise de provision (781) → 350 sans montant ; moins-value de cession (675) → 330 sans montant', () => {
+  const l = lignesCadreB({ journal: jr({ 781: [0, 10] }, { 675: [10, 0] }) }); // inventé
+  assert.ok(de(l, '350').some((x) => x.motif === 'reprise-provision' && x.centimes === null));
+  assert.ok(de(l, '330').some((x) => x.motif === 'cession-titres' && x.centimes === null));
+});
