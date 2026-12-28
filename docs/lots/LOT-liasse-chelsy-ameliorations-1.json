@@ -26,6 +26,13 @@
    "moyens": 0,
    "objet": "relecture de la fusion de claude/envoi-unique-2812 et des commits faits après la relecture « pro » : a00630f2724ab309e92b56bd1f85279ef632bd07 (version 33), fusion 3eae32626cd0df1130f31a5af371276b5614f122 (version 34, journal-2), essais 1649e1f27021f08f45243d41335091d198fe4914, fusion docs e6638dc2ac3d9337a97a0dc77674cd18932a7067",
    "suite": "aucune logique perdue des deux côtés, aucun second calcul ni contrôle retiré, empreintes de tests/regles-choix.json justes, grand-livre-avant.json : seule la version du journal change ; rapport en annexe du rapport du lot (refaire-zero/chelsy/relecture-fusion-envoi-unique.md)."
+  },
+  {
+   "relu": "2291a86a2164e9face54c2dbc4ca25f8330ef01b",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "retouche de texte des fiches dans l'envoi unique (agent a3d97cc1987d61106)"
   }
  ],
  "regles_comptables": [
@@ -58,9 +65,9 @@
   "FAIBLE 2 de la relecture v2 : am-naf-11 recompte repris_depose par la même formule que le code (la preuve vient du contrôle euros null sur chaque case du 2033-E)."
  ],
  "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
- "relu": "e6638dc2ac3d9337a97a0dc77674cd18932a7067",
+ "relu": "2291a86a2164e9face54c2dbc4ca25f8330ef01b",
  "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-relecture.md",
- "rapport_sha256": "eb36e0078c88493e2fded3ce51d7d3850dd04a721fcff9b8a06fc4b667a345ab",
+ "rapport_sha256": "82d233fab23a873317d0edf07d1e08bd71e9190c2f15fe5bc6c5cee13a0ca007",
  "fin": {
   "points": [
    {
