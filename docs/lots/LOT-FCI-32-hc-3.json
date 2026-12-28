@@ -1,14 +1,14 @@
 {
   "lot": "FCI-32-hc-3",
   "auteur": "fil « Vérifier FCI 2025 »",
-  "relecteur": "agent indépendant ae64e89658bc7ae23",
+  "relecteur": "agent indépendant ae64e89658bc7ae23 ; fusion : agent indépendant a7f00d380395511ef",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
   "base": "e58b0f1435c4a15afaa8a7f366fbff587bd875e0",
-  "relu": "130dae0aa1fcab510f3c8a037828d594cf84fd45",
+  "relu": "725edb9c41efa64ffad572cd7822628a4fc970df",
   "rapport": "docs/lots/LOT-FCI-32-hc-3-relecture.md",
-  "rapport_sha256": "672a13c480f361e9f9746bc40023846900f97f95fe9308818dd902cb9f9a7fcb",
+  "rapport_sha256": "10faff64b88bcf7754ad8d9b7b9cf0a2342ecf4eff948e4b07c8f0f43239e59e",
   "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; le lot ne change que des raisons (hors champ ou exonéré possible, non prouvé : CGI art. 256-I, 256 A, 261 D-2°, 260-2° ; indemnités kilométriques : CGI art. 271) et ajoute comparaison_ca3, sans changer une valeur ni un statut, comme le dit la fiche de lancement relue « pro ».",
   "fin": {
     "points": [
