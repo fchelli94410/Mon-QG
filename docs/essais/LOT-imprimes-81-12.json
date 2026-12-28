@@ -1,0 +1,46 @@
+{
+  "lot": "imprimes-81-12",
+  "code": "d88c4b20ca70e7d3f0e67386193cb0a6f18c0bdc",
+  "cas": [
+    {
+      "cas": "Notice des revenus 2025, 22 pages : codes DS à quatre lettres distincts.",
+      "conforme": true,
+      "resultat": "texte du PDF extrait (22 pages) : 78 codes distincts ; liste : 78 ; aucun manque, aucun en trop, chaque code présent dans la partie écrite ; codes figés dans tests/imprimes-81-12.test.js sans passer par la config"
+    },
+    {
+      "cas": "DSGA, DSGB, DSHA, DSHB, partie 6-8, titre et corps du texte.",
+      "conforme": true,
+      "resultat": "sommaire, titre et corps de la partie 6-8 lus : bénéfice en DSGA et DSGB, déficit en DSHA et DSHB ; mêmes mots dans les libellés"
+    },
+    {
+      "cas": "Titre de la partie 5-4 (sommaire et corps) : paire imprimée « DSDC/DSFD », faute de la notice.",
+      "conforme": true,
+      "resultat": "DSDC/DSFD lu au sommaire et au titre 5-4 ; DSFC/DSFD lu au tableau de la partie 4, à celui de la partie 5-4 et dans le corps ; doute écrit dans doutes_leves"
+    },
+    {
+      "cas": "DSCA et DSEA : la notice dit les rubriques supprimées sans écrire les codes.",
+      "conforme": true,
+      "resultat": "hors_notice cite « Rubriques supprimées » et « Ces montants ne sont plus à déclarer », dit « sans écrire le code » et, pour DSEA, que l'épargne retraite n'est pas citée ; essais IMP81-11 du refus après 2024 verts sans changement de config/efi.json"
+    },
+    {
+      "cas": "DSAE : absente de la notice, mais imprimée sur la déclaration déposée des revenus 2025.",
+      "conforme": true,
+      "resultat": "absente des 78 codes, source « déclarations déposées des revenus 2024 et 2025 » ; feuille 2025 avec DSAE : même empreinte et mêmes raisons (IMP81-11)"
+    },
+    {
+      "cas": "Écran perso : DRI recomptée, parution 2027 inconnue.",
+      "conforme": true,
+      "resultat": "vraie config : un seul point DRI, « parution 2027 : parution inconnue » ; raisonsImprimes non vide, feuille non signable ; quinze recomptages mal formés = point rouge « recomptage incomplet »"
+    },
+    {
+      "cas": "2086, 3916 et 3916-bis sans PDF.",
+      "conforme": true,
+      "resultat": "mêmes textes, mot pour mot : 27 et 39 pour la 2086, 51 et 21 pour la 3916 et la 3916-bis (essais IMP81-8 cas 1 et 81-10 écran)"
+    },
+    {
+      "cas": "Colonne déclarant des 78 codes.",
+      "conforme": true,
+      "resultat": "declarant_source : « ordre de la paire imprimée, déclarant non dit par la notice », contrôlé par un essai ; aucun code de l'appli ne lit declarant"
+    }
+  ]
+}
