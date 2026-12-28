@@ -11,7 +11,7 @@
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
 import { createRequire } from 'node:module';
-import { construireJournal, aNouveauxDuFec } from './journal.js';
+import { construireJournal, aNouveauxDuFec, controleResultatN1 } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 import { affectationN1 } from './affectation.js';
@@ -25,7 +25,7 @@ import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouvertu
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
 import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
-import { donParFait, entreeSansFait, RAISONS_DON } from './don-fait.js'; // lot chelsy-don-fait
+import { donParFait, entreeSansFait, RAISONS_DON, PAPIERS_DON } from './don-fait.js'; // lot chelsy-don-fait
 import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
@@ -462,6 +462,9 @@ function journalCalcule(e) {
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
+  // lot chelsy-c1 (79 b′) : Σ7 − Σ6 du FEC de N-1 hors écriture de détermination = 12x lu ; lecture seule, jamais bloquant (controles.ok inchangé)
+  const resN1 = ouv.find((o) => o.resultat_n1 && o.statut === 'a-prouver');
+  j.controles.resultat_n1 = controleResultatN1(e.fec || [], { aProuver: [...Object.keys(cfg.comptes_a_prouver || {}), ...Object.keys(cfg.lignes_a_prouver || {})], reprise, douteux: resN1 ? [`résultat de N-1 : ${resN1.raison}`] : [] });
   if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0, ouv);
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
@@ -1028,7 +1031,11 @@ function finirDon(j, st, d) {
     y.aux = null; y.auxLib = null;
   }
   for (const y of x.lignes) Object.assign(y, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, preuve: null });
-  Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { cas: 'banque-autre-piece', papier: 'copie ou talon du chèque (bénéficiaire) reliant le débit au don' } });
+  // lot chelsy-c1 (fiche, cas réel 2) : don « à prouver » = aucune date de pièce, la pièce bancaire qui manque est portée par l'écriture
+  const manque = { cas: 'banque-autre-piece', papier: PAPIERS_DON['banque-autre-piece'] };
+  delete x.pieceDate;
+  Object.assign(x, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, pieceManque: { ...manque } });
+  Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { ...manque } });
   recompter(j);
 }
 

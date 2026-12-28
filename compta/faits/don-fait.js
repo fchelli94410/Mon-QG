@@ -73,6 +73,8 @@ const PAPIERS = /** @type {Record<string, string>} */ ({
   'fiche-ia': 'reçu fiscal du don lu par deux agents (fait « recu-don »)',
   'aucun-recu': 'reçu fiscal du don de l\'exercice'
 });
+/** lot chelsy-c1 : même papier quand finirDon (journal-entite.js) fait repasser le don « à prouver » */
+export const PAPIERS_DON = PAPIERS;
 export const LIMITES_LOT = 'date de remise du chèque = date imprimée par l\'organisme ; chèque sans bénéficiaire imprimé ; rejet après le 31/03 de N+1 non vu ; chèques cherchés seulement sur les comptes de config od.don.comptes_cheques';
 /** limite du don : celles du lot, puis d'où vient le nom du donateur (références de config, jamais le nom) @param {any} C */
 export function limiteDon(C) {
@@ -149,12 +151,15 @@ export function donParFait(e) {
   /** @type {{ cle: string | null, montant: number | null, date: string | null, id: string | null, reste: string | null, limite: string | null }} */
   const lu = { cle: null, montant: null, date: null, id: null, reste: null, limite: null };
   let banque = /** @type {any} */ (null), candidats = 0;
+  // lot chelsy-c1 (77 c) : don « prouve » = date de pièce = date de versement imprimée sur le reçu (fait recu-don lu, égale à la date de la fiche
+  // du même fichier) ; « à prouver » (ici, ou repassé « à prouver » par la banque dans finirDon de journal-entite.js) : aucune date de
+  // pièce, l'écriture porte la pièce qui manque (pieceManque)
   /** OD du don ; statut et raison sur chaque jambe @param {string} statut @param {string} raison @param {string} cas @param {string | null} [lettrage] @param {string | null} [preuve] */
   const ecriture = (statut, raison, cas, lettrage = null, preuve = null) => {
     if (lu.montant === null || lu.date === null || !lu.date.startsWith(`${an}-`)) return [];
     const id = String(lu.id || (lu.cle || '').split(':').pop());
     const y = { statut, raison, preuve };
-    return [{ journal: 'OD', date: lu.date, piece: id, lib: 'Don (reçu fiscal)', source: `don-${id}`, statut, raison, ...(statut === 'prouve' ? {} : { pieceManque: { cas, papier: PAPIERS[cas] } }),
+    return [{ journal: 'OD', date: lu.date, piece: id, lib: 'Don (reçu fiscal)', source: `don-${id}`, statut, raison, ...(statut !== 'prouve' ? { pieceManque: { cas, papier: PAPIERS[cas] } } : vraieDate(lu.date) ? { pieceDate: lu.date } : {}),
       lignes: [{ compte: String(C.charge), debit: lu.montant, credit: 0, ...y }, { compte: String(C.dette), ...(C.aux ? { aux: String(C.aux) } : {}), debit: 0, credit: lu.montant, ...y, ...(lettrage ? { lettrage } : {}) }] }];
   };
   /** @param {string} statut @param {string} raison @param {string} cas @param {any} [o] */

@@ -1,0 +1,127 @@
+{
+  "lot": "chelsy-c2-compteur",
+  "version_fiche": "v1 (27/12/2026), rédigée sans code, lecture seule sur le dépôt (HEAD 82dcf0ad4cc6acb6d9819d6c2246755c9e40b6bb de la branche du fil, origin/main aa8f236817e46f20b0e16146eb577ca75a65958a) et en base (outil chercher_base, table liasse, domaine chelsy, an 2025, lecture seule). But : rendre l'étape 38 (liasse Chelsy 2025 case par case) cochable selon la règle de Franck du 28/12 0 h 32 (aucun papier ne bloque la fin d'une étape ; un papier manquant est mis en attente). Fiche à commiter seule sous docs/lancements/LOT-chelsy-c2-compteur.json avant le premier code.",
+  "demande": [
+    "Règle de Franck du 28/12/2026 0 h 32 : « Il y a aucun papier qui bloque la fin d'une étape… Si un papier il manque, on le met en attente et on le trouvera plus tard. » Ses règles de preuve restent inchangées : chiffre = document + banque au centime, sinon « à prouver » ; rien d'inventé.",
+    "Le compteur de l'étape 38 (compta/faits/liasse-cases.js › compterCases, l.40-50, qui compte seulement « juste » ; test tests/liasse-cases.test.js l.47-50) compte « juste OU en attente d'un papier NOMMÉ » ; une case « à prouver » sans papier nommé (manque de code, règle absente, lecture fausse) reste bloquante.",
+    "« Papier nommé » défini par une liste FERMÉE, lue dans le code (raisons existantes : R-HISTO, ABSENT, « PV … non lu », convention, décompte…) ; une raison hors liste = bloquante.",
+    "Le compteur affiche séparément : juste / en attente d'un papier (avec la liste des papiers) / bloquant.",
+    "Même liste pour FCI et Chelsy : test « FCI et Chelsy même liste ».",
+    "Ne pas toucher la validation du journal (compta/preuves/journal-validable.js) : la question est posée à Franck par le coordinateur.",
+    "Vérifier si l'appli a un écran qui montre ce compteur (public/ ou api/), sans en créer : non vérifié sinon."
+  ],
+  "existant": "Lu le 27/12/2026, lecture seule. (1) compta/faits/liasse-cases.js l.38-51 : compterCases(statuts, liste) rend { justes, total, affichage « J sur N », sans_raison, hors_liste } ; « juste » = statut « juste » seul ; liste commune LIASSE_CASES (config/liasse-cases.json, 360 cases, minimum 259) déjà lue par FCI et Chelsy. Test tests/liasse-cases.test.js C2-1-5 (l.47-53) : « 1 sur 3 », sans_raison, hors_liste. (2) Appelant unique : compta/faits/liasse-entite.js l.371 (casesEntite, VERSION_LIASSE_ENTITE « liasse-entite-23 ») : compteur = compterCases(statut, raison) + par_statut + sans_cause ; rangé dans le jeu liasse-appli-<e> par api/_compta_liasse_entite.js › rangerLiasseEntite (robot « Journal de banque », op liasseentite) ; lu par chercherLiasseEntite (l.60-115 : enPlus.compteur, a_jour, raisons_perime quand journal, plaquette, sci, jur ou version ont changé). (3) Raisons des cases : texte libre composé, segments joints par « ; » (liasse-entite.js l.336 et suivantes ; resultatFiscal l.382-400 : « dépend de <case> à prouver ») ; certains segments contiennent eux-mêmes « ; » entre parenthèses (compte-sci.js l.128 : « FEC <an> non rangé ; FEC de <a>-<b> non lus (…) »). (4) Raisons qui nomment un papier, lues dans le code : compte-sci.js RAISONS_SCI.HISTO (l.44, cas R-HISTO l.265-289) dont le détail « FEC <an> non rangé » (l.128, l.269) ; config/journal-entites.json › CHELSY.comptes_a_prouver l.183-186 (« convention du DAT non rangée », « convention non rangée », chacune après une phrase qui décrit l'alternative de compte) ; od-fin.js l.233 « aucun PV sur les comptes <an> listé en config » ; corrections-fiscales.js l.35 raisonPv « PV de l'AG <an> sur les comptes <an-1> de la SCI non lu » ; affectation.js l.21 « PV non lu (…) » ; banque-entite.js l.46 motif 16 « notaire ou dépôt au Trésor : acte, décompte ou reçu non relié » ; notaire-tiers.js RAISONS_TIERS (l.25-41) : NON_LUE, LISTE, COUVERTURE nomment un papier ; ABSENT, AMBIGU, JOINT, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE ne nomment pas un papier manquant (fait lu contradictoire, lecture partielle ou jugement). (5) Lu en base (chercher_base liasse chelsy 2025, jeu liasse-appli-chelsy:2025 actif, a_jour vrai, compteur total 360) : 156 cases « à prouver » ; segments les plus fréquents (comptes et nombres retirés) : « compte <n> à prouver », « dépend de <case> à prouver », « résultat fiscal : corrections fiscales (lot …) et IS (lot C2-…) », « IS et récapitulation … : lot C2-… », « immobilisations, amortissements, provisions, déficits : lot suivant », « compte SCI … : à prouver : historique du compte depuis son ouverture (FEC <an> non rangé ; FEC de … non lus …) », « convention non rangée », « convention du DAT non rangée », « à fournir : PV d'attribution de l'AG … », « aucune règle de compte pour cette case (config/liasse_is.json) », « case sans compte (R…) : effectifs, valeur ajoutée, CVAE à lire sur pièce », « compte <n> crédité dans l'année, classement possible en <n> (config alternatives) … ». raison_juge (accusé de dépôt non lu) est un champ à part, hors compteur. (6) Écran : AUCUN écran ne montre ce compteur. Cherché dans public/ et api/ (grep liasse-appli, compteur, justes, liasseentite) : la carte « Liasse <année> · cases prouvées » de l'Accueil Compta (public/compta-accueil.js l.396-398 « <b>J</b> justes sur N », api/_compta_cases_prouvees.js, vue=cases-prouvees) compte un autre « juste » (pièce ET ligne de banque par écriture, compta/preuves/preuve-case.js › classerCases), sur la même liste ; elle ne lit pas compteur ; le compteur de compterCases n'est montré que par l'outil chercher_base (table liasse, enPlus.compteur). Aucun écran créé par ce lot. (7) journal-validable.js : non lu ni touché (hors lot). (8) Aucun fichier config/liasse-attente.json ni fiche LOT-chelsy-c2-compteur.* dans le dépôt.",
+  "proposition_avant_code": {
+    "liste_fermee": "Nouveau fichier config/liasse-attente.json, UN pour toutes les sociétés (aucune clé par entité ; test). Chaque entrée : { id, papier (nom du document manquant, sans nom de tiers ni montant), motif (expression ancrée sur le texte produit par le code), source (fichier et ligne de la constante) }. Entrées proposées : P-FEC-HISTO (FEC du cabinet des exercices non rangés : RAISONS_SCI.HISTO dont le détail commence par « FEC <an> non rangé », compte-sci.js l.128 et l.269 ; tout autre détail R-HISTO, par exemple « subdivision déjà mouvementée », « à-nouveau différent de la clôture », « FEC … illisible », reste bloquant) ; P-CONV-DAT (convention du dépôt à terme : « convention du DAT non rangée », journal-entites.json l.183) ; P-CONV-CC (convention d'avance en compte courant : « convention non rangée », l.184-186) ; P-PV-SCI (PV de l'AG de la SCI sur les comptes N-1 : corrections-fiscales.js l.35, od-fin.js l.233, « à fournir : PV d'attribution de l'AG … ») ; P-PV-APPROB (PV d'approbation des comptes N-1 de l'entité : affectation.js l.21 « PV non lu ») ; P-NOTAIRE (acte ou décompte du notaire : banque-entite.js l.46 motif 16) ; P-BANQUE-TIERS (relevés de la banque du tiers : RAISONS_TIERS.NON_LUE et COUVERTURE) ; P-ATTESTATION (attestation de détention : RAISONS_TIERS.LISTE). EXCLUES (bloquantes) : RAISONS_TIERS.ABSENT (le payeur imprimé n'est pas dans la liste LUE des associés : fait contradictoire, pas un papier manquant ; à trancher par le relecteur avant code), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce » sans pièce nommée, « classement possible en … (config alternatives) », « non jugé », statut illisible ou ecart, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » (lecture non faite par le code : bloquante tant que le document n'est pas dit absent).",
+    "segments_de_contexte": "Liste fermée à part (même fichier, champ contexte) : phrases qui décrivent l'alternative d'un compte « à prouver » de config comptes_a_prouver (partie avant « ; convention … non rangée ») et préfixes « compte <n> : », « compte SCI <id> : ». Un segment de contexte n'est jamais suffisant seul : la case n'est en attente que si au moins un segment est un papier de la liste et que TOUS les autres segments sont papier, contexte ou référence résolue.",
+    "decoupage": "Raison découpée en segments sur « ; » hors parenthèses et guillemets (profondeur 0), jamais à l'intérieur. Segment vide ou raison non texte = illisible = bloquant.",
+    "references": "« compte <n> à prouver » : en attente seulement si CHAQUE ligne « à prouver » de ce compte dans le journal cité par sources.journal (même clé) a une raison en attente selon la même liste ; sinon bloquant. « dépend de <case> à prouver » : même état que la case citée (calcul en ordre, la plus mauvaise gagne : bloquant > en attente) ; case citée absente ou boucle = bloquant.",
+    "sortie": "compterCases garde justes, total, affichage, sans_raison, hors_liste à l'identique (test C2-1-5 inchangé) et ajoute etape38 = { justes, en_attente, bloquantes, total, affichage « J justes, A en attente d'un papier, B bloquantes, sur N », papiers [{ id, papier, cases [ids] }], bloquantes_ids, segments_hors_liste [texte sans nombre ni nom, une fois chacun] } ; justes + en_attente + bloquantes = total (test). « N sur N » de l'étape 38 = justes + en_attente = total. Une case « juste » reste comptée juste une seule fois même si un compte voisin attend un papier. Statut repris-n-1, ecart, illisible, erreur-cabinet : bloquant (aucun papier nommé par le code). VERSION_LIASSE_ENTITE passe à liasse-entite-24 (le jeu en ligne est dit périmé jusqu'au passage suivant du robot)."
+  },
+  "preuve_de_fin": "(1) config/liasse-attente.json créé, liste fermée relue avant le code (ce lot), une seule pour toutes les sociétés. (2) tests/liasse-cases.test.js (ou tests/chelsy-c2-compteur.test.js pris par npm test) : un test par cas réel ci-dessous, dont « FCI et Chelsy même liste » (casesEntite d'une config FCI et d'une config Chelsy sur données inventées lisent le même objet liste et rendent le même etape38 pour les mêmes raisons) ; chaque motif de la liste est contrôlé contre le texte rendu par sa constante source (RAISONS_SCI.HISTO, RAISONS_TIERS, raisonPv…) : un changement de texte dans le code casse le test ; test C2-1-5 inchangé et vert. (3) npm test 0 échec ; node scripts/tests-ecran.mjs sans test sauté (aucun écran touché). (4) compta/preuves/journal-validable.js inchangé (git diff base..relu vide sur ce fichier). (5) Fiche de fin docs/lots/LOT-chelsy-c2-compteur.json : chaque point, cas et panne avec sa preuve ; regles_comptables « aucune : » (compteur de statuts, aucun chiffre ni règle comptable changé). (6) En ligne : controle_en_ligne ci-dessous, sur les vraies données, sans rien modifier.",
+  "cas_reels": [
+    {
+      "cas": "Case à prouver dont la seule raison est « compte <n> : <alternative de config> ; convention du DAT non rangée »",
+      "attendu": "en attente, papier P-CONV-DAT listé avec cette case",
+      "piege": false
+    },
+    {
+      "cas": "Case de SCI en R-HISTO avec détail « FEC <an> non rangé ; FEC de … non lus (lecture arrêtée au premier exercice manquant) »",
+      "attendu": "en attente, papier P-FEC-HISTO ; le « ; » entre parenthèses ne coupe pas le segment",
+      "piege": true
+    },
+    {
+      "cas": "Case R-HISTO dont le détail est « subdivision déjà mouvementée » ou « à-nouveau différent de la clôture du FEC »",
+      "attendu": "bloquante (jugement ou contrôle, pas un papier)",
+      "piege": true
+    },
+    {
+      "cas": "Case « juste » dont un compte voisin de la même case de bilan dépend d'un papier",
+      "attendu": "comptée juste une seule fois, jamais en attente ni deux fois ; justes + en_attente + bloquantes = total",
+      "piege": true
+    },
+    {
+      "cas": "Case à prouver avec deux raisons : « convention non rangée » et « lot suivant »",
+      "attendu": "bloquante (un segment sans papier suffit), le papier reste cité dans la liste des papiers pour cette case",
+      "piege": true
+    },
+    {
+      "cas": "Case « dépend de <case> à prouver » dont la case citée est en attente d'un papier",
+      "attendu": "en attente, même papier repris",
+      "piege": false
+    },
+    {
+      "cas": "Case « dépend de <case> à prouver » dont la case citée est bloquante, ou absente de la liste, ou en boucle",
+      "attendu": "bloquante",
+      "piege": true
+    },
+    {
+      "cas": "Case « compte <n> à prouver » dont une ligne du journal à prouver a une raison hors liste",
+      "attendu": "bloquante, même si les autres lignes du compte attendent un papier",
+      "piege": true
+    },
+    {
+      "cas": "Raison périmée : jeu liasse-appli calculé sur un ancien journal, une ancienne plaquette ou une autre version (a_jour faux)",
+      "attendu": "etape38 non montré comme à jour : « calcul à refaire », aucune case dite en attente sur une raison périmée",
+      "piege": true
+    },
+    {
+      "cas": "Raison RAISONS_TIERS.ABSENT (payeur absent de la liste lue des associés)",
+      "attendu": "bloquante (fait contradictoire, pas un papier manquant), sauf avis contraire du relecteur avant code écrit dans la fiche",
+      "piege": true
+    },
+    {
+      "cas": "Texte d'une constante source modifié dans le code (par exemple RAISONS_SCI.HISTO reformulé)",
+      "attendu": "le test de correspondance motif ↔ constante échoue : jamais une raison passée en bloquante ou en attente en silence",
+      "piege": true
+    },
+    {
+      "cas": "FCI et Chelsy, mêmes raisons inventées sur les mêmes cases",
+      "attendu": "même liste importée (même objet), même etape38 ; aucune clé par entité dans config/liasse-attente.json",
+      "piege": false
+    },
+    {
+      "cas": "Case à prouver dont la raison est seulement un segment de contexte (« avance en compte courant : 455 si …, 267 si … ») sans papier",
+      "attendu": "bloquante (le contexte seul ne suffit jamais)",
+      "piege": true
+    },
+    {
+      "cas": "Case de statut ecart, illisible, erreur-cabinet ou repris-n-1",
+      "attendu": "bloquante, jamais en attente",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Raison non texte, vide, ou segment vide après découpage : case bloquante « raison illisible », jamais en attente ; config/liasse-attente.json illisible (JSON faux, motif invalide, entrée sans papier ou sans source, id en double) : erreur claire au chargement (comme verifierListe), le robot échoue sans écrire de jeu, l'ancien reste actif avec son empreinte.",
+    "service_sature": "Supabase muet ou saturé au passage du robot : rangerLiasseEntite ne range rien (comportement actuel inchangé), réessai au passage suivant de la cadence ; chercherLiasseEntite répond l'erreur, aucun compteur partiel présenté comme complet.",
+    "donnee_absente": "Base absente ou jeu liasse-appli absent : aucun compteur (note « aucun passage du robot »), jamais 0 en attente supposé ; journal cité par sources.journal absent ou changé : toute case « compte <n> à prouver » bloquante (référence non résolue) ; statut absent d'une case : bloquante comme aujourd'hui (sans_raison)."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code 28/12/2026 (chef de projet, lead développeur, expert-comptable)",
+    "verdict": "pro",
+    "avis": "Pro, aucune GRAVE restante une fois les MOYEN ci-dessous intégrés (ils font partie de la fiche et priment sur la proposition). Lu sur la branche du fil (88a7cd82) et origin/main aa8f2368 : liasse-cases.js l.38-51, liasse-entite.js l.150-200, 265-285, 371, 382-400, notaire-tiers.js l.24-41, 93-110, 155-185, compte-sci.js l.38-50, 115-135, 255-295, corrections-fiscales.js l.25-40, affectation.js l.15-25, od-fin.js l.225-240, banque-entite.js l.40-50, journal-entites.json l.182-188, forme-fec.js l.17-24, don-fait.js l.58-70 ; règle 2 des 8 règles (28/12). DÉCISIONS : (1) ABSENT = BLOQUANT, confirmé : le payeur est déjà lu sur le décompte du notaire ; son absence de la liste des associés lue (attestation de détention) est une contradiction entre deux pièces lues, pas un papier manquant ; la qualification du versement (compte courant d'associé 455 réservé aux associés, PCG art. 1214-45, ou autre dette 468 / emprunt, art. 1214-46 ; image fidèle C. com. L123-14) est un jugement ; de plus le code rend ABSENT aussi quand le motif du payeur n'extrait aucun nom (notaire-tiers.js l.101-104 : nom vide → n = 0), donc un manque de lecture du code. AMBIGU, QUALITE, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, ILLISIBLE, JOINT et RAISONS_TIERS.aucune(n) (banque du tiers lue, aucune ligne : fait lu) = bloquants ; aucune(n) à écrire dans les EXCLUES. (2) R-HISTO « FEC <an> non rangé » = papier nommé (FEC du cabinet d'un exercice antérieur, LPF art. L47 A ; il existe et est en cours de rangement : en attente, pas une demande au cabinet) ; motif à couvrir sous ses TROIS formes produites par le code : « FEC <an> non rangé ; FEC de <a>[-<b>] non lus (…) » (l.128), « FEC de <a>[-<b>] non rangés » (l.128, branche sans arrêt) et « FEC <an-1> non rangé : solde de départ de <an> non lu » (l.269), un test chacune ; le motif porte sur tout le gabarit RAISONS_SCI.HISTO (dont « : classement 467 / 267 non jugé (compte du cabinet gardé) ») : un motif de la liste qui couvre tout le segment l'emporte sur l'exclusion « non jugé ». Autres détails R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) = bloquants. (3) Règle du pire confirmée : bloquant > en attente > juste ; case citée absente, boucle, statut ecart, illisible, repris-n-1 (« dépend de <x> repris ») = bloquant. MOYEN intégrés : M1 RAISONS_TIERS.NON_LUE sort de P-BANQUE-TIERS et devient BLOQUANT : le code la rend pour un réglage banque_tiers absent, un paramètre lu absent, aucune requête faite ou aucun crédit du tiers (l.156-161), c'est-à-dire un manque de config ou de code, pas un papier ; seule COUVERTURE (relevés du tiers absents sur la fenêtre) reste P-BANQUE-TIERS ; test. M2 « compte <n> à prouver » : en attente seulement si au moins UNE cause est trouvée pour ce compte (lignes journal.controles.a_prouver du compte ET journal.statuts qui citent le compte) et que toutes sont en attente ; zéro cause trouvée = bloquant (jamais vrai par vide) ; statut du compte « repris » ou inconnu = bloquant ; test « compte à prouver sans ligne ni statut ». M3 La forme « dépend de compte <n> à prouver » (TOTAUX.comptes, liasse-entite.js l.274-277) est une référence de compte, traitée comme M2 ; test. M4 Préfixes de contexte : liste fermée aussi des « <quoi> : » des journal.statuts (liasse-entite.js l.189 ; ex. « affectation du résultat de N-1 : PV non lu (…) », « versement au notaire … ») ; les textes de contexte et de motif sont lus dans les constantes et dans config/journal-entites.json (jamais recopiés) : le test motif ↔ source charge les vrais fichiers. M5 Le mécanisme existant pieceManque { cas, papier } (forme-fec.js CAS_MANQUE, journal-entite.js l.326, 375, 559, don-fait.js PAPIERS) est cité dans l'existant ; il ne vaut papier que si son cas est une entrée de config/liasse-attente.json (PAPIERS contient des jugements, ex. « annee » : règle jugée « pro ») ; sinon ignoré, la raison texte seule compte. M6 Fiche de fin : pour chaque papier de etape38.papiers, le résultat d'une recherche (OneDrive, mails, base, règle 4) : trouvé mais « non lu » = lot de lecture à ouvrir (travail, pas attente) ; absent = en attente ; s'applique surtout à « PV … non lu », « convention non rangée », « acte … non relié ». FAIBLE : 655000 (« aucune écriture tant qu'aucun PV ne prouve la perte ») et motifs 10, 12, 13, 15 de banque-entite.js (« pièce à fournir : … ») restent bloquants par défaut (côté sûr) ; à ajouter plus tard si voulu ; segments_hors_liste : le retrait des noms n'est pas sûr, garder seulement le gabarit (identifiants SCI remplacés par <id>). Conflits : la branche chelsy-c1 (3 commits sur aa8f2368) touche don-fait.js, decisions-compta.json et des tests ; aucun fichier de ce lot ; journal-entites.json et forme-fec.js seulement lus par C1. À revérifier au premier commit. Affichage : « N sur N » = justes + en attente, jamais sans le détail « A en attente d'un papier » ; compteur.justes inchangé (aucune case à prouver comptée juste) ; journal-validable.js hors lot (diff vide)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Liste commune des cases (lot C2-1, config/liasse-cases.json, 360 cases) et calcul des statuts (liasse-entite-23) en ligne : jeu liasse-appli-chelsy:2025 actif et à jour lu le 27/12. Le lot ne dépend pas du lot chelsy-c1 en cours (fichiers différents) ; un nouveau journal C1 rend seulement le jeu périmé jusqu'au passage suivant."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers du lot : compta/faits/liasse-cases.js, compta/faits/liasse-entite.js (version et appel), config/liasse-attente.json (nouveau), tests/liasse-cases.test.js ou tests/chelsy-c2-compteur.test.js. git diff origin/main...<branche> sur chaque branche claude/* connue (refs du 27/12) : aucune ne touche ces fichiers ; la branche du fil (lot chelsy-c1) n'y a aucun changement (HEAD 82dcf0ad). À revérifier avant le premier code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Code et config lus dans le dépôt ; raisons réelles lues en base par chercher_base (table liasse, domaine chelsy, an 2025) ; tests sur données inventées seulement, aucun accès nouveau."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Compter en attente une case sans papier : liste fermée, hors liste = bloquante, contexte jamais seul, test de correspondance motif ↔ constante. Casser les lecteurs actuels : justes, total, affichage gardés, champ etape38 ajouté. Toucher la validation du journal : journal-validable.js hors lot (diff vide vérifié). Valeur réelle dans le dépôt public : motifs sans nom, montant ni numéro réel."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche à part, CLAUDE.md) : compterCases revient au seul « juste », VERSION_LIASSE_ENTITE redescend, le robot recalcule au passage suivant ; aucune donnée en base modifiée hors du jeu liasse-appli recalculé."
+    }
+  },
+  "controle_en_ligne": "Après la mise en ligne et un passage du robot « Journal de banque » CHELSY 2025, sans rien modifier ni envoyer : lire par clé exacte le jeu actif liasse-appli-chelsy:2025 (pointeur de fin, ou chercher_base table liasse domaine chelsy an 2025 max 400) : version_code liasse-entite-24, a_jour vrai ; compteur.etape38 présent ; justes + en_attente + bloquantes = 360 ; etape38.justes = compteur.justes ; chaque papier listé appartient à config/liasse-attente.json ; segments_hors_liste relus à la main (aucun segment de « lot suivant » ou « aucune règle » compté en attente) ; même contrôle sur liasse-appli-fci:2025 ; dire le résultat tel quel, y compris si l'étape 38 n'est pas « N sur N »."
+}
