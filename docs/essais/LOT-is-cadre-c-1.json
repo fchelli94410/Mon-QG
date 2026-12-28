@@ -1,6 +1,6 @@
 {
  "lot": "is-cadre-c-1",
- "code": "7cb02de196559dd2c622dd383ec364a71ff992bc",
+ "code": "92d3f6d45a61ccc3a7eb984d98a4870013f83e25",
  "cas": [
   {
    "cas": "Société A : 352 et 354 sans montant (316 et 330 à prouver), borne non établie",
@@ -15,12 +15,12 @@
   {
    "cas": "Borne haute établie et 370 sans montant",
    "conforme": true,
-   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, verts"
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, cadre-c-19, cadre-c-20, verts"
   },
   {
    "cas": "Borne établie mais 370 supérieure à 0",
    "conforme": true,
-   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, verts"
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, cadre-c-20, verts"
   },
   {
    "cas": "370 sous le plafond, au plafond, un euro au-dessus, conditions et durée de 12 mois lues",
@@ -55,7 +55,7 @@
   {
    "cas": "Intégration fiscale lue ; groupe non lu",
    "conforme": true,
-   "resultat": "tests/is-cadre-c.test.js : cadre-c-7, verts"
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-7, cadre-c-20, verts"
   },
   {
    "cas": "370 à prouver, conditions tranchées",
@@ -95,7 +95,7 @@
   {
    "cas": "Case du cadre C absente de la liste des cases ; jeu juridique d'une autre version",
    "conforme": true,
-   "resultat": "tests/is-cadre-c.test.js : cadre-c-16, verts ; jeu juridique d'une autre version : tests/chelsy-c2-fg1b1.test.js, inchangé et vert"
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-16, cadre-c-20, verts ; jeu juridique d'une autre version : tests/chelsy-c2-fg1b1.test.js, inchangé et vert"
   },
   {
    "cas": "Liasse LMNP et appels actuels d'impotSocietes",
