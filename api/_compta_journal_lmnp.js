@@ -296,7 +296,6 @@ async function ranger(an, d) {
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
     airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
-  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures, textes: relues.textes_gerants, liens: tete0.liens, pieces: relues.pieces_gerants, acquisitions: fl0 && fl0.acquisitions, attente: cfg.attente });
   // lot A77g1 : extournes au 1/1 des charges à payer de N-1, tirées des faits du FEC de N-1 déjà lus (une seule lecture)
   /** @type {any} */ let ext;
   const jo = d.journauxOuverture || JOURNAUX_OUVERTURE; // essais : autre liste de journaux d'ouverture
@@ -306,6 +305,9 @@ async function ranger(an, d) {
   // lot dette-reglee-1 : dettes écrites au 401 par le journal de N-1, rangées avec ses cases ; leur paiement en N
   const lireDettes = async () => listeDAvant(await depot.etatLire(CLES(an - 1)[2])), dettesN1 = await lireDettes();
   const dettesAvant = dettesN1.etat === 'aucune' ? null : dettesReglees({ an, avant: dettesN1, banque: lignes, classement: jeu && jeu.lignes, verdicts, ouvertures: ouv.ouvertures, extournes: ext });
+  /** la ligne qui règle une dette est au 401 : plus jamais comptée au 467 d'un gérant */
+  const classementGerants = jeu && dettesAvant ? jeu.lignes.filter((/** @type {any} */ u) => !u || !dettesAvant.lignes.has(String(u.id))) : jeu && jeu.lignes;
+  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: classementGerants, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures, textes: relues.textes_gerants, liens: tete0.liens, pieces: relues.pieces_gerants, acquisitions: fl0 && fl0.acquisitions, attente: cfg.attente });
   // factures mensuelles de la conciergerie (lot A77L)
   const cles_conciergerie = jc.map((j) => (j ? j.cle : null)), con = M.ecrituresConciergerie({ an, comptes: cfg.intermediaires || {}, comptesPieces: cfg.comptes_pieces, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_CONCIERGERIE.map((id, i) => [id, jc[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, pieces: relues.conciergerie, piecesReliees: reliees, ouvertures: ouv.ouvertures, textes: relues.textes, dettesAvant });
   // TVA due sur les commissions des plateformes étrangères (lot tva-commissions-1)

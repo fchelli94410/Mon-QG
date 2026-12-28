@@ -19,6 +19,7 @@
       "detail": "ligne absente ou détaillée au classement",
       "rejet": "paiement annulé, ou crédit du même montant dans les jours qui suivent",
       "autre_piece": "ligne reliée à une autre pièce",
+      "pieces_non_lues": "pièces reliées non lues : autre facture possible",
       "ouvert_408": "charge à payer (408) de l'ouverture non extournée",
       "non_lues": "dettes de l'exercice précédent non lues : charge peut-être déjà comptée"
     },

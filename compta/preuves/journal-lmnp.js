@@ -421,7 +421,7 @@ function construire(/** @type {any} */ e) {
     return !r ? null : r.sort === 'a-departager' && !extournesGardeesToutes ? { contre: cfg.attente, prouve: false, raison: r.raison, lib: A_JUSTIFIER } : { contre: r.compte, prouve: false, raison: r.raison, lib: 'Règlement d\'une facture de l\'exercice précédent' };
   };
   let nonLues = 0; // charges du début d'exercice gardées à prouver : dettes de l'exercice précédent non lues
-  x.apres = (/** @type {any} */ c, /** @type {any} */ u, /** @type {string} */ date) => { const r = apresDettes(c, u, date, dettesAvant, cfg.attente); if (r !== c && dettesAvant.etat === 'non-lue') nonLues += 1; return r; };
+  x.apres = (/** @type {any} */ c, /** @type {any} */ u, /** @type {string} */ date) => { const r = apresDettes(c, u, date, dettesAvant, cfg.attente); if (r !== c && dettesAvant.etat === 'non-lue') nonLues += 1; if (r.contre !== c.contre && u.statut === 'piece-reliee' && comptage.length) comptage[comptage.length - 1] = { raison: 'paiement possible d\'une dette de l\'exercice précédent' }; return r; };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
   const lettres = new Set(Array.isArray(e.lettres) ? e.lettres : []);
