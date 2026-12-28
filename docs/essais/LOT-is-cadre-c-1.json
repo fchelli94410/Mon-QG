@@ -1,0 +1,106 @@
+{
+ "lot": "is-cadre-c-1",
+ "code": "7cb02de196559dd2c622dd383ec364a71ff992bc",
+ "cas": [
+  {
+   "cas": "Société A : 352 et 354 sans montant (316 et 330 à prouver), borne non établie",
+   "conforme": true,
+   "resultat": "essai à blanc de cadreC avec les états réels de 2025 lus en base (aucune des cases 2033-B du résultat fiscal n'a de montant), hors dépôt : 23 cases sur 23 sans montant, à prouver, avec raison ; partiel donné avec sa liste ; tests/is-cadre-c.test.js : cadre-c-14, cadre-c-19, verts"
+  },
+  {
+   "cas": "Société B : compte d'attente non soldé, attestation de détention et statuts non rangés",
+   "conforme": true,
+   "resultat": "essai à blanc de cadreC avec les états réels de 2025 lus en base (aucune des cases 2033-B du résultat fiscal n'a de montant), hors dépôt : rien de juste, conditions manquantes nommées ; tests/is-cadre-c.test.js : cadre-c-4, cadre-c-9, verts"
+  },
+  {
+   "cas": "Borne haute établie et 370 sans montant",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, verts"
+  },
+  {
+   "cas": "Borne établie mais 370 supérieure à 0",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-8, verts"
+  },
+  {
+   "cas": "370 sous le plafond, au plafond, un euro au-dessus, conditions et durée de 12 mois lues",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-2, verts"
+  },
+  {
+   "cas": "370 juste à 0 : bénéfice entièrement absorbé par les déficits antérieurs",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-3, verts"
+  },
+  {
+   "cas": "Une condition lue non remplie, une autre inconnue",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-5, verts"
+  },
+  {
+   "cas": "Une condition seulement inconnue, 370 positive",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-4, verts"
+  },
+  {
+   "cas": "Conditions toutes lues, durée non lue",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-6, verts"
+  },
+  {
+   "cas": "Exercice de huit mois et demi ; exercice de plus de douze mois",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-6, verts"
+  },
+  {
+   "cas": "Intégration fiscale lue ; groupe non lu",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-7, verts"
+  },
+  {
+   "cas": "370 à prouver, conditions tranchées",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-9, verts"
+  },
+  {
+   "cas": "Causes globales du journal",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-9, verts"
+  },
+  {
+   "cas": "597, 585, 599 justes à 0, puis non nulles ; 578 et 584 justes à 0, puis une seule",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-11, verts"
+  },
+  {
+   "cas": "579 non nulle, nulle, sans montant",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-11, verts"
+  },
+  {
+   "cas": "Dix exonérations de la 2033-B : montant, 0, sans montant ; 342 inférieure à leur somme ; 344 non nulle",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-12, verts"
+  },
+  {
+   "cas": "Partiel positif, nul ou négatif ; 310, 312 et 314 sans montant (le cas des deux sociétés) ; journal absent, déséquilibré ou compte sans case ; 360 sans montant ; 360 au-dessus du bénéfice",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-14, cadre-c-15, cadre-c-19, verts"
+  },
+  {
+   "cas": "Plaquette du cabinet illisible ou différente sur une case calculée",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-10, verts"
+  },
+  {
+   "cas": "Case du cadre C absente de la liste des cases ; jeu juridique d'une autre version",
+   "conforme": true,
+   "resultat": "tests/is-cadre-c.test.js : cadre-c-16, verts ; jeu juridique d'une autre version : tests/chelsy-c2-fg1b1.test.js, inchangé et vert"
+  },
+  {
+   "cas": "Liasse LMNP et appels actuels d'impotSocietes",
+   "conforme": true,
+   "resultat": "appels d'impotSocietes : cadre-c-18, tests/config.test.js et tests/audit-calculs-0412.test.js verts ; aucun fichier LMNP changé"
+  }
+ ]
+}
