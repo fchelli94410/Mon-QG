@@ -1591,6 +1591,7 @@
     ".ecritures[].pieceDate",
     ".ecritures[].pieceManque",
     ".ecritures[].pieceManque.cas",
+    ".ecritures[].pieceManque.compte",
     ".ecritures[].pieceManque.papier",
     ".ecritures[].source",
     ".regle",

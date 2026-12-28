@@ -33,7 +33,7 @@ const statutBanque = ({ cfg = CFGB, j = jBanque(), bc = { od: [], refus: [] }, f
 
 // ---------- compte d'attente : journal de l'appli (journalEntite) ----------
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
-const PAP_A = 'appel de cotisation ou relevé détaillé de l\'assureur qui nomme le contrat du virement, et décision de rémunération de l\'exercice si ce contrat est au nom du gérant'; // inventé
+const PAP_A = 'décision de rémunération de l\'exercice de l\'associé unique qui couvre la prévoyance du gérant payée par la société (appel de cotisation de l\'assureur déjà lu)'; // inventé
 const PAP_D = 'décompte ou lettre de l\'administrateur qui nomme la société débitrice, le montant et l\'origine de la dette'; // inventé
 const EA = { exercice: AN, regle: 'pr', cas: 'attente-appel-assureur', papier: PAP_A, recherche: RECH }; // inventé
 const ED = { exercice: AN, regle: 'av', cas: 'attente-decompte-dette', papier: PAP_D, recherche: RECH }; // inventé
@@ -61,8 +61,8 @@ const une = (/** @type {string} */ raison, /** @type {any} */ j = null) => compt
 
 test('cg-1 (cas réel 1) : seules causes = banque reprise (contrôles vrais sauf la capture, pièce nommée et cherchée) et compte d\'attente (2 lignes nommées et cherchées) : en attente, trois papiers ; statut et montant inchangés ; jamais juste', () => {
   const r = journal();
-  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A });
-  assert.deepEqual(ecr(r, 'd').pieceManque, { cas: ED.cas, papier: PAP_D });
+  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
+  assert.deepEqual(ecr(r, 'd').pieceManque, { cas: ED.cas, papier: PAP_D, compte: ATT });
   const s = statutBanque();
   assert.deepEqual(s.controles.map((/** @type {any} */ c) => c.ok), [true, true, true, true, true, null]);
   assert.equal(s.controles[5].texte, SOLDE_NON_VERIFIE);
@@ -97,10 +97,18 @@ test('cg-2 (cas réel 2) : config réelle de l\'entité : banque cherchée et no
     assert.match(x.recherche.ref, /^\/mnt\/project-files\/\S+\.md$/, x.cas);
     assert.doesNotMatch(x.papier, /\d/, `aucun montant ni n° dans le papier (${x.cas})`);
   }
-  // G2 : la ligne de l'assureur attend la décision de rémunération de l'exercice, avec l'appel, dans un seul papier nommé
+  // G2, relecture 1 (M1) : le papier qui MANQUE vient en premier (décision de rémunération de l'exercice de l'associé unique, qui couvre la
+  // prévoyance du gérant payée par la société) ; l'appel de cotisation est dit déjà lu ; aucun « seul papier qui dit les deux » exigé
   const A = E.find((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
-  assert.match(A.papier, /décision de rémunération de l'exercice/);
-  assert.match(A.papier, /appel de cotisation/);
+  const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-APPEL-ASSUREUR');
+  for (const t of [A.papier, P?.papier]) {
+    assert.match(String(t), /^décision de rémunération de l'exercice (de|par) l'associé unique/);
+    assert.match(String(t), /prévoyance du gérant payée par la société/);
+    assert.match(String(t), /appel de cotisation de l'assureur déjà lu/);
+    assert.doesNotMatch(String(t), /un seul papier|dit les deux/);
+  }
+  // résultat de la recherche sans ambiguïté : la décision n'est pas trouvée, l'appel l'est
+  assert.equal(A.recherche.detail, 'décision non trouvée, appel trouvé');
   // même réglage sur un journal inventé de 2025 : les deux lignes reçoivent leur pièce
   const cfg = { ...CFG, contreparties: { [E[0].regle]: ATT, [E[1].regle]: ATT }, compte_libelle: [{ regles: E.map((/** @type {any} */ x) => x.regle), noms: { 'NOM CONNU': '646001' } }], leve_attente: F.leve_attente };
   const r = journal(E.map((/** @type {any} */ x, /** @type {number} */ i) => lg(`l${i}`, x.regle, -1000 - i, 'Virement inventé', '2025-07-02')), cfg, 2025);
@@ -291,6 +299,47 @@ test('cg-15 (piège, M1) : capture du solde en cours d\'exercice : rangée et di
     assert.ok(e38(M).segments_hors_liste.some((x) => x.startsWith('contrôle de la banque reprise faux : solde lu en cours d\'exercice')));
   }
   assert.equal(statutBanque().controles[5].ok, null, 'aucune capture rangée : non vérifié, jamais vrai');
+});
+
+test('cg-16 (piège, relecture 1 G1) : jambe sœur de l\'écriture 471 à prouver pour une autre cause : aucune pièce posée ; pièce déjà posée jamais prise par une autre jambe ; bloquante', () => {
+  // chemin réel : un réglage met la jambe de banque de chaque écriture « à prouver » pour une autre cause (lignes_a_prouver, journal-entite.js)
+  const r = journal(LIGNES, { ...CFG, lignes_a_prouver: { '512001': 'autre cause de code inventée (jambe de banque)' } }); // inventé
+  assert.equal(ecr(r, 'v').lignes.find((/** @type {any} */ y) => y.compte === '512001').statut, 'a-prouver');
+  assert.equal(jambe(r, 'v').raison, RAISON_SANS_TIERS, 'la jambe 471 seule n\'a aucune autre cause');
+  assert.equal(ecr(r, 'v').pieceManque, undefined); assert.equal(ecr(r, 'd').pieceManque, undefined);
+  assert.equal(une(`dépend de compte ${ATT} à prouver`, jeu(r)).bloquantes, 1);
+  // jeu rangé où la jambe de banque d'une écriture qui porte la pièce 471 devient « à prouver » (cas du relecteur, données de cg-1) :
+  // la pièce de la jambe 471 ne vaut pas pour la jambe 512001 ; sa cause reste jugée, hors liste, bloquante
+  const j = jeu(journal(), [statutBanque()]);
+  const v = j.ecritures.find((/** @type {any} */ x) => x.source === 'v');
+  const bq = v.lignes.find((/** @type {any} */ y) => y.compte === '512001');
+  bq.statut = 'a-prouver'; bq.raison = 'autre cause de code inventée'; // inventé
+  j.controles = { ...j.controles, a_prouver: [...j.controles.a_prouver, { ...bq, num: v.num, source: v.source }] };
+  j.balance = { ...j.balance, '512001': { ...j.balance['512001'], statut: 'a-prouver' } };
+  const b = une('dépend de compte 512001 à prouver', j);
+  assert.equal(b.bloquantes, 1); assert.equal(b.en_attente, 0);
+  assert.ok(b.segments_hors_liste.includes('autre cause de code inventée'), b.segments_hors_liste.join('\n'));
+  assert.ok(!b.papiers.some((/** @type {any} */ p) => p.id === 'P-APPEL-ASSUREUR'));
+  // la jambe 471 de la même écriture reste en attente de sa pièce
+  assert.equal(une(`dépend de compte ${ATT} à prouver`, j).en_attente, 1);
+});
+
+test('cg-17 (jumeau de cg-16) : jambes sœurs prouvées ou reliées : pièce posée sur l\'écriture avec le compte d\'attente visé ; en attente ; pièce sans compte (autres traitements) lue comme avant', () => {
+  const r = journal();
+  for (const id of ['v', 'd']) assert.ok(ecr(r, id).lignes.filter((/** @type {any} */ y) => y.compte !== ATT).every((/** @type {any} */ y) => ['prouve', 'reliee'].includes(y.statut)), id);
+  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
+  assert.equal(une(`dépend de compte ${ATT} à prouver`, jeu(r)).en_attente, 1);
+  // jambe sœur « reliee » : pièce posée aussi
+  const j = structuredClone(journal().journal);
+  for (const x of j.ecritures) delete x.pieceManque;
+  const v = j.ecritures.find((/** @type {any} */ x) => x.source === 'v');
+  v.lignes.find((/** @type {any} */ y) => y.compte !== ATT).statut = 'reliee';
+  poserPiecesAttente(j, LIGNES.map((l) => Object.fromEntries(COL.map((c, i) => [c, l[i]]))), CFG, AN);
+  assert.deepEqual(v.pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
+  // pièce sans compte nommé (autres traitements, forme d'avant ce lot) : lue pour toute jambe à prouver de l'écriture, comme avant
+  const k = jeu(journal());
+  for (const x of k.ecritures) if (x.pieceManque) delete x.pieceManque.compte;
+  assert.equal(une(`dépend de compte ${ATT} à prouver`, k).en_attente, 1);
 });
 
 test('panne réponse illisible : réglage illisible → non nommée / non notée, bloquante ; liste illisible → erreur au chargement', () => {

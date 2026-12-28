@@ -89,7 +89,8 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   // lot FCI-34-causes-1 : données .statuts[].leve et .statuts[].lignes (compte, débit, crédit) ajoutées
   // lot FCI-34-471-2 : donnée .statuts[].cases (cases de la liasse nommées par un statut, M3) ajoutée
   // lot FCI-34-attente-cg-1 : données .statuts[].controles[] (texte, ok), .statuts[].recherche_notee et .ecritures[].pieceManque (cas, papier) ajoutées
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), 'cf6fc53518aee572', /* lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  // lot FCI-34-attente-cg-1, relecture 1 (G1) : donnée .ecritures[].pieceManque.compte (compte d'attente visé par la pièce) ajoutée
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '644153466143b822', /* lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

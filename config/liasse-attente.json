@@ -59,9 +59,9 @@
     },
     {
       "id": "P-APPEL-ASSUREUR",
-      "papier": "appel de cotisation ou relevé détaillé de l'assureur qui nomme le contrat d'une ligne restée au compte d'attente et, si ce contrat est au nom du gérant, la décision de rémunération de l'exercice (un seul papier nommé qui dit les deux)",
-      "source": "compta/faits/journal-entite.js › poserPiecesAttente (pieceManque de cas attente-appel-assureur posé sur l'écriture de la ligne, entrée de config/journal-entites.json › entites.<société>.leve_attente) ; lu par compta/faits/liasse-etape38.js › compte() (règle existante) ; lot FCI-34-attente-cg-1 (avis G2). Motif jamais rendu par le code : le papier n'est reconnu que par son cas",
-      "motifs": ["^pièce de la ligne au compte d'attente : appel de cotisation de l'assureur \\(cas attente-appel-assureur\\)$"],
+      "papier": "décision de rémunération de l'exercice par l'associé unique qui couvre la prévoyance du gérant payée par la société, pour une ligne restée au compte d'attente dont l'appel de cotisation de l'assureur déjà lu nomme un contrat au nom du gérant",
+      "source": "compta/faits/journal-entite.js › poserPiecesAttente (pieceManque de cas attente-appel-assureur posé sur l'écriture de la ligne, entrée de config/journal-entites.json › entites.<société>.leve_attente) ; lu par compta/faits/liasse-etape38.js › compte() (règle existante) ; lot FCI-34-attente-cg-1 (avis G2 ; relecture 1, M1 : le papier qui manque en premier, l'appel est déjà lu, aucun papier unique exigé). Motif jamais rendu par le code : le papier n'est reconnu que par son cas",
+      "motifs": ["^pièce de la ligne au compte d'attente : décision de rémunération de l'exercice \\(cas attente-appel-assureur\\)$"],
       "cas_piece_manque": ["attente-appel-assureur"]
     },
     {

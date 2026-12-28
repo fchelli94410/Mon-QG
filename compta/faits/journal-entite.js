@@ -668,7 +668,8 @@ const entreeAttente = (x) => !!x && typeof x === 'object' && !Array.isArray(x) &
 /**
  * Lot FCI-34-attente-cg-1 (fiche (b), avis G2, G3, M2) : pièce nommée de chaque ligne de banque restée au compte d'attente, lue dans la liste
  * fermée cfg.leve_attente[<compte d'attente>] (entrées de l'exercice ; règle de classement de la ligne, mots entiers du libellé s'il y en a).
- * Pose pieceManque { cas, papier } sur l'ÉCRITURE de la ligne seulement si : une seule jambe au compte d'attente, statut « a-prouver », raison
+ * Pose pieceManque { cas, papier, compte (= compte d'attente visé : seule jambe à qui la pièce vaut, liasse-etape38.js compte()) } sur l'ÉCRITURE
+ * de la ligne seulement si : toutes les autres jambes de l'écriture prouvées ou reliées (relecture 1, G1), une seule jambe au compte d'attente, statut « a-prouver », raison
  * égale à RAISON_SANS_TIERS (aucune autre cause, G3), aucune pièce manquante déjà posée (jamais d'écrasement), une seule entrée attrape la
  * ligne et cette entrée n'attrape qu'une ligne de l'exercice (M2), recherche notée (G1, M5). Recherche non notée : raison « pièce qui la lève
  * : <papier> (recherche non notée) » ajoutée, aucune pièce. Réglage absent ou texte unique : rien. Modifie j.
@@ -688,7 +689,9 @@ export function poserPiecesAttente(j, lignes, cfg, an) {
     if (ys.length !== 1 || es.length !== 1 || cands.filter((c) => attrape(es[0], c.l)).length !== 1) continue;
     const y = ys[0], e = es[0];
     if (y.statut !== 'a-prouver' || y.raison !== RAISON_SANS_TIERS || x.pieceManque) continue;
-    if (rechercheNotee(e.recherche)) x.pieceManque = { cas: e.cas, papier: e.papier };
+    // relecture 1 (G1) : pièce posée seulement si toutes les autres jambes de l'écriture sont prouvées ou reliées (aucune autre cause avalée)
+    const soeursProuvees = x.lignes.every((/** @type {any} */ z) => z === y || z.statut === 'prouve' || z.statut === 'reliee');
+    if (rechercheNotee(e.recherche)) { if (soeursProuvees) x.pieceManque = { cas: e.cas, papier: e.papier, compte: att }; }
     else marquerAProuver(j, (xx, yy) => xx === x && yy === y, `pièce qui la lève : ${e.papier} (recherche non notée)`);
   }
 }
