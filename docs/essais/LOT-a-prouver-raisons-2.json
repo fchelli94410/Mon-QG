@@ -1,0 +1,144 @@
+{
+ "lot": "a-prouver-raisons-2",
+ "code": "24d9359e39eb58fb4e4a94270a547b1d81eed45e",
+ "cas": [
+  {
+   "cas": "Journal LMNP : des lignes de charge « à prouver » de cause nature-non-lue et des lignes au compte d'attente de même cause, toutes de source ligne de banque, recherche finie pour chacune (aucune pièce, mails fouillés en entier, fenêtre close), aucune ligne choisie, rien d'autre",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 1 » : raisons vides (ni lignes-a-prouver ni attente-non-soldee), en_attente 4 lignes, total au centime, par raison « papier attendu », lignes = empreinte de la ligne de recherche + endroits fouillés (dossiers lus, mails fouillés en entier, fenêtre close), jamais la source ; validable faux, pret vrai."
+  },
+  {
+   "cas": "Une ligne « à prouver » de cause « charge-ou-immobilisation » parmi des lignes papier",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 2 » : lignes-a-prouver reste, pret faux ; seules les lignes du compte d'attente restent en en_attente (comme avant)."
+  },
+  {
+   "cas": "Une ligne « à prouver » dont la recherche n'est pas finie (mails non fouillés en entier, ou fenêtre encore ouverte)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 3 » : mails non finis ou fenêtre ouverte : lignes-a-prouver reste, rien de plus en attente."
+  },
+  {
+   "cas": "Ligne « à prouver » sans cause, cause hors de config/causes.json, débit et crédit tous deux nuls ou tous deux positifs, ou source qui n'est pas une ligne de banque (écriture d'OD)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 4 » : 5 variantes (sans cause, cause inventée, débit et crédit nuls, tous deux positifs, source d'OD) : raison gardée, pret faux."
+  },
+  {
+   "cas": "Recherche rangée absente, d'une autre version ou au schéma faux",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 5 et panne donnée absente » : recherche absente, nulle, version 2, schéma faux : les deux raisons restent, aucune ligne."
+  },
+  {
+   "cas": "Raison « lignes-a-prouver » présente alors qu'aucune ligne du journal n'est « à prouver » (journal incohérent)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 6 » : raison sans aucune ligne à prouver : reste."
+  },
+  {
+   "cas": "Raison « attente-non-soldee » avec une ligne au compte d'attente lettrée en paire et les autres « papier attendu »",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 7 » : paire lettrée + lignes papier : attente-non-soldee levée ; une restante de choix (bien-non-lu) : les deux raisons restent."
+  },
+  {
+   "cas": "Autre raison bloquante présente (achats-de-decembre-non-lus, écart de prêt, famille incomplète)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 8 » : achats-de-decembre-non-lus inchangée, pret et validable faux."
+  },
+  {
+   "cas": "Ligne papier attendue, puis le papier arrive (ligne reliée, statut « reliee »)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 9 et limite 4 » : ligne passée « reliee » : sort de en_attente au calcul suivant (3 lignes) ; tout relié : validable vrai, aucune ligne."
+  },
+  {
+   "cas": "Ligne « à prouver » de cause montant-incertain (pièce reliée, montant lu par OCR seul ou différent)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 10 » : montant-incertain : lignes-a-prouver reste, pret faux."
+  },
+  {
+   "cas": "Lignes « à prouver » choisies par Franck (sans justificatif, comptées ou non) parmi des lignes papier",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 11 » : choix compté (X) et non compté (X#0) exclus par leur source ; nombre rangé 4 = lignes non choisies : levée, pret vrai."
+  },
+  {
+   "cas": "Nombre rangé dans la raison « lignes-a-prouver » différent du nombre de lignes à prouver non choisies trouvées dans les écritures",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 12 » : nombre 3, 5, 0, négatif, décimal, texte ou absent : raison gardée, rien ajouté."
+  },
+  {
+   "cas": "Ligne « à prouver » d'OD, d'à-nouveaux, de prêt ou de part de carte (sans cause rangée, source hors banque)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 13 » : OD, à-nouveaux, prêt, part de carte sans cause : raison gardée pour chaque sorte."
+  },
+  {
+   "cas": "Ligne au compte d'attente « papier » comptée aussi dans a_prouver",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 14 » : 4 lignes, 4 empreintes distinctes, aucune comptée deux fois."
+  },
+  {
+   "cas": "Solde rangé du compte d'attente différent de la somme signée de ses lignes « papier »",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 15 » : solde 18, -19, 20, absent ou texte au lieu de 19 : attente-non-soldee reste."
+  },
+  {
+   "cas": "Journal de société (FCI ou Chelsy) avec des lignes « à prouver » et une recherche passée",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 16 » : société avec recherche passée : en_attente vide, pret et validable faux."
+  },
+  {
+   "cas": "Toutes les lignes papier, mais « factures-de-decembre-non-payees-non-lues » posée (code manquant)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 17 » : factures-de-decembre-non-payees-non-lues reste, permanente ; pret et validable faux (lignes-a-prouver levée mais rien n'est validable)."
+  },
+  {
+   "cas": "Ligne « montant non vérifié » (au compte d'attente ou ailleurs) parmi des lignes papier",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 18 » : lignes-a-prouver et attente-non-soldee restent ; en_attente : 2 papier + 1 montant non vérifié, une fois chacune."
+  },
+  {
+   "cas": "Choix rangé avec la source « X#0 » pour une jambe de source « X », ou deux choix pour une même ligne, ou un choix sans jambe",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 19 » : X#0 choisi pour X : levée ; X#0 et X choisis, choix sans ligne, source non texte : raison gardée."
+  },
+  {
+   "cas": "Part de carte (source « banque|relevé|rang#k ») papier attendu",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 20 » : part #2 portée par la recherche : levée, 5 lignes en attente ; non portée : raison gardée."
+  },
+  {
+   "cas": "Ligne au crédit (encaissement) « papier attendu » au compte d'attente",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 21 » : encaissement papier : les deux raisons restent ; la ligne reste comptée en en_attente comme avant."
+  },
+  {
+   "cas": "« lignes-a-prouver » ou « attente-non-soldee » présente deux fois dans .journal.raisons",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 22 » : chaque raison présente deux fois : reste."
+  },
+  {
+   "cas": "Ligne « papier » sur un compte 472 à 475 (pas cfg.attente)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 23 » : ligne papier sur 472 : attente-non-soldee reste (solde du 471 différent), lignes-a-prouver levée."
+  },
+  {
+   "cas": "Vrai journal LMNP d'aujourd'hui (OD de fin d'année et de gérants à prouver sans cause, raison factures posée)",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 24 » : OD de fin d'année et de gérant sans cause + raison factures : lignes-a-prouver et factures restent, pret faux."
+  }
+ ],
+ "pannes": [
+  {
+   "panne": "reponse_illisible",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « panne réponse illisible » : choix non liste, écritures nulles, lignes nulles, raisons nulles ou au code non texte, balance nulle : aucune exception, validable faux ; choix à la source non texte : raison gardée."
+  },
+  {
+   "panne": "service_sature",
+   "conforme": true,
+   "resultat": "Sans objet : fonction pure, aucune lecture ajoutée (diff)."
+  },
+  {
+   "panne": "donnee_absente",
+   "conforme": true,
+   "resultat": "tests/a-prouver-raisons-2.test.js « cas 5 et panne donnée absente » et « cas 15 » (solde absent) : rien levé."
+  }
+ ],
+ "essais": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test tests/a-prouver-raisons-2.test.js : 27 réussis. Les 80 fichiers d'essais qui lisent journal-validable, monde-journaux-justes ou journal.js : 1188 réussis, 0 échec. Recalés dans ce lot (nommés dans la fiche de fin) : tests/attente-raisons-1.test.js (2 deepEqual de en_attente reçoivent le champ lignes) et tests/monde-journaux-justes.js › sansLimite (garde en_attente.lignes). eslint et tsc sans erreur. Aucun essai sur les vraies données (aucun appelant en ligne)."
+}
