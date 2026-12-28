@@ -569,15 +569,6 @@
           "_source": "Lot FCI-B2-3-4a (plan plan-B2-3-4.md v2.1 « pro ») : relevé annuel des cessions de valeurs mobilières du compte-titres CA (prix bruts de cession et gains imprimés par la banque, pièce de la plus-value de cession, action 32 quater), rangé dans 215 - Banque/AAAA+1 ; lu en faits (compta/faits/releve-cessions.js) ; aucune ligne de banque reliée (familles vides)."
         },
         {
-          "id": "portefeuille",
-          "lecteur": "releve-portefeuille-ca",
-          "compte": "fci-ca-titres",
-          "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve de portefeuille titres au \\d\\d-\\d\\d-\\d{4} - CA - FCI\\.pdf$",
-          "familles": [],
-          "couverture": "arrete",
-          "_source": "Lot FCI-34-portefeuille-1 (fiche docs/lancements/LOT-FCI-34-portefeuille-1.json, avis avant code « pro ») : relevé de portefeuille titres du compte-titres CA (position arrêtée à une date imprimée, souvent dans les premiers jours de l'exercice suivant), rangé dans 215 - Banque/AAAA ; lu en faits (compta/faits/releve-portefeuille.js, texte du PDF, jamais d'OCR) ; aucune ligne de banque reliée (familles vides). Couverture « arrete » : exercice dont la clôture précède ou est la date d'arrêté ; le délai accepté est au réglage du journal (od.inventaire.titres.cloture.delai_jours). Ni l'historique imprimé ni les avis d'opéré ne sont pris par ce motif."
-        },
-        {
           "id": "pret-pge",
           "lecteur": "tableau-pret-ca",
           "compte": "fci-ca-courant",
@@ -716,6 +707,15 @@
           "familles": [],
           "couverture": "annuelle",
           "_source": "Lot FCI-B2-3-3a-2 : rapport spécial sur les conventions réglementées de l'exercice de chaque société liée (copie rangée dans 211 - Juridique/Sociétés liées/AAAA, nom AAAA-12-31 - Rapport special conventions - <rang> - FCI.pdf, original dans le dossier de la société) ; lu en faits (compta/faits/rapport-conventions.js) ; preuve des soldes de comptes courants (inventaire.soldes.preuve, REFERENCE règle 16)."
+        },
+        {
+          "id": "portefeuille",
+          "lecteur": "releve-portefeuille-ca",
+          "compte": "fci-ca-titres",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve de portefeuille titres au \\d\\d-\\d\\d-\\d{4} - CA - FCI\\.pdf$",
+          "familles": [],
+          "couverture": "arrete",
+          "_source": "Lot FCI-34-portefeuille-1 (fiche docs/lancements/LOT-FCI-34-portefeuille-1.json, avis avant code « pro ») : relevé de portefeuille titres du compte-titres CA (position arrêtée à une date imprimée, souvent dans les premiers jours de l'exercice suivant), rangé dans 215 - Banque/AAAA ; lu en faits (compta/faits/releve-portefeuille.js, texte du PDF, jamais d'OCR) ; aucune ligne de banque reliée (familles vides). Couverture « arrete » : exercice dont la clôture précède ou est la date d'arrêté ; le délai accepté est au réglage du journal (od.inventaire.titres.cloture.delai_jours). Ni l'historique imprimé ni les avis d'opéré ne sont pris par ce motif."
         }
       ],
       "recherches": {

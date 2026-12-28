@@ -312,3 +312,11 @@ test('PF-23 : historique de l\'exercice suivant tiré du jeu de l\'exercice (ann
   const { faits: f2 } = await ranger({ a: releve() }, [fichier('a', '2031-01-09 - Releve de portefeuille titres au 09-01-2031 - CA - FCI.pdf')]);
   assert.equal(await annuelDuJeu(2030, 'FCI', 'portefeuille', f2), null);
 });
+
+test('PF-24 (51t) : délai réel de l\'entité : relevé arrêté au 31 janvier de N+1 admis, au 1er février trop loin', () => {
+  const J = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/journal-entites.json'), 'utf8'));
+  const reel = J.entites.FCI.od.inventaire.titres.cloture;
+  const cfg = { ...CFG, od: { inventaire: { journal: 'OD', titres: { ...TITRES, cloture: reel } } } };
+  assert.equal(statutCloture(jr({ cfg, ct: CT({ portefeuille: PF({ arrete: '2031-01-31' }) }) })).statut, 'prouve'); // inventé
+  aProuverAvec(jr({ cfg, ct: CT({ portefeuille: PF({ arrete: '2031-02-01' }) }) }), /relevé arrêté trop loin de la clôture/); // inventé
+});
