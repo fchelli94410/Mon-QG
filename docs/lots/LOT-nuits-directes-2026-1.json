@@ -10,7 +10,7 @@
  "rapport": "docs/lots/LOT-nuits-directes-2026-1-relecture.md",
  "rapport_sha256": "d75e41eee7dcfb813b1ca68ac9d77c3e89f2d8294b0105e062fcaec209d8a9e3",
  "refus": [],
- "regles_comptables": "clé d'un bien loué une partie de l'année = nuits louées / jours de l'année (BOI-BIC-CHAMP-40-20 § 59), règle en place, inchangée ; aucune écriture",
+ "regles_comptables": "aucune : la clé (choix lmnp-cle-part-privee, nuits louées sur jours de l'année) et son calcul ne changent pas ; aucun compte, aucune écriture",
  "fin": {
   "points": [
    {
