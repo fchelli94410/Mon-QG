@@ -2398,10 +2398,13 @@
  ],
  "mesure_avant_apres": {
   "avant": {
-   "version": "256089fb",
+   "version": "9c1ddfd06",
    "essais": 11194,
    "duree_s": 591,
-   "fichiers": 972
+   "fichiers": 972,
+   "echecs": 12,
+   "sautes": 255,
+   "note": "12 échecs dus au poste seul (outils et dépendances absents), pas à l’appli. La fiche de lancement écrit 256089fb : les essais mesurés sont ceux de 9c1ddfd06."
   },
   "apres": {
    "version": "e449a6e062d267b10f5619290192d2042739e175",

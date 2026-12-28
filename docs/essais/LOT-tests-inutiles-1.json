@@ -45,7 +45,7 @@
   {
    "cas": "Piège : fichier d'essai changé depuis la mesure (256089fb)",
    "conforme": true,
-   "resultat": "3 candidats écartés : fichier changé depuis la mesure (plaquette-n1-texte-1) ou essai contaminé"
+   "resultat": "3 candidats écartés : fichier changé depuis la mesure (plaquette-n1-texte-1) ou essai contaminé ; essais comparés à la version vraiment mesurée, 9c1ddfd06 (la fiche écrit 256089fb par erreur)"
   },
   {
    "cas": "Piège : import enlevé qui préparait l'état du fichier",
