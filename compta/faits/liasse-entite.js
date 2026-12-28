@@ -10,6 +10,7 @@ import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvisi
 import { arrondiEuro } from '../preuves/liasse.js';
 import { REPRIS } from '../preuves/reprise-n1.js';
 import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
+import { compterEtape38 } from './liasse-etape38.js';
 import { conditionsPme } from './pme.js';
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
@@ -17,7 +18,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-23'; // 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-24'; // 24 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -368,7 +369,9 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
     if (k) cases[id] = { ...x, cause: k.cause, raison: k.raison };
   }
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
-  const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
+  const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length,
+    // lot chelsy-c2-compteur : étape 38, justes / en attente d'un papier nommé (liste commune) / bloquantes, sur le journal et le réglage du calcul
+    etape38: compterEtape38(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison }])), LIASSE_CASES, { journal, comptes_a_prouver: cfg.comptes_a_prouver || {} }) };
   if (repris !== null) Object.assign(compteur, { repris_depose: repris });
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }), borne);
