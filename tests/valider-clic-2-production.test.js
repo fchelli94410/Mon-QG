@@ -11,7 +11,7 @@ import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 import { CLES, sourcesComparees } from '../api/_compta_journal_lmnp.js';
 import { AN, CALCUL, MAINTENANT, MAJ, PF, mondePret } from './aide-calcul/monde-valider.mjs';
 
-const req = createRequire(import.meta.url), base = new Map(), ecrits = /** @type {any[]} */ ([]), FICHE = cleValidation('LMNP', AN), MDP = 'essai-invente', garde = { fetch: globalThis.fetch, env: { ...process.env }, log: console.log, warn: console.warn, inter: REGLAGES.journaux.lmnp.intermediaires }; // inventé
+const req = createRequire(import.meta.url), base = new Map(), ecrits = /** @type {any[]} */ ([]), FICHE = cleValidation('LMNP', AN), MDP = crypto.randomUUID(), garde = { fetch: globalThis.fetch, env: { ...process.env }, log: console.log, warn: console.warn, inter: REGLAGES.journaux.lmnp.intermediaires };
 const copie = (/** @type {any} */ x) => JSON.parse(JSON.stringify(x));
 /** base PostgREST imitée : lecture par clé(s) ou préfixe, ajout avec la règle demandée par « Prefer » */
 async function fauxFetch(/** @type {any} */ url, /** @type {any} */ init = {}) {
