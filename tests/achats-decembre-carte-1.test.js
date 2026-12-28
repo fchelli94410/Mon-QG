@@ -45,7 +45,7 @@ function sit(lignes, plus = {}) {
 const V = (lignes, plus) => veilleCloture(AN, sit(lignes, plus));
 
 // ---------- module (changements du lot) ----------
-test('version du module montée', () => { assert.equal(VERSION_VEILLE, 'veille-cloture-2'); });
+test('version du module montée', () => { assert.equal(VERSION_VEILLE, 'veille-cloture-3'); }); // lot raisons-veille-1
 
 test('cas 1 : achat daté de décembre sans facture : à prouver, motif nommé, id « banque|empreinte|rang », ni montant ni libellé', () => {
   const r = V([ligne('CARTE 30/12 LOCATOUT', -4200)]); // inventé
