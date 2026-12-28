@@ -1,0 +1,131 @@
+{
+ "lot": "factures-dites-1",
+ "code": "de8154dd9ea03d55c7b957e356dbbefd6d20f9a1",
+ "cas": [
+  {
+   "cas": "Liste demandée dans ce passage, mêmes liens et même banque, délai passé, toutes les factures payées dans l'année ou en dette écrite au journal",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « payées ou en dette écrite » et tests/compta-lotA77n-branchement.test.js : « liste du passage reçue », verts"
+  },
+  {
+   "cas": "Facture payée l'année suivante, ou non payée, dont la dette est écrite dans CE journal (source dette-<an>-<clé>, au crédit d'un 401, au même montant)",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « payées ou en dette écrite », vert ; vraie facture de 2025 en dette : « en dette »"
+  },
+  {
+   "cas": "Même papier rangé dans les deux années : la dette est écrite sous la clé de l'autre copie",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « payées ou en dette écrite », vert"
+  },
+  {
+   "cas": "Facture payée l'année suivante ou non payée, montant sûr, sans dette écrite dans ce journal, même si dettes-cloture.js l'avait proposée et que la fin d'année l'a refusée",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « payées ou en dette écrite », vert ; vraies factures de 2025 : une seule dans ce cas"
+  },
+  {
+   "cas": "Même facture, payée par la banque ou par le gérant, montant lu par reconnaissance de caractères sur toutes ses copies",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « montant non sûr », vert ; vraie facture de 2025 au montant lu par reconnaissance de caractères : à prouver"
+  },
+  {
+   "cas": "Achat de décembre débité en janvier que la veille de clôture dit déjà « facture de l'exercice » (à écrire, bloquant), avec cette seule facture",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « achats de décembre », vert"
+  },
+  {
+   "cas": "Achat « à prouver » de la veille qui cite la facture d'un même vendeur à un autre montant, ou sur une banque qui n'imprime pas le jour ; ou opération « dette déjà écrite » dont la dette a été refusée ; ou veille non lue",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « achats de décembre », vert"
+  },
+  {
+   "cas": "Facture « à prouver » de la liste (paiement non tranché, montant non lu, relevé manquant)",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « à prouver : papier gardé », vert ; vraies factures de 2025 : chacune avec son papier"
+  },
+  {
+   "cas": "Papier de l'année, ou sans date lue, dont la nature ou le domaine n'est pas lu",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « papiers sans nature ou sans domaine » et « à prouver : papier gardé », verts"
+  },
+  {
+   "cas": "Des factures à écrire et des factures à prouver dans la même année",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « à prouver : papier gardé », vert ; c’est le vrai cas de 2025"
+  },
+  {
+   "cas": "Année en cours, ou délai (60 jours de paiement plus 35 jours de recul des relevés après le 31 décembre, réglages existants) pas encore passé à Paris ; puis le délai passe, sans autre changement",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77n-branchement.test.js : « trop tôt, autres liens, autre banque… », vert ; dernier jour du délai à Paris essayé"
+  },
+  {
+   "cas": "Liste venue d'autres liens ou d'une autre banque que le journal (changés entre les deux lectures), d'une autre année ou d'une autre version",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77n-branchement.test.js : « trop tôt, autres liens, autre banque… », vert ; autre année et autre version : tests/factures-dites-1.test.js : « trop tôt, vide… », vert"
+  },
+  {
+   "cas": "Seule la banque de l'année suivante a changé depuis le dernier passage, et la nouvelle liste ne se calcule pas",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77n-branchement.test.js : « trop tôt, autres liens, autre banque… », vert : l’ancienne liste rangée ne sert jamais"
+  },
+  {
+   "cas": "Journal validé à tort : aucun état dit, deux états contraires, nombre absent ou nul, ou nombre différent de la liste rangée avec le journal",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « validation : aucun état dit… », vert"
+  },
+  {
+   "cas": "Journal rangé avant ce lot (ancienne raison)",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « validation : à prouver = en attente », vert"
+  },
+  {
+   "cas": "Même liste, journal déjà calculé ; seule la date du rangement diffère",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77n-branchement.test.js : « liste du passage reçue », vert"
+  },
+  {
+   "cas": "Facture notée après le calcul des liens, payée en janvier par virement ; puis liens refaits",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « sans lien calculé », vert ; liens refaits : tests/factures-etat-1.test.js et factures-etat-2.test.js : verts"
+  },
+  {
+   "cas": "Appel de fonds, ou facture en deux copies dont une au montant non vérifié, notés après le calcul des liens, sans paiement trouvé",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « sans lien calculé », vert"
+  },
+  {
+   "cas": "Commande payée en groupe dont le vendeur manque aux réglages",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « code qui vient du calcul », vert"
+  },
+  {
+   "cas": "Facture de décembre notée après le calcul des liens de l'année suivante, date de prélèvement imprimée en janvier, abonnement au même prix tous les mois",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « facture de décembre notée après les liens de l’année suivante », vert, sur le dépôt en mémoire"
+  },
+  {
+   "cas": "Compte rendu du gérant relu depuis les liens : le fait cité n'existe plus ; ou fait trouvé, sans date",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « gérant », vert ; quatre vrais comptes rendus de gérant de 2025 sans date : à prouver"
+  },
+  {
+   "cas": "Ligne du paiement absente de la banque lue, ou code « à prouver » inconnu du programme",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « code qui vient du calcul », vert ; ligne absente : tests/factures-etat-1.test.js et factures-etat-2.test.js : verts"
+  },
+  {
+   "cas": "Facture en deux copies au même montant, l'une vérifiée, l'autre lue par reconnaissance de caractères, payée en janvier, sans dette écrite",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « montant sûr », vert"
+  },
+  {
+   "cas": "Papiers de l'année d'une autre nature qui peut porter une dépense (assurance, avis d'impôt, ticket)",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « papiers sans nature ou sans domaine » et « à prouver : papier gardé », verts"
+  },
+  {
+   "cas": "Aucune facture dans l'année, avec ou sans papiers sans nature",
+   "conforme": true,
+   "resultat": "tests/factures-dites-1.test.js : « trop tôt, vide… », vert"
+  }
+ ]
+}
