@@ -86,6 +86,7 @@ test('cas 6 : paiement rejeté : paiement, rejet et représentation hors des cha
   const m = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-01-22`, M, 'recu'], ['SG', `${AN}-04-22`, -M, 'charge'], ['SG', `${AN}-04-23`, -M, 'charge']] });
   attente(m, 0, T.rejet); attente(m, 1, T.rejet); attente(m, 2, T.rejet); assert.equal(m.contre(3).compte, '614000');
   const annulee = monde({ lignes: [['SG', JAN, -M, 'charge', { statut: 'annulee' }]] }); assert.equal(annulee.contre(0).compte, ATT); assert.equal(annulee.r.dettes[0].sort, 'non-reglee');
+  const flou = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', JAN, -M, 'inter'], ['SG', `${AN}-01-22`, M, 'recu'], ['SG', `${AN}-04-10`, -M, 'charge']] }); attente(flou, 3, T.plusieurs); // rejet suivi même quand deux débits se ressemblent
   const tard = monde({ lignes: [['SG', JAN, -M, 'charge'], ['SG', `${AN}-02-24`, M, 'recu']] }); assert.equal(tard.contre(0).compte, FRS); // 36 jours
   const ailleurs = monde({ lignes: [['SG', JAN, -M, 'charge'], ['CA', `${AN}-01-22`, M, 'recu']] }); assert.equal(ailleurs.contre(0).compte, FRS);
 });
@@ -115,9 +116,21 @@ test('cas 9 : 408 prouvé être une autre facture, ou plus petit que la dette : 
   // relecture : un débit au compte d'attente ou rendu par la banque n'est pas le paiement d'une charge
   for (const x of [{ statut: 'a-prouver', raison: 'exception' }, { journal_ok: false }]) assert.equal(avec([['CA', `${AN}-04-20`, -9000, 'charge', x]]).contre(0).compte, HON);
   assert.equal(avec([['CA', `${AN}-04-20`, -9000, 'charge'], ['CA', `${AN}-04-22`, 9000, 'recu']]).contre(0).compte, HON);
+  // seconde relecture : facture reportée d'un autre exercice, achat de carte de l'année d'avant, ligne reliée à une pièce : rien n'est prouvé
+  for (const x of [{ date_achat: `${N}-12-20` }, { statut: 'piece-reliee', pieces: ['f8#1'] }]) assert.equal(avec([['CA', `${AN}-01-31`, -9000, 'charge', x]]).contre(0).compte, HON);
+  assert.equal(monde({ a408, lignes: [['SG', JAN, -M, 'inter'], ['CA', `${AN}-04-20`, -9000, 'charge']], verdicts: { ok: true, parLigne: new Map([['CA|r|2#0', [{ ligne: 'CA|r|2#0', verdict: 'reliee', pieces: [], reportees: ['f8#1'] }]]]) } }).r.dettes[0].sort, 'a-departager');
   const deux = monde({ a408: [['622600', 9000], ['614000', 9000]], lignes: [['SG', JAN, -M, 'inter'], ['CA', `${AN}-04-20`, -9000, 'charge']] }); assert.equal(deux.contre(0).compte, HON); // un débit ne prouve qu'une écriture
   const petit = monde({ a408: [['622600', 2000]] }).contre(0); assert.equal(petit.compte, FRS); assert.ok(petit.raison.includes(T.estime));
   const autre = monde({ a408: [['614000', 2000]] }).contre(0); assert.equal(autre.compte, FRS); assert.ok(!autre.raison.includes(T.estime));
+});
+
+test('seconde relecture : un 408 ne répond qu\'une fois, quel que soit le nombre de dettes ; un 408 prouvé ne compte plus', () => {
+  const d2 = (montant) => dette({ source: `dette-${N}-f2#1`, cle: 'f2#1', montant, paiement: { date: `${AN}-01-25`, compte: 'sg-courant' } });
+  for (const [m2, a408, sorts] of [[M, [[HON, M]], ['a-departager', 'reglee']], [3000, [[HON, M]], ['a-departager', 'reglee']], [3000, [[HON, 3000]], ['reglee', 'a-departager']], [M + 2000, [[HON, M]], ['a-departager', 'reglee']], [3000, [[HON, M + 3000]], ['a-departager', 'a-departager']]]) {
+    const m = monde({ dettes: [dette(), d2(m2)], a408, ouv: [O('213000', -M - m2), O(FRS, M + m2)], lignes: [['SG', JAN, -M, 'inter'], ['SG', `${AN}-01-25`, -m2, 'inter']] });
+    assert.deepEqual(m.r.dettes.map((x) => x.sort), sorts); assert.equal(m.solde(HON), 0); assert.equal(m.r.dettes[0].source, `dette-${N}-f1#1`); // charge de N+1 nulle
+  }
+  const m = monde({ a408: [['622600', 9000], [HON, 500]], lignes: [['SG', JAN, -M, 'inter'], ['CA', `${AN}-04-20`, -9000, 'charge']] }); assert.equal(m.contre(0).compte, FRS); assert.ok(m.contre(0).raison.includes(T.estime));
 });
 
 test('cas 10 : compte de banque nommé autrement reconnu ; ligne absente ou autre compte : paiement non retrouvé', () => {

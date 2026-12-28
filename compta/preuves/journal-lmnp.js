@@ -282,7 +282,8 @@ function compterPieces(/** @type {any[]} */ l) {
 
 /** achat de carte : son compte contre celui de la carte, à la date d'achat (exercice d'avant : 1er janvier contre 108) */
 function achatCarte(/** @type {any} */ u, /** @type {any} */ l, /** @type {any} */ x) {
-  let c = x.apres(x.decisions.contrepartie(u, l.date) || contrepartie(u, x), u, l.date), date = u.date_achat;
+  let c = x.decisions.contrepartie(u, l.date) || contrepartie(u, x), date = u.date_achat;
+  if (!(dateOk(date) && date <= l.date && date < `${x.an}-01-01`)) c = x.apres(c, u, l.date); // achat de l'exercice précédent : jamais une charge
   if (!dateOk(date) || date > l.date) { date = l.date; c = { ...c, prouve: false, raison: ['date d\'achat absente ou postérieure au prélèvement', c.raison].filter(Boolean).join(' ; '), ...(c.codes ? { codes: [...c.codes, 'periode-a-prouver'] } : {}) }; } else if (date < `${x.an}-01-01`) {
     date = `${x.an}-01-01`; c = { contre: x.cfg.exploitant, prouve: false, raison: 'achat de l\'exercice précédent : jamais une charge de l\'exercice', lib: 'Achat de l\'exercice précédent' };
   }
