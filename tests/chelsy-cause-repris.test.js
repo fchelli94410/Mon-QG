@@ -37,7 +37,7 @@ const sans = (/** @type {any} */ r, id = '2033-B|280') => { assert.equal(r.cases
 const TEXTE = 'compte 768000 : écriture reprise des comptes N-1 approuvés (à-nouveau ou son extourne), jamais prouvée';
 
 test('cr-0 : version 25 ; le jeu inventé a bien une ligne repris-n-1 à écart, cause « explique », mouvements hors OD égaux', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-32');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-33');
   const l = ligne(journal(), '768000');
   assert.equal(l.statut, RP); assert.equal(l.cause, 'explique');
   assert.equal(l.appli_debit, l.gl_debit); assert.equal(l.appli_credit - 100, l.gl_credit); // inventé
