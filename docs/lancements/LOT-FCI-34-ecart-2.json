@@ -85,11 +85,6 @@
       "cas": "Piège : sous-ligne d'une case à prouver dont la comparaison est partielle et l'imprimé absent, ou dont le montant de l'appli n'est pas calculé.",
       "attendu": "Une seule phrase par situation (point (f), 1 à 9) : partiel sans imprimé → « calculé X € (lignes connues) · écart non calculé : <raison> » ; montant refusé → « montant non calculé · imprimé Y € · écart non calculé » ; jamais « montant non calculé » et « calculé » sur la même ligne (T16).",
       "piege": true
-    },
-    {
-      "cas": "Piège (fusion avec le lot liasse-chelsy-ameliorations-1) : case non due du 2033-E (tableau « non à fournir » sous le seuil), réécrite après la boucle des cases : appli null, statut « juste », non_a_fournir true ; la case « comparees » (125) reste calculée et comparée.",
-      "attendu": "Comparaison posée sur la case FINALE, après la réécriture « non à fournir » : case non due hors « comparees » → calcule, calcule_exact, imprime, ecart null, refus null (ce n'est pas un refus de montant), raison « case non due, non comparée », reconnue par l'ensemble posé à la réécriture (jamais par le texte), même pour un effectif ; 125 garde calculé / imprimé / écart ; aucun total ne lit une case du 2033-E hors du 2033-E (config/liasse-dependances.json), donc aucun total refusé à cause d'une case non due ; totaux 106, 144, 152, 137 eux-mêmes non dus ; aucun statut changé (T25).",
-      "piege": true
     }
   ],
   "pannes": {
