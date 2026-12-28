@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { lireRelevePortefeuille, faitsRelevePortefeuille, lecturePortefeuille, exerciceDeArrete, VERSION_PORTEFEUILLE } from '../compta/faits/releve-portefeuille.js';
-import { LECTEURS, entreeDe, rangerDocuments, portefeuilleControle, annuelsControles, nomJeuDocuments } from '../api/_compta_faits_documents.js';
+import { LECTEURS, entreeDe, rangerDocuments, portefeuilleControle, annuelsControles, annuelDuJeu, nomJeuDocuments } from '../api/_compta_faits_documents.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 import { journalEntite, clotureTitres, RAISONS_CLOTURE } from '../compta/faits/journal-entite.js';
 import { VERSION_INVENTAIRE } from '../compta/faits/inventaire-entite.js';
@@ -304,4 +304,11 @@ test('PF-22 : réglage réel de l\'entité : clé du compte titres retirée de l
     }
   }
   assert.equal(nomJeuDocuments('FCI', 'portefeuille'), 'documents-fci-portefeuille');
+});
+
+test('PF-23 : historique de l\'exercice suivant tiré du jeu de l\'exercice (annuelDuJeu) : jamais une entrée « arrete », jeu absent = null', async () => {
+  const faits = creerFaits(stockageMemoire());
+  assert.equal(await annuelDuJeu(2030, 'FCI', 'titres', faits, 2031), null);
+  const { faits: f2 } = await ranger({ a: releve() }, [fichier('a', '2031-01-09 - Releve de portefeuille titres au 09-01-2031 - CA - FCI.pdf')]);
+  assert.equal(await annuelDuJeu(2030, 'FCI', 'portefeuille', f2), null);
 });
