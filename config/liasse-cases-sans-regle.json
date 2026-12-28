@@ -9,7 +9,7 @@
   "2033-B|260": {"p": ["618", "628", "637", "65"], "sauf": ["655"], "quoi": "cotisation syndicale ou professionnelle possible", "lire": "facture ou appel de cotisation"}
  },
  "report": {
-  "2033-A|184": {"de": "2033-C|584"},
+  "2033-A|184": {"de": "2033-C|584", "lire": "acte ou facture de cession"},
   "2033-A|182": {"de": "2033-C|492", "zero_seulement": true, "p": ["72"], "quoi": "coût des immobilisations acquises non séparé des acomptes, avoirs, prêts, dépôts et réévaluations", "lire": "factures ou actes d'acquisition, avoirs, bons de livraison, fiche de coût de la production immobilisée"}
  },
  "raisons": {

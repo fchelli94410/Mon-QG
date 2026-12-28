@@ -16,7 +16,7 @@ import { cadreC } from './cadre-c.js'; // lot is-cadre-c-1
 import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
 import { motifsCadreB } from './lignes-cadre-b.js';
-import { SANS_REGLE, raisonsSansRegle, effectifPlaquette, compteVu } from './cases-sans-regle.js'; // lot cases-sans-regle-1
+import { SANS_REGLE, raisonsSansRegle, reportsAProuver, effectifPlaquette, compteVu } from './cases-sans-regle.js'; // lot cases-sans-regle-1
 import { deficitsEntite, finCadreII, IDS_DEFICITS } from './deficits-entite.js'; // lot deficits-is-1
 
 const req = createRequire(import.meta.url);
@@ -269,7 +269,8 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   if (journal && !ouvertures.length) for (const z of ZPC) if (z.p.some((x) => /^[1-5]/.test(x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), 'à-nouveaux absents du journal : soldes anciens non vus');
   // lot cases-sans-regle-1 : à prouver sans montant dès qu'un compte peut nourrir la case (centimes de la case d'origine, avant arrondi)
   /** @type {Set<string>} */ const sansMontant = new Set();
-  for (const x of raisonsSansRegle({ connus, ouvertures: ouvertures.length > 0, montant: (id) => ann.C[id.split('|')[1]] || 0 })) { marquer(x.id, x.raison); sansMontant.add(x.id); }
+  for (const x of raisonsSansRegle({ connus, ouvertures: ouvertures.length > 0, montant: (id) => ann.C[id.split('|')[1]] || 0,
+    debits: ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => (e.lignes || []).filter((/** @type {any} */ l) => l.debit !== 0).map((/** @type {any} */ l) => String(l.compte))) })) { marquer(x.id, x.raison); sansMontant.add(x.id); }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
   const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
   for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
@@ -295,6 +296,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
     }
   }
 
+  for (const x of reportsAProuver((id) => raisons.get(id))) { if (x.raison) marquer(x.id, x.raison); if (x.sans_montant) sansMontant.add(x.id); }
   const valeur = (/** @type {string} */ id0) => { const id = SANS_REGLE.report[id0] ? SANS_REGLE.report[id0].de : id0; const [f, k] = id.split('|'); const v = zpDe(parId.get(id) || { formulaire: '', cadre: '' }) ? 0 : f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : f === '2033-C' ? ann.C[k] : f === '2033-D' ? ann.D[k] : f === '2033-E' ? va.cases[k] : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
 
   // valeur de l'appli : null pour une case à prouver dont rien n'est connu (journal absent, aucun compte, ou un total dont une

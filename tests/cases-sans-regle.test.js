@@ -26,6 +26,17 @@ const A = (/** @type {string} */ k) => `2033-A|${k}`, B = (/** @type {string} */
 const vu = (/** @type {any} */ x) => [x.statut, x.appli];
 const ZERO = Object.keys(SANS_REGLE.zero);
 
+// préfixes de la règle écrits en dur : en retirer un du réglage fait échouer csr-0 (un faux 0 ne revient pas sans bruit)
+const TIERS = ['40', '41', '42', '43', '44', '45', '46', '47', '48'];
+const PREFIXES = { '2033-A|131': [['21', '23'], []], '2033-A|193': [['267', '268', '27'], []], '2033-A|195': [['16', '17', '269', '279', ...TIERS, '50', '519'], []], '2033-A|197': [TIERS, []], '2033-B|259': [['14', '15', '68'], []], '2033-B|260': [['618', '628', '637', '65'], ['655']] };
+const EFFECTIFS = ['376', '651', '657', '861'];
+
+test('csr-0 : réglage égal à la règle : préfixes, exclusion, reports, raisons et effectifs', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(SANS_REGLE.zero).map(([k, z]) => [k, [z.p, z.sauf || []]])), PREFIXES);
+  assert.deepEqual(Object.entries(SANS_REGLE.report).map(([k, r]) => [k, r.de, r.zero_seulement === true, r.p || []]), [['2033-A|184', '2033-C|584', false, []], ['2033-A|182', '2033-C|492', true, ['72']]]);
+  assert.deepEqual(Object.keys(SANS_REGLE.raisons).sort(), ['020', '022', '023', '024', '026', '117', '128', '160', '186'].map((k) => `2033-E|${k}`));
+  assert.deepEqual(SANS_REGLE.effectifs, EFFECTIFS.map((k) => `2033-E|${k}`));
+});
 test('csr-1 : aucun compte des préfixes : 131, 193, 195, 197, 259, 260 à 0 ; titres seuls et banque créditrice seule ne bloquent rien', () => {
   const c = run(journal([OUV]));
   for (const id of ZERO) assert.deepEqual(vu(c[id]), ['juste', 0], `${id} ${c[id].raison}`);
@@ -61,25 +72,26 @@ test('csr-4 : cause générale, journal absent : rien de juste ; journal absent 
 test('csr-5 : sans à-nouveaux : cases à préfixe de bilan et 182 à prouver sans montant ; 260 (charges) inchangée', () => {
   const c = run(journal([od(L('512000', 100000, 0), L('101300', 0, 100000))])); // inventé
   for (const k of ['131', '193', '195', '197', '182']) { assert.deepEqual(vu(c[A(k)]), [AP, null], k); assert.match(c[A(k)].raison, /à-nouveaux absents/); }
-  assert.equal(c[B('259')].statut, AP); assert.deepEqual(vu(c[B('260')]), ['juste', 0]);
+  assert.deepEqual(vu(c[B('259')]), [AP, null]); assert.deepEqual(vu(c[B('260')]), ['juste', 0]);
 });
 test('csr-6 : 184 suit la case 584 : 0 prouvé, ou à prouver avec elle', () => {
   assert.deepEqual(vu(run(journal([OUV]))[A('184')]), ['juste', 0]);
   const c = run(journal([OUV, od(L('512000', 70000, 0), L('261000', 0, 70000))])); // inventé
-  assert.equal(c[C('584')].statut, AP); assert.deepEqual(vu(c[A('184')]), [AP, null]); assert.match(c[A('184')].raison, /dépend de 2033-C\|584 à prouver/);
+  assert.equal(c[C('584')].statut, AP); assert.deepEqual(vu(c[A('184')]), [AP, null]); assert.match(c[A('184')].raison, /dépend de 2033-C\|584 à prouver ; à lire : acte ou facture de cession/);
 });
 test('csr-7 : 182 à 0 seulement sans aucun débit de l\'année sur les immobilisations', () => {
   assert.deepEqual(vu(run(journal([OUV]))[A('182')]), ['juste', 0]);
   const achat = od(L('218300', 1000, 0), L('404000', 0, 1000)); // inventé
   const cas = {
     achat: [achat], acompte: [paye('238000', 300)], livraison: [paye('238000', 300), achat, od(L('404000', 300, 0), L('238000', 0, 300))], // inventé
-    avoir: [achat, od(L('404000', 200, 0), L('218300', 0, 200))], pret: [paye('274000')], depot: [paye('275000')], reevaluation: [od(L('213000', 500, 0), L('105000', 0, 500))], centimes: [paye('218300', 40)], // inventé
+    avoir: [achat, od(L('404000', 200, 0), L('218300', 0, 200))], pret: [paye('274000')], depot: [paye('275000')], reevaluation: [od(L('213000', 500, 0), L('105000', 0, 500))], centimes: [paye('218300', 40)], negatif: [achat, od(L('218300', -1000, 0), L('404000', 0, -1000))], // inventé
   };
   for (const [k, l] of Object.entries(cas)) { const x = run(journal([OUV, ...l]))[A('182')]; assert.deepEqual(vu(x), [AP, null], k); assert.match(x.raison, /à lire : factures ou actes d'acquisition/, k); }
 });
 test('csr-8 : 182 : compte 72 ou son parent connu, classe 2 en alternative : à prouver ; 492 reprise : 182 reprise, jamais juste', () => {
   for (const n of ['722000', '700000']) assert.deepEqual(vu(run(journal([OUV, od(L('512000', 1000, 0), L(n, 0, 1000))]))[A('182')]), [AP, null], n);
-  assert.equal(run(journal([OUV]), { cfg: { comptes_a_prouver: { 512000: 'doute' }, alternatives: { 512000: ['267000'] } } })[A('182')].statut, AP);
+  const alt = run(journal([OUV, od(L('455000', 1000, 0), L('512000', 0, 1000))]), { cfg: { comptes_a_prouver: { 455000: 'doute' }, alternatives: { 455000: ['267000'] } } })[A('182')]; // inventé
+  assert.deepEqual(vu(alt), [AP, null]); assert.match(alt.raison, /dépend de 2033-C\|492 à prouver ; à lire : factures ou actes d'acquisition/);
   const j = journal([OUV]); j.balance['261000'].statut = REPRIS;
   const c = run(j); assert.equal(c[C('492')].statut, REPRIS); assert.deepEqual(vu(c[A('182')]), [REPRIS, 0]);
 });
@@ -96,6 +108,7 @@ test('csr-10 : effectifs : vide contrôlé lu 0, juste ; nombre différent : éc
   const e = x({ etat: 'imprime', nombre: '2' })[E('376')]; assert.equal(e.statut, 'ecart'); assert.equal(e.imprime, 2); assert.doesNotMatch(e.raison, /€/); assert.match(e.raison, /effectif : appli 0, plaquette 2/);
   const v = x({ etat: 'imprime', nombre: '0,5' })[E('376')]; assert.equal(v.statut, 'illisible'); assert.match(v.raison, /virgule/); // inventé
   for (const y of [{ etat: 'illisible' }, { etat: 'vide-ancre' }, { etat: 'illisible', nombre: '0' }, { etat: 'imprime', nombre: 'deux' }]) assert.equal(x(y)[E('376')].statut, 'illisible', JSON.stringify(y));
+  for (const k of EFFECTIFS) assert.deepEqual(vu(run(journal([OUV]), { p: { [E(k)]: vide } })[E(k)]), ['juste', 0], k);
   for (const n of ['641000', '431000']) assert.deepEqual(vu(x(vide, journal([OUV, paye(n)]))[E('376')]), [AP, null]);
 });
 test('csr-11 : 0 prouvé et plaquette non nulle : écart, jamais juste ; case ordinaire à nombre : inchangée', () => {
