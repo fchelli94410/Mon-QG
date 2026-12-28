@@ -1,0 +1,171 @@
+{
+ "lot": "valider-clic-2",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot valider-clic-2)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "57d28e5bd1bea0d2efdc62e2f923323f262804d7",
+ "relu": "3d15b74789407f2c619355f98bf27a542ffb8682",
+ "rapport": "docs/lots/LOT-valider-clic-2-relecture.md",
+ "rapport_sha256": "4b118c7dc92daea87f698776825f0f51634116edeacfb509bc68f7f77addb046",
+ "refus": [
+  {
+   "raison": "Relecture 1, sur 2da07be72 : « non » : année validée ailleurs avec un autre calcul, la phrase du serveur n'était pas montrée ; corrigé (VC2-E9), puis relu"
+  }
+ ],
+ "regles_comptables": "aucune : aucun montant ni compte ne change",
+ "maquettes": "public/valider-annee.html : écran 3 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "tests_retires": [
+  "VCL-10 (tests/valider-clic-1.test.js) : remplacé par VC2-3 (tests/valider-clic-2.test.js), plus fort : code exact et témoin"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : le bouton « Valider <année> » de l'écran 3 enregistre la validation (location meublée).",
+    "fait": true,
+    "preuve": "Bouton actif sur une année prête, confirmation, un seul envoi, relecture (VC2-E1 à 390 et 1440, captures regardées et comparées à la maquette)"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+    "fait": true,
+    "preuve": "Essais sur données inventées seulement ; aucun clic par Claude sur une vraie année"
+   },
+   {
+    "demande": "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. » « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Papiers de l'année validée : ceux de la fiche, tels quels (VC2-E1) ; année et entité lues dans l'adresse"
+   },
+   {
+    "demande": "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "VC2-E1 à 390 et 1440 ; de la confirmation à « Validée » : moins de 5 s ; relecture par un agent qui n'est pas l'auteur"
+   },
+   {
+    "demande": "Reprises de la relecture de valider-clic-1 : corps que la plateforme n'arrive pas à lire = 400 et non une panne ; 1 Ko au plus aussi sans longueur annoncée ; un essai par api/home.js avec les branchements de production et une base imitée ; le vrai rangement de nuit après validation prouvé par son refus propre.",
+    "fait": true,
+    "preuve": "VC2-2 (corps illisible, 1 Ko), VC2-4 (api/home.js et branchements de production), VC2-3 (vrai rangement de nuit)"
+   },
+   {
+    "demande": "Reprise de la relecture de valider-ecran-3 : la phrase « Pas dans une déclaration tant que le papier manque » n'est pas vraie pour toutes les lignes (les cases rendent un total avec elles, et à part leur reste à prouver) : remplacée par « Reste à prouver tant que la preuve manque. »",
+    "fait": true,
+    "preuve": "Phrase remplacée (VC2-E1, VE3-E1)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Année prête, un clic sur « Valider »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E1 à 390 et 1440 : confirmation, un seul POST en JSON, « Validation en cours… », puis « Validée » après la seconde lecture ; moins de 5 secondes ; captures regardées"
+   },
+   {
+    "cas": "Confirmation annulée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E2 : aucun POST, état et focus gardés ; un nouveau clic redemande puis valide"
+   },
+   {
+    "cas": "Papiers de la fiche de forme inconnue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E7 et VC2-1 : « Validée », phrase « illisibles », aucun nombre"
+   },
+   {
+    "cas": "Page nouvelle, réponse d'avant (papiers null sur une année validée)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-1 : papiers null ou absents : année lue, bloc absent"
+   },
+   {
+    "cas": "Papiers attendus au jour de la validation",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E1 : titre « Papier attendu au jour de la validation », trois lignes et leur montant égaux à la fiche"
+   },
+   {
+    "cas": "Double toucher, Entrée tenue, clic pendant l'envoi",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E1 : double clic dans le même instant, clic forcé, Entrée, et clic avec le bouton dégrisé à la main pendant l'envoi : une confirmation, un POST"
+   },
+   {
+    "cas": "Le journal a changé, ou un point bloque depuis l'affichage (409)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E3 : phrase du serveur, état relu, rien d'enregistré ; second clic avec le nouveau calcul : validée ; point qui bloque : « Brouillon », bouton grisé"
+   },
+   {
+    "cas": "Réponse du POST perdue, trop lente ou 503 « à vérifier »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E4 : cinq réponses perdues ou fausses et une réponse muette (60 s d'horloge) : « On ne sait pas encore… » ; quand la fiche existe : « Validée »"
+   },
+   {
+    "cas": "POST répondu 200 mais le GET dit encore « prêt »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E4, cas « 200 seul » : jamais « Validée »"
+   },
+   {
+    "cas": "Après le POST, le GET rend 409 (journal validé illisible ou différent)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E5, cas « 409 » : phrase du serveur, pas de barre du bas"
+   },
+   {
+    "cas": "POST réussi mais relecture GET ratée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E5 : coupée, illisible, base en panne : phrase, « Réessayer » relit sans renvoyer de POST ; VC2-E8 : le doute reste dit après « Réessayer »"
+   },
+   {
+    "cas": "Validée ailleurs entre l'affichage et le clic (autre onglet)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E6 : même calcul : date de la première validation, fiche inchangée ; VC2-E9 : autre calcul : « Validée » et la phrase du serveur en alerte, capture regardée"
+   },
+   {
+    "cas": "Session finie, sauvegarde trop vieille, demande refusée (401, 423, 403)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E6 : 401 : la phrase de la page et son lien seulement ; 423 : phrase du serveur ; 403 : phrase du serveur (règle, VC2-1)"
+   },
+   {
+    "cas": "Année qui bloque, année validée, société, ou réponse « prêt » sans calcul lisible",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-1 : demande nulle pour bloque, valide, société et calcul absent, avec la raison ; calcul de forme inconnue : réponse illisible ; VAE-E1 : bouton grisé"
+   },
+   {
+    "cas": "Lecteur d'écran et clavier pendant l'envoi",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E1, E5 et E8 : phrase en role status, qui reçoit le focus pendant l'envoi, puis alert ; focus ensuite sur le résumé, le bouton ou la phrase, jamais perdu"
+   },
+   {
+    "cas": "Corps que la plateforme n'arrive pas à lire (accesseur qui lève)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-2 : accesseur qui lève : 400, aucune exception, rien d'écrit"
+   },
+   {
+    "cas": "Corps de plus de 1 Ko déjà lu en objet, sans longueur annoncée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-2 : objet et texte de plus de 1 Ko : 400 ; des espaces en trop, déjà ôtés par la plateforme, ne se voient plus et ne changent rien"
+   },
+   {
+    "cas": "Branchements de production, par api/home.js, base imitée derrière fetch",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-4 : prêt, 401 sans écriture, 423 sauvegarde vieille, 200, « valide » ; deux ajouts « ignore-duplicates » ; cinq branchements retirés un à un : l'essai échoue à chaque fois"
+   },
+   {
+    "cas": "Rangement de nuit après la validation",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-3 : « journal-fige-refuse » et trois clés inchangées ; témoin sans validation : le journal est bien remplacé"
+   },
+   {
+    "cas": "Phrase des papiers attendus de l'écran 3",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-2.json : VC2-E1 : motif sans papier (opérations hors comptes suivis) et papier attendu, même phrase ; plus aucune phrase sur les déclarations"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VC2-E4 et VC2-E5 : réponse du clic illisible : la relecture décide ; relecture illisible : phrase, « Réessayer »",
+   "service_sature": "VC2-E4 : muette 60 s : « On ne sait pas encore… » ; aucun renvoi automatique",
+   "donnee_absente": "VC2-1 : calcul absent : bouton jamais actif"
+  },
+  "tests": "npm test du 28/12/2026 sur 3d15b7478 : 12071 tests, 11817 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : bouton de nouveau grisé ; une fiche déjà posée reste lue",
+  "controle_en_ligne": "Lecture seule, sans aucun clic : page 2025 et 2026 : bouton grisé, mêmes raisons qu'avant",
+  "reste": [
+   "Rendre le calcul validé à la lecture d'une année validée",
+   "Validation des sociétés",
+   "Compter les libellés que la sauvegarde masquerait avant la première vraie validation",
+   "Dire à Franck que la phrase des papiers attendus a changé"
+  ]
+ }
+}
