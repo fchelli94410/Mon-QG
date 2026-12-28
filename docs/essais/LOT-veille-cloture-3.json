@@ -1,6 +1,6 @@
 {
   "lot": "veille-cloture-3",
-  "code": "36f2f18244b7f19108720ec52b49b4d62a8287b4",
+  "code": "1f4c549ed00e35157a70637ae80360159b5ba3aa",
   "cas": [
     {
       "cas": "Débit de carte de début janvier dont le libellé imprime « 31/12 », avec une seule facture de la location au même montant au centime, datée du 31/12, dont le texte imprime une livraison au 31/12.",
@@ -20,12 +20,12 @@
     {
       "cas": "Débit de carte imprimé « 31/12 » sans facture de la location parmi les pièces fournies.",
       "conforme": true,
-      "resultat": "tests/veille-cloture.test.js « cas 4 » réussi (aucune-facture-trouvee ; pièce sans montant, non vérifiée, autre devise ou sans devise : a-prouver, citée). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Les débits datés 31/12 sans pièce du vendeur sortent « aucune-facture-trouvee »."
+      "resultat": "tests/veille-cloture.test.js « cas 4 » réussi (aucune-facture-trouvee ; pièce sans montant, non vérifiée, autre devise ou sans devise : a-prouver, citée). Vrai jeu LMNP 2025 en lecture seule hors dépôt (28/12/2026, jeux « releves » actifs 2025 et 2026, lignes du lecteur en vigueur, pièces de la fenêtre, dette de carte recalculée) : état « lu », signal « achats-de-decembre-a-prouver » ; nombres et montants hors dépôt (dépôt public). Les débits datés 31/12 sans pièce du vendeur sortent « aucune-facture-trouvee ». Pièce du vendeur à date ou vendeur illisible : citée, a-prouver (essai « relecture (MOYEN 2) »)."
     },
     {
       "cas": "Facture candidate : définition.",
       "conforme": true,
-      "resultat": "tests/veille-cloture.test.js « cas 5 » réussi : vendeur sans mot commun = non cité ; pièce reliée à une autre ligne = a-prouver ; lien sans ligne (forme réelle de base-liens, « ligne » nulle) = non reliée ; identifiant comparé en texte ; liens non lus = a-prouver « liens non lus » ; ticket accepté."
+      "resultat": "tests/veille-cloture.test.js « cas 5 » réussi : vendeur sans mot commun = non cité ; pièce reliée à une autre ligne = a-prouver ; lien sans ligne (forme réelle de base-liens, « ligne » nulle) = non reliée ; identifiant comparé en texte ; liens non lus = a-prouver « liens non lus » ; ticket accepté. Lien illisible ou sans champ « ligne » : a-prouver « liens illisibles » (essai « relecture (MOYEN 1) »)."
     },
     {
       "cas": "Deux factures candidates, ou deux débits du même montant pour une facture, ou une facture ancienne au même montant hors fenêtre.",
@@ -65,7 +65,7 @@
     {
       "cas": "Compte réglé « sans carte » qui montre une forme de carte, ou compte suivi LMNP absent des réglages, ou compte vu dans les lignes et absent de comptes-suivis.json.",
       "conforme": true,
-      "resultat": "tests/veille-cloture.test.js « cas 13 » réussi : forme de carte sur un compte « sans carte » = compte inconnu, nommé ; banque absente des réglages = inconnu (raison « réglages ») ; compte des lignes absent des comptes suivis = inconnu, nommé."
+      "resultat": "tests/veille-cloture.test.js « cas 13 » réussi : forme de carte sur un compte « sans carte » = compte inconnu, nommé ; banque absente des réglages = inconnu (raison « réglages ») ; compte des lignes absent des comptes suivis = inconnu, nommé. Entités d'un compte suivi illisibles : inconnu ; banque au nom réservé : inconnu sans exception (essai « relecture (MOYEN 3 et FAIBLE 4) »)."
     },
     {
       "cas": "Couverture des relevés de janvier d'un compte suivi : relevés absents, trou, dernier relevé finissant avant le 31/01, relevé non équilibré, ou relevé « à prouver » pour une autre raison que la fin d'année non couverte.",
@@ -151,7 +151,7 @@
   "pannes": {
     "reponse_illisible": {
       "conforme": true,
-      "resultat": "tests/veille-cloture.test.js « cas 15 », « cas 25 », « cas 19 et 23 » : ligne, pièce, réglage, jeu ou dette de carte illisible = inconnu, jamais lu, aucune exception ; signal non-lus (« cas 21 »)."
+      "resultat": "tests/veille-cloture.test.js « cas 15 », « cas 25 », « cas 19 et 23 » : ligne, pièce, réglage, jeu ou dette de carte illisible = inconnu, jamais lu, aucune exception ; signal non-lus (« cas 21 »). Liens, pièce, entités illisibles et banque au nom réservé : essais « relecture (MOYEN 1) », « (MOYEN 2) », « (MOYEN 3 et FAIBLE 4) »."
     },
     "service_sature": {
       "conforme": true,
@@ -162,5 +162,5 @@
       "resultat": "tests/veille-cloture.test.js « cas 14 », « cas 25 », « cas 26 », « cas 29 » : relevés, lignes, pièces, jeu clos ou dette de carte absents = inconnu, compte ou relevé nommé."
     }
   },
-  "tests": "TZ=Europe/Paris node --test tests/veille-cloture.test.js : 28 tests, 28 réussis (28/12/2026) ; voisins (335 fichiers : dette-carte, inventaire, index, valeurs) : 4 échecs connus du poste (pdfjs-dist absent, PDF), aucun lié au lot ; eslint et tsc sans erreur sur les fichiers du lot."
+  "tests": "TZ=Europe/Paris node --test tests/veille-cloture.test.js : 31 tests, 31 réussis (28/12/2026) ; voisins (335 fichiers : dette-carte, inventaire, index, valeurs) : 4 échecs connus du poste (pdfjs-dist absent, PDF), aucun lié au lot ; eslint et tsc sans erreur sur les fichiers du lot ; vrai jeu 2025 relancé après le correctif : même résultat."
 }
