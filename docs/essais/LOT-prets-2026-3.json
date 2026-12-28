@@ -1,6 +1,6 @@
 {
  "lot": "prets-2026-3",
- "code": "fd527c31eb9e4af91dc9e720cb722a6ca579392f",
+ "code": "94c728169fd9c3c9b04be9039f869d63ef250ad6",
  "cas": [
   {
    "cas": "Arles et Courbevoie 2 : douze débits le 5 du mois, égaux à l'échéance imprimée ; tableaux édités le 26/10/2026, déjà rangés pour 2025",
@@ -10,7 +10,7 @@
   {
    "cas": "Courbevoie 1 (seul prêt avec un délai de retard) : en juillet, l'échéance est débitée le même jour en deux lignes dont la somme égale l'échéance imprimée",
    "conforme": true,
-   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Courbevoie 1 : treize sur treize, juillet en deux lignes ; règle tenue par tests/compta-lot-prets-differes-2.test.js"
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Courbevoie 1 : treize sur treize, juillet en deux lignes ; règle tenue par tests/compta-lotA77m.test.js et tests/compta-lot-prets-credit-tiers-1.test.js"
   },
   {
    "cas": "Courbevoie 1 : intérêts différés de la pause de 2025 ; janvier 2026 n'imprime aucun capital et rembourse une partie du stock, le reste part en février",
@@ -40,7 +40,7 @@
   {
    "cas": "Dette d'ouverture autre qu'un fournisseur non soldée",
    "conforme": true,
-   "resultat": "règle en place (compta/preuves/journal-lmnp.js, doute des prêts sur une dette d'ouverture), code inchangé dans ce lot"
+   "resultat": "règle en place (compta/preuves/journal-lmnp.js, doute des prêts sur une dette d'ouverture), tests/compta-lotA77b.test.js et tests/compta-lotA26j-1.test.js ; code inchangé dans ce lot"
   },
   {
    "cas": "Montévrain : trois anciens tableaux finis en 2025 et attestations d'intérêts de 2025",
@@ -55,7 +55,7 @@
   {
    "cas": "Première échéance de chaque prêt en 2026 : elle couvre aussi des jours de 2025",
    "conforme": true,
-   "resultat": "règle en place, code du partage inchangé dans ce lot"
+   "resultat": "règle en place, tests/compta-lotA77b.test.js et tests/compta-lotA77m.test.js (première échéance) ; code du partage inchangé dans ce lot"
   },
   {
    "cas": "Entrée 2026 sans liasse déposée",
