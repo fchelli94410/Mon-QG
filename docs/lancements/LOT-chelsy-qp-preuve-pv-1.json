@@ -1,0 +1,101 @@
+{
+  "lot": "chelsy-qp-preuve-pv-1",
+  "demande": [
+    "Fil Planifier, 28/12/2026 : l'étape 38 compte la case des quotes-parts de SCI « bloquante » alors que son papier est nommé (P-QP-CONTREPARTIE, liasse-attente-5) : la raison des écritures QP (compta/faits/od-fin.js, RAISON_QP_CONTREPARTIE puis la preuve du PV ajoutée) finit par un segment variable « preuve du PV » (date, sources) qui n'est dans aucune liste de config/liasse-attente.json ; compta/faits/liasse-etape38.js n'accepte que des textes exacts pour les contextes (limite M1 de la relecture du lot chelsy-notaire-ordre-2).",
+    "But : ce segment est reconnu comme contexte lié à P-QP-CONTREPARTIE, SANS motif large : forme fermée et ancrée, construite depuis une constante ou une fonction exportée de od-fin.js (préfixe fixe, date ISO stricte, textes fixes, deux sources de forme stricte), pour que la case passe « en attente d'un papier nommé ».",
+    "Statuts, montants et raisons des écritures inchangés ; jamais « juste » ni « prouvé » ; version de la liste liasse-attente-6 ; version de liasse-entite montée seulement si le résultat rangé change (vérifié : oui, voir existant)."
+  ],
+  "existant": "Lu sur b6960278 (branche claude/project-thread-azga5x, lot chelsy-notaire-ordre-2 compris). compta/faits/od-fin.js : l.10 PAPIER_QP_CONTREPARTIE et l.13 RAISON_QP_CONTREPARTIE (exportées) ; l.205-208 la raison de la jambe du compte courant = `${RAISON_QP_CONTREPARTIE} ; ${p.raison}` ; preuvePvSci l.238-272 rend p.raison = « PV de l'AG du <date ISO> lu (fait enregistré, deux lectures, texte du PDF vérifié), signature vue (<source de la signature>), statuts lus (<source des statuts>) : exercice et montant prouvés (rattachement à la décision d'AG) » suivi, s'ils existent, de « ; réserve : <texte> » et « ; limite de la lecture : <texte> » (l.269-270, textes libres). La ligne de produit (statut prouve) et le statut « prouve » de la SCI (l.211) portent p.raison seul : non comptés par l'étape 38. compta/faits/liasse-etape38.js : verifierAttente l.14-58 (papiers à motifs ancrés ^…$, contextes liés à « textes » exacts + « papiers » permis, ou « forme » seule pour C-ALTERNATIVE) ; decouperRaison l.66-79 coupe sur « ; » hors parenthèses et guillemets ; compterEtape38 l.90 : liesDe l.94 = égalité exacte de texte ; segment non classé = bloquant et ajouté à segments_hors_liste (gabarit : chiffres en <n>) ; règle « contexte lié sans papier permis sur la même raison = bloquant » l.109. config/liasse-attente.json : version liasse-attente-5, P-QP-CONTREPARTIE et C-QP-CONTREPARTIE (trois segments fixes de RAISON_QP_CONTREPARTIE) ; le _source dit que la preuve du PV reste bloquante. od-fin.js n'importe que fait-enregistre.js : un import de od-fin.js par liasse-etape38.js ne crée pas de boucle. Ce que lit le résultat : compterEtape38 est appelé par compta/faits/liasse-entite.js l.624 et rangé dans compteur.etape38 du jeu liasse-appli-<e> (champ liste = version de la liste) ; api/_compta_liasse_entite.js l.119 ne tient le jeu pour périmé que si version_code ≠ VERSION_LIASSE_ENTITE (l.30, liasse-entite-38) : sans montée, l'ancien compteur rangé serait montré « à jour » jusqu'au passage suivant ; précédent : liasse-entite-36 et 38 montées pour la seule liste d'attente. Donc VERSION_LIASSE_ENTITE 38 → 39 (aucun autre calcul changé) ; VERSION_JOURNAL (journal-3) inchangé : aucune raison d'écriture ne change. Base (SELECT par clé, une requête à la fois, 28/12/2026) : dernier jeu liasse-appli-chelsy:2025 = fin du 28/12 12:37 UTC, version liasse-entite-34, liste liasse-attente-3 (le lot chelsy-notaire-ordre-2 n'est pas encore passé en ligne) ; dans le journal-chelsy:2025 de la même heure (journal-2), QP-sci-1 et QP-sci-2 ont chacune une jambe « a-prouver », sur deux comptes courants différents ; QP-sci-1 porte aussi « réserve » et « limite de la lecture » ; les deux sources de chaque preuve contiennent des parenthèses et des guillemets, et une source de QP-sci-2 contient un « ; » (à l'intérieur, donc gardé par decouperRaison) ; le compte de QP-sci-2 a d'autres lignes à prouver. Aucun nom ni montant recopié.",
+  "preuve_de_fin": "1) Test écrit avant le code, vu rouge d'abord (tests/chelsy-qp-preuve-pv.test.js, noms et sources inventés) : la raison rendue par la VRAIE construction de od-fin.js (RAISON_QP_CONTREPARTIE + preuvePvSci, ou la fonction exportée qui fabrique le segment et que preuvePvSci utilise elle-même) sur une case seule donne « en attente d'un papier », papier P-QP-CONTREPARTIE, segments_hors_liste vide ; chaque piège ci-dessous rend « bloquante ». 2) Statuts, montants, raisons des écritures QP identiques (tests/chelsy-qp-ag.test.js et tests/grand-livre-entite-1.test.js verts sans changer leurs attendus) ; aucune case « juste » de plus (justes et total inchangés dans le test). 3) config/liasse-attente.json version liasse-attente-6, nouveau contexte lié C-QP-PREUVE-PV (papiers permis : P-QP-CONTREPARTIE seul), verifierAttente refuse un contexte à forme sans ancrage ou sans papier permis ; tests/liasse-attente-cases-2.test.js et tests/chelsy-c2-compteur.test.js mis à la version 6 ; VERSION_LIASSE_ENTITE liasse-entite-39 (numéro libre revu sur origin/main et origin/recette au moment du code). 4) npm test à 0 échec ; node scripts/controle-lot.mjs sans erreur. 5) En ligne : compteur Chelsy 2025 lu par clé exacte (controle_en_ligne) : aucun gabarit « PV de l'AG du <n>-<n>-<n> lu … » dans segments_hors_liste ; bloquantes = valeur du jeu liasse-entite-38 précédent moins le nombre exact de cases dont ce segment était la seule cause bloquante, nombre noté avec la liste des cases (identifiants de case seulement) ; si aucun jeu liasse-entite-38 n'a été rangé avant (les deux lots en ligne ensemble), « fait »: false sur l'écart chiffré avec cette raison, et preuve réduite à l'absence du gabarit. Attendu lu le 28/12 : la case du compte de QP-sci-1 reste bloquante (réserve et limite hors liste) ; celle de QP-sci-2 passe en attente seulement si ses autres lignes à prouver ne bloquent pas : −1 ou 0, jamais annoncé sans lecture.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel (7e OD de Chelsy 2025, QP-sci-2) : jambe du compte courant « a-prouver », raison = trois segments fixes de RAISON_QP_CONTREPARTIE + papier P-QP-CONTREPARTIE + segment preuve du PV (date ISO, deux sources avec parenthèses, guillemets et un « ; » intérieur), sans réserve ni limite.",
+      "attendu": "Segment preuve du PV reconnu (contexte lié C-QP-PREUVE-PV, P-QP-CONTREPARTIE présent sur la même raison) : cette cause n'est plus bloquante ; la case passe « en attente d'un papier » si aucune autre cause du compte ne bloque ; statut, montant et raison de l'écriture inchangés.",
+      "piege": false
+    },
+    {
+      "cas": "Cas réel (6e OD, QP-sci-1) : même raison, suivie de « réserve : <texte> » et « limite de la lecture : <texte> ».",
+      "attendu": "Preuve du PV reconnue, mais réserve et limite restent hors liste : case bloquante, et la fin le dit (hors lot : les classer demande un papier ou une décision).",
+      "piege": true
+    },
+    {
+      "cas": "Segment qui ressemble mais n'est pas une preuve de PV : « PV de l'AG de la SCI : <échec> » (raison d'échec de preuvePvSci), préfixe juste mais fin différente, texte ajouté après « (rattachement à la décision d'AG) », ou « signature vue » / « statuts lus » manquant ou dans un autre ordre.",
+      "attendu": "Bloquant, segment gardé dans segments_hors_liste : forme fermée = préfixe exact, date, textes fixes exacts entre les sources, fin exacte, ancrée ^…$ ; jamais un « contient » ni « commence par » seul.",
+      "piege": true
+    },
+    {
+      "cas": "PV absent ou non prouvé : aucune écriture QP, statut « a-prouver » de la SCI avec « aucune écriture (sans PV d'attribution lu et prouvé) : … ».",
+      "attendu": "Inchangé : bloquant ou papier selon les listes déjà en place ; ce lot ne classe que le segment de la preuve réussie.",
+      "piege": true
+    },
+    {
+      "cas": "Date mal formée : « 2025-1-5 », « 2025-13-40 », « 25-06-30 », date vide ou suivie d'un texte.",
+      "attendu": "Bloquant : date AAAA-MM-JJ stricte et date réelle (même contrôle que dateOk de od-fin.js), sinon segment hors liste.",
+      "piege": true
+    },
+    {
+      "cas": "Deux segments preuve du PV dans la même raison (deux PV collés, ou raison dupliquée).",
+      "attendu": "Bloquant : au plus un segment preuve du PV par raison ; le second n'est jamais classé.",
+      "piege": true
+    },
+    {
+      "cas": "Source vide « signature vue () », source réduite à des blancs, source aux parenthèses ou guillemets non équilibrés, ou source de plus de 300 caractères.",
+      "attendu": "Bloquant : chaque source non vide, parenthèses et guillemets équilibrés (profondeur jamais négative, finie à 0), longueur bornée ; un segment qui ne se recoupe que d'une seule façon en date + deux sources (reconstruit par la fonction de od-fin.js et égal au texte).",
+      "piege": true
+    },
+    {
+      "cas": "Segment preuve du PV seul, sans P-QP-CONTREPARTIE sur la même raison (compte courant non décidé : raisonCompte ou « nature du compte courant à prouver » devant).",
+      "attendu": "Bloquant : contexte lié, jamais un papier, il ne vaut qu'avec P-QP-CONTREPARTIE sur la même raison (règle déjà en place l.109).",
+      "piege": true
+    },
+    {
+      "cas": "Case de la liasse « juste » ou de statut autre que « a-prouver » portant le segment.",
+      "attendu": "Inchangée : justes comptées comme avant, autres statuts bloquants ; jamais « juste » ni « prouvé » par ce lot.",
+      "piege": true
+    },
+    {
+      "cas": "Compte courant de la SCI avec d'autres lignes à prouver que la quote-part (cas réel du compte de QP-sci-2).",
+      "attendu": "Règle du pire inchangée : une autre ligne bloquante garde la case bloquante ; le compteur ne baisse que si toutes les causes sont classées.",
+      "piege": true
+    },
+    {
+      "cas": "Journal Chelsy 2025 figé (clé journal-valide:chelsy:2025) au moment du passage.",
+      "attendu": "Le robot recalcule quand même la liasse sur le journal rangé ; contrôle en ligne noté tel quel ; gel lu par clé exacte avant l'envoi.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Raison non texte, vide, segment vide ou parenthèses non fermées : decouperRaison rend null, case bloquante comme aujourd'hui ; segment preuve du PV tronqué ou partiel : forme fermée non reconnue, bloquant, jamais présenté comme en attente. config/liasse-attente.json illisible ou contexte sans papier permis : verifierAttente lève une erreur au chargement, le robot échoue sans écrire de jeu.",
+    "service_sature": "Sans objet : fonction pure sur le journal déjà rangé, aucune lecture réseau ajoutée ; lecture des jeux par le robot inchangée (erreur remontée, robot relancé).",
+    "donnee_absente": "Journal absent ou sans écriture QP : rien à classer, compteur inchangé ; PV absent : pas de segment preuve du PV, raison aFournirSci inchangée ; jeu liasse-entite-38 absent pour la comparaison : écart chiffré noté « fait »: false avec la raison."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code preuve-pv 28/12/2026 (chef de projet, lead développeur)",
+    "verdict": "pro",
+    "avis": "Lu sur b6960278 : od-fin.js l.10-13, 205-211, 238-272 ; liasse-etape38.js verifierAttente, decouperRaison, juger (règle l.109 du contexte lié sans papier permis) ; config/liasse-attente.json version 5 ; liasse-entite.js l.30 ; api/_compta_liasse_entite.js l.74-82 et l.119. Demande claire et bornée : seul le segment de la preuve réussie est classé, comme contexte lié valant seulement avec P-QP-CONTREPARTIE sur la même raison ; statut a-prouver, montants et raisons inchangés ; rien de juste ni prouvé en plus. Règle 2 respectée : la seule cause restante de la jambe est le papier de contrepartie (relevé du compte courant chez la SCI ou paiement en banque), la preuve du PV décrit le produit déjà prouvé ; la case attend donc un papier nommé, jamais prouvée. Pièges complets (réserve et limite, échec, date, doublon, sources, sans papier, règle du pire, gel). Versions justifiées : liasse-attente-6 ; liasse-entite-39 nécessaire car l.119 ne tient le jeu pour périmé que par version_code (la clé du jeu change déjà avec compteur.liste, mais l'écran dirait à jour l'ancien). Effet −1 ou 0 lu en ligne, fait:false prévu si aucun jeu 38 rangé. Retour arrière et controle_en_ligne corrects. Aucun GRAVE. MOYEN 1 : verifierAttente rejette aujourd'hui papiers sans textes ; le nouveau type (forme reconnue par une fonction de od-fin.js + papiers permis) doit être un champ fermé nommé (ex. reconnaisseur connu du code, inconnu = erreur), sans regex libre dans la config, et C-ALTERNATIVE (forme sans papiers) doit rester accepté tel quel (test). MOYEN 2 : dateOk de od-fin.js accepte 2025-02-30 et 2025-04-31 (Date.parse vérifié) : pour « date réelle », exiger l'aller-retour AAAA-MM-JJ (toISOString), et ajouter ces deux dates aux pièges. MOYEN 3 : la reconnaissance doit relancer la fonction de od-fin.js sur la décomposition trouvée et refuser toute raison qui se décompose de plus d'une façon (source contenant « ), statuts lus ( ») ; decouperRaison ne rend pas null sur une « ) » en trop : le contrôle d'équilibre des sources est donc nécessaire, garder son test. MOYEN 4 : refaire fichiers_libres après git fetch avant le premier commit de code, et retirer de la fiche commitée les numéros de comptes courants cités dans existant si non nécessaires (dépôt public). FAIBLE : le gabarit hors liste rangé en base garde le texte des sources (base privée, pas le dépôt)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot chelsy-notaire-ordre-2 fini et relu « pro » (docs/lots/LOT-chelsy-notaire-ordre-2.json, limite M1 = ce lot), présent dans b6960278 : PAPIER_QP_CONTREPARTIE, P-QP-CONTREPARTIE, C-QP-CONTREPARTIE, liasse-attente-5, liasse-entite-38, journal-3. Pas encore sur origin/main ni origin/recette (liasse-attente-3, liasse-entite-34 lus) : ce lot part en ligne avec lui ou après."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes regardées sans git fetch (28/12/2026, 40 plus récentes, git diff HEAD...<branche>) : aucune ne touche compta/faits/liasse-etape38.js, config/liasse-attente.json ni compta/faits/od-fin.js ; compta/faits/liasse-entite.js touché seulement par origin/claude/chelsy-c2-zero-garde (liasse-entite-30) et origin/claude/liasse-cases-d-1 (liasse-entite-31), anciennes et dépassées par 38. Aucune branche ne porte liasse-attente-6 ni liasse-entite-39. À refaire après git fetch avant le premier commit de code ; jamais deux agents en même temps sur ces fichiers. Refait après git fetch le 28/12/2026 (MOYEN 4, 60 branches distantes les plus récentes, git diff HEAD...<branche>) : aucune ne touche liasse-etape38.js, liasse-attente.json ni od-fin.js ; liasse-entite.js ou api/_compta_liasse_entite.js touchés seulement par origin/claude/rf-lignes-1 (liasse-entite-24), origin/claude/chelsy-c2-zero-garde, origin/claude/liasse-cases-d-1 et origin/claude/lot-fci-32-5 (liasse-entite-34, comme origin/main et origin/recette), toutes dépassées par 38 ; aucune ne porte liasse-attente-6 ni liasse-entite-39."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "SELECT par clé exacte ou préfixe sur qg_etat (projet Supabase de l'appli), une requête à la fois, 28/12/2026 : fin et jeu liasse-appli-chelsy:2025 (12:37 UTC) et jeu journal-chelsy:2025 (journal-2) ; formes vérifiées en SQL par motifs, sans afficher aucun texte, nom ni montant. Tests sur valeurs inventées seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque principal : dire « en attente » une case dont une cause n'est pas un papier. Évité par la forme fermée et ancrée construite depuis od-fin.js (une seule source du texte), date stricte, sources bornées et équilibrées, un seul segment par raison, contexte lié valant seulement avec P-QP-CONTREPARTIE, réserve et limite hors liste, règle du pire inchangée. Aucun statut, montant ni raison d'écriture changé : rien de « juste » ni « prouvé » en plus. Compteur rangé périmé : évité par liasse-entite-39. Dépôt public : aucun nom, montant ni compte réel."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche gardée) : C-QP-PREUVE-PV et la reconnaissance retirés, le segment redevient bloquant ; versions montées au numéro suivant (liasse-attente-7, liasse-entite-40) pour que le robot réécrive le jeu. Aucune donnée en base modifiée à la main : le prochain passage réécrit liasse-appli-chelsy:2025."
+    }
+  },
+  "hors_lot": "Classement des segments « réserve : … » et « limite de la lecture : … » de la preuve du PV (textes libres, demandent un papier ou une décision) ; preuve de la contrepartie des quotes-parts (lecture du relevé du compte courant chez la SCI) ; autres lignes à prouver des comptes courants des SCI ; toute raison d'écriture.",
+  "controle_en_ligne": "Le 29/12/2026 après 13 h (ou après le passage Chelsy 2025 de ce soir s'il porte ce lot) : fin:liasse-appli-chelsy:2025 la plus récente puis son jeu, lus par clé exacte : version_code liasse-entite-39, compteur.etape38.liste liasse-attente-6 ; aucun gabarit de preuve du PV dans segments_hors_liste ; justes et total égaux au jeu liasse-entite-38 précédent ; bloquantes = ce jeu moins le nombre exact de cases libérées (identifiants notés), cases du compte de QP-sci-1 toujours bloquantes ; papier P-QP-CONTREPARTIE avec ses cases_en_attente. Journal journal-chelsy:2025 : écritures QP, statuts, raisons et montants identiques au jeu d'avant. Journaux de la recette lus, rien modifié."
+}
