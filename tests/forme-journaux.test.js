@@ -22,7 +22,7 @@ const PERMISES = {
     '.erreur': '',
     '.raisons[].code': 'fec-absent',
     '.journal.statut': 'brouillon valide',
-    '.journal.raisons[].code': 'operations-hors-comptes-suivis-a-prouver sans-justificatif validation-dans-un-autre-lot achats-de-decembre-a-prouver achats-de-decembre-carte-lus', // lots hors-suivis-a-prouver-1, achats-decembre-carte-1
+    '.journal.raisons[].code': 'operations-hors-comptes-suivis-a-prouver sans-justificatif validation-dans-un-autre-lot achats-de-decembre-a-prouver achats-de-decembre-carte-lus factures-de-l-exercice-a-prouver factures-de-l-exercice-lues', // lot factures-dites-1 ; lots hors-suivis-a-prouver-1, achats-decembre-carte-1
     '.journal.ecritures[].origine': 'banque od ouverture',
     '.journal.ecritures[].lignes[].statut': 'prouve reliee a-prouver',
     '.journal.balance.*.statut': 'prouve a-prouver',
@@ -89,7 +89,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
   // lot FCI-34-causes-1 : données .statuts[].leve et .statuts[].lignes (compte, débit, crédit) ajoutées
   // lot FCI-34-471-2 : donnée .statuts[].cases (cases de la liasse nommées par un statut, M3) ajoutée
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '18c9a28b81eba6bc', /* lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '1728001a39ca9572', /* lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

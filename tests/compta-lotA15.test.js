@@ -62,7 +62,8 @@ test('A-15 liste des cas : facture de commission d’une plateforme qui la retie
   assert.equal(code(ok, { ...p, type: 'ticket' }), 'aucune-ligne-au-montant');
   assert.equal(joindre([p], [L('l1', '2025-05-03', -1500, 'PLATEFORME')], { retenues: ok })[0].ligne, 'l1');
   assert.ok(retenuesVersements(cfg.retenuesVersements).includes('booking'));
-  assert.match(lire('api/_compta_base.js'), /retenues: CFG_CLASSEMENT\.retenuesVersements/);
+  // les options sont dans api/_compta_reportees.js depuis le lot factures-dites-1 : la base les prend là
+  assert.match(lire('api/_compta_reportees.js'), /retenues: CLASSEMENT\.retenuesVersements/); assert.match(lire('api/_compta_base.js'), /OPTIONS_LIENS/);
 });
 
 test('A-15 liste des cas : référence de paiement sans ligne, fenêtre au-delà des lignes lues : dit aussi', () => {

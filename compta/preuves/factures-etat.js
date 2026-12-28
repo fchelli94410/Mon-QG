@@ -7,8 +7,9 @@
 import { APRES_J, PRELEVE_APRES_J, libellesVendeurs, motsDeBanque, net, vendeurDans } from './joindre.js';
 import { CFG_RECUL, destinataire, prouveurDeNom, tousDans } from './dettes-cloture.js';
 import { pieceLueOcr, pieceVerifiee } from './piece-verifiee.js';
+import { RAISONS } from './raisons.js';
 
-export const VERSION_FACTURES_ETAT = 'factures-etat-2';
+export const VERSION_FACTURES_ETAT = 'factures-etat-3';
 export const ETATS = ['payee', 'payee-ensuite', 'non-payee', 'a-prouver'];
 /** papiers qui demandent un paiement à un fournisseur ; les autres sont comptés à part */
 export const TYPES_LISTES = ['facture', 'appel-fonds'];
@@ -17,7 +18,7 @@ export const AVANT_FACTURE_J = 60;
 /** un compte sans aucune ligne pendant plus de jours que cela : relevé peut-être absent */
 export const TROU_J = 31;
 
-/** @typedef {{ cle: string, vendeur: string|null, type: string, date: string|null, montant: number|null, etat: string, code: string, raison: string, papier?: string, paiement?: any, remboursement?: any, piece_citee?: string }} Etat */
+/** @typedef {{ cle: string, vendeur: string|null, type: string, date: string|null, montant: number|null, etat: string, code: string, raison: string, papier?: string, cles: string[], montant_sur: boolean, paiement?: any, remboursement?: any, piece_citee?: string }} Etat */
 
 const LISIBLE = 'facture lisible (date, montant et numéro)', COMMANDE = 'détail de la commande : numéro, date et moyen de paiement', GERANT = 'compte rendu du gérant qui montre la dépense', SUITE = 'relevés de banque manquants, jusqu’à la fin du délai de paiement', GENERAL = 'preuve du paiement de cette facture';
 /** papier qui manque, par code d'une ligne « à prouver » ; tout autre code a le papier général */
@@ -27,6 +28,11 @@ const PAPIERS = /** @type {Record<string, string>} */ ({
   'gerant-part': GERANT, 'gerant-sans-date': GERANT, 'bien-en-gerance': GERANT, intermediaire: 'compte rendu ou relevé de la conciergerie qui montre la retenue', echeancier: 'échéancier du contrat', 'remboursement-possible': 'avis de rejet ou avoir', 'avoir-possible': 'avoir, avec la facture qu’il corrige',
   'banque-avant-absente': 'relevés de banque de l’année d’avant', 'banque-suivante-absente': SUITE, 'releves-trop-courts': SUITE, 'releves-troues': SUITE, 'lien-ambigu-ref-paiement': COMMANDE, 'lien-ref-paiement-aucune-ligne': COMMANDE,
 });
+/** lot factures-dites-1 : codes « à prouver » qu'un papier lèvera (liste fermée) ; tout autre code vient du calcul et n'est jamais mis en attente */
+const LIENS_DU_CODE = ['ref-paiement-vendeur-non-configure', 'document-sans-demande-de-paiement'];
+export const CODES_PAPIER = new Set(['montant-a-verifier', 'montant-non-lu', 'date-non-lue', 'vendeur-illisible', 'copies-differentes', 'doublon-possible', 'montant-du-groupe', 'echeance-non-lue', 'cheque-au-montant', 'debit-avant-facture',
+  'debit-au-montant', 'debit-au-vendeur', 'avoir-possible', 'remboursement-possible', 'autre-devise', 'plateforme', 'appel-fonds', 'gerant-part', 'gerant-sans-date', 'bien-en-gerance', 'intermediaire', 'echeancier', 'a-cheval',
+  'payee-en-partie', 'paiement-plus-grand', 'plusieurs-paiements', 'dite-reglee', 'releves-trop-courts', 'releves-troues', 'banque-avant-absente', ...Object.keys(RAISONS).filter((c) => !LIENS_DU_CODE.includes(c)).map((c) => `lien-${c}`)]);
 /** formes juridiques : seuls mots du nom qui peuvent manquer au libellé */
 const FORMES = new Set(['sa', 'sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie']);
 const motsEntiers = (/** @type {any} */ v) => net(v).split(' ').filter((m) => m && !FORMES.has(m));
@@ -81,12 +87,18 @@ function trier(an, pieces) {
   /** @type {Record<string, number>} */ const hors = {};
   /** @type {{ p: any, cles: string[], copies: any[] }[]} */ const listees = [];
   let doublons = 0;
+  /** @type {{ cle: string, date: string|null }[]} */ const sansNature = [];
+  /** @type {Record<string, number>} */ const natures = {};
   for (const g of tous) {
     const copies = g.map((x) => x.p).sort((a, b) => (a.cle < b.cle ? -1 : 1)), p = copies.find((x) => !motifHors(an, x));
     if (p) { listees.push({ p, cles: copies.map((x) => x.cle), copies }); doublons += copies.length - 1; continue; }
+    // lot factures-dites-1 : papiers de l'année ou sans date, à nature ou domaine non lu ; autres natures de l'année, comptées
+    const q = copies.find((x) => x.domaine && x.type), de = (/** @type {any} */ x) => !dateOk(x.date) || annee(x.date) === an;
+    if (!q && copies.some((x) => de(x) && ['sans-domaine', 'sans-type'].includes(String(motifHors(an, x))))) sansNature.push({ cle: copies[0].cle, date: dateOk(copies[0].date) ? copies[0].date : null });
+    if (q && q.domaine === 'lmnp' && !TYPES_LISTES.includes(q.type) && de(q)) natures[q.type] = (natures[q.type] || 0) + 1;
     for (const x of copies) { const m = String(motifHors(an, x)); hors[m] = (hors[m] || 0) + 1; }
   }
-  return { hors, listees, doublons };
+  return { hors, listees, doublons, sansNature, natures };
 }
 /** même vendeur, même date, même montant ; null si l'un manque @param {any} p */
 const jumelle = (p) => (net(p.vendeur) && dateOk(p.date) && Number.isInteger(p.montant) ? `${net(p.vendeur)}|${p.date}|${p.montant}` : null);
@@ -140,11 +152,11 @@ function controler({ an, pieces, bases, banques }) {
  * @param {{ an: number, pieces: any[], bases: { liens: any[], reportees?: any[] }[], banques: Record<number, any[]|null>, plateformes?: string[], alias?: any[], geres?: string[], intermediaires?: RegExp[], datesGerant?: Map<string, string|null> }} e
  *   pieces : celles des deux bases ; bases : base-liens de l'année puis de la suivante ; banques : lignes par année (null = pas lue) ;
  *   plateformes : noms des plateformes qui retiennent leur commission ; geres : biens confiés à un gérant ; intermediaires : noms des conciergeries et gérants, qui peuvent retenir leur facture ; datesGerant : fait du compte rendu → date
- * @returns {{ version: string, an: number, lignes: Etat[], etats: Record<string, number>, hors: Record<string, number>, doublons: number, lues: number, lus_jusquau: Record<string, string> }}
+ * @returns {{ version: string, an: number, lignes: Etat[], etats: Record<string, number>, hors: Record<string, number>, sans_nature: { cle: string, date: string|null }[], autres_natures: Record<string, number>, doublons: number, lues: number, lus_jusquau: Record<string, string> }}
  */
 export function facturesEtat({ an, pieces, bases, banques, plateformes = [], alias = [], geres = [], intermediaires = [], datesGerant = new Map() }) {
   controler({ an, pieces, bases, banques });
-  const { hors, listees, doublons } = trier(an, pieces), { paiements, refus } = paiementsDe(bases), { avec, motsCles } = motsDeBanque(alias);
+  const { hors, listees, doublons, sansNature, natures } = trier(an, pieces), { paiements, refus } = paiementsDe(bases), { avec, motsCles } = motsDeBanque(alias);
   const { mvts, parId } = mouvements(Object.values(banques).flatMap((x) => x || []));
   const plats = plateformes.map(net).filter(Boolean), parCle = new Map(pieces.map((p) => [p.cle, p]));
   const avoirs = pieces.filter((p) => p.domaine === 'lmnp' && p.type === 'avoir');
@@ -201,9 +213,10 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   };
   /** facture payée par le gérant @param {any} v */
   const parGerant = (v) => {
-    const ds = (v.gerant.faits || []).map((/** @type {string} */ f) => datesGerant.get(f)).sort(), paiement = { gerant: v.gerant.source, faits: v.gerant.faits, regle: v.regle, date: ds.at(-1) || null };
+    const fs = v.gerant.faits || [], ds = fs.map((/** @type {string} */ f) => datesGerant.get(f)).sort(), paiement = { gerant: v.gerant.source, faits: v.gerant.faits, regle: v.regle, date: ds.at(-1) || null };
+    if (!fs.length || !fs.every((/** @type {string} */ f) => datesGerant.has(f))) return ['a-prouver', 'fait-introuvable', 'ligne du compte rendu introuvable dans les comptes rendus lus', { paiement }];
     if (v.gerant.reste > 0) return ['a-prouver', 'gerant-part', 'payée par le gérant pour la part du lot seulement', { paiement, reste: v.gerant.reste }];
-    if (!ds.length || !ds.every(dateOuMois)) return ['a-prouver', 'gerant-sans-date', 'payée par le gérant, date du compte rendu non lue', { paiement }];
+    if (!ds.every(dateOuMois)) return ['a-prouver', 'gerant-sans-date', 'payée par le gérant, date du compte rendu non lue', { paiement }];
     if (annee(ds[0]) <= an && annee(ds.at(-1)) > an) return ['a-prouver', 'a-cheval', 'paiements des deux côtés du 31 décembre', { paiement }];
     return [annee(ds.at(-1)) > an ? 'payee-ensuite' : 'payee', 'gerant', `payée par le gérant, compte rendu : ${fr(ds.at(-1))}`, { paiement }];
   };
@@ -219,10 +232,9 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   };
   /** aucun paiement relié : « non payée » seulement si rien n'est possible @param {any} p @param {any} r refus du lien */
   const sansPaiement = (p, r) => {
-    const v = net(p.vendeur), code = r && r.raison_code;
+    const v = net(p.vendeur), code = r.raison_code;
     if (plats.some((x) => ` ${v} `.includes(` ${x} `)) || code === 'commission-retenue-sur-versements') return ['a-prouver', 'plateforme', 'commission retenue par la plateforme sur ses versements : aucun débit attendu'];
     if (p.type === 'appel-fonds') return ['a-prouver', 'appel-fonds', 'appel du syndic : un virement peut payer plusieurs appels'];
-    if (!r) return ['a-prouver', 'sans-lien', 'pièce absente des liens calculés'];
     const debut = plus(p.date, -AVANT_FACTURE_J), debits = mvts.filter((o) => o.montant < 0 && o.date >= debut), egal = debits.find((o) => o.montant === -p.montant);
     const cite = (/** @type {any} */ o) => { const q = o.ids.map((/** @type {string} */ i) => prises.get(i)).find(Boolean); return { texte: `${q ? `, déjà relié à ${nommer(q)}` : ''}`, plus: { debit: { date: o.date, ligne: o.ids[0] }, ...(q ? { piece_citee: q } : {}) } }; };
     if (egal && /\bcheque\b/.test(net(egal.libelle)) && egal.date >= p.date) return ['a-prouver', 'cheque-au-montant', `un chèque au même montant le ${fr(egal.date)}${cite(egal).texte}`, cite(egal).plus];
@@ -303,18 +315,21 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     if (vs.length) return vs[0].lignes ? parBanque(p, vs[0], copies) : parGerant(vs[0]);
     const o = seuls.get(p.cle);
     if (o) return parDebitSeul(p, o, copies);
-    // chaque copie et chaque refus de lien : le doute l'emporte, dans tout ordre
-    const dits = copies.flatMap((c) => (refus.get(c.cle) || [null]).map((x) => sansPaiement(c, x)));
-    return dits.filter((d) => d[0] === 'a-prouver').sort((a, b) => (a[1] < b[1] ? -1 : 1))[0] || dits[0];
+    // une copie que le calcul des liens n'a pas vue : jamais un papier réclamé (lot factures-dites-1)
+    if (copies.some((c) => !refus.has(c.cle))) return ['a-prouver', 'sans-lien', 'pièce absente des liens calculés'];
+    // chaque copie et chaque refus de lien : le doute l'emporte, dans tout ordre ; un code du calcul d'abord
+    const dits = copies.flatMap((c) => (refus.get(c.cle) || []).map((x) => sansPaiement(c, x)));
+    return dits.filter((d) => d[0] === 'a-prouver').sort((a, b) => Number(CODES_PAPIER.has(String(a[1]))) - Number(CODES_PAPIER.has(String(b[1]))) || (a[1] < b[1] ? -1 : 1))[0] || dits[0];
   };
   /** une pièce jumelle, elle ou l'autre sans numéro lu @param {any} p */
   const doublonPossible = (p) => listees.some((x) => x.p !== p && jumelle(x.p) === jumelle(p) && (!net(p.numero) || !net(x.p.numero)));
 
   const lignes = listees.map(({ p, cles, copies }) => { const [etat, code, raison, suite] = /** @type {any[]} */ (juger(p, cles, copies));
-    return { cle: p.cle, vendeur: p.vendeur ?? null, type: p.type, date: dateOk(p.date) ? p.date : null, montant: Number.isInteger(p.montant) ? p.montant : null, etat, code, raison, ...suite, ...(etat === 'a-prouver' ? aProuver(p, code, raison, suite) : {}) }; })
+    return { cle: p.cle, vendeur: p.vendeur ?? null, type: p.type, date: dateOk(p.date) ? p.date : null, montant: Number.isInteger(p.montant) ? p.montant : null, etat, code, raison, ...suite, ...(etat === 'a-prouver' ? aProuver(p, code, raison, suite) : {}),
+      cles, montant_sur: copies.some(pieceVerifiee) && new Set(copies.map((c) => c.montant)).size === 1 }; })
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.cle.localeCompare(b.cle));
   const etats = Object.fromEntries(ETATS.map((e) => [e, lignes.filter((l) => l.etat === e).length]));
   const ecartees = Object.values(hors).reduce((s, n) => s + n, 0);
   if (pieces.length !== lignes.length + ecartees + doublons || lignes.length !== Object.values(etats).reduce((s, n) => s + n, 0)) throw new Error('compte des pièces faux');
-  return { version: VERSION_FACTURES_ETAT, an, lignes, etats, hors, doublons, lues: pieces.length, lus_jusquau: Object.fromEntries([...dates].map(([c, ds]) => [c, String(ds.at(-1))])) };
+  return { version: VERSION_FACTURES_ETAT, an, lignes, etats, hors, sans_nature: sansNature.sort((a, b) => (a.cle < b.cle ? -1 : 1)), autres_natures: natures, doublons, lues: pieces.length, lus_jusquau: Object.fromEntries([...dates].map(([c, ds]) => [c, String(ds.at(-1))])) };
 }

@@ -108,7 +108,7 @@ test('chaque ligne à prouver nomme son papier ; un motif nouveau a le papier g�
   const pap = (/** @type {any} */ o, code = 'aucune-ligne-au-montant') => { const p = P('2031-05-02', 1200, o); return ligne(p, non(p, code)).papier; };
   assert.match(pap({ type: 'appel-fonds' }), /syndic/); assert.match(pap({ bien: 'bien-gere' }), /gérant/); assert.match(pap({ remarque: 'facture acquittée' }), /^preuve du paiement/); assert.match(pap({ montant: null }), /lisible/); assert.match(pap({ date: null }), /lisible/);
   assert.match(pap({}, 'motif-jamais-vu'), /^preuve du paiement/);
-  const g = P('2031-05-02'); assert.match(ligne(g, { piece: g.cle, ligne: null, gerant: { source: 'g', faits: ['f1'], part: 400, reste: 800 }, regle: 'gerant', raison: null }, []).papier, /gérant/);
+  const g = P('2031-05-02'); assert.match(ligne(g, { piece: g.cle, ligne: null, gerant: { source: 'g', faits: ['f1'], part: 400, reste: 800 }, regle: 'gerant', raison: null }, [], { e: { datesGerant: new Map([['f1', '2031-05-20']]) } }).papier, /gérant/);
   const k = P('2031-05-02'), e = L('2031-05-20', -300, 'PRLV ZORBEK'); assert.match(ligne(k, lie(k, [e], 'contrat'), [e]).papier, /échéancier/);
   const a = P('2031-05-02', 1200, { numero: 'F-7' }), b = { ...P('2031-05-02', 900), empreinte_fichier: a.empreinte_fichier }; assert.match(String(liste([a, b], [non(a), non(b)]).lignes[0].papier), /lisible/);
 });

@@ -10,6 +10,7 @@ import { JEUX_PLATEFORMES } from './journal-plateformes.js';
 import { REPRIS } from './reprise-n1.js';
 import { controlerRecherche } from './recherche-papier.js';
 import { MOTIFS_ACHATS } from './veille-cloture.js';
+import { A_ECRIRE, A_PROUVER, LUES, NON_LUES } from './factures-dites.js';
 import { prouvee } from '../faits/journal.js';
 
 const req = createRequire(import.meta.url);
@@ -29,12 +30,26 @@ const HORS = 'opérations sur des comptes non suivis : non vues, à prouver', HO
 // lot achats-decembre-carte-1 : achats de carte de décembre débités en janvier, à prouver, en attente par motif (même mécanisme, montant non mesuré)
 const ACHATS = 'achats de carte de décembre débités en janvier, à prouver';
 const LIB_MOTIFS = { 'aucune-facture-trouvee': 'aucune facture trouvée', 'achat-date': 'pièce à confirmer', 'frais-de-change': 'frais de change', 'forme-non-reconnue': 'forme inconnue', 'jour-non-imprime': 'jour non imprimé', 'date-illisible': 'date illisible', interets: 'intérêts débiteurs' };
-const NON_MESURES = [HORS, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
+// lot factures-dites-1 : factures de l'exercice à prouver, même mécanisme
+const FACTURES = 'factures de l\'exercice, à prouver';
+const NON_MESURES = [HORS, FACTURES, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
 const CODES_ACHATS = ['achats-de-decembre-non-lus', 'achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus'];
+/** état des factures de l'exercice : un seul, cohérent, nombres égaux à la liste rangée ; un journal d'avant (ancien code des achats) bloque déjà */
+function limitesFactures(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
+  const rs = liste(champDe(j, 'raisons')), C = '.journal.raisons[].code', vus = rs.filter((x) => [NON_LUES, A_ECRIRE, A_PROUVER, LUES].includes(champDe(x, 'code'))), k = vus.map((x) => champDe(x, 'code'));
+  if (!vus.length) { if (!rs.some((x) => champDe(x, 'code') === 'achats-de-decembre-non-lus')) non(C, 'factures de décembre non payées dites', 'factures de décembre non payées non dites', 1); return; }
+  if (k.length === 1 && k[0] === NON_LUES) return;
+  const f = champDe(champDe(j, 'listes'), 'factures'), sorts = champDe(f, 'sorts'), nb = (/** @type {string} */ c) => { const x = vus.find((y) => champDe(y, 'code') === c); return x ? champDe(x, 'nombre') : 0; };
+  const egal = (/** @type {string} */ c, /** @type {string} */ s) => Number.isSafeInteger(nb(c)) && (!k.includes(c) || nb(c) > 0) && nb(c) === (champDe(sorts, s) ?? 0) && nb(c) === liste(champDe(f, 'lignes')).filter((x) => champDe(x, 'sort') === s).length;
+  if (new Set(k).size !== k.length || k.includes(NON_LUES) || (k.includes(LUES) && k.length > 1) || champDe(f, 'etat') !== 'lu' || !objet(sorts) || champDe(sorts, 'calcul') || !egal(A_ECRIRE, 'a-ecrire') || !egal(A_PROUVER, 'a-prouver')) {
+    non(C, 'un seul état des factures de l\'exercice, nombres égaux à la liste', 'factures de l\'exercice contradictoires', 1); return;
+  }
+  if (nb(A_PROUVER)) ajouterN(FACTURES, nb(A_PROUVER));
+}
 /** codes des achats de décembre d'un journal LMNP : attente par motif, ou raison bloquante (non dits, contradictoires, factures non payées non dites) */
 function limitesAchats(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
-  const rs = liste(champDe(j, 'raisons')), codes = rs.map((x) => champDe(x, 'code')), C = '.journal.raisons[].code';
-  if (!codes.includes('factures-de-decembre-non-payees-non-lues') && !codes.includes('achats-de-decembre-non-lus')) non(C, 'factures de décembre non payées dites', 'factures de décembre non payées non dites', 1);
+  const rs = liste(champDe(j, 'raisons')), C = '.journal.raisons[].code';
+  limitesFactures(j, ajouterN, non);
   const vus = rs.filter((x) => CODES_ACHATS.includes(champDe(x, 'code')));
   if (!vus.length) { non(C, 'achats de décembre dits', 'achats de décembre non dits', 1); return; }
   const k = vus.map((x) => champDe(x, 'code')), nb = (/** @type {any} */ x) => champDe(x, 'nombre'), bonNb = (/** @type {any} */ x) => Number.isSafeInteger(nb(x)) && nb(x) > 0;
