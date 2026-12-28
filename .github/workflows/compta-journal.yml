@@ -5,10 +5,10 @@
 name: Journal de banque (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
 # lot fec-seul-1 : « · FEC <plage> » pour un passage FEC seul, jamais mêlé à l'alerte du journal ordinaire de la société (tests/fec-seul-1.test.js)
-run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.fec_seul && format(' · FEC {0}', inputs.fec_seul) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
+run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.fec_seul && format(' · FEC {0}', inputs.fec_seul) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}${{ github.event_name == 'schedule' && ' · nuit · depuis la base' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
-    - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
+    - cron: '40 5 * * *' # chaque nuit : tâche « nuit », les sociétés de l'année écrite dans config/annees-jugees.json, depuis la base
   workflow_dispatch:
     inputs:
       comparer:
@@ -49,6 +49,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   journal:
+    if: github.event_name != 'schedule' # la nuit : tâche « nuit », plus bas
     runs-on: ubuntu-24.04
     # lot passages-secours-1 : passages qui parlent à l'appli de secours, un à la fois, les trois robots ensemble (en plus du groupe du robot, plus haut)
     concurrency:
@@ -159,6 +160,40 @@ jobs:
           DATE: ${{ inputs.date }}
         run: node compta/preuves/annees.mjs --limite --date="$DATE"
       # les octets du passage, dans le nom d'une pièce jointe (nombres seulement) ; lus par le garde-fou des passages suivants
+      - name: Compter ce passage
+        if: always()
+        uses: ./.github/actions/compte-compta
+  # lot nuit-legere-1 (28/12/2026, étape 50) : à l'horaire, seule cette tâche part : recalcul depuis la base par l'appli de secours, une société après l'autre (la location meublée passe par « Classement »).
+  # Aucun relevé ni papier relu. Limite connue : une nuit en attente du secours est annulée par GitHub si un autre passage attend aussi ; elle n'est alors pas comptée
+  nuit:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: compta-secours
+      cancel-in-progress: false
+    env:
+      GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Garde-fou (place restante dans les offres gratuites)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/garde-fou.mjs debut-compta
+      - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        id: annee
+        run: node compta/preuves/annees.mjs >> "$GITHUB_OUTPUT"
+      - name: Recalculer chaque société depuis la base
+        env:
+          MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
+          AN: ${{ steps.annee.outputs.an }}
+        run: node compta/preuves/societe-base.mjs --an="$AN" --toutes
+      - name: Exercice clos toujours pas jugé après son jour limite = rouge (lot C3-1)
+        if: always()
+        run: node compta/preuves/annees.mjs --limite
       - name: Compter ce passage
         if: always()
         uses: ./.github/actions/compte-compta

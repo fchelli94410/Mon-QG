@@ -235,7 +235,7 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   for (const op of ['societebase', ...CALCULS]) { const i = route.indexOf(`if (op === '${op}'`); assert.ok(i > 0 && i < jeton, op); assert.equal(route.split(`if (op === '${op}'`).length, 2, op); }
   assert.ok(route.indexOf('codeRefuse(code)') < route.indexOf("if (op === 'journalentite'"));
   for (const op of ['fecfaits', 'piecesentite', 'releves']) assert.ok(route.indexOf(`if (op === '${op}'`) > jeton, op);
-  const y = lire('.github/workflows/compta-journal.yml');
+  const y = lire('.github/workflows/compta-journal.yml').split('\n  # lot nuit-legere-1')[0]; // la tâche de nuit : tests/nuit-legere-1.test.js
   assert.match(y, /depuis_la_base:[\s\S]*?type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/);
   assert.match(y, /cancel-in-progress: false/);
   assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m);

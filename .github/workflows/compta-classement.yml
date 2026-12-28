@@ -4,10 +4,10 @@
 # cabinet. Un écart ne bloque plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant ni libellé.
 name: Classement (compta)
 # 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
-run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && inputs.depuis_la_base != 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
+run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.sans_cache == 'oui' && inputs.depuis_la_base != 'oui' && ' · complet' || '' }}${{ inputs.date && ' · essai' || '' }}${{ github.event_name == 'schedule' && ' · nuit · depuis la base' || '' }}${{ inputs.depuis_la_base == 'oui' && ' · depuis la base' || '' }}
 on:
   schedule:
-    - cron: '40 6 * * *' # chaque nuit, après les comptes intermédiaires (6 h 10 UTC)
+    - cron: '40 6 * * *' # chaque nuit, après les comptes intermédiaires (6 h 10 UTC) ; tâche « nuit », depuis la base
   workflow_dispatch:
     inputs:
       comparer:
@@ -44,6 +44,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.depuis_la_base != 'oui' && inputs.par_le_secours != 'oui' }} # par le secours : attend, ne coupe rien
 jobs:
   classement:
+    if: github.event_name != 'schedule' # la nuit : tâche « nuit », plus bas
     runs-on: ubuntu-24.04
     # lot passages-secours-1 : passages qui parlent à l'appli de secours, un à la fois, les trois robots ensemble (en plus du groupe du robot, plus haut)
     concurrency:
@@ -123,6 +124,37 @@ jobs:
           path: ${{ runner.temp }}/memoire-classement
           key: memoire-classement-${{ github.run_id }}-${{ github.run_attempt }}
       # les octets du passage, dans le nom d'une pièce jointe (nombres seulement) ; lus par le garde-fou des passages suivants
+      - name: Compter ce passage
+        if: always()
+        uses: ./.github/actions/compte-compta
+  # lot nuit-legere-1 (28/12/2026, étape 50) : à l'horaire, seule cette tâche part : recalcul depuis la base par l'appli de secours, comme « depuis la base » à la main.
+  # Aucun relevé ni papier relu. Limite connue : une nuit en attente du secours est annulée par GitHub si un autre passage attend aussi ; elle n'est alors pas comptée
+  nuit:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: compta-secours
+      cancel-in-progress: false
+    env:
+      GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Garde-fou (place restante dans les offres gratuites)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/garde-fou.mjs debut-compta
+      - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        id: annee
+        run: node compta/preuves/annees.mjs >> "$GITHUB_OUTPUT"
+      - name: Reclasser depuis la base
+        env:
+          MONQG_URL: https://mon-qg-secours.onrender.com # appli de secours, pour cette seule étape
+          AN: ${{ steps.annee.outputs.an }}
+        run: node compta/preuves/classement-base.mjs --an="$AN"
       - name: Compter ce passage
         if: always()
         uses: ./.github/actions/compte-compta
