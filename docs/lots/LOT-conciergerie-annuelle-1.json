@@ -14,7 +14,11 @@
       "raison": "Avis avant code « non » (agent aec853b696f234245) : flux des loyers et du net non dits, réserve 401 fausse ; fiche corrigée, 2e avis « pro »."
     }
   ],
-  "regles_comptables": "lmnp-facture-conciergerie-annuelle (nouvelle, config/decisions-compta.json) : 14 essais avec panne et 2 phrases sans code au tableau tests/regles-choix.json ; rapport docs/lots/LOT-conciergerie-annuelle-1-regle.md.",
+  "regles_comptables": [
+    "lmnp-facture-conciergerie-annuelle",
+    "lmnp-facture-conciergerie-mensuelle",
+    "lmnp-tva-franchise-en-base"
+  ],
   "regles_en_attente": [],
   "sans_test": "",
   "tests_retires": "aucun ; assertions remplacées par plus strictes : tests/compta-lotA77h.test.js et tests/listes-fixes-1.test.js (liste des plateformes = la seule entrée Booking ; titre A77h renommé, sa panne au tableau suivie), tests/compta-lotA77L.test.js (JEUX_CONCIERGERIE = Cleerz et la conciergerie annuelle), tests/compta-lotA77lg.test.js (raison « factures de la conciergerie non lues » pour la conciergerie annuelle aussi), tests/compta-lotA77n.test.js (versions) ; deux pannes de lmnp-facture-conciergerie-mensuelle recalées sur le texte du code (même effet).",
