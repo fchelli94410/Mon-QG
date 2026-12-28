@@ -6,6 +6,8 @@ import { calculerCa3, VERSION_CA3, CASES } from '../compta/faits/ca3-entite.js';
 import { reglesDe, COLONNES, nomJeuClassement, nomJeuClassementProvisoire, entreeAchats } from '../compta/faits/banque-entite.js';
 import { empreinteConfig } from '../compta/faits/classement.js';
 import { chiffresSociete } from './_config.js';
+import { ecrituresGlDe } from './_compta_journal_entite.js';
+import { grandsLivresEnDoute, VERSIONS } from '../compta/faits/pieces-entite.js';
 
 export const nomJeuTva = (/** @type {string} */ entite) => `tva-${String(entite).toLowerCase()}`;
 
@@ -28,13 +30,14 @@ export async function rangerTvaEntite(an, entite, d) {
   const suivant = await lireSuivant(d.faits, entite, an + 1);
   const ea = entreeAchats(cfg); // lot FCI-32-achats-2 : familles, factures et fournisseurs de l'entrée « achats »
   const achats = ea ? { familles: ea.familles, factures: d.achats || [], fournisseurs: ea.fournisseurs || [] } : null;
+  const cabinet = await lireCabinet(d.faits, cfg, entite, an); // lot FCI-32-od-3 : OD de TVA du grand livre du cabinet
   const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, achats, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
-    deposee: (cfg.tva.deposees || {})[String(an)] || null, suivant });
+    deposee: (cfg.tva.deposees || {})[String(an)] || null, suivant, cabinet });
   if ('erreur' in r) return { ok: false, erreur: r.erreur };
   const nom = nomJeuTva(entite);
   const contenu = {
-    regle: 'cases de TVA par trimestre (base HT, collectée, déductible, crédit reporté, nette due, crédit à reporter, paiement) : collectée à l\'encaissement (facture comptée si toutes ses lignes reliées sont dans le trimestre et Σ = TTC imprimé), déductible = TVA imprimée des frais bancaires reliés à la date du débit, avoir en négatif ; débits fournisseurs reliés aux factures d\'achat lues : TVA imprimée de chaque facture, une fois, à la date du débit si mention « encaissements » lue et nature « services » prouvée, sinon dans « manque » ; à prouver si relevés incomplets, compte hors suivi actif ou ligne bloquante (config › tva) ; statut maximum « a-comparer » sans périodicité lue, nette due et crédit « a-comparer » au plus sans règle d\'arrondi sourcée ; déductible à prouver tant que les OD du cabinet ne sont pas lues (config › tva.odCabinet) ; paiement : débit de famille 5 imprimant la référence du mois de dépôt (config › tva.motifPaiement), rattaché seulement si la périodicité est lue (ses clés gardées dans les preuves de la case, même « à prouver »), montant payé = nette due au centime, « a-comparer » au plus tant que la CA3 déposée n\'est pas lue ; sans périodicité, débits listés « non attribués » ; chaque case garde la valeur de sa part lue, lignes manquantes dans « manque » ; périodicité reconstituée d\'après les prélèvements « 3310CA3 » (« a-comparer ») ; paiement = prélèvements lus du mois qui suit le trimestre, dernier trimestre dans le classement de l\'exercice suivant (définitif, sinon provisoire, couverture par les relevés) ; contrôle annuel au centime : collectée − déductible − crédit d\'ouverture + crédit final = prélèvements rattachés',
-    version_code: VERSION_CA3, entite, classement: cle, config_sha: empreinteConfig({ tva: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], suivant: suivant ? suivant.cle : null, ...(ea ? { achats: { familles: ea.familles, fournisseurs: ea.fournisseurs || [] } } : {}) }), ...r
+    regle: 'cases de TVA par trimestre (base HT, collectée, déductible, crédit reporté, nette due, crédit à reporter, paiement) : collectée à l\'encaissement (facture comptée si toutes ses lignes reliées sont dans le trimestre et Σ = TTC imprimé), déductible = TVA imprimée des frais bancaires reliés à la date du débit, avoir en négatif ; débits fournisseurs reliés aux factures d\'achat lues : TVA imprimée de chaque facture, une fois, à la date du débit si mention « encaissements » lue et nature « services » prouvée, sinon dans « manque » ; à prouver si relevés incomplets, compte hors suivi actif ou ligne bloquante (config › tva) ; statut maximum « a-comparer » sans périodicité lue, nette due et crédit « a-comparer » au plus sans règle d\'arrondi sourcée ; déductible à prouver avec la raison « OD du cabinet » (config › tva.odCabinetTextes : grand livre non lu, OD hors liquidation avec date et pièce, ou aucune OD hors liquidation) ; liquidation du cabinet = seule pièce OD au code tva.pieceLiquidation, comparée trimestre par trimestre contre la part lue de l\'appli (comparaison_cabinet, montants lu-cabinet jamais repris), paiements du cabinet rattachés à la liquidation payée et appariés au prélèvement de même date et montant ; paiement : débit de famille 5 imprimant la référence du mois de dépôt (config › tva.motifPaiement), rattaché seulement si la périodicité est lue (ses clés gardées dans les preuves de la case, même « à prouver »), montant payé = nette due au centime, « a-comparer » au plus tant que la CA3 déposée n\'est pas lue ; sans périodicité, débits listés « non attribués » ; chaque case garde la valeur de sa part lue, lignes manquantes dans « manque » ; périodicité reconstituée d\'après les prélèvements « 3310CA3 » (« a-comparer ») ; paiement = prélèvements lus du mois qui suit le trimestre, dernier trimestre dans le classement de l\'exercice suivant (définitif, sinon provisoire, couverture par les relevés) ; contrôle annuel au centime : collectée − déductible − crédit d\'ouverture + crédit final = prélèvements rattachés',
+    version_code: VERSION_CA3, entite, classement: cle, config_sha: empreinteConfig({ tva: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], suivant: suivant ? suivant.cle : null, cabinet: cabinet.source || cabinet.etat, ...(ea ? { achats: { familles: ea.familles, fournisseurs: ea.fournisseurs || [] } } : {}) }), ...r
   };
   const actif = await d.faits.jeuActif(nom, an);
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
@@ -57,4 +60,19 @@ async function lireSuivant(/** @type {any} */ faits, /** @type {string} */ entit
   const comptes = j === def ? null : (j.valeur.provisoire && j.valeur.provisoire.comptes) || [];
   const couvertJusqu = comptes === null ? `${an}-12-31` : comptes.length ? comptes.map((/** @type {any} */ c) => String(c.dernier || '')).sort()[0] || null : null;
   return { cle: j.cle, lignes, couvertJusqu };
+}
+
+/**
+ * lot FCI-32-od-3 : grand livre du cabinet de l'exercice (jeu gl-<entité>) : un seul document de la version attendue du lecteur,
+ * sinon « doute » (plusieurs grands livres) ou « non-lu » (absent, autre version, écritures illisibles). Panne de base : exception.
+ */
+async function lireCabinet(/** @type {any} */ faits, /** @type {any} */ cfg, /** @type {string} */ entite, /** @type {number} */ an) {
+  if (!cfg.tva.odCabinetTextes) return { etat: 'non-lu' };
+  const gl = await faits.jeuActif(`gl-${String(entite).toLowerCase()}`, an);
+  if (!gl || !gl.valeur) return { etat: 'non-lu' };
+  if (grandsLivresEnDoute(gl.valeur)) return { etat: 'doute' };
+  if (gl.valeur.version_code !== VERSIONS.gl || !Array.isArray(gl.valeur.docs) || gl.valeur.docs.length !== 1) return { etat: 'non-lu' };
+  const ecritures = await ecrituresGlDe(cfg, gl.valeur, faits, { tous: true, piece: true });
+  if (!ecritures || !ecritures.length) return { etat: 'non-lu' };
+  return { etat: 'lu', source: gl.cle, ecritures, egaux: (gl.valeur.ecritures && gl.valeur.ecritures.egaux) || [] };
 }

@@ -190,7 +190,7 @@ const CI = { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] };
 
 test('FCI32-2-1 (lot FCI-32-4) : 7 cases ; sans périodicité lue, périodicité reconstituée ; janvier = exercice précédent ; remboursement soustrait', () => {
   const r = calculerCa3(base({ tvaCfg: TVA2, lignes: [P('p1', '2025-01-13', -51100, 'TVA1-012025-3310CA3'), P('p2', '2025-04-14', -33300, 'TVA1-042025-3310CA3'), P('p3', '2025-04-15', 33300, 'TVA1-042025-3310CA3'), { ...P('p4', '2025-05-02', -100, 'TVA1-042025-3310CA3'), statut: 'annulee' }] })); // inventé
-  assert.equal(VERSION_CA3, 'ca3-entite-4');
+  assert.equal(VERSION_CA3, 'ca3-entite-5');
   assert.equal(r.periodicite.statut, 'a-comparer');
   for (const q of r.trimestres) assert.ok('paiement' in q.cases);
   assert.equal(T(r, 1).paiement.valeur, 0);
@@ -233,7 +233,7 @@ test('FCI32-2-3 : OD du cabinet non lues = déductible à prouver (valeur null),
   assert.equal(T(r, 1).deductible.valeur, 50, 'lot FCI-32-4 : part lue');
   assert.ok(T(r, 1).deductible.raisons.includes('OD inventée non lue'));
   assert.ok(T(r, 1).nette_due.raisons.includes('OD inventée non lue'));
-  assert.ok(r.totaux.deductible.raisons.includes('OD inventée non lue'));
+  assert.ok(r.totaux.deductible.raisons.includes('T1 : OD inventée non lue'), 'lot FCI-32-od-3 : texte du trimestre préfixé sur le total');
   assert.equal(T(r, 1).collectee.statut, 'a-comparer', 'collectée non concernée');
 });
 
@@ -241,7 +241,7 @@ test('FCI32-2-4 : config FCI : motif de paiement sans chiffre réel, OD du cabin
   const c = reglesDe('FCI');
   assert.ok(new RegExp(c.tva.motifPaiement).test('TVA1-042025-3310CA3'));
   assert.ok(!/\d{5,}/.test(c.tva.motifPaiement));
-  assert.ok(/78a/.test(c.tva.odCabinet));
+  assert.ok(/grand livre du cabinet non lu/.test(c.tva.odCabinetTextes.nonLu)); // lot FCI-32-od-3 : texte brut odCabinet remplacé par trois textes (test OD3-21)
 });
 
 test('FCI32-2-5 (relecture 1) : avec OD non lues, le débit rattaché reste dans les preuves ; paiement jamais « prouvée » (CA3 non lue)', () => {

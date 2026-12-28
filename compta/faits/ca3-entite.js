@@ -15,7 +15,7 @@
 // de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
 // (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
 // suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
-export const VERSION_CA3 = 'ca3-entite-4'; // lot FCI-32-achats-2 (ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
+export const VERSION_CA3 = 'ca3-entite-5'; // lot FCI-32-od-3 (ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
 // Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles de l'entrée « achats » (e.achats.familles)
 // reliées à une ou plusieurs factures d'achat (preuve « clé1 clé2 … », clés de faits sans doublon) : TVA imprimée de CHAQUE facture
 // additionnée, chacune une fois, à la date du débit seulement si la mention « encaissements » est lue ET la nature « services » prouvée
@@ -91,6 +91,7 @@ const MOIS_TRIM = new Set(['01', '04', '07', '10']);
  *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
  *   creditInitial?: Case | null, deposee?: string | null, liasse?: { collectee: number, deductible: number } | null,
  *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null,
+ *   cabinet?: { etat: string, ecritures?: any[], egaux?: string[], source?: string | null } | null,
  *   achats?: { familles: number[], factures: { cle: string, tva: number | null, mention: string | null, fournisseurTva: string | null, nature?: string | null }[], fournisseurs: { tva_sha256: string, nature?: string, nature_source?: string }[] } | null }} e
  */
 export function calculerCa3(e) {
@@ -168,6 +169,10 @@ export function calculerCa3(e) {
     if (!fs.every(prouvee)) return RAISONS_CA3.achatNature;
     return null;
   };
+  // lot FCI-32-od-3 : grand livre du cabinet (e.cabinet) : texte de la raison « OD du cabinet » par trimestre (a, b ou c) ; le statut ne change jamais
+  const odActif = !!(tvaCfg.odCabinetTextes || tvaCfg.odCabinet);
+  const cab = preparerCabinet(e.cabinet, tvaCfg, an);
+  const texteOd = (/** @type {number} */ t) => (!odActif ? [] : textesOdTrimestre(cab, tvaCfg, t));
   const out = [];
   /** @type {Case} */ let precedent = e.creditInitial || aProuver([RAISONS_CA3.creditT1, RAISONS_CA3.partLue], 0);
   for (const q of trimestres(an)) {
@@ -215,13 +220,13 @@ export function calculerCa3(e) {
         td += Math.sign(-l.montant) * Math.abs(f.tva); pd.push(f.cle, l.id);
       } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) manqueD(l, RAISONS_CA3.debit);
     }
-    if (tvaCfg.odCabinet) rd.push(String(tvaCfg.odCabinet));
+    rd.push(...texteOd(q.t));
     const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : ok(td, pd);
     // crédit reporté, nette due, crédit à reporter : même calcul sur les parts lues, « a-prouver » si une composante l'est
     const credit_reporte = precedent;
     const comp = [collectee, deductible, credit_reporte];
     const d = /** @type {number} */ (collectee.valeur) - /** @type {number} */ (deductible.valeur) - Number(credit_reporte.valeur || 0);
-    const rOd = tvaCfg.odCabinet ? [String(tvaCfg.odCabinet)] : [];
+    const rOd = texteOd(q.t);
     let nette_due, credit_a_reporter;
     if (comp.some((c) => c.statut === 'a-prouver')) {
       nette_due = aProuver([RAISONS_CA3.calculPartiel, ...rOd], d > 0 ? d : 0);
@@ -242,7 +247,7 @@ export function calculerCa3(e) {
     const cs = out.map((q) => q.cases[c]);
     const comparaison = e.liasse ? `liasse : ${e.liasse[c]}` : RAISONS_CA3.liasse;
     const valeur = cs.reduce((s, x) => s + Number(x.valeur || 0), 0);
-    if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' && tvaCfg.odCabinet ? [String(tvaCfg.odCabinet)] : [])], valeur), comparaison };
+    if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' ? [1, 2, 3, 4].flatMap((t) => texteOd(t).map((x) => `T${t} : ${x}`)) : [])], valeur), comparaison };
     return { valeur, statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
   };
   const totaux = { collectee: total('collectee'), deductible: total('deductible') };
@@ -262,12 +267,132 @@ export function calculerCa3(e) {
   if (periodicite.statut === 'a-prouver') rCtl.push(/** @type {string} */ (periodicite.raison));
   if (horsFamille.length) rCtl.push(RAISONS_CA3.periodiciteDouteuse);
   const sCtl = !lisible || ecart !== 0 || horsFamille.length ? 'a-prouver' : pire([...entrees.map((x) => x.statut), periodicite.statut]);
-  const possibles = [...((e.horsSuivi || []).length ? [RAISONS_CA3.causeHorsSuivi] : []), ...(tvaCfg.odCabinet ? [RAISONS_CA3.causeOd] : []),
+  const comparaison_cabinet = comparerCabinet(cab, tvaCfg, an, out, { tous: [...tous, ...tousSuiv], precedent0 });
+  const causeCab = comparaison_cabinet.etat === 'lu' ? [`comparaison au grand livre du cabinet (comparaison_cabinet) : ${(comparaison_cabinet.trimestres || []).filter((/** @type {any} */ q) => q.statut === 'a-prouver').length} trimestre(s) à prouver, ${comparaison_cabinet.regularisations} régularisation(s) du cabinet, ${comparaison_cabinet.paiements_non_apparies} paiement(s) non apparié(s)`] : [RAISONS_CA3.causeOd];
+  const possibles = [...((e.horsSuivi || []).length ? [RAISONS_CA3.causeHorsSuivi] : []), ...(odActif ? causeCab : []),
     RAISONS_CA3.causeLigne29, RAISONS_CA3.causeNonDeclaree, RAISONS_CA3.causePenalite];
   const controle_annuel = { regle: 'collectée − déductible − crédit reporté d\'ouverture + crédit à reporter final = somme des prélèvements « 3310CA3 » rattachés à l\'exercice',
-    gauche, droite, ecart, statut: sCtl, raisons: [...new Set([...rCtl, ...entrees.filter((x) => x.statut === 'a-prouver').flatMap((x) => x.raisons)])],
+    gauche, droite, ecart, statut: sCtl, raisons: [...new Set([...rCtl, ...entrees.filter((x) => x.statut === 'a-prouver').flatMap((x) => x.raisons).filter((x) => !new Set([1, 2, 3, 4].flatMap(texteOd)).has(x)),
+      ...(odActif && entrees.some((x) => x.statut === 'a-prouver') ? [1, 2, 3, 4].flatMap((t) => texteOd(t).map((x) => `T${t} : ${x}`)) : [])])],
     causes: { lignes: out.flatMap((q) => [...(q.cases.collectee.manque || []), ...(q.cases.deductible.manque || [])]), non_attribues: debits_3310ca3_non_attribues, possibles } };
   return { version: VERSION_CA3, an, periodicite, exigibilite: exig, trimestres: out, debits_3310ca3_non_attribues,
     paiements_exercice_precedent: precedent0.map(cle), hors_famille_impots: horsFamille.map(cle), paiement_suivant_cle: suivant ? suivant.cle : null,
-    totaux, controle_annuel, compteurs };
+    totaux, controle_annuel, compteurs, comparaison_cabinet };
+}
+
+// ——— Lot FCI-32-od-3 (fiche docs/lancements/LOT-FCI-32-od-3.json, avis « pro ») : OD de TVA du grand livre du cabinet ———
+// Source : écritures du jeu gl-<entité> (api/_compta_faits_tva.js). Liquidation = SEULE pièce OD dont un segment du n° est le code
+// tva.pieceLiquidation ; AN et DK exclus AVANT la recherche ; sommes directes, jamais par différence ; montants « lu-cabinet », jamais
+// repris dans une case ni un total (CGI art. 287, 271, 269-2-c ; BOI-TVA-DECLA-20-20 ; PCG art. 944-44).
+export const TEXTES_OD_DEFAUT = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)',
+  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision de Franck (lot suivant)' };
+const JOURNAUX_TVA = new Set(['AC', 'AN', 'CA', 'DK', 'OD', 'VE']);
+const RAISON_DOUTE = 'en attente : plusieurs grands livres, aucun ne fait foi';
+const RAISON_LIQ = 'à prouver : liquidation du cabinet non trouvée ou en double';
+
+/** n° de pièce découpé sur « - », « / », « _ », espace : un segment EXACTEMENT égal au code (casse ignorée) */
+export function estLiquidation(/** @type {string | null | undefined} */ piece, /** @type {string} */ code) {
+  if (!piece || !code) return false;
+  return String(piece).split(/[-/_\s]+/).some((x) => x.toUpperCase() === String(code).toUpperCase());
+}
+const trimestreDe = (/** @type {string | null} */ date, /** @type {number} */ an) => {
+  if (!date || String(date).slice(0, 4) !== String(an)) return null;
+  return Math.floor((Number(String(date).slice(5, 7)) - 1) / 3) + 1;
+};
+const textesDe = (/** @type {any} */ tvaCfg) => ({ ...TEXTES_OD_DEFAUT, ...(tvaCfg.odCabinetTextes || {}) });
+
+/** @param {any} cabinet { etat: 'lu' | 'non-lu' | 'doute', ecritures, egaux, source } @param {any} tvaCfg @param {number} an */
+export function preparerCabinet(cabinet, tvaCfg, an) {
+  if (!cabinet || cabinet.etat !== 'lu' || !Array.isArray(cabinet.ecritures)) return { etat: cabinet && cabinet.etat === 'doute' ? 'doute' : 'non-lu' };
+  const code = String(tvaCfg.pieceLiquidation || '');
+  const ecr = cabinet.ecritures.map((/** @type {any} */ x) => ({ ...x, t: trimestreDe(x.date, an) }));
+  const tva = ecr.filter((/** @type {any} */ x) => String(x.compte).startsWith('445'));
+  const horsAnDk = tva.filter((/** @type {any} */ x) => x.journal !== 'AN' && x.journal !== 'DK');
+  const liqPieces = new Set(horsAnDk.filter((/** @type {any} */ x) => x.journal === 'OD' && estLiquidation(x.piece, code)).map((/** @type {any} */ x) => String(x.piece)));
+  /** @type {Record<number, any[]>} */ const regs = { 1: [], 2: [], 3: [], 4: [] };
+  /** @type {Map<string, any>} */ const parPiece = new Map();
+  for (const x of horsAnDk.filter((/** @type {any} */ x) => x.journal === 'OD' && !liqPieces.has(String(x.piece)) && x.t)) {
+    const k = `${x.date}|${x.piece}`;
+    if (!parPiece.has(k)) { parPiece.set(k, { date: x.date, journal: x.journal, piece: x.piece || null, t: x.t, comptes: [] }); }
+    parPiece.get(k).comptes.push(x.compte);
+  }
+  for (const r of [...parPiece.values()].sort((a, b) => `${a.date}|${a.piece}`.localeCompare(`${b.date}|${b.piece}`))) regs[r.t].push({ date: r.date, journal: r.journal, piece: r.piece, comptes: [...new Set(r.comptes)] });
+  return { etat: 'lu', source: cabinet.source || null, code, ecr, tva, horsAnDk, liqPieces, regs, egaux: new Set((cabinet.egaux || []).map(String)) };
+}
+
+/** texte de la raison « OD du cabinet » d'un trimestre : a (non lu ou en doute), b (une par OD hors liquidation), c (lu, aucune) */
+export function textesOdTrimestre(/** @type {any} */ cab, /** @type {any} */ tvaCfg, /** @type {number} */ t) {
+  const tx = textesDe(tvaCfg);
+  if (cab.etat !== 'lu') return [tvaCfg.odCabinetTextes ? tx.nonLu : String(tvaCfg.odCabinet)];
+  const regs = cab.regs[t] || [];
+  return regs.length ? regs.map((/** @type {any} */ r) => tx.regul.replace('{date}', String(r.date)).replace('{piece}', String(r.piece))) : [tx.sansRegul];
+}
+
+const somme = (/** @type {any[]} */ ls, /** @type {(x: any) => boolean} */ f, /** @type {'debit' | 'credit'} */ sens) => { const l = ls.filter(f); return l.length ? l.reduce((s, x) => s + Number(x[sens]), 0) : null; };
+const pref = (/** @type {any} */ x, /** @type {string[]} */ ps) => ps.some((p) => String(x.compte).startsWith(p));
+
+/**
+ * Comparaison trimestre par trimestre à la pièce de liquidation du cabinet, contre la PART LUE de l'appli ; paiements CA rattachés
+ * à la liquidation qu'ils paient. Aucun statut de case changé.
+ */
+export function comparerCabinet(/** @type {any} */ cab, /** @type {any} */ tvaCfg, /** @type {number} */ an, /** @type {any[]} */ out, /** @type {{ tous: any[], precedent0: any[] }} */ p) {
+  if (cab.etat !== 'lu') return { etat: 'en-attente', raison: cab.etat === 'doute' ? RAISON_DOUTE : textesDe(tvaCfg).nonLu, source: null };
+  const prefixes = (tvaCfg.comptesCabinet || []).map(String);
+  const mention = 'contre la part lue de l\'appli';
+  const ecartDe = (/** @type {any} */ c, /** @type {number | null} */ cabinet, /** @type {string} */ comparee_a) => ({ comparee_a, appli: c.valeur, statut_appli: c.statut, cabinet,
+    ecart: cabinet === null || c.valeur === null ? null : c.valeur - cabinet, raison: cabinet === null ? 'aucune ligne au cabinet' : null, mention, manque: c.manque || [] });
+  const trimestres = out.map((q) => {
+    const t = q.t, cases = q.cases;
+    /** @type {string[]} */ const raisons = [];
+    let bloque = false;
+    const ici = cab.horsAnDk.filter((/** @type {any} */ x) => x.t === t);
+    for (const x of ici) if (!pref(x, prefixes)) raisons.push(`compte de TVA non classé : ${x.compte} (${x.date}, pièce ${x.piece || '—'})`);
+    for (const x of ici) if (!JOURNAUX_TVA.has(String(x.journal))) raisons.push(`journal non classé : ${x.journal} (${x.date}, pièce ${x.piece || '—'})`);
+    for (const c of [...new Set(ici.map((/** @type {any} */ x) => String(x.compte)))].sort()) if (!cab.egaux.has(c)) { raisons.push(`à prouver : écritures incomplètes (compte ${c})`); bloque = true; }
+    const pieces = [...new Set(ici.filter((/** @type {any} */ x) => cab.liqPieces.has(String(x.piece))).map((/** @type {any} */ x) => String(x.piece)))];
+    const lignes = cab.ecr.filter((/** @type {any} */ x) => pieces.includes(String(x.piece)) && x.journal === 'OD').map((/** @type {any} */ x) => ({ compte: x.compte, journal: x.journal, date: x.date, debit: x.debit, credit: x.credit, piece: x.piece }));
+    /** @type {Record<string, number | null>} */ let m = { collectee_cabinet: null, deductible_cabinet: null, a_decaisser_cabinet: null, credit_reporte_cabinet: null, credit_impute_cabinet: null };
+    if (pieces.length !== 1) { raisons.push(RAISON_LIQ); bloque = true; }
+    else {
+      const ls = lignes;
+      const d = (/** @type {any} */ x) => x.debit > 0 && !x.credit, c = (/** @type {any} */ x) => x.credit > 0 && !x.debit;
+      const classee = (/** @type {any} */ x) => (pref(x, ['4457']) && d(x)) || (pref(x, ['44566', '44562']) && c(x)) || (pref(x, ['4455']) && c(x)) || (pref(x, ['44567']) && (d(x) || c(x)));
+      if (ls.some((/** @type {any} */ x) => !classee(x))) { raisons.push('ligne de liquidation non classée'); bloque = true; }
+      m = { collectee_cabinet: somme(ls, (x) => pref(x, ['4457']) && d(x), 'debit'), deductible_cabinet: somme(ls, (x) => pref(x, ['44566', '44562']) && c(x), 'credit'),
+        a_decaisser_cabinet: somme(ls, (x) => pref(x, ['4455']) && c(x), 'credit'), credit_reporte_cabinet: somme(ls, (x) => pref(x, ['44567']) && d(x), 'debit'),
+        credit_impute_cabinet: somme(ls, (x) => pref(x, ['44567']) && c(x), 'credit') };
+    }
+    const ve = ici.filter((/** @type {any} */ x) => x.journal === 'VE'), ac = ici.filter((/** @type {any} */ x) => x.journal === 'AC');
+    return { t, piece: pieces.length === 1 ? pieces[0] : null, nature: 'lu-cabinet', statut: bloque ? 'a-prouver' : 'compare', raisons: [...new Set(raisons)], ...m,
+      ecarts: { collectee: ecartDe(cases.collectee, m.collectee_cabinet, 'collectee'), deductible: ecartDe(cases.deductible, m.deductible_cabinet, 'deductible'),
+        a_decaisser: ecartDe(cases.nette_due, m.a_decaisser_cabinet, 'nette_due'), credit_reporte: ecartDe(cases.credit_a_reporter, m.credit_reporte_cabinet, 'credit_a_reporter'),
+        credit_impute: ecartDe(cases.credit_reporte, m.credit_impute_cabinet, 'credit_reporte') },
+      regularisations: cab.regs[t] || [], lignes,
+      tva_facturee_ve: { valeur: ve.length ? ve.reduce((s, /** @type {any} */ x) => s + x.credit - x.debit, 0) : null, libelle: 'TVA facturée (VE), à la date de facture, non comparable à la liquidation' },
+      tva_sur_factures_ac: { valeur: ac.length ? ac.reduce((s, /** @type {any} */ x) => s + x.debit - x.credit, 0) : null, libelle: 'TVA sur factures (AC), à la date de facture, non comparable à la liquidation' } };
+  });
+  const aPart = (/** @type {string} */ j) => [...new Map(cab.tva.filter((/** @type {any} */ x) => x.journal === j).map((/** @type {any} */ x) => [`${x.date}|${x.piece}`, { date: x.date, journal: j, piece: x.piece || null }])).values()]
+    .sort((a, b) => `${a.date}|${a.piece}`.localeCompare(`${b.date}|${b.piece}`));
+  // paiements : seul un débit d'un compte à décaisser (4455) au journal CA ; appariement un pour un
+  const ca = cab.horsAnDk.filter((/** @type {any} */ x) => x.journal === 'CA').sort((/** @type {any} */ a, /** @type {any} */ b) => `${a.date}|${a.piece}`.localeCompare(`${b.date}|${b.piece}`));
+  const rejets = ca.filter((/** @type {any} */ x) => !(pref(x, ['4455']) && x.debit > 0 && !x.credit)).map((/** @type {any} */ x) => ({ date: x.date, piece: x.piece || null, compte: x.compte, raison: 'remboursement ou rejet : écriture de banque sur un compte de TVA hors paiement, jamais comptée comme paiement' }));
+  const anLiq = [...new Set(cab.tva.filter((/** @type {any} */ x) => x.journal === 'AN' && estLiquidation(x.piece, cab.code)).map((/** @type {any} */ x) => String(x.piece)))];
+  /** @type {Set<string>} */ const liqPayees = new Set(); /** @type {Set<string>} */ const prelUtilises = new Set();
+  const paiements = ca.filter((/** @type {any} */ x) => pref(x, ['4455']) && x.debit > 0 && !x.credit).map((/** @type {any} */ x) => {
+    const t = x.t, o = { date: x.date, piece_paiement: x.piece || null, montant: x.debit, nature: 'lu-cabinet' }, trims = /** @type {any[]} */ (trimestres);
+    /** @type {string | null} */ let liquidation = null, paye = null, adecNature = 'lu-cabinet'; /** @type {number | null} */ let adec = null;
+    if (t === 1) {
+      if (anLiq.length === 1) { liquidation = anLiq[0]; paye = 'exercice precedent'; adecNature = 'lu-cabinet, repris aux à-nouveaux'; adec = somme(cab.tva.filter((/** @type {any} */ y) => y.journal === 'AN' && String(y.piece) === liquidation), (y) => pref(y, ['4455']) && y.credit > 0, 'credit'); }
+    } else if (t) { const q = trims[t - 2]; if (q.piece) { liquidation = q.piece; paye = `T${t - 1}`; adec = q.a_decaisser_cabinet; } }
+    const base = { ...o, liquidation, paye, a_decaisser: adec, a_decaisser_nature: adecNature };
+    if (!liquidation || adec === null || adec !== x.debit || liqPayees.has(liquidation)) return { ...base, preleve: null, statut: 'non apparie', raison: 'paiement non apparié : montant différent du « à décaisser » de la liquidation payée, liquidation absente ou déjà payée' };
+    const vivier = t === 1 ? p.precedent0 : p.tous.filter((y) => y.famille === 5 && y.complet);
+    const prel = vivier.find((y) => y.date === x.date && -y.montant === x.debit && !prelUtilises.has(y.id));
+    if (!prel) return { ...base, preleve: null, statut: 'non apparie', raison: 'paiement non apparié : aucun prélèvement « 3310CA3 » de l\'appli de même date et même montant' };
+    liqPayees.add(liquidation); prelUtilises.add(prel.id);
+    return { ...base, preleve: prel.id, statut: 'apparie', raison: null };
+  });
+  return { etat: 'lu', source: cab.source, regle: 'liquidation = seule pièce OD dont un segment du n° est tva.pieceLiquidation, AN et DK exclus avant ; sommes directes ; écart contre la part lue de l\'appli ; montants lu-cabinet jamais repris',
+    trimestres, ouverture: aPart('AN'), inventaire: aPart('DK'), regularisations: trimestres.reduce((s, q) => s + q.regularisations.length, 0),
+    paiements, paiements_apparies: paiements.filter((x) => x.statut === 'apparie').length, paiements_non_apparies: paiements.filter((x) => x.statut !== 'apparie').length, rejets };
 }

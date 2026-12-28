@@ -381,19 +381,22 @@ export async function assureursDe(an, E, cfg, faits) {
 /**
  * Lot FCI-B3-33-1d-2 : écritures du grand livre du cabinet lues (faits « ecriture » de chaque document du jeu, texte en vigueur, refus
  * exclus), seulement si l'option ouverture.an_solde_nul ou banque_cabinet (lot FCI-B3-34-8) est réglée ; sinon null (aucune lecture, journal inchangé).
- * @param {any} cfg @param {any} glJeu @param {any} faits
- * @returns {Promise<{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null>}
+ * Lot FCI-32-od-3 : option { tous: true } = lecture sans la condition de config (TVA du cabinet) ; { piece: true } = champ piece
+ * (champs.piece du fait) en plus. Sans option, sortie inchangée.
+ * @param {any} cfg @param {any} glJeu @param {any} faits @param {{ tous?: boolean, piece?: boolean }} [opt]
+ * @returns {Promise<{ compte: string, journal: string | null, date: string | null, debit: number, credit: number, piece?: string | null }[] | null>}
  */
-export async function ecrituresGlDe(cfg, glJeu, faits) {
-  if (!cfg || !((cfg.ouverture && cfg.ouverture.an_solde_nul === true) || cfg.banque_cabinet) || !glJeu || !Array.isArray(glJeu.docs)) return null; // + lot FCI-B3-34-8
-  /** @type {{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[]} */ const out = [];
+export async function ecrituresGlDe(cfg, glJeu, faits, opt = {}) {
+  if (!opt.tous && (!cfg || !((cfg.ouverture && cfg.ouverture.an_solde_nul === true) || cfg.banque_cabinet))) return null; // + lot FCI-B3-34-8
+  if (!glJeu || !Array.isArray(glJeu.docs)) return null;
+  /** @type {{ compte: string, journal: string | null, date: string | null, debit: number, credit: number, piece?: string | null }[]} */ const out = [];
   const docs = await faits.lire(glJeu.docs);
   for (const doc of glJeu.docs) {
     const dv = docs.get(doc);
     if (!dv) return null; // document du jeu introuvable : aucune écriture plutôt qu'une liste partielle
     for (const [, v] of await faits.faitsDuDoc('gl', doc)) {
       if (v.texte_sha !== dv.texte_sha || !v.champs || v.champs.etiquette !== 'ecriture' || v.champs.refus) continue;
-      out.push({ compte: String(v.reference), journal: v.champs.journal || null, date: v.date || null, debit: Number(v.champs.debit) || 0, credit: Number(v.champs.credit) || 0 });
+      out.push({ compte: String(v.reference), journal: v.champs.journal || null, date: v.date || null, debit: Number(v.champs.debit) || 0, credit: Number(v.champs.credit) || 0, ...(opt.piece ? { piece: v.champs.piece ? String(v.champs.piece) : null } : {}) });
     }
   }
   return out;

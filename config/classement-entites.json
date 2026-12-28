@@ -735,7 +735,14 @@
         },
         "motifPaiement": "TVA1-(\\d\\d)(\\d{4})-3310CA3",
         "motifPaiementSource": "référence imprimée par la DGFIP sur le prélèvement de TVA : « TVA1- », mois et année de dépôt (MMAAAA), formulaire « 3310CA3 » (forme lue sur la CA3 du 1er trimestre 2024 : config/fci.json › tva.periodiciteLue)",
-        "odCabinet": "OD « TVA sur frais » et « régul » du cabinet : grand livre non lu (action 78a)"
+        "odCabinetTextes": {
+          "nonLu": "en attente : grand livre du cabinet non lu",
+          "regul": "OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)",
+          "sansRegul": "grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu’à décision de Franck (lot suivant)"
+        },
+        "pieceLiquidation": "RTVA",
+        "pieceLiquidationSource": "lu au grand livre FCI 2025 du cabinet, pièces OD du dernier jour de chaque trimestre (31/03, 30/06, 30/09, 31/12), segment du n° de pièce, lecture seule du 28/12/2026 (lot FCI-32-od-3)",
+        "comptesCabinet": ["44551", "44562", "44566", "44567", "44571", "44586", "44587"]
       },
       "comptesHorsSuivi": [
         {
