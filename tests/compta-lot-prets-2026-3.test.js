@@ -57,8 +57,8 @@ test('P3-3 : même document et mêmes octets que l\'an dernier : texte repris, �
     assert.equal(v.docs[PRETS_2026[0]].texte, 'tableau inventé'); assert.equal(v.docs[PRETS_2026[0]].sha256, sha); assert.equal(v.docs[PRETS_2026[0]].fichier, doc().fichier);
     assert.deepEqual(v.docs.p9, garde); assert.equal(v.sig, signaturePrets(v.docs));
     assert.equal(JSON.stringify(d.etat.get('base-juge-prets:2025')), avant25);
-    const ecrit = JSON.stringify(v);
-    assert.equal((/** @type {any} */ (await demander(d))).deja, true); assert.equal(JSON.stringify(d.etat.get('base-juge-prets:2026')), ecrit);
+    let ecritures = 0; const compte = Object.assign(Object.create(d), { etatEcrire: async (/** @type {any[]} */ ...x) => { ecritures += 1; return d.etatEcrire(...x); } });
+    assert.equal((/** @type {any} */ (await demander(compte))).deja, true); assert.equal(ecritures, 0, 'rien réécrit');
   });
 });
 
