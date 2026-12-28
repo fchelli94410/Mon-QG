@@ -8,7 +8,7 @@
 // montant réel).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { journalEntite, controlerBanqueCabinet, texteLeve, rechercheNotee, poserPiecesAttente, SOLDE_NON_VERIFIE, RAISON_SANS_TIERS } from '../compta/faits/journal-entite.js';
+import { journalEntite, controlerBanqueCabinet, texteLeve, rechercheNotee, texteRecherche, poserPiecesAttente, SOLDE_NON_VERIFIE, RAISON_SANS_TIERS, FAMILLES_ACHATS, RAISON_ACHAT_SANS_AC } from '../compta/faits/journal-entite.js';
 import { casesEntite, VERSION_LIASSE_ENTITE, SEGMENT_BANQUE } from '../compta/faits/liasse-entite.js';
 import { LIASSE_ATTENTE, compterEtape38, verifierAttente } from '../compta/faits/liasse-etape38.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
@@ -16,7 +16,7 @@ import { LIASSE_IS } from '../api/_config.js';
 
 const AN = 2030; // inventé
 const VI = '580000', BQ = '512002', ATT = '471000';
-const RECH = { date: '2030-12-01', ou: 'fichier', ref: '/mnt/project-files/essai/recherche-inventee.md', resultat: 'non trouvé', candidats_non_lus: 0 }; // inventé
+const RECH = { date: '2030-12-01', ou: 'fichier', ref: '/mnt/project-files/essai/recherche-inventee.md', resultat: 'non trouvé', candidats_non_lus: 0, couverture: 'complète' }; // inventé
 const BC = { exercices: [AN], compte: BQ, journal: 'BR', delai_jours: 5, banque: 'BANQUEX', leve: 'relevés {banque} de mars à mai 2030 (jusqu\'au relevé de clôture) et lettre de clôture du compte', mention: 'Non prouvé : calculé avec des mouvements repris du grand livre du cabinet (texte inventé pour le test).', recherche: RECH }; // inventé
 const CFGB = { banque_cabinet: BC, virement_interne: VI };
 /** journal inventé de la banque reprise : un jour repris (virement interne vers le compte suivi), reçu deux jours après ; tout soldé */
@@ -33,7 +33,7 @@ const statutBanque = ({ cfg = CFGB, j = jBanque(), bc = { od: [], refus: [] }, f
 
 // ---------- compte d'attente : journal de l'appli (journalEntite) ----------
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
-const PAP_A = 'décision de rémunération de l\'exercice de l\'associé unique qui couvre la prévoyance du gérant payée par la société (appel de cotisation de l\'assureur déjà lu)'; // inventé
+const PAP_A = 'décision de rémunération applicable à l\'exercice qui couvre la prévoyance du gérant payée par la société'; // inventé
 const PAP_D = 'décompte ou lettre de l\'administrateur qui nomme la société débitrice, le montant et l\'origine de la dette'; // inventé
 const EA = { exercice: AN, regle: 'pr', cas: 'attente-appel-assureur', papier: PAP_A, recherche: RECH }; // inventé
 const ED = { exercice: AN, regle: 'av', cas: 'attente-decompte-dette', papier: PAP_D, recherche: RECH }; // inventé
@@ -61,8 +61,8 @@ const une = (/** @type {string} */ raison, /** @type {any} */ j = null) => compt
 
 test('cg-1 (cas réel 1) : seules causes = banque reprise (contrôles vrais sauf la capture, pièce nommée et cherchée) et compte d\'attente (2 lignes nommées et cherchées) : en attente, trois papiers ; statut et montant inchangés ; jamais juste', () => {
   const r = journal();
-  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
-  assert.deepEqual(ecr(r, 'd').pieceManque, { cas: ED.cas, papier: PAP_D, compte: ATT });
+  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, recherche: texteRecherche(RECH), compte: ATT });
+  assert.deepEqual(ecr(r, 'd').pieceManque, { cas: ED.cas, papier: PAP_D, recherche: texteRecherche(RECH), compte: ATT });
   const s = statutBanque();
   assert.deepEqual(s.controles.map((/** @type {any} */ c) => c.ok), [true, true, true, true, true, null]);
   assert.equal(s.controles[5].texte, SOLDE_NON_VERIFIE);
@@ -97,18 +97,18 @@ test('cg-2 (cas réel 2) : config réelle de l\'entité : banque cherchée et no
     assert.match(x.recherche.ref, /^\/mnt\/project-files\/\S+\.md$/, x.cas);
     assert.doesNotMatch(x.papier, /\d/, `aucun montant ni n° dans le papier (${x.cas})`);
   }
-  // G2, relecture 1 (M1) : le papier qui MANQUE vient en premier (décision de rémunération de l'exercice de l'associé unique, qui couvre la
-  // prévoyance du gérant payée par la société) ; l'appel de cotisation est dit déjà lu ; aucun « seul papier qui dit les deux » exigé
+  // lot FCI-34-attente-cg-2 (c ; avis M3, Q3) : la décision applicable à l'exercice d'abord ; l'appel de l'assureur n'est jamais dit « lu »
+  // tant qu'il n'est pas un fait rangé en base : « trouvé (mail), à ranger en base », demandé avec la décision ; aucun « seul papier qui dit les deux »
   const A = E.find((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
   const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-APPEL-ASSUREUR');
   for (const t of [A.papier, P?.papier]) {
-    assert.match(String(t), /^décision de rémunération de l'exercice (de|par) l'associé unique/);
+    assert.match(String(t), /^décision de rémunération applicable à l'exercice/);
     assert.match(String(t), /prévoyance du gérant payée par la société/);
-    assert.match(String(t), /appel de cotisation de l'assureur déjà lu/);
-    assert.doesNotMatch(String(t), /un seul papier|dit les deux/);
+    assert.doesNotMatch(String(t), /déjà lu|un seul papier|dit les deux/);
   }
-  // résultat de la recherche sans ambiguïté : la décision n'est pas trouvée, l'appel l'est
-  assert.equal(A.recherche.detail, 'décision non trouvée, appel trouvé');
+  assert.match(String(P?.papier), /appel de cotisation de l'assureur .*trouvé \(mail\), à ranger en base/);
+  assert.equal(A.trouve.ou, 'mail'); assert.match(A.trouve.quoi, /^appel de cotisation de l'assureur/);
+  assert.equal(A.recherche.detail, 'décision non trouvée, appel trouvé (mail), à ranger en base');
   // même réglage sur un journal inventé de 2025 : les deux lignes reçoivent leur pièce
   const cfg = { ...CFG, contreparties: { [E[0].regle]: ATT, [E[1].regle]: ATT }, compte_libelle: [{ regles: E.map((/** @type {any} */ x) => x.regle), noms: { 'NOM CONNU': '646001' } }], leve_attente: F.leve_attente };
   const r = journal(E.map((/** @type {any} */ x, /** @type {number} */ i) => lg(`l${i}`, x.regle, -1000 - i, 'Virement inventé', '2025-07-02')), cfg, 2025);
@@ -327,7 +327,7 @@ test('cg-16 (piège, relecture 1 G1) : jambe sœur de l\'écriture 471 à prouve
 test('cg-17 (jumeau de cg-16) : jambes sœurs prouvées ou reliées : pièce posée sur l\'écriture avec le compte d\'attente visé ; en attente ; pièce sans compte (autres traitements) lue comme avant', () => {
   const r = journal();
   for (const id of ['v', 'd']) assert.ok(ecr(r, id).lignes.filter((/** @type {any} */ y) => y.compte !== ATT).every((/** @type {any} */ y) => ['prouve', 'reliee'].includes(y.statut)), id);
-  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
+  assert.deepEqual(ecr(r, 'v').pieceManque, { cas: EA.cas, papier: PAP_A, recherche: texteRecherche(RECH), compte: ATT });
   assert.equal(une(`dépend de compte ${ATT} à prouver`, jeu(r)).en_attente, 1);
   // jambe sœur « reliee » : pièce posée aussi
   const j = structuredClone(journal().journal);
@@ -335,7 +335,7 @@ test('cg-17 (jumeau de cg-16) : jambes sœurs prouvées ou reliées : pièce pos
   const v = j.ecritures.find((/** @type {any} */ x) => x.source === 'v');
   v.lignes.find((/** @type {any} */ y) => y.compte !== ATT).statut = 'reliee';
   poserPiecesAttente(j, LIGNES.map((l) => Object.fromEntries(COL.map((c, i) => [c, l[i]]))), CFG, AN);
-  assert.deepEqual(v.pieceManque, { cas: EA.cas, papier: PAP_A, compte: ATT });
+  assert.deepEqual(v.pieceManque, { cas: EA.cas, papier: PAP_A, recherche: texteRecherche(RECH), compte: ATT });
   // pièce sans compte nommé (autres traitements, forme d'avant ce lot) : lue pour toute jambe à prouver de l'écriture, comme avant
   const k = jeu(journal());
   for (const x of k.ecritures) if (x.pieceManque) delete x.pieceManque.compte;
@@ -374,4 +374,145 @@ test('panne donnée absente : journal absent ; statut sans champ structuré ; co
   const r = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: [] } });
   assert.ok(r.journal.ecritures.every((/** @type {any} */ x) => !x.pieceManque));
   assert.equal(nAtt(liasse(jeu(r, [statutBanque()]), { ...CFGL, leve_attente: { [ATT]: [] } })), 0);
+});
+
+// ---------- lot FCI-34-attente-cg-2 : corrections (a1) à (a3), (c), (d) de la fiche docs/lancements/LOT-FCI-34-attente-cg-2.json ----------
+/** ligne du classement avec sa raison d'origine (inventée) */
+const lgR = (/** @type {string} */ id, /** @type {string} */ regle, /** @type {number} */ montant, /** @type {any} */ raison, lib = 'Virement vers un tiers', date = `${AN}-07-02`, statut = 'a-prouver', famille = /** @type {any} */ (null)) => [id, 'b', date, montant, lib, regle, 'piece', famille, statut, raison, null, null]; // inventé
+const DEP471 = `dépend de compte ${ATT} à prouver`;
+
+test('cg-18 (piège, a1, script de casse de la relecture 2) : raison d\'origine du classement avec une autre cause, puis branche « aucun tiers » : aucune pièce, raison d\'origine hors liste, bloquante', () => {
+  for (const autre of ['montant différent d\'une échéance (inventé)', 'aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)']) {
+    const r = journal([lgR('v', 'pr', -2000, autre), LIGNES[1]]);
+    assert.equal(ecr(r, 'v').pieceManque, undefined, autre);
+    assert.equal(jambe(r, 'v').raison, `${autre} ; ${RAISON_SANS_TIERS}`);
+    assert.ok(ecr(r, 'd').pieceManque, 'jumeau : la ligne sans autre cause garde sa pièce');
+    const c = une(DEP471, jeu(r));
+    assert.equal(c.bloquantes, 1); assert.equal(c.en_attente, 0);
+    assert.ok(c.segments_hors_liste.includes(autre), c.segments_hors_liste.join('\n'));
+  }
+});
+
+test('cg-19 (piège, a1) : aux_libelle obligatoire non lu, puis branche « aucun tiers » : cause gardée et jugée, aucune pièce, bloquante', () => {
+  const r = journal(LIGNES, { ...CFG, aux_libelle: { regles: ['pr'], alias: { 'ZZZ': 'X1' }, obligatoire: true } });
+  assert.equal(ecr(r, 'v').pieceManque, undefined);
+  assert.match(jambe(r, 'v').raison, /^à prouver ; auxiliaire du tiers non lu .* ; aucun nom de tiers connu/);
+  const c = une(DEP471, jeu(r));
+  assert.equal(c.bloquantes, 1);
+  assert.ok(c.segments_hors_liste.some((x) => x.startsWith('auxiliaire du tiers non lu')), c.segments_hors_liste.join('\n'));
+});
+
+test('cg-20 (piège, a1) : garde des achats (débit d\'une famille d\'achats « reliee ») puis branche « aucun tiers », raison de classement vide : la cause des achats compte, aucune pièce, bloquante', () => {
+  const fam = [...FAMILLES_ACHATS][0];
+  assert.ok(fam !== undefined, 'au moins une famille d\'achats en réglage');
+  const r = journal([lgR('v', 'pr', -2000, null, 'Virement vers un tiers', `${AN}-07-02`, 'reliee', fam), LIGNES[1]]);
+  assert.equal(ecr(r, 'v').pieceManque, undefined);
+  assert.equal(jambe(r, 'v').raison, `${RAISON_ACHAT_SANS_AC} ; ${RAISON_SANS_TIERS}`);
+  const c = une(DEP471, jeu(r));
+  assert.equal(c.bloquantes, 1);
+  assert.ok(c.segments_hors_liste.includes(RAISON_ACHAT_SANS_AC));
+});
+
+test('cg-21 (piège, a2) : raison d\'origine vide ou seul texte générique « à prouver » : pièce posée, en attente ; montant et statut inchangés', () => {
+  for (const raison of [null, '', 'à prouver', '  à   prouver ']) {
+    const r = journal([lgR('v', 'pr', -2000, raison), LIGNES[1]]);
+    assert.equal(ecr(r, 'v').pieceManque?.cas, EA.cas, JSON.stringify(raison));
+    assert.equal(jambe(r, 'v').raison, RAISON_SANS_TIERS);
+    assert.equal(jambe(r, 'v').statut, 'a-prouver'); assert.equal(jambe(r, 'v').debit, 2000);
+    assert.equal(une(DEP471, jeu(r)).en_attente, 1);
+  }
+});
+
+test('cg-22 (piège, a2) : liste fermée raisons_admises en égalité exacte (trim, espaces réduits) ; texte suivi d\'un 2e segment, un mot différent, texte avec un chiffre : bloquante', () => {
+  const ADM = 'nature du versement non lue sur un document (pièce à fournir : appel de l\'assureur)'; // inventé
+  const cfg = { ...CFG, leve_attente: { [ATT]: [{ ...EA, raisons_admises: [ADM, 'versement du 2 du mois (inventé)'] }, ED] } };
+  const ok = journal([lgR('v', 'pr', -2000, `  ${ADM.replace(' ', '   ')} `), LIGNES[1]], cfg);
+  assert.equal(ecr(ok, 'v').pieceManque?.cas, EA.cas);
+  assert.equal(une(DEP471, jeu(ok)).en_attente, 1);
+  for (const raison of [`${ADM} ; relevés de ces comptes non jugés ici`, ADM.replace('versement', 'virement'), ADM.slice(0, 30), 'versement du 2 du mois (inventé)']) {
+    const r = journal([lgR('v', 'pr', -2000, raison), LIGNES[1]], cfg);
+    assert.equal(ecr(r, 'v').pieceManque, undefined, raison);
+    assert.equal(une(DEP471, jeu(r)).bloquantes, 1, raison);
+  }
+  // une raison admise d'une AUTRE entrée ne vaut pas pour cette ligne
+  const autre = { ...CFG, leve_attente: { [ATT]: [EA, { ...ED, raisons_admises: [ADM] }] } };
+  assert.equal(ecr(journal([lgR('v', 'pr', -2000, ADM), LIGNES[1]], autre), 'v').pieceManque, undefined);
+});
+
+test('cg-23 (piège, a3) : raison d\'origine ajoutée seulement à une ligne attrapée par une entrée ; toute autre ligne garde sa raison octet pour octet', () => {
+  const cfg = { ...CFG, contreparties: { ...CFG.contreparties, zz: ATT }, compte_libelle: [{ ...T, regles: ['pr', 'av', 'zz'] }] };
+  const r = journal([...LIGNES, lgR('x', 'zz', -500, 'cause d\'origine inventée')], cfg);
+  assert.equal(jambe(r, 'x').raison, RAISON_SANS_TIERS, 'ligne hors leve_attente : raison inchangée');
+  const s = journal([...LIGNES, lgR('x', 'zz', -500, 'cause d\'origine inventée')], { ...cfg, leve_attente: undefined });
+  assert.equal(JSON.stringify(s.journal), JSON.stringify(journal([...LIGNES, lgR('x', 'zz', -500, 'cause d\'origine inventée')], { ...cfg, leve_attente: undefined }).journal));
+  assert.equal(jambe(s, 'v').raison, RAISON_SANS_TIERS);
+});
+
+test('cg-24 (piège, c) : appel de l\'assureur trouvé dans un mail mais non rangé en base : « trouvé (mail), à ranger en base », jamais « lu » ; rangé (fait lu) : « lu », seule la décision demandée ; jamais juste', () => {
+  const TR = { quoi: 'appel de cotisation de l\'assureur qui nomme le contrat', ou: 'mail' }; // inventé
+  const cfg = { ...CFG, leve_attente: { [ATT]: [{ ...EA, trouve: TR }, ED] } };
+  const r = journal(LIGNES, cfg);
+  const p = ecr(r, 'v').pieceManque;
+  assert.equal(p.papier, `${PAP_A}, et ${TR.quoi} trouvé (mail), à ranger en base`);
+  assert.match(p.recherche, /appel de cotisation de l'assureur qui nomme le contrat trouvé \(mail\), à ranger en base/);
+  assert.doesNotMatch(`${p.papier} ${p.recherche}`, /\blu\b/);
+  assert.equal(une(DEP471, jeu(r)).en_attente, 1); assert.equal(une(DEP471, jeu(r)).justes, 0);
+  for (const faux of [{}, { [EA.cas]: 'clé sans préfixe' }, { [EA.cas]: 'fait:' }, { autre: 'fait:x' }]) {
+    const k = journalEntite({ an: AN, cfg, classement: { colonnes: COL, compteurs: { lignes: 2 }, lignes: LIGNES }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, ouverture: OUV, faitsAttente: faux });
+    assert.match(ecr(k, 'v').pieceManque.papier, /à ranger en base$/, JSON.stringify(faux));
+  }
+  const lu = journalEntite({ an: AN, cfg, classement: { colonnes: COL, compteurs: { lignes: 2 }, lignes: LIGNES }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, ouverture: OUV, faitsAttente: { [EA.cas]: 'fait:appel-inventé' } });
+  const q = ecr(lu, 'v').pieceManque;
+  assert.equal(q.papier, `${PAP_A} (${TR.quoi} lu : fait:appel-inventé)`);
+  assert.doesNotMatch(`${q.papier} ${q.recherche}`, /à ranger/);
+  assert.equal(une(DEP471, jeu(lu)).en_attente, 1);
+  // entrée sans « trouve » : papier tel qu'écrit
+  assert.equal(ecr(journal(), 'v').pieceManque.papier, PAP_A);
+  // « trouve » illisible : entrée illisible, aucune pièce
+  for (const trouve of [{ quoi: '' , ou: 'mail' }, { quoi: 'a ; b', ou: 'mail' }, 'texte', { quoi: 'x' }]) assert.equal(ecr(journal(LIGNES, { ...CFG, leve_attente: { [ATT]: [{ ...EA, trouve }, ED] } }), 'v').pieceManque, undefined, JSON.stringify(trouve));
+});
+
+test('cg-25 (piège, d) : recherche à couverture partielle : texte « recherche partielle » avec ses limites, jamais « non trouvé » seul ; couverture absente ou mal formée : non notée, bloquante', () => {
+  const PART = { ...RECH, couverture: 'partielle', limites: ['mails vus en partie (inventé)', 'index du PC non joignable (inventé)'] }; // inventé
+  assert.equal(rechercheNotee(PART), true);
+  const t = texteRecherche(PART);
+  assert.match(t, /non trouvé, recherche partielle, à voir d'abord : mails vus en partie \(inventé\), index du PC non joignable \(inventé\)$/);
+  assert.match(texteRecherche(RECH), /non trouvé, recherche complète$/);
+  for (const x of [{ couverture: undefined }, { couverture: 'partielle' }, { couverture: 'partielle', limites: [] }, { couverture: 'partielle', limites: [''] }, { couverture: 'partielle', limites: ['a ; b'] }, { couverture: 'complète', limites: ['x'] }, { couverture: 'totale' }]) {
+    const rech = { ...RECH, ...x };
+    assert.equal(rechercheNotee(rech), false, JSON.stringify(x));
+    assert.equal(texteRecherche(rech), null);
+    const r = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: [{ ...EA, recherche: rech }, ED] } });
+    assert.equal(ecr(r, 'v').pieceManque, undefined);
+    assert.equal(une(DEP471, jeu(r)).bloquantes, 1);
+  }
+  // partielle : en attente (avis Q4), texte rendu dans la pièce et dans le statut de la banque
+  const r = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: [{ ...EA, recherche: PART }, ED] } });
+  assert.equal(ecr(r, 'v').pieceManque.recherche, t);
+  assert.equal(une(DEP471, jeu(r)).en_attente, 1);
+  const s = statutBanque({ cfg: { ...CFGB, banque_cabinet: { ...BC, recherche: PART } } });
+  assert.equal(s.recherche_notee, true); assert.equal(s.recherche, t);
+  assert.equal(statutBanque({ cfg: { ...CFGB, banque_cabinet: { ...BC, recherche: { ...RECH, couverture: undefined } } } }).recherche_notee, false);
+});
+
+test('cg-26 (cas réel) : ligne « solde dette » (raison de classement réelle : nature non prouvée avec d\'autres pièces, autres comptes suivis non jugés ici) avec la config réelle : bloquante, raison d\'origine hors liste', () => {
+  const F = journalDe('FCI');
+  const RAISON = 'nature non prouvée : avance entre sociétés (pièce à fournir : convention ou reconnaissance de dette, et relevé de l\'autre société) ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
+  const E = F.leve_attente[F.attente];
+  const ED2 = E.find((/** @type {any} */ x) => x.cas === 'attente-decompte-dette');
+  const cfg = { ...CFG, contreparties: { [ED2.regle]: ATT }, compte_libelle: [{ regles: [ED2.regle], noms: { 'NOM CONNU': '646001' } }], leve_attente: F.leve_attente };
+  const r = journal([lgR('d', ED2.regle, -3000, RAISON, 'Virement solde dette', '2025-07-18')], cfg, 2025);
+  assert.equal(ecr(r, 'd').pieceManque, undefined);
+  const c = une(DEP471, jeu(r));
+  assert.equal(c.bloquantes, 1); assert.equal(c.en_attente, 0);
+  assert.ok(c.segments_hors_liste.includes('aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)'), c.segments_hors_liste.join('\n'));
+  // jumeau : même ligne, raison d'origine « à prouver » : pièce posée, en attente
+  const j = journal([lgR('d', ED2.regle, -3000, 'à prouver', 'Virement solde dette', '2025-07-18')], cfg, 2025);
+  assert.equal(ecr(j, 'd').pieceManque?.cas, 'attente-decompte-dette');
+  assert.equal(une(DEP471, jeu(j)).en_attente, 1);
+  // config réelle : la recherche de chaque entrée dit sa couverture (d), l'assureur son appel trouvé non rangé (c)
+  for (const x of E) assert.equal(rechercheNotee(x.recherche), true, x.cas);
+  assert.equal(rechercheNotee(F.banque_cabinet.recherche), true);
+  const A = E.find((/** @type {any} */ x) => x.cas === 'attente-appel-assureur');
+  assert.equal(A.trouve.ou, 'mail');
 });
