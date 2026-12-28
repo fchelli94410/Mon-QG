@@ -6,6 +6,7 @@ import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { journalDurees } from '../scripts/durees-robots.mjs';
+import { metrique17 } from '../scripts/tableau-pro.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname, T0 = Date.parse('2026-12-23T06:00:00Z'), JETON = ['jeton', 'invente'].join('-');
 const H = (/** @type {number} */ min) => new Date(T0 + min * 60000).toISOString();
@@ -35,7 +36,12 @@ test('passage annulé : compté seulement s\'il a tourné au moins son maximum, 
   const long = '::warning::TROP LONG, Robot : 10 min, maximum 10 min, passage du 23/12 à 07 h 00 (run 8, annulé après son maximum)';
   assert.deepEqual(await journal([annule(8, 0, [tache(0, 10, { conclusion: 'cancelled' })]), court]), [long], 'dernier de tous');
   assert.deepEqual(await journal([passage(9, 30, [tache(30, 1)]), annule(8, 0, [tache(0, 10, { conclusion: 'cancelled' })]), court]), [long], 'suivi d\'un passage court');
-  assert.deepEqual(await journal([annule(8, 0, [tache(0, 9)]), court]), dit, 'relancé avant son maximum');
+  // robot d'une fois par jour : coupé la veille, dernier réussi l'avant-veille ; puis seulement un passage coupé ; puis coupé après un échec
+  const coupe = annule(8, 0, [tache(0, 10.2)]), dit11 = '::warning::TROP LONG, Robot : 11 min, maximum 10 min, passage du 23/12 à 07 h 00 (run 8, annulé après son maximum)';
+  for (const l of [[coupe, passage(5, -1440, [tache(-1440, 2)])], [coupe], [coupe, passage(5, -1440, [], 'failure')]]) assert.deepEqual(await journal(l, { maintenant: T0 + 22 * 3600000 }), [dit11]);
+  assert.match((await journal([coupe], { maintenant: T0 + 30 * 3600000 }))[0], /aucun passage terminé depuis 30 heures/);
+  for (const n of [9, 9.9]) assert.deepEqual(await journal([annule(8, 0, [tache(0, n)]), court]), dit, 'relancé avant son maximum, même à quelques secondes');
+  const r = metrique17([ROBOT], new Map([['robot.yml', { minutes: 10, run: 8, coupe: true }]])); assert.equal(r.vert, false, 'métrique 17 : coupé pile à son maximum = rouge');
   assert.deepEqual(await journal([annule(8, 0, [tache(0, 5), { ...tache(-90, 90), name: 'autre' }]), court]), dit, 'autre tâche ou attente : pas la vraie tâche');
   for (const j of [[], [tache(0, 90, { runner_id: 0 })], [tache(0, 90, { steps: [] })], [tache(0, -5, { runner_id: null, steps: [] })], [{ name: 'vrai', conclusion: 'cancelled', started_at: null, completed_at: null }]]) assert.deepEqual(await journal([annule(8, 0, j), court]), dit, JSON.stringify(j));
   assert.match((await journal([annule(8, 0, [tache(0, 1)]), court], { force: (/** @type {string} */ u) => (/runs\/8\/jobs/.test(u) ? { ok: false, status: 502 } : null) }))[0], /non mesurée \(API GitHub 502\)/);
@@ -56,6 +62,8 @@ test('GitHub muet, illisible ou trop lent, jeton ou maximum absent : une ligne p
   await journal(l, { force: (/** @type {string} */ _u, /** @type {any} */ o) => { assert.ok(o.signal instanceof AbortSignal, '15 s par appel'); return null; } });
   assert.match((await journal(l, { force: () => { throw new Error('réseau'); } }))[0], /API GitHub injoignable/);
   assert.match((await journal(l, { force: () => ({ ok: true, json: async () => { throw new Error('x'); } }) }))[0], /API GitHub illisible/);
+  assert.match((await journal(l, { force: () => ({ ok: true, json: async () => null }) }))[0], /API GitHub illisible/);
+  const sansDate = await journal(l, { force: (/** @type {string} */ u) => (/robot\.yml/.test(u) ? { ok: true, json: async () => ({ total_count: 1, workflow_runs: [{ id: 7, conclusion: 'success', created_at: null }] }) } : null), robots: [ROBOT, { ...ROBOT, workflow: 'suite.yml', nom: 'Suite' }] }); assert.equal(sansDate.length, 2); assert.match(sansDate[0], /durée non lue \(run 7\)/);
   assert.match((await journal(l, { token: undefined }))[0], /jeton GitHub absent/);
   assert.deepEqual(await journal(l, { robots: undefined, token: '' }), ['Robot : non mesurée (jeton GitHub absent), maximum 10 min']);
   assert.deepEqual(await journal(l, { robots: [] }), ['durée des robots : non mesurée (aucun maximum écrit)']);

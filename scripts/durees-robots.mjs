@@ -20,14 +20,14 @@ function minutesDesTaches(j, tache, run) {
   if (heures.some(([d, f]) => !(f >= d))) throw non;
   return Math.ceil((Math.max(...heures.map((h) => h[1])) - Math.min(...heures.map((h) => h[0]))) / 60000);
 }
-/** passage annulé : minutes de sa seule vraie tâche (l'attente en file n'est pas du travail) ; null = jamais démarrée @param {any} j @param {string} tache @param {number} run */
-function minutesAnnule(j, tache, run) {
+/** passage annulé : durée (ms) de sa seule vraie tâche (l'attente en file n'est pas du travail) ; null = jamais démarrée @param {any} j @param {string} tache @param {number} run */
+function dureeAnnule(j, tache, run) {
   if (!j || !Array.isArray(j.jobs)) throw new Error(`durée non lue (run ${run})`);
   const x = j.jobs.find((/** @type {any} */ t) => t.name === tache);
   if (!x || !x.runner_id || !(x.steps || []).length) return null;
   const ms = Date.parse(x.completed_at) - Date.parse(x.started_at);
   if (!(ms >= 0)) throw new Error(`durée non lue (run ${run})`);
-  return Math.ceil(ms / 60000);
+  return ms;
 }
 /**
  * Durée de chaque robot sur main, lue par l'API GitHub : le plus LONG des passages réussis des 24 h avant le dernier (lot 50c : un
@@ -42,14 +42,25 @@ export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch },
   const lire = async (/** @type {string} */ chemin) => {
     let r; try { r = await f(`https://api.github.com/repos/${depot}/actions/${chemin}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' }, ...(nuit ? { signal: AbortSignal.timeout(15000) } : {}) }); } catch { throw new Error('API GitHub injoignable'); }
     if (!r.ok) throw new Error(`API GitHub ${r.status}`);
-    try { return await r.json(); } catch { throw new Error('API GitHub illisible'); }
+    let x; try { x = await r.json(); } catch { /* dit juste après */ }
+    if (!x || typeof x !== 'object') throw new Error('API GitHub illisible');
+    return x;
   };
   for (const p of plafonds) {
     try {
       const liste = `workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=100`;
-      const tous = (await lire(liste)).workflow_runs || [], rang = tous.findIndex((/** @type {any} */ x) => !['cancelled', 'skipped'].includes(x.conclusion)), dernier = tous[rang];
+      const mesurer = async (/** @type {any} */ x) => {
+        const run = Number(x.id), j = await lire(`runs/${run}/jobs?per_page=100`);
+        if (x.conclusion !== 'cancelled') return { run, minutes: minutesDesTaches(j, p.tache, run), coupe: false };
+        const ms = dureeAnnule(j, p.tache, run);
+        return { run, minutes: ms !== null && p.minutes && ms >= p.minutes * 60000 ? Math.ceil(ms / 60000) : null, coupe: true };
+      };
+      const recus = (await lire(liste)).workflow_runs, tous = (Array.isArray(recus) ? recus : []).filter((/** @type {any} */ x) => x.conclusion !== 'skipped');
+      // annulés plus récents que le dernier passage : le premier qui a atteint son plafond est le dernier passage (une nuit coupée ne se cache pas)
+      let dernier = null;
+      for (const x of tous) if (x.conclusion !== 'cancelled' || (await mesurer(x)).minutes !== null) { dernier = x; break; }
       if (!dernier) throw new Error('aucun passage réussi');
-      if (dernier.conclusion !== 'success') throw new Error(`dernier passage terminé en « ${String(dernier.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(dernier.id)})`);
+      if (!['success', 'cancelled'].includes(dernier.conclusion)) throw new Error(`dernier passage terminé en « ${String(dernier.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(dernier.id)})`);
       const fin = Date.parse(dernier.created_at), iso = (/** @type {number} */ t) => new Date(t).toISOString().replace('.000Z', 'Z');
       if (!Number.isFinite(fin)) throw new Error(`durée non lue (run ${Number(dernier.id)})`);
       const heures = nuit ? (nuit.maintenant - fin) / 3600000 : 0;
@@ -63,21 +74,13 @@ export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch },
         if (vus.size === avant || !(x.total_count > 0)) throw new Error('liste des passages incomplète');
         total = x.total_count;
       }
-      // les annulés plus récents que le dernier passage comptent aussi : une nuit coupée ne se cache pas derrière la veille
-      for (const x of tous.slice(0, rang)) vus.set(Number(x.id), x);
-      const lus = [...vus.values()].filter((x) => x.conclusion === 'success' || x.conclusion === 'cancelled').map((x) => ({ run: Number(x.id), annule: x.conclusion === 'cancelled' }));
-      /** @type {{ minutes: number, run: number, quand?: string } | null} */ let long = null;
-      for (let i = 0; i < lus.length; i += 10) {
-        const lot = await Promise.all(lus.slice(i, i + 10).map(async ({ run, annule }) => {
-          const j = await lire(`runs/${run}/jobs?per_page=100`);
-          if (!annule) return { run, minutes: minutesDesTaches(j, p.tache, run) };
-          const m = minutesAnnule(j, p.tache, run);
-          return { run, minutes: m !== null && p.minutes && m >= p.minutes ? m : null };
-        }));
-        for (const { run, minutes } of lot) if (minutes !== null && (!long || minutes > long.minutes)) long = { minutes, run };
-      }
+      const lus = [...vus.values()].filter((x) => x.conclusion === 'success' || x.conclusion === 'cancelled');
+      /** @type {{ minutes: number, run: number, coupe: boolean } | null} */ let long = null;
+      for (let i = 0; i < lus.length; i += 10) for (const { run, minutes, coupe } of await Promise.all(lus.slice(i, i + 10).map(mesurer))) if (minutes !== null && (!long || minutes > long.minutes)) long = { minutes, run, coupe };
       if (!long) throw new Error(`aucun passage avec sa tâche « ${p.tache} » en 24 h`);
-      out.set(p.workflow, nuit ? { ...long, quand: String(vus.get(long.run).created_at), coupe: vus.get(long.run).conclusion === 'cancelled' } : long);
+      const quand = String(vus.get(long.run).created_at);
+      if (nuit && !Number.isFinite(Date.parse(quand))) throw new Error(`durée non lue (run ${long.run})`);
+      out.set(p.workflow, { minutes: long.minutes, run: long.run, ...(long.coupe ? { coupe: true } : {}), ...(nuit ? { quand } : {}) });
     } catch (e) { out.set(p.workflow, { erreur: /** @type {Error} */ (e).message }); }
     if (nuit) nuit.dit(p, out.get(p.workflow));
   }

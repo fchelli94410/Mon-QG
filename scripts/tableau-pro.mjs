@@ -109,7 +109,7 @@ export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json'
  * Métrique 17 (lot « robot incrémental », 21/12/2026) : plus long passage réussi des 24 h avant le dernier, pour chaque robot, ≤ son plafond écrit dans
  * config/tableau-pro.json › plafondsRobots. Un robot non mesuré (pas de jeton, API en erreur, aucun passage réussi) rend la
  * métrique rouge avec sa raison : jamais un faux vert.
- * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number } | { erreur: string }> | null} durees
+ * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number, coupe?: boolean } | { erreur: string }> | null} durees
  */
 export function metrique17(plafonds, durees) {
   const base = { id: '17', nom: 'Plus long passage réussi de chaque robot, 24 h avant le dernier, ≤ son plafond', source: 'API GitHub actions/runs + config/tableau-pro.json › plafondsRobots' };
@@ -118,7 +118,7 @@ export function metrique17(plafonds, durees) {
   const parts = plafonds.map((p) => {
     const d = durees.get(p.workflow);
     if (!d || 'erreur' in d) return { ok: false, t: `${p.nom} non mesurée (${d && 'erreur' in d ? d.erreur : 'aucune mesure'})` };
-    return { ok: d.minutes <= p.minutes, t: `${p.nom} ${d.minutes} min / ${p.minutes} (run ${d.run})` };
+    return { ok: d.minutes <= p.minutes && !d.coupe, t: `${p.nom} ${d.minutes} min / ${p.minutes} (run ${d.run})` };
   });
   return { ...base, vert: parts.every((x) => x.ok), valeur: parts.map((x) => x.t).join(' ; ') };
 }
