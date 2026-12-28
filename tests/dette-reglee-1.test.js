@@ -133,6 +133,18 @@ test('seconde relecture : un 408 ne répond qu\'une fois, quel que soit le nombr
   const m = monde({ a408: [['622600', 9000], [HON, 500]], lignes: [['SG', JAN, -M, 'inter'], ['CA', `${AN}-04-20`, -9000, 'charge']] }); assert.equal(m.contre(0).compte, FRS); assert.ok(m.contre(0).raison.includes(T.estime));
 });
 
+test('troisième relecture : une dette au paiement non sûr ne prend jamais la place d\'une dette payée : aucune charge ne disparaît', () => {
+  const f2 = (montant) => dette({ source: `dette-${N}-f2#1`, cle: 'f2#1', montant, paiement: { date: `${AN}-01-25`, compte: 'sg-courant' } }), B = [HON, 9000], sort = (m) => m.r.dettes.map((x) => x.sort);
+  const joue = (d1, a408, x, m2 = M) => monde({ dettes: [dette({ montant: d1 }), f2(m2)], a408, lignes: [['SG', `${AN}-01-25`, -m2, 'inter'], ...x] }), classe6 = (m) => Object.entries(m.j.balance).reduce((s, [c, y]) => s + (/^6/.test(c) ? y.solde : 0), 0);
+  // paiement non retrouvé, rejeté, double : la dette payée répond à l'extourne
+  for (const x of [[], [['SG', JAN, -8000, 'charge'], ['SG', `${AN}-01-21`, 8000, 'recu']], [['SG', JAN, -8000, 'inter'], ['SG', JAN, -8000, 'inter']]]) { const m = joue(8000, [B], x); assert.deepEqual(sort(m), ['non-reglee', 'a-departager']); assert.equal(classe6(m), M - 9000); }
+  const c = joue(M, [[HON, M]], []); assert.deepEqual(sort(c), ['non-reglee', 'a-departager']); assert.equal(classe6(c), 0);
+  // deux dettes au paiement non sûr pour un seul 408 : le surplus au compte d'attente, jamais deux charges
+  const e = monde({ dettes: [dette({ montant: 8000 }), f2(3000)], a408: [B], lignes: [['CA', `${AN}-02-10`, -8000, 'charge'], ['CA', `${AN}-02-11`, -3000, 'charge']] }); assert.deepEqual(sort(e), ['a-departager', 'non-reglee']); assert.deepEqual([e.contre(0).compte, e.contre(1).compte], ['614000', ATT]);
+  // deux 408, chacun au centime d'une dette ; l'une payée un autre jour que lu
+  const a = joue(9000, [B, [HON, 3000]], [['SG', `${AN}-01-28`, -9000, 'charge']], 3000); assert.deepEqual(sort(a), ['a-departager', 'a-departager']); assert.equal(classe6(a), 0);
+});
+
 test('cas 10 : compte de banque nommé autrement reconnu ; ligne absente ou autre compte : paiement non retrouvé', () => {
   assert.equal(monde({ dettes: [dette({ paiement: { date: JAN, compte: 'SG' } })] }).contre(0).compte, FRS);
   for (const [lignes, dettes] of [[[['CA', JAN, -M, 'charge']], [dette()]], [[['SG', `${AN}-01-20`, -M, 'charge']], [dette()]], [[['SG', JAN, -M, 'charge']], [dette({ paiement: null })]]]) { const m = monde({ lignes, dettes }); attente(m, 0, T.introuvable); assert.equal(m.solde(FRS), -M); }

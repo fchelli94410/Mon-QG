@@ -69,15 +69,21 @@ export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertu
   /** une écriture 408 est une autre facture : un seul débit de charge de l'exercice à son montant exact, qui n'est qu'à elle @param {any} o @param {any} d */
   const autreFacture = (o, d) => o.montant !== d.montant && ecritures408.filter((x) => x.montant === o.montant).length === 1
     && ((/** @type {any[]} */ m) => m.length === 1 && paieUneCharge(m[0]) && !paiements.has(String(m[0].id)))(us.filter((u) => u.montant === -o.montant));
-  /** un 408 ne répond qu'une fois : ce qu'une dette en a pris n'est plus là pour les autres. Montant égal à un 408 d'abord, puis la plus grande */
-  let pris = 0;
-  const exact = (/** @type {any} */ d) => (ecritures408.some((o) => o.montant === d.montant) ? 0 : 1);
-  avant.dettes.map((d, i) => ({ d, i })).sort((a, b) => exact(a.d) - exact(b.d) || b.d.montant - a.d.montant || a.i - b.i).forEach(({ d, i }) => {
+  /** paiement de chaque dette, ou pourquoi il n'est pas sûr */
+  const juges = avant.dettes.map((d, i) => {
     const t = trouvees[i], l = t.length === 1 ? t[0] : null, id = l ? `${idDe(l)}#0` : null, g = l ? us.filter((u) => String(u.id).replace(/#\d+$/, '') === idDe(l)) : [];
     const rejet = t.map(rendue).find(Boolean) || null;
     const vs = id && verdicts && verdicts.ok ? verdicts.parLigne.get(id) || [] : [], pieces = vs.flatMap((/** @type {any} */ v) => [...(Array.isArray(v.pieces) ? v.pieces : []), ...(Array.isArray(v.reportees) ? v.reportees : [])]).concat(g.length && Array.isArray(g[0].pieces) ? g[0].pieces : []).map(String);
     const refus = !t.length ? R.introuvable : t.length > 1 ? R.plusieurs : avant.dettes.some((x, j) => j !== i && trouvees[j].includes(l)) ? R.partage : g.length !== 1 || String(g[0].id) !== id || g[0].journal_ok === false ? R.detail
       : !verdicts || !verdicts.ok ? R.pieces_non_lues : g[0].statut === 'annulee' || rejet ? R.rejet : pieces.some((c) => c !== d.cle) ? R.autre_piece : null;
+    return { t, id, rejet, refus, sur: !!id && !refus };
+  });
+  /** un 408 ne répond qu'une fois : ce qu'une dette en a pris n'est plus là pour les autres. Servies d'abord : les dettes au paiement
+   * sûr, dont la ligne débite la charge en face de l'extourne ; puis montant égal à un 408, puis la plus grande. Ce qui ne tient plus : compte d'attente */
+  let pris = 0;
+  const exact = (/** @type {any} */ d) => (ecritures408.some((o) => o.montant === d.montant) ? 0 : 1);
+  avant.dettes.map((d, i) => ({ d, i })).sort((a, b) => Number(juges[b.i].sur) - Number(juges[a.i].sur) || exact(a.d) - exact(b.d) || b.d.montant - a.d.montant || a.i - b.i).forEach(({ d, i }) => {
+    const { t, id, rejet, refus } = juges[i];
     const candidates = (/** @type {string} */ bout) => us.filter((u) => u.montant === -d.montant && u.date >= debut && u.date <= bout);
     const inconnues = ecritures408.filter((o) => !autreFacture(o, d)), noter = (/** @type {string} */ sort, /** @type {string} */ raison) => { dettes[i] = { source: d.source, sort, raison, ligne: id }; }, contenus = inconnues.reduce((s, o) => s + Math.max(o.montant, 0), 0);
     // la charge peut être dans un 408 extourné : seul le débit de la charge répond à l'extourne ; passe avant tout le reste
