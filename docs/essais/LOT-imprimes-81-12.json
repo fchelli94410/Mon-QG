@@ -1,6 +1,6 @@
 {
   "lot": "imprimes-81-12",
-  "code": "d88c4b20ca70e7d3f0e67386193cb0a6f18c0bdc",
+  "code": "c8f29fb7bc8f43107c7859ffaa9d25eec849be90",
   "cas": [
     {
       "cas": "Notice des revenus 2025, 22 pages : codes DS à quatre lettres distincts.",
@@ -20,7 +20,7 @@
     {
       "cas": "DSCA et DSEA : la notice dit les rubriques supprimées sans écrire les codes.",
       "conforme": true,
-      "resultat": "hors_notice cite « Rubriques supprimées » et « Ces montants ne sont plus à déclarer », dit « sans écrire le code » et, pour DSEA, que l'épargne retraite n'est pas citée ; essais IMP81-11 du refus après 2024 verts sans changement de config/efi.json"
+      "resultat": "hors_notice cite « Rubriques supprimées » et « Ces montants ne sont plus à déclarer », dit « sans écrire le code » et, pour DSEA, que la partie 3 ne cite pas l'épargne retraite parmi les rubriques supprimées ; essais IMP81-11 du refus après 2024 verts sans changement de config/efi.json"
     },
     {
       "cas": "DSAE : absente de la notice, mais imprimée sur la déclaration déposée des revenus 2025.",
@@ -30,7 +30,7 @@
     {
       "cas": "Écran perso : DRI recomptée, parution 2027 inconnue.",
       "conforme": true,
-      "resultat": "vraie config : un seul point DRI, « parution 2027 : parution inconnue » ; raisonsImprimes non vide, feuille non signable ; quinze recomptages mal formés = point rouge « recomptage incomplet »"
+      "resultat": "vraie config : un seul point DRI, « parution 2027 : parution inconnue » ; raisonsImprimes non vide, feuille non signable ; chaque recomptage mal formé essayé (nombre, double, empreinte, source, date, libellé, partie, écart…) = point rouge « recomptage incomplet »"
     },
     {
       "cas": "2086, 3916 et 3916-bis sans PDF.",
