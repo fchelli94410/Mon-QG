@@ -9,7 +9,9 @@
   "rapport": "docs/lots/LOT-imprimes-81-11-relecture.md",
   "rapport_sha256": "c023638cb46e1c6abbf2277960afb9508594c8ffa639143700c3642002291e09",
   "refus": [
-    "première relecture du 28/12/2026 : verrou de signature sans test, chiffre fourni mal écrit perdu ; corrigés"
+    {
+      "raison": "première relecture du 28/12/2026 : verrou de signature sans test, chiffre fourni mal écrit perdu ; corrigés"
+    }
   ],
   "regles_comptables": "aucune : aucun montant ni aucune case calculée ne change ; une case passée d'année bloque la signature",
   "fin": {
