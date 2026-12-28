@@ -5,7 +5,7 @@
     {
       "cas": "Ligne 471 à prouver, cause nature-non-lue, recherche faite (dossiers finis, mails fouillés en entier, fenêtre close, aucun montant trouvé, juge « aucune-piece »)",
       "conforme": true,
-      "resultat": "tests/attente-raisons-1.test.js « cas 1 » : rien dans les raisons, en_attente 1 ligne « papier attendu » avec son montant, validable faux, pret vrai"
+      "resultat": "tests/attente-raisons-1.test.js « cas 1 » : rien dans les raisons, en_attente 1 ligne « papier attendu » avec son montant, validable faux, pret vrai ; tests/journal-corrections.test.js « lot attente-raisons-1 » : le blocage porte en_attente et pret"
     },
     {
       "cas": "Même ligne, mais dossiers non finis (pages blanches) : cas réel de 2025 au 23/12",
@@ -30,7 +30,7 @@
     {
       "cas": "Ligne avec charge-ou-immobilisation et controle-non-fait",
       "conforme": true,
-      "resultat": "tests/attente-raisons-1.test.js « cas 4 » : charge-ou-immobilisation + controle-non-fait donne « code »"
+      "resultat": "tests/attente-raisons-1.test.js « cas 4 » : charge-ou-immobilisation + controle-non-fait donne « code » ; « relecture du code » : gérant avec un choix, choix + deux causes papier, choix + montant non vérifié avec « aucune-piece » donnent « code » (vu en échec avant le correctif) ; « listes fermées » : code, choix et papier égalent les clés de config/causes.json"
     },
     {
       "cas": "Ligne avec bien-non-lu seul, ou paiement-non-trouve seul",
@@ -60,7 +60,7 @@
     {
       "cas": "Paire lettrée du même compte (lot lmnp-attente-en-face-1)",
       "conforme": true,
-      "resultat": "tests/lmnp-attente-en-face-1.test.js « cas 1 » : paire lettrée validable, en_attente vide, pret faux (inchangé hors des deux champs nouveaux)"
+      "resultat": "tests/lmnp-attente-en-face-1.test.js « cas 1 » : paire lettrée validable, en_attente vide, pret faux (inchangé hors des deux champs nouveaux) ; voisins après fusion avec intermediaires-papier-1 : 108 réussis, 0 échec"
     },
     {
       "cas": "Société (FCI, Chelsy) avec une ligne 471",
@@ -81,26 +81,6 @@
       "cas": "Piège : nature-non-lue et montant-incertain sur la même ligne",
       "conforme": true,
       "resultat": "tests/attente-raisons-1.test.js « pièges : … deux causes papier » : nature-non-lue + montant-incertain donne « code »"
-    },
-    {
-      "cas": "Listes fermées",
-      "conforme": true,
-      "resultat": "tests/attente-raisons-1.test.js « listes fermées » : code, choix et papier égalent exactement les clés de config/causes.json, sans doublon"
-    },
-    {
-      "cas": "Écran des corrections",
-      "conforme": true,
-      "resultat": "tests/journal-corrections.test.js « lot attente-raisons-1 » : le blocage « recalcul-non-validable » porte en_attente et pret ; jugement sans ces champs : rien en attente, pas prêt"
-    },
-    {
-      "cas": "Voisins après fusion avec intermediaires-papier-1",
-      "conforme": true,
-      "resultat": "node --test attente-raisons-1, intermediaires-papier-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, reprise-n1-branche, chelsy-c2-compteur, fci-32-achats-2, forme-journaux : réussis (attente-raisons-1, journal-corrections, journal-validable, lmnp-attente-en-face-1, intermediaires-papier-1 : 108), 0 échec ; tsc et eslint sans erreur sur les fichiers changés"
-    },
-    {
-      "cas": "Ordre de la fiche : code avant choix (remarque MOYEN de la relecture du code)",
-      "conforme": true,
-      "resultat": "tests/attente-raisons-1.test.js « relecture du code » : gérant avec un choix, choix + deux causes papier, choix + montant non vérifié avec « aucune-piece » donnent « code » permanente ; choix + nature non lue sans contradiction donne « choix » ; vu en échec avant le correctif, réussi après"
     }
   ]
 }
