@@ -1,0 +1,250 @@
+{
+ "lot": "chelsy-c2-zero",
+ "version_fiche": "v2 (28/12/2026), rédigée sans code, lecture seule sur le dépôt (branche claude/project-thread-azga5x, HEAD e4e2ae840c1f95d2e712b8249c689bb74eb36857, VERSION_LIASSE_ENTITE = liasse-entite-26 ; origin/main ace4515695c69b07e7f5557e61339033cc0a0e03) et en base (table qg_etat, clé exacte jeu:liasse-appli-chelsy:2025:c39facf25a3cd2256c09a691bbe533f428b6bbd363a176d353ef087bf907d740, calculé en liasse-entite-23, une requête, lecture seule, 28/12). v1 refusée avant code (relecteur afbd2844c922367f1 : GRAVE G1, G2 ; MOYEN M1 à M8 ; FAIBLE) : chaque point est repris ci-dessous (champ « refus_v1_repris »). Le calcul fiscal (2033-B cadre B, déficits 2033-D cadre II, IS, 2065, écritures 695 / 444) est au fil « Refaire » : hors lot. Fiche à commiter seule sous docs/lancements/LOT-chelsy-c2-zero.json avant le premier code.",
+ "demande": [
+  "Étape 38 (FEUILLE-DE-ROUTE l.145-155) : liasse Chelsy 2025 case par case ; chaque case juste, ou « à prouver » avec raison ; « N sur N » quand chaque case est juste ou en attente d'un papier nommé (règle 2 des 8 règles du 28/12 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente).",
+  "Partie Chelsy seulement : les 8 cases sans règle de compte (2033-A 131, 182, 184, 193, 195, 197 ; 2033-B 259, 260).",
+  "Immobilisations, amortissements, provisions (2033-C cadres I et III, 2033-D hors cadre II des déficits) : chaque case juste, zéro prouvé, ou en attente d'un papier nommé.",
+  "Effectifs, valeur ajoutée, CVAE (2033-E) : zéro prouvé = par le journal complet (à-nouveaux, mouvements, statuts, alternatives, comptes à prouver, aucune cause globale) ; la plaquette sert seulement à comparer (0 imprimé = concordance ; montant imprimé = écart ; case vide = jamais « 0 lu », raison « plaquette : case vide, non comparée »).",
+  "Loyer 613200 (2033-E 125 et 146) : classement lu sur la convention et l'avenant déjà trouvés (durée de location, sous-location), sans redemander.",
+  "Aucune écriture 695 / 444 dans ce lot (fil Refaire ; IS Chelsy 2025 = 0 selon ce fil) : 2033-A 172 et 2033-B 306 inchangées.",
+  "Ne pas faire le calcul fiscal (2033-B cadre B, déficits 2033-D, IS, 2065 cadre C) : fil Refaire.",
+  "Dépôt public : aucun montant réel, nom, ni numéro d'immatriculation dans le code, la config, les tests ou la fiche."
+ ],
+ "existant": "Lu le 28/12/2026, lecture seule. (1) Jeu liasse-appli-chelsy 2025 actif (clé exacte ci-dessus, calculé en liasse-entite-23 ; le code de la branche est en liasse-entite-26) : 360 cases. (2) Raisons lues pour les cases de ce lot : « aucune règle de compte pour cette case (config/liasse_is.json) » (2033-A 131, 182, 184, 193, 195, 197 ; 2033-B 259, 260 ; compta/faits/liasse-entite.js l.113) ; 2033-C 480-486 « compte SCI <id> : à prouver : historique du compte depuis son ouverture … » et 490-496 « dépend de » ; 2033-C 578-599 (17 cases) : « compte 455001 crédité dans l'année, classement possible en 267000 (config alternatives) » (garde « cessions » de config/liasse_is.json › zero_prouve › cadres, l.1124-1150) ; 2033-D 374, 378, 397, 398, 399, 690-693, 780 et déficits : « lot suivant » ; 2033-E 020, 022, 023, 024, 026, 160, 186 « case sans compte (R6) » (l.117) ; 117, 125, 128, 133, 146 raisons propres ; 137 et 152 « dépend de » ; effectifs 376, 651, 657, 861 « case de la plaquette vide-ancre : non comparée » ; 2033-A 172 et 2033-B 306 « attend l'écriture d'IS ». (3) Mécanismes réutilisés : config/liasse_is.json › zero_prouve (cadres et cases : zéro par absence de tout compte des préfixes dans le journal complet, à-nouveaux, statuts, réglages à prouver et alternatives compris), › valeur_ajoutee › non_calculees ; « dépend de » (liasse-entite.js l.274) ; compteur de l'étape 38 et liste fermée des papiers config/liasse-attente.json (P-FEC-HISTO l.7, P-CONV-CC l.21) ; seuil 2033-E : config/fiscalite.json › formulairesRSI.seuil2033E (152 500 € HT, notice 2033-NOT-SD 2026 l.1038-1039 : « lorsque le chiffre d'affaires … quelle que soit sa durée et, le cas échéant, ramené à 12 mois, est supérieur à 152 500 € HT ») ; règle (A) des comptes courants de SCI : compta/faits/compte-sci.js (lot chelsy-sci-compte-2, choix « pro » de config/decisions-compta.json, avis de l'expert du 27/12 : docs/lots/LOT-chelsy-sci-compte-2-expert.md : le compte 455001 est classé en subdivision de 467 quand aucun fonds n'a été versé). (4) Textes lus : notice 2033-NOT-SD 2026 (refaire-zero/chelsy/notice-2033-NOT-SD-2026.txt) l.435-436 (131 : « exclusivement … réserve … œuvres originales d'artistes vivants (article 238 bis AB du CGI) »), l.442-443 (184 : « montant total de la colonne 4 du cadre III du tableau n° 2033-C-SD (rubrique 584) »), l.946-949 (399 : « prélèvements en nature (marchandises ou services) évalués à leur coût réel ou, pour les sociétés de capitaux, au prix normal de facturation, effectués par l'exploitant ou le dirigeant »), l.953-955 (690 : « TRAVAILLEURS INDÉPENDANTS … détermination du revenu brut social »), l.1090-1132 (chiffre d'affaires de référence : comptes 701 à 709, 751, plus-values 775 - 675 d'une activité courante, refacturations ; renvoi au BOI-CVAE-BASE-20), l.1255-1264 (133 : taxes sur le chiffre d'affaires et assimilées, contributions indirectes) ; PCG 2025 (/tmp/pcg2025.txt l.6485-6490 : 1061 réserve légale, 1062 indisponibles, 1063 statutaires, 1064 réglementées, 1068 autres ; 6671 valeur des immobilisations financières cédées, l.7271, 8984). NON LU dans cette session : BOI-CVAE-BASE-20-10 (hôte bofip.impots.gouv.fr refusé par le réseau du fil, 28/12) et CSS art. L131-6 : voir conditions avant le code. (5) Travaux repris : lot chelsy-zero-1 (mis de côté le 24/12, refaire-zero/chelsy/fiche-chelsy-zero-1-v2.remarques.md) avec ses six corrections, toutes écrites ici (champ « corrections_zero_1 ») ; loyer : convention de 2013 et avenants de 2018 et 2021 lus (refaire-zero/chelsy/preuve-loyer-249.md, note-c2-2c8-case146.md : BOI-CVAE-BASE-20-20 § 160, version du 19/11/2025, durée effective de location > 6 mois) ; notaire : lot chelsy-notaire-v5 (config/journal-entites.json l.267-268, 287, 294, 311-317 : la provision que le cabinet a passée en bloc en 635400 est, dans le journal de l'appli, répartie par nature en 622600, 622700, 635800 (motif CSI) et 678000 ; 635400 n'est plus mouvementé dans le journal de l'appli). (6) Branches : aucune branche claude/* distante ne touche config/liasse_is.json, compta/faits/liasse-entite.js ni config/liasse-cases.json ; le fil Refaire touche liasse-entite.js et monte aussi VERSION_LIASSE_ENTITE : fusion à prévoir (voir controles.fichiers_libres). (7) Aucun écran nouveau.",
+ "refus_v1_repris": [
+  "G1 (2033-D 399) : n'est plus « sans objet pour une société à l'IS » (notice l.946-949 vise aussi le dirigeant d'une société de capitaux) ; zéro prouvé seulement si aucun compte 31 à 37, 601, 602, 607, 70 ni 108 dans le journal complet ; sinon à prouver (raison : compte trouvé, prélèvement en nature non jugé).",
+  "G2 (2033-C 578-599, 2033-A 184, 193, 195, 197) : plus aucune case de ce lot n'attend P-CONV-CC. 578-599 = CODE (règle chelsy-c2z-remboursement) ; 184 = CODE, total colonne 4 du cadre III (case 584, notice l.442-443) ; 193 = PAPIER P-FEC-HISTO (dépend du classement de compte-sci, R-HISTO) ; 195 / 197 = CODE sous la règle chelsy-c2z-cc-echeance (choix d'expert écrit dans config/decisions-compta.json avec texte et verdict, sinon regles_en_attente et cases inchangées).",
+  "G2, point ajouté : P-CONV-CC (config/liasse-attente.json l.21) et l'alternative 455001 → 267000 de config/journal-entites.json (l.177 alternatives, l.184 comptes_a_prouver) sont dépassés depuis le 27/12 (expert : 455001 en 467). Ils ne sont PAS traités dans ce lot : journal-entites.json est touché par d'autres branches (claude/a77n2, claude/chelsy-notaire-v4) et P-CONV-CC sert encore aux comptes 455000 et 455002 (tests/chelsy-c2-compteur.test.js l.45, 112, 126). Retrait à faire par un lot à part (fiche à part), proposé au coordinateur. Ce lot n'en dépend pas : un compte qui n'a une classe 2 qu'en alternative est jugé comme un compte 2x (ses crédits et leurs contreparties).",
+  "M1 : preuve du zéro = journal complet seul ; plaquette = comparaison (0 imprimé = concordance, montant = écart, case vide = « plaquette : case vide, non comparée », jamais « 0 lu »). Effectifs 376, 651, 657, 861 justes d'après le journal (préfixes 64, 621, 631, 633, 641, 645, 647, 648, 42, 43).",
+  "M2 : seuil 2033-E « non à fournir » = 152 500 € HT ramené à 12 mois (notice l.1038-1039 ; config/fiscalite.json › formulairesRSI.seuil2033E, déjà lu par api/_regime.js › exige2033E) ; aucun autre seuil (pas 500 000).",
+  "M3 : les six corrections de chelsy-zero-1 sont écrites (champ « corrections_zero_1 »), dont les 4 manquantes : définition du test « crédit sans contrepartie », cas réel et test « statut non prouvé sur un compte 6/7 sans montant », fichier et clé de l'option (FCI sans option), passages du BOI-CVAE-BASE-20 recopiés avant le code.",
+  "M4 : 2033-B 260 : préfixes 6281 ET 658.",
+  "M5 : 2033-D 780 : comptes nommés (provisions 15, 29, 39, 49, 59, 68, 78 ; charges à payer 408, 428, 438, 448, 4686) ; aucune règle de déductibilité écrite dans ce lot : un seul de ces comptes au journal complet = à prouver.",
+  "M6 : 2033-D 690-693 : zéro seulement sous la règle chelsy-c2z-rbs (CSS art. L131-6 lu, passage recopié, avis « pro ») ; sinon regles_en_attente et cases à prouver inchangées.",
+  "M7 : écritures 695 / 444 retirées du lot (fil Refaire ; IS Chelsy 2025 = 0 selon ce fil) ; 2033-A 172 et 2033-B 306 inchangées.",
+  "M8 : 2033-E 133 : lien avec le notaire écrit (635400 du cabinet ↔ 635800, 622600, 622700, 678000 de l'appli, lot chelsy-notaire-v5).",
+  "FAIBLE : TVA 374 / 378 = tout le préfixe 445 ; 131 : réserve ordinaire = liste fermée 1061, 1063, 1068 (PCG 2025) ; version : base liasse-entite-26 (HEAD e4e2ae84), ce lot monte à liasse-entite-27, fusion avec le fil Refaire à prévoir."
+ ],
+ "corrections_zero_1": [
+  "1. Garde commission : vise 6222 (commissions et courtages sur ventes), pas 622600 (honoraires) ; un débit 6222 au journal complet = règle « non à fournir » refusée.",
+  "2. Test « crédit sans contrepartie » (défini) : comptes surveillés = préfixes 401, 411, 419, 467, 487, 4687 (sous-comptes compris, à-nouveaux exclus). Chaque ligne au crédit d'un compte surveillé est classée par les autres lignes de la même écriture : (a) « charge ou actif » si toutes les lignes au débit sont des comptes 2, 6 ou 445 ; (b) « encaissement » si une ligne au débit est une banque ou une caisse de l'entité (51, 53, comptes de banque du journal) ; (c) « autre » sinon. Le test est VRAI (règle refusée, cases inchangées, raison écrite) si une ligne est « autre », ou si, pour un même compte, la somme des « encaissements » n'est pas couverte dans l'exercice par des débits de ce compte dont l'écriture crédite une banque de l'entité (somme rendue) ou un compte 7 (produit déjà dans la borne). Exemple : compte 467 du notaire, débits payés par la banque et crédits contre des charges (622x, 635800, 678000) = (a) seulement : test FAUX.",
+  "3. Statut non prouvé touchant un compte 6 ou 7 sans montant (exemples : quote-part d'une SCI 655 / 755 « à prouver » sans PV, don « à prouver ») : la borne du chiffre d'affaires y ajoute la borne haute lue sur une pièce (PV, reçu, relevé) ; sans borne lue, règle refusée, cases inchangées (cas réel et test).",
+  "4. Option nommée : config/liasse_is.json › valeur_ajoutee.non_a_fournir.entites = liste des entités où la règle s'applique (CHELSY seule) ; FCI absente de la liste = règle inactive, jeu FCI inchangé (test).",
+  "5. Prorata d'exige2033E (1 à 24 mois, api/_regime.js) NON utilisé : exercice de 12 mois lu (journal par année civile, à-nouveaux au 1er janvier, config/journal-entites.json) ; exercice d'une autre durée ou premier exercice = règle refusée.",
+  "6. BOI-CVAE-BASE-20-10 (définition du chiffre d'affaires) : lu et passages recopiés dans le choix chelsy-c2z-non-a-fournir de config/decisions-compta.json ET dans l'avis avant code, AVANT le premier code. Non lu le 28/12 (hôte refusé) : passages déjà lus et cités en attendant, notice 2033-NOT-SD 2026 l.1104-1106 (« ensemble des produits à comptabiliser aux comptes 701 à 709 »), l.1111 (751), l.1115-1118 (775 - 675 des cessions courantes). Si le BOI reste illisible avant le code : règle en regles_en_attente, les cases 2033-E concernées restent à prouver."
+ ],
+ "regles_comptables_prevues": [
+  "chelsy-c2z-zero-prefixes : cases à zéro prouvé par l'absence de préfixes au journal complet (liste au classement CODE, avec source).",
+  "chelsy-c2z-remboursement : 2033-C cadre III et 2033-A 184 (C. civ. art. 1342 ; PCG 2025 art. sur 6671 / 675 ; notice 2033-NOT-SD 2026 cadre III).",
+  "chelsy-c2z-cc-echeance : 2033-A 195 et 197 (C. civ. art. 1305 a contrario : obligation sans terme = exigible).",
+  "chelsy-c2z-rbs : 2033-D 690-693 (CSS art. L131-6 ; notice 2033-NOT-SD 2026 l.953-955).",
+  "chelsy-c2z-non-a-fournir : 2033-E non à fournir sous le seuil (notice l.1038-1039 ; BOI-CVAE-BASE-20-10).",
+  "chelsy-c2z-loyer : 2033-E 125 / 146 (notice ligne 146 ; BOI-CVAE-BASE-20-20 § 160).",
+  "Chaque règle porte dans config/decisions-compta.json source, date_texte, passage, premiere_annee 2025 et le verdict « pro » d'un expert-comptable qui n'est ni l'auteur ni le relecteur du code ; une règle sans verdict « pro » avant le code va en regles_en_attente et ses cases restent inchangées."
+ ],
+ "classement_des_cases": {
+  "regle": "Classement fait sur les raisons lues en base (jeu ci-dessus). Trois classes : CODE (faisable sans papier : règle et source citées ; certaines sous une règle nouvelle à avis d'expert, sinon regles_en_attente), PAPIER (en attente d'un papier nommé de config/liasse-attente.json), REFAIRE (fil Refaire, hors lot, inchangé). 70 cases : CODE 51, PAPIER 10, REFAIRE 9 (v1 : 31 / 30 / 9 ; passent de PAPIER à CODE : 2033-C 578-599 (17), 2033-A 184, 195, 197).",
+  "code": [
+   "2033-A 131 (réserve œuvres d'artistes vivants, CGI art. 238 bis AB, notice l.435-436) : zéro prouvé si le journal complet n'a de compte 106 que dans la liste fermée de la réserve ordinaire 1061, 1063, 1068 (PCG 2025 l.6486-6490) et aucun compte 14 ; un 1062, 1064 ou autre 106x = à prouver.",
+   "2033-B 259 (provisions fiscales pour implantations à l'étranger) : zéro prouvé si aucun compte 14, 687 ni 787 au journal complet.",
+   "2033-B 260 (cotisations syndicales et professionnelles) : zéro prouvé si aucun compte 6281 ni 658 au journal complet et aucune ligne de classe 62 dont la pièce reliée est un appel de cotisation ; sinon à prouver.",
+   "2033-D 374 et 378 (TVA collectée et déductible) : zéro prouvé si aucun compte du préfixe 445 (tout le préfixe) au journal complet.",
+   "2033-D 397 (CGI art. 217 octies) : zéro prouvé si aucun mouvement de l'année sur 101, 104 ni 4561.",
+   "2033-D 398 (aides, CGI art. 238 bis-4) : zéro prouvé si aucun compte 74 ni 7713 et aucun crédit de classe 7 hors comptes de produits financiers déjà prouvés.",
+   "2033-D 399 (prélèvements en nature, notice l.946-949) : zéro prouvé si aucun compte 31 à 37, 601, 602, 607, 70 ni 108 au journal complet ; sinon à prouver (règle chelsy-c2z-zero-prefixes).",
+   "2033-D 690, 691, 692, 693 (revenu brut social) : sous la règle chelsy-c2z-rbs seulement (CSS art. L131-6 lu et recopié : champ des travailleurs indépendants, avis « pro ») : zéro pour une société à l'IS dont la forme et le régime sont lus (config de l'entité et statuts rangés) ; sans règle « pro » : regles_en_attente, cases à prouver inchangées.",
+   "2033-D 780 (provisions et charges à payer non déductibles) : zéro prouvé si aucun compte 15, 29, 39, 49, 59, 68, 78, 408, 428, 438, 448 ni 4686 au journal complet ; un seul = à prouver (déductibilité non jugée ici) ; report en 2033-B 322 au fil Refaire.",
+   "2033-E 020, 022, 023, 024, 026, 160, 186 : « non à fournir » (règle chelsy-c2z-non-a-fournir, appli null, jamais 0, date ni coche) si borne du chiffre d'affaires ≤ seuil (152 500 € HT, exercice de 12 mois lu) avec les six corrections de chelsy-zero-1 ; plaquette : 0 imprimé = concordance, montant = « plaquette contredit la borne », case vide = non comparée.",
+   "2033-E 117 et 128 : même règle « non à fournir » ; sans elle, 128 zéro prouvé si aucun compte 72 au journal complet ; 117 reste à prouver.",
+   "2033-E 125 et 146 (loyer 613200) : classement par la convention de 2013 et ses avenants (location de plus de 6 mois, aucune sous-location ; notice ligne 146 ; BOI-CVAE-BASE-20-20 § 160) ; montant = celui du journal prouvé par la banque ; 125 imprimée par le cabinet reste comparée ; 146 non à fournir si la règle s'applique.",
+   "2033-E 133 (taxes déductibles de la valeur ajoutée, notice l.1255-1264) : non à fournir si la règle s'applique ; sinon part déductible lue sur la pièce de chaque ligne 63 ; lien notaire : 635400 du cabinet n'existe plus au journal de l'appli (lot chelsy-notaire-v5) ; les lignes 635800 (motif CSI) ont pour pièce le relevé du notaire ; contribution indirecte ou non non jugée ici : à prouver avec cette pièce nommée, jamais déduite.",
+   "2033-E 137 et 152 : totaux, « dépend de » 125, 128, 133, 146.",
+   "2033-E 376, 651, 657, 861 (effectifs) : juste d'après le journal si aucun compte 64, 621, 631, 633, 641, 645, 647, 648, 42 ni 43 au journal complet ; raison « plaquette : case vide, non comparée » si la case imprimée est vide (jamais « 0 lu ») ; 0 imprimé = concordance.",
+   "2033-C 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 589, 590, 594, 595, 596, 597, 599 (cadre III) : règle chelsy-c2z-remboursement : zéro prouvé si aucun compte des préfixes du cadre III (config/liasse_is.json l.1129-1147 : 675, 775, 657, 757, 667, 767, 672, 772, 778, 758, 462, 29, 105, 145, 146, 687, 787, 612, plus 6671 et 7671) au journal complet ET si chaque crédit d'un compte 2x, ou d'un compte qui a une alternative 2x en config, n'a que des banques de l'entité en contrepartie dans son écriture (C. civ. art. 1342 : le paiement éteint la dette ; PCG : la sortie d'une immobilisation cédée passe par 6671 / 675 ; remboursement ≠ cession). Une contrepartie 462, 775 ou 7671 (ou tout autre compte non bancaire) = à prouver (test).",
+   "2033-A 184 : total de la colonne 4 du cadre III (case 584, notice l.442-443) : « dépend de » 584.",
+   "2033-A 195 (dettes à plus d'un an) et 197 (créances à plus d'un an) : règle chelsy-c2z-cc-echeance : un compte courant ou une avance sans terme écrit est exigible, donc à moins d'un an (C. civ. art. 1305 a contrario) ; zéro si toutes les dettes (195) ou créances (197) de la clôture sont sur des comptes de la liste fermée écrite dans le choix (comptes courants et avances sans terme) ; un compte 16, 17 ou un autre compte de dette ou de créance au solde non nul = à prouver ; sans verdict « pro » : regles_en_attente, cases inchangées."
+  ],
+  "papier": [
+   "2033-A 182 (coût de revient des immobilisations acquises) : suit 2033-C 482 : P-FEC-HISTO (FEC du cabinet des exercices antérieurs, classement de compte-sci R-HISTO).",
+   "2033-A 193 (immobilisations financières à moins d'un an) : dépend du classement de compte-sci (2674 ou 467) : P-FEC-HISTO.",
+   "2033-C 480, 482, 484, 486 et totaux 490, 492, 494, 496 (immobilisations financières) : P-FEC-HISTO."
+  ],
+  "refaire": [
+   "2033-D 860, 870, 982, 982 bis, 982 ter, 983, 984 (déficits, cadre II) : fil Refaire, inchangées.",
+   "2033-A 172 (dettes fiscales, 444) et 2033-B 306 (IS) : fil Refaire, inchangées ; aucune écriture 695 / 444 dans ce lot."
+  ],
+  "hors_lot_cite": "Autres cases non justes du jeu, hors de ce lot : 2033-B cadre B et totaux, 2065 (fil Refaire) ; cases du bilan « à prouver » (2033-A 040, 044, 072, 080, 084, 156, 173, 175, 199 : compte-sci, PV, FEC antérieurs) ; quotes-parts de SCI (2033-B 262, 264, 270, 294 : PV) ; écart 2033-B 280 (lot chelsy-cause-repris-1) ; résultat net (2033-A 096 à 180, 2033-B 310 à 314) ; repris-n-1 (lot du compteur)."
+ },
+ "preuve_de_fin": "(1) tests/chelsy-c2-zero.test.js pris par npm test : un test par cas réel ci-dessous, sur données inventées (aucun montant ni nom réel). (2) Règles dans config/liasse_is.json (zero_prouve › cases et cadres, valeur_ajoutee.non_a_fournir avec sa liste d'entités) avec source pour chaque case ; choix chelsy-c2z-* dans config/decisions-compta.json (source, date_texte, passage, premiere_annee, verdict « pro » d'un expert-comptable ni auteur ni relecteur) ; aucune valeur propre à Chelsy dans le code (test T13). (3) VERSION_LIASSE_ENTITE passe de liasse-entite-26 à liasse-entite-27. (4) Sur le jeu liasse-appli-chelsy 2025 recalculé : les 51 cases CODE sont « juste » ou gardent une raison nommant ce qui manque (règle en attente comprise) ; les 10 cases PAPIER portent P-FEC-HISTO ; les 9 cases REFAIRE inchangées ; aucune autre case ne change de statut (comparaison avant / après case par case) ; aucune case de ce lot n'attend P-CONV-CC ; FCI 2025 inchangé (jeu liasse-appli-fci recalculé ; FCI hors de la liste non_a_fournir). (5) npm test 0 échec ; node scripts/tests-ecran.mjs sans test sauté. (6) Fiche de fin docs/lots/LOT-chelsy-c2-zero.json : regles_comptables (identifiants chelsy-c2z-* « pro ») et regles_en_attente (les autres, avec raison) ; chaque point, cas et panne avec sa preuve, ou fait: false et sa raison. (7) controle_en_ligne ci-dessous.",
+ "cas_reels": [
+  {
+   "cas": "Chelsy 2025, case 2033-B 259 : aucun compte 14, 687 ni 787 dans le journal complet (à-nouveaux, mouvements, statuts, réglages à prouver, alternatives), aucune cause globale",
+   "attendu": "juste, zéro prouvé, raison citant le PCG et les préfixes absents ; plaquette 0 = concordance, case vide = « plaquette : case vide, non comparée »",
+   "piege": false
+  },
+  {
+   "cas": "Case de zéro prouvé dont le compte n'apparaît que dans les alternatives de config ou dans un statut à prouver (pas dans la balance)",
+   "attendu": "pas zéro prouvé : la case reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Case dont la plaquette est vide (ex. 2033-E 020, 023, 024, 160, 186, effectifs)",
+   "attendu": "jamais « 0 lu » ; zéro par le journal seulement ; raison « plaquette : case vide, non comparée »",
+   "piege": true
+  },
+  {
+   "cas": "Effectifs 2033-E 376 : aucun compte 64, 621, 631, 633, 641, 645, 647, 648, 42, 43 au journal complet, case de la plaquette vide",
+   "attendu": "juste d'après le journal, raison « plaquette : case vide, non comparée » ; un seul de ces comptes = à prouver",
+   "piege": false
+  },
+  {
+   "cas": "2033-B 260 : aucun 6281, mais un compte 658, ou une ligne 622600 dont la pièce reliée est un appel de cotisation professionnelle",
+   "attendu": "à prouver, jamais zéro prouvé",
+   "piege": true
+  },
+  {
+   "cas": "2033-D 399 : un compte 607, 70 ou 108 au journal complet (société à l'IS)",
+   "attendu": "à prouver (prélèvement en nature du dirigeant non jugé), jamais « sans objet »",
+   "piege": true
+  },
+  {
+   "cas": "2033-D 780 : un compte 408 ou 4686 au journal complet, aucun compte de provision",
+   "attendu": "à prouver (charge à payer, déductibilité non jugée), jamais zéro",
+   "piege": true
+  },
+  {
+   "cas": "2033-D 374 / 378 : un sous-compte 4455 ou 44583 seulement (hors liste de la v1)",
+   "attendu": "à prouver : tout le préfixe 445 bloque",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 131 : compte 1064 (réserves réglementées) au journal, sans 14",
+   "attendu": "à prouver ; seuls 1061, 1063, 1068 laissent le zéro",
+   "piege": true
+  },
+  {
+   "cas": "2033-C cadre III : compte courant 455001 (alternative 267000) crédité dans l'année, chaque crédit contre une banque de l'entité, aucun compte des préfixes du cadre III",
+   "attendu": "17 cases juste à zéro prouvé, raison citant C. civ. art. 1342 et le PCG (remboursement, pas une cession) ; 2033-A 184 juste par « dépend de » 584",
+   "piege": false
+  },
+  {
+   "cas": "2033-C cadre III : crédit d'un compte 2x (ou à alternative 2x) dont la contrepartie est 462, 775, 7671 ou un compte non bancaire (OD)",
+   "attendu": "les 17 cases et 184 restent à prouver, raison nommant le compte de contrepartie",
+   "piege": true
+  },
+  {
+   "cas": "FCI 2025 : crédits de 28x contre 681 (dotations) et comptes 21x",
+   "attendu": "cadre III et cases FCI bloqués par leurs contreparties et préfixes, aucun statut FCI changé à tort",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 195 / 197 : à la clôture, seulement des comptes courants et avances sans terme écrit, règle chelsy-c2z-cc-echeance « pro »",
+   "attendu": "juste à zéro, raison citant C. civ. art. 1305 et le choix d'expert ; sans verdict « pro » : cases inchangées, regles_en_attente",
+   "piege": false
+  },
+  {
+   "cas": "2033-A 195 / 197 : un compte 16, 17, 27 ou un compte de dette hors liste au solde non nul",
+   "attendu": "à prouver, jamais une échéance supposée",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 193 : compte de SCI classé R-HISTO par compte-sci",
+   "attendu": "en attente P-FEC-HISTO",
+   "piege": true
+  },
+  {
+   "cas": "2033-D 690-693 : règle chelsy-c2z-rbs sans passage du CSS art. L131-6 recopié ou sans verdict « pro », ou forme juridique non lue",
+   "attendu": "à prouver inchangé, regles_en_attente ; jamais « sans objet » supposé",
+   "piege": true
+  },
+  {
+   "cas": "2033-E non à fournir : borne sous le seuil, garde commission sur 6222 (622600 d'honoraires présent), compte 467 du notaire débité par la banque et crédité contre 622x / 635800 / 678000",
+   "attendu": "test « crédit sans contrepartie » FAUX (lignes « charge ou actif ») ; 7 cases non à fournir, appli null",
+   "piege": true
+  },
+  {
+   "cas": "Test « crédit sans contrepartie » : crédit d'un 411, 419, 487 ou 4687 contre une banque, non couvert par un débit du même compte contre une banque ou un compte 7 ; ou crédit d'un 467 contre un 455 (OD)",
+   "attendu": "test VRAI : règle refusée, cases inchangées, raison écrite",
+   "piege": true
+  },
+  {
+   "cas": "Statut non prouvé sur un compte 6 ou 7 sans montant (quote-part de SCI 655 / 755 sans PV, don à prouver)",
+   "attendu": "borne haute lue sur pièce ajoutée à la borne ; sans borne lue : règle refusée, cases inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Débit d'un compte 6222 (commission sur vente) au journal complet",
+   "attendu": "règle non à fournir refusée",
+   "piege": true
+  },
+  {
+   "cas": "Plaquette qui imprime un chiffre d'affaires ou un montant en 022 ou 026 au-dessus du seuil ou de la borne",
+   "attendu": "rien ne change, raison « plaquette contredit la borne »",
+   "piege": true
+  },
+  {
+   "cas": "FCI absente de config/liasse_is.json › valeur_ajoutee.non_a_fournir.entites",
+   "attendu": "règle inactive pour FCI, jeu FCI inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Exercice de l'entité différent de 12 mois ou premier exercice",
+   "attendu": "règle non à fournir refusée (prorata d'exige2033E non utilisé), cases inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Loyer 613200 : convention de 2013 et avenants lus (plus de 6 mois, aucune sous-location), deux exemplaires 2021 différents sur le montant",
+   "attendu": "125 / 146 classées par la durée, pièce citée ; montant du journal seul ; aucune question reposée",
+   "piege": true
+  },
+  {
+   "cas": "2033-E 133 sans la règle non à fournir : lignes 635800 (motif CSI) dont la pièce est le relevé du notaire, 635400 du cabinet absent du journal de l'appli",
+   "attendu": "à prouver, raison nommant le relevé du notaire et le lot chelsy-notaire-v5 ; jamais une part déductible déduite",
+   "piege": true
+  },
+  {
+   "cas": "Journal 2025 avec une cause globale (contrôles faux, solde de banque différent du relevé)",
+   "attendu": "aucune case dite zéro prouvé ni non à fournir : la cause globale passe devant",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 172 et 2033-B 306",
+   "attendu": "inchangées, aucune écriture 695 / 444 écrite par ce lot",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Plaquette ou journal illisible, tronqué ou partiel (jeu sans balance, sans statuts, cases de plaquette absentes) : aucune case dite zéro prouvé ni non à fournir, raison « source illisible : <laquelle> » ; config/liasse_is.json invalide (préfixe vide, case inconnue de config/liasse-cases.json, source manquante, entité inconnue dans non_a_fournir.entites) : erreur au chargement, le robot échoue sans écrire de jeu, l'ancien reste actif ; choix chelsy-c2z-* absent ou sans verdict « pro » : la case garde sa raison actuelle.",
+  "service_sature": "Supabase muet ou saturé au passage du robot : rangerLiasseEntite ne range rien (comportement actuel inchangé), réessai au passage suivant de la cadence ; chercherLiasseEntite répond l'erreur, aucun statut partiel présenté comme complet.",
+  "donnee_absente": "Journal 2025, plaquette 2025, forme juridique, seuil de config/fiscalite.json, pièce d'une ligne 63, convention de loyer ou classement compte-sci absents : la case concernée reste à prouver avec la source nommée (papier nommé s'il est de la liste fermée du compteur), jamais 0 supposé."
+ },
+ "avis_avant_code": {
+  "relecteur": "relecteur indépendant, 2e avis avant code 28/12/2026 (chef de projet, lead développeur, expert-comptable)",
+  "verdict": "pro",
+  "avis": "Verdict : pro. Refus v1 réellement corrigé, pas seulement recopié : G1 (2033-D 399) : « sans objet » retiré, notice l.946-949 relue (dirigeant d'une société de capitaux visé), préfixes 31-37, 601, 602, 607, 70, 108 et cas piège écrits. G2 : aucune case du lot n'attend plus P-CONV-CC ; cadre III jugé par les contreparties des crédits (règle chelsy-c2z-remboursement, cas réel et piège) ; 184 dépend de 584 (notice l.442-443 relue) ; 193 sur P-FEC-HISTO ; 195 / 197 sous choix d'expert sinon regles_en_attente ; retrait de P-CONV-CC et de l'alternative 455001 renvoyé à un lot à part (journal-entites.json touché ailleurs) : acceptable. M1 (journal seul, plaquette = comparaison, case vide jamais « 0 lu »), M2 (152 500 € HT, notice l.1038-1039, config/fiscalite.json l.17), M3 (six corrections écrites), M4 (6281 et 658), M5 (comptes nommés de 780), M6 (690-693 sous chelsy-c2z-rbs), M7 (aucune 695 / 444), M8 (lien notaire 635400 ↔ 635800 / 622600 / 622700 / 678000) : faits. Comptes : CODE 51 + PAPIER 10 + REFAIRE 9 = 70, recomptés case par case. Aucun GRAVE : chaque règle nouvelle est fermée par un verdict « pro » d'expert, sinon regles_en_attente et case inchangée (règle 2 : pas de chiffre supposé). Conditions BOFiP / CSS : suffisantes (sans texte lu, la case reste à prouver). MOYEN à intégrer (tests avant code) : MOY-1 cadre III : la sortie « remboursement » vaut seulement pour des comptes de créance ou de prêt (267, 268, 274, 275, 276 et les comptes à alternative 2x de config) ; un crédit d'un 20x à 23x, 25x, 261, 266, 271 à 273 (titres, immobilisations) contre une banque = cession possible, à prouver (test). MOY-2 2033-B 260 : « pièce reliée = appel de cotisation » doit être un test écrit (liste fermée en config : libellés ou tiers des lignes 61 / 62) ; une ligne 618 ou 628 au journal = à prouver. MOY-3 BOI-CVAE-BASE-20-10 lisible le 28/12 par le relecteur (bofip.impots.gouv.fr/bofip/13222-PGP.html) : version en vigueur BOI-CVAE-BASE-20-10-20260422 (publiée le 22/04/2026 ; versions antérieures 20251119 et 20210707) ; § 20 : « l'ensemble des produits à comptabiliser aux comptes 701 à 709 du plan comptable général » (709 en diminution) ; § 30 : compte 751 ; § 40 : plus-values de cession d'immobilisations courantes, comptes 757 et 657 (et non plus 775 / 675, règlement ANC 2022-06, exercices ouverts au 1er janvier 2025) ; § 50 : refacturations au compte 708 (708, 7084, 7587, 757 cités). Donc : recopier ces § avec la version et la date dans le choix chelsy-c2z-non-a-fournir avant le code, et la borne haute du chiffre d'affaires prend 70x, 751, 757 entier (sans déduire 657), 7587 et 775 entier par prudence (test). MOY-4 195 / 197 : la liste fermée du choix porte, par compte, la source lue de l'absence de terme (convention lue, ou nature de la créance d'après la règle (A) de chelsy-sci-compte-2) ; une pièce contraire ou un compte encore « convention non rangée » sans avis = à prouver. MOY-5 398 : « produits financiers déjà prouvés » = liste fermée de préfixes en config (76x) ; 755 / 757 = à prouver (test). FAIBLE : 2033-D 398 cite 7713 (compte absent du PCG 2025) : garder sans effet. CSS art. L131-6 : légifrance non lisible ce jour par le relecteur (erreur du site) : chelsy-c2z-rbs reste conditionnée à sa lecture, sinon regles_en_attente."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Liste des cases (config/liasse-cases.json, 360), calcul des statuts et compteur de l'étape 38 (lots chelsy-c2-compteur, liasse-entite-25) et compte-sci (lot chelsy-sci-compte-2) déjà sur la branche (liasse-entite-26). Conditions avant le premier code, vérifiées par le relecteur avant code : BOI-CVAE-BASE-20-10 lu et recopié (sinon chelsy-c2z-non-a-fournir en attente) ; CSS art. L131-6 lu et recopié (sinon chelsy-c2z-rbs en attente) ; avis « pro » d'un expert-comptable sur chaque choix chelsy-c2z-*."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichiers du lot : config/liasse_is.json, compta/faits/liasse-entite.js (règles et VERSION_LIASSE_ENTITE 26 → 27), config/decisions-compta.json (choix chelsy-c2z-*), tests/chelsy-c2-zero.test.js (nouveau) ; config/fiscalite.json et config/journal-entites.json lus seulement. Aucune branche claude/* distante ne touche liasse_is.json ni liasse-cases.json (28/12). Le fil Refaire touche liasse-entite.js et monte aussi la version : fusion à prévoir, partage par fonctions (ce lot : zero_prouve, valeur_ajoutee, R6 ; Refaire : résultat fiscal, IS, 2065), version reprise à la plus haute + 1 à la fusion."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Code et config lus dans le dépôt ; raisons réelles lues en base (une requête, clé exacte, lecture seule) ; notice 2033-NOT-SD 2026 et PCG 2025 lus ; convention de loyer et avenants déjà lus et rangés ; tests sur données inventées seulement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Zéro supposé : zéro par le journal complet seul, plaquette vide jamais « 0 lu » (tests). Remboursement pris pour une cession ou l'inverse : contrepartie non bancaire = à prouver (test). Empiéter sur le fil Refaire : aucune case de calcul fiscal ni écriture 695 / 444 (test). Casser FCI : option par entité et jeu FCI comparé avant / après. Valeur réelle dans le dépôt public : aucune (test T13). Règle comptable nouvelle sans avis : regles_en_attente, case inchangée."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code (fiche à part, CLAUDE.md) : règles retirées de config/liasse_is.json et config/decisions-compta.json, VERSION_LIASSE_ENTITE redescend, le robot recalcule au passage suivant ; aucune donnée en base modifiée hors du jeu liasse-appli (ancien jeu gardé par empreinte)."
+  }
+ },
+ "controle_en_ligne": "Après la mise en ligne, au premier passage Chelsy 2025 : lire en base le nouveau jeu liasse-appli-chelsy:2025 (clé exacte, a_jour vrai, version liasse-entite-27 ou plus) : statut et raison des 70 cases du lot (51 CODE, 10 PAPIER, 9 REFAIRE), aucune autre case changée, aucune case du lot sur P-CONV-CC, compteur de l'étape 38 ; lire le jeu FCI 2025 : aucun statut changé à tort. Sans rien modifier ni envoyer."
+}
