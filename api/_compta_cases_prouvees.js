@@ -145,7 +145,9 @@ async function lireCasesProuvees(s, an, d) {
       }
       else if (jeu.statut !== 'juste' && jeu.statut !== REPRIS) raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
       else if ((etat === 'juste' || etat === 'calcul') && sansCompte.has(id)) { etat = 'a-prouver'; raison = 'une part de la case ne vient d\'aucun compte (corrections fiscales ou résultat fiscal) : pas de pièce ni de banque montrées'; }
-      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant', ...(etat === NON_DUE ? { non_a_fournir: true } : {}),
+      // lot FCI-34-ecart-2 : comparaison recopiée de la ligne de la liasse (sans calcul) ; champ absent (ancienne version) laissé absent : l'écran dit « écart non lu »
+      const cmp = 'calcule' in l ? { calcule: l.calcule, imprime_centimes: l.imprime_centimes, ecart: l.ecart, raison_ecart: sansEmpreinte(l.raison_ecart, noms), partiel: l.partiel, aucune_ligne: l.aucune_ligne, calcule_repris: l.calcule_repris } : {};
+      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant', ...cmp, ...(etat === NON_DUE ? { non_a_fournir: true } : {}),
         n_ecritures: x.ecritures.length, _idx: /** @type {number[]} */ (x.ecritures), _comptes: new Set((jeu && jeu.comptes) || []) };
     });
     const base = { entite: s, an, an_liasse: lu, jeu: actif.cle, journal: jo.cle, a_jour: true, regle: REGLE_CASES };
