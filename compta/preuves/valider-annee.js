@@ -37,7 +37,7 @@ const grouper = (raisons) => GROUPES.map((g) => {
  * @param {any} jugement @param {boolean} rechercheLue
  */
 export function papiersDe(jugement, rechercheLue) {
-  const par = jugement.en_attente.par_raison, non_mesures = par.filter((/** @type {any} */ x) => x.mesure === false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre }));
+  const par = jugement.en_attente.par_raison, non_mesures = par.filter((/** @type {any} */ x) => x.mesure === false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, dit: 'montant non mesuré' }));
   if (!rechercheLue) return { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures, phrase: 'Pas mesuré.' };
   const motifs = par.filter((/** @type {any} */ x) => x.mesure !== false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, montant: x.montant })), partiel = jugement.raisons.some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver');
   const somme = (/** @type {'nombre' | 'montant'} */ k) => motifs.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x[k], 0);

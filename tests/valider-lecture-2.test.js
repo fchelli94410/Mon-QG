@@ -56,7 +56,7 @@ test('papiers attendus : mesurés recopiés avec leur total ; non mesurés à pa
   const j = JUG([FRAICHE], [{ vu: PAP, nombre: 3, montant: 4500 }, { vu: 'papier attendu, montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer', nombre: 2, montant: 500 }, { vu: HORS, nombre: 1, montant: 0, mesure: false }]); // inventé
   const p = papiersDe(j, true);
   assert.deepEqual([p.mesure, p.nombre, p.montant, p.motifs.length], ['mesure', 5, 5000, 2]);
-  assert.deepEqual(p.non_mesures, [{ vu: HORS, nombre: 1 }]);
+  assert.deepEqual(p.non_mesures, [{ vu: HORS, nombre: 1, dit: 'montant non mesuré' }]);
   assert.equal(j.en_attente.nombre, 6);
   assert.equal(p.phrase, 'Somme des montants, sans signe, hors motifs non mesurés. Ne bloque pas.');
   assert.deepEqual(papiersDe(JUG([FRAICHE]), true), { mesure: 'mesure', nombre: 0, montant: 0, motifs: [], non_mesures: [], phrase: 'Somme des montants, sans signe. Ne bloque pas.' });
