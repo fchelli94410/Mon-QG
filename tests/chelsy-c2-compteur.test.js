@@ -42,7 +42,7 @@ test('c2c-1 : liste fermée commune, aucune clé par société, chargée et cont
   for (const n of noms) assert.ok(!new RegExp(`"${n}"`).test(texte), `clé ou valeur propre à une société : ${n}`);
   assert.ok(LIASSE_ATTENTE.papiers.length >= 8);
   for (const p of LIASSE_ATTENTE.papiers) { assert.match(p.id, /^P-[A-Z0-9-]+$/); assert.ok(p.papier.trim() && p.source.trim()); }
-  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL']);
+  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS'].sort());
 });
 
 test('c2c-2 : liste illisible refusée au chargement (erreur claire)', () => {
@@ -417,4 +417,33 @@ test('c2c-22 (M-b) : PV rangé mais écarté = dit et bloquant, jamais « PV app
   assert.equal(raisonAff([pvLu(`${AN - 1}-06-01 PV AG`, { ...BONS, date_ag: `${AN - 1}-06-01`, clos: AN - 2 })], cfgJur()).texte, NON_RANGE); // inventé
   const autres = raisonAff([{ ...pvLu('statuts attestation', null) }], cfgJur({ motifs: { pv: /PV/u, statuts: /statuts/u, attestation: /attestation/u } })); // inventé
   assert.match(autres.jur.a_prouver.join(' | '), /deux motifs \(attestation et statuts\)/); assert.equal(autres.texte, NON_RANGE);
+});
+
+test('c2c-23 (liasse-attente-cases-2) : contexte lié = texte exact + papiers permis sur la même case ; jamais compté comme papier', () => {
+  const liste = verifierAttente({ version: 'v', papiers: [{ id: 'P-A', papier: 'a', source: 's', motifs: ['^papier a$'] }, { id: 'P-B', papier: 'b', source: 's', motifs: ['^papier b$'] }],
+    contextes: [{ id: 'C-LIE', textes: ['texte lié'], papiers: ['P-A'] }] });
+  const r = (/** @type {string} */ raison) => compterEtape38({ [A]: ap(raison), [B]: ok, [C]: ok, [D]: ok }, L, { attente: liste });
+  assert.deepEqual([r('papier a ; texte lié').en_attente, r('papier a ; texte lié').papiers.map((/** @type {any} */ p) => p.id)], [1, ['P-A']]);
+  assert.equal(r('texte lié').bloquantes, 1); // seul : jamais un papier
+  assert.equal(r('papier b ; texte lié').bloquantes, 1); // papier non permis
+  assert.equal(r('papier a ; texte lié.').bloquantes, 1); // texte exact seulement
+  assert.equal(r('papier a ; texte lié ; autre').bloquantes, 1);
+  // papier permis seulement par une case citée (« dépend de ») : pas sur la même case, bloquante
+  const s = compterEtape38({ [A]: ap(`texte lié ; dépend de ${B} à prouver`), [B]: ap('papier a'), [C]: ok, [D]: ok }, L, { attente: liste });
+  assert.ok(s.bloquantes_ids.includes(A));
+});
+
+test('c2c-24 (liasse-attente-cases-2) : contexte lié illisible refusé au chargement', () => {
+  const p = [{ id: 'P-A', papier: 'a', source: 's', motifs: ['^a$'] }];
+  const v = (/** @type {any} */ c) => verifierAttente({ version: 'v', papiers: p, contextes: [c] });
+  assert.doesNotThrow(() => v({ id: 'C-X', textes: ['t'], papiers: ['P-A'] }));
+  assert.doesNotThrow(() => v({ id: 'C-ALTERNATIVE', forme: 'compte <n> : <partie>', source: 's' }));
+  assert.throws(() => v({ id: 'C-X', textes: [], papiers: ['P-A'] }), /contexte/);
+  assert.throws(() => v({ id: 'C-X', textes: [' '], papiers: ['P-A'] }), /contexte/);
+  assert.throws(() => v({ id: 'C-X', textes: ['t'], papiers: [] }), /contexte/);
+  assert.throws(() => v({ id: 'C-X', textes: ['t'], papiers: ['P-INCONNU'] }), /inconnu/);
+  assert.throws(() => v({ id: 'C-X' }), /contexte/);
+  assert.throws(() => v({ id: 'x', textes: ['t'], papiers: ['P-A'] }), /contexte/);
+  assert.throws(() => verifierAttente({ version: 'v', papiers: p, contextes: [{ id: 'C-X', textes: ['t'], papiers: ['P-A'] }, { id: 'C-Y', textes: ['t'], papiers: ['P-A'] }] }), /double/);
+  assert.throws(() => verifierAttente({ version: 'v', papiers: p, contextes: [{ id: 'C-X', textes: ['a'], papiers: ['P-A'] }] }), /papier/); // texte qui serait aussi un papier
 });

@@ -1,7 +1,7 @@
 {
-  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction. Lot liasse-attente-cases-1 (28/12/2026), version liasse-attente-3 : papiers des cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D ; chaque raison du réglage a deux segments (explication, puis « à lire : ») et les deux sont des motifs du même papier, ancrés sur le texte exact.",
+  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction. Lot liasse-attente-cases-1 (28/12/2026), version liasse-attente-3 : papiers des cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D ; chaque raison du réglage a deux segments (explication, puis « à lire : ») et les deux sont des motifs du même papier, ancrés sur le texte exact. Lot liasse-attente-cases-2 (28/12/2026, fiche docs/lancements/LOT-liasse-attente-cases-2.json), version liasse-attente-4 : huit papiers (P-REGIME-ZONE, P-JEI, P-OUTREMER, P-TONNAGE, P-BREVETS, P-SIIC, P-39DECIES, P-TRANSFERT-DEFICITS), chacun avec son alternative négative (déclaration du dirigeant, grand livre, Kbis à jour) et son article du CGI dans son texte « papier » ; contextes liés (textes exacts + papiers permis) : un tel segment ne bloque pas seulement si un de ses papiers permis est sur la même case, il ne compte jamais comme papier. Aucun papier P-ECHEANCIER (2033-A 195 et 197 restent bloquantes, lecteur liasse-lecture-echeances).",
   "_exclues": "Bloquants (ni papier ni contexte) : RAISONS_TIERS.NON_LUE (M1 : réglage ou paramètre absent, aucune requête faite), ABSENT (contradiction entre deux pièces lues, ou nom non extrait : manque de lecture), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT, aucune(n) (banque du tiers lue, aucune ligne : fait lu) ; tout autre détail R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce », « classement possible en … (config alternatives) », « non jugé » hors motif complet ci-dessous, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » ; FAIBLE gardé bloquant : quote-part de perte sans PV (« aucune écriture tant qu'aucun PV ne prouve la perte »), familles de banque 10, 12, 13 et 15 (« pièce à fournir : … ») ; statuts ecart, illisible, erreur-cabinet, repris-n-1 (case ou jambe) ; « PV non lu » sans parenthèse (jeu jur absent ou motif pv non réglé : rien n'a été cherché) et toute autre ligne PV de juridique.js (modèle inconnu, aucun fait lu, refus de lecture, exercice clos non lu, SIREN, date, assemblée hors exercice, signature non vue, deux PV ou plus) ; case citée par « dépend de » hors de la liste commune.",
-  "version": "liasse-attente-3",
+  "version": "liasse-attente-4",
   "papiers": [
     {
       "id": "P-FEC-HISTO",
@@ -98,6 +98,104 @@
       "papier": "bulletins de souscription en numéraire et attestation de l'investisseur (CGI art. 217 octies), ou déclaration que la société n'est pas une PME innovante",
       "source": "compta/faits/cases-sans-regle.js › raisonsCredits (comptes crédités ou cités) avec config/liasse-cases-sans-regle.json › credits › 2033-D|397 (lot liasse-cases-d-2) ; les raisons de lecture manquante (aucune écriture de l'exercice, ligne illisible) restent bloquantes",
       "motifs": ["^comptes? \\d+(?:, \\d+)* : capital, primes ou versements reçus sur augmentation de capital crédités dans l'exercice : investissement reçu possible \\(CGI art\\. 217 octies\\)$", "^à lire : bulletins de souscription en numéraire et attestation de l'investisseur sur l'amortissement exceptionnel \\(CGI art\\. 217 octies\\), ou déclaration du dirigeant que la société n'est pas une PME innovante au sens de cet article$"]
+    },
+    {
+      "id": "P-REGIME-ZONE",
+      "papier": "option ou attestation d'éligibilité jointe à la déclaration de résultat (Kbis ou statuts pour la date de création, le siège et l'activité), ou déclaration du dirigeant qu'aucune option n'a été exercée et qu'aucun régime d'exonération ou d'abattement n'est demandé dans la déclaration (CGI art. 44 sexies, 44 octies A, 44 duodecies, 44 terdecies, 44 quaterdecies, 44 quindecies, 44 quindecies A, 44 sexdecies, 44 septdecies : régime demandé dans la déclaration)",
+      "source": "config/liasse_is.json › cadre_b › case 342 › dont (régimes ZRD, ZRR, FRR, entreprises nouvelles, ZFU-TE, ZFANG, BER, BUD, ZDP), rendu par compta/faits/lignes-cadre-b.js › lignesCadreB (l.181, ligne « regime-<case> » sans montant) ; reprise en 2065 C3 par compta/faits/cadre-c.js (l.95 « reprise de la case 2033-B|<n>, sans montant : … ») ; la partie « Kbis ou statuts » est une lecture manquante (lecteur jur-entite-v5, lot liasse-lecture-regimes), pas un papier ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^regime-127 : régime ZRD \\(CGI art\\. 44 terdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-138 : régime ZRR \\(CGI art\\. 44 quindecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-181 : régime FRR \\(CGI art\\. 44 quindecies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-986 : régime des entreprises nouvelles \\(CGI art\\. 44 sexies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-987 : régime ZFU-TE \\(CGI art\\. 44 octies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-345 : régime ZFANG \\(CGI art\\. 44 quaterdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-991 : régime BER \\(CGI art\\. 44 duodecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-992 : régime BUD \\(CGI art\\. 44 sexdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^regime-993 : régime ZDP \\(CGI art\\. 44 septdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|127, sans montant : regime-127 : régime ZRD \\(CGI art\\. 44 terdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|138, sans montant : regime-138 : régime ZRR \\(CGI art\\. 44 quindecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|181, sans montant : regime-181 : régime FRR \\(CGI art\\. 44 quindecies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|986, sans montant : regime-986 : régime des entreprises nouvelles \\(CGI art\\. 44 sexies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|987, sans montant : regime-987 : régime ZFU-TE \\(CGI art\\. 44 octies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|345, sans montant : regime-345 : régime ZFANG \\(CGI art\\. 44 quaterdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|991, sans montant : regime-991 : régime BER \\(CGI art\\. 44 duodecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|992, sans montant : regime-992 : régime BUD \\(CGI art\\. 44 sexdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|993, sans montant : regime-993 : régime ZDP \\(CGI art\\. 44 septdecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^à lire : Kbis ou statuts \\(date de création, adresse du siège, activité\\) et option ou attestation d'éligibilité jointe à la déclaration$"
+      ]
+    },
+    {
+      "id": "P-JEI",
+      "papier": "option JEI jointe à la déclaration avec les dépenses de recherche de l'exercice et la date de création, ou déclaration du dirigeant que la société n'est pas une jeune entreprise innovante et ne demande pas ce régime (CGI art. 44 sexies A)",
+      "source": "config/liasse_is.json › cadre_b › case 342 › dont › 989, rendu par lignes-cadre-b.js l.181 ; reprise 2065 C3-jei par cadre-c.js l.95 ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^regime-989 : régime JEI \\(CGI art\\. 44 sexies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^reprise de la case 2033-B\\|989, sans montant : regime-989 : régime JEI \\(CGI art\\. 44 sexies A\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^à lire : dépenses de recherche, date de création et option jointe à la déclaration$"
+      ]
+    },
+    {
+      "id": "P-OUTREMER",
+      "papier": "état des investissements et souscriptions outre-mer de l'exercice, ou déclaration du dirigeant qu'il n'y en a aucun (CGI art. 217 undecies et 217 duodecies)",
+      "source": "config/liasse_is.json › cadre_b › case 342 › dont › 344, rendu par lignes-cadre-b.js l.181 ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^regime-344 : régime des investissements outre-mer \\(CGI art\\. 217 undecies et 217 duodecies\\) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite$",
+        "^à lire : investissements et souscriptions outre-mer de l'exercice$"
+      ]
+    },
+    {
+      "id": "P-TONNAGE",
+      "papier": "option pour la taxation au tonnage et preuve de l'activité de transport maritime, ou déclaration du dirigeant qu'aucune option n'a été exercée (CGI art. 209-0 B : option)",
+      "source": "config/liasse_is.json › cadre_b › cases 997, 998, 999 › raison_vide, rendue par lignes-cadre-b.js l.208 ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^cadre-b : régime de la taxation au tonnage \\(CGI art\\. 209-0 B\\) : sur option seulement$",
+        "^à lire : option de l'entreprise et activité de transport maritime$"
+      ]
+    },
+    {
+      "id": "P-BREVETS",
+      "papier": "annexe de l'option pour le taux de 10 % jointe à la déclaration, ou déclaration du dirigeant qu'aucune option n'a été exercée (CGI art. 238 : option)",
+      "source": "config/liasse-cadre-c.json › C1-brevets › raison, rendue par compta/faits/cadre-c.js ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^option pour le taux de 10 % des brevets et droits assimilés \\(CGI art\\. 238\\)$",
+        "^à lire : annexe de l'option jointe à la déclaration de résultat$"
+      ]
+    },
+    {
+      "id": "P-SIIC",
+      "papier": "option expresse SIIC avec statuts et Kbis, ou déclaration du dirigeant qu'aucune option n'a été exercée (CGI art. 208 C : option expresse)",
+      "source": "config/liasse-cadre-c.json › C3-siic-resultat et C3-siic-pv › raison, rendues par compta/faits/cadre-c.js ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-regimes ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^régime des sociétés d'investissements immobiliers cotées \\(CGI art\\. 208 C\\), sur option$",
+        "^plus-values exonérées du régime des sociétés d'investissements immobiliers cotées \\(CGI art\\. 208 C\\), sur option$",
+        "^à lire : option, statuts et Kbis$"
+      ]
+    },
+    {
+      "id": "P-39DECIES",
+      "papier": "factures d'acquisition (biens corporels et, pour le 39 decies B, logiciels), registre des immobilisations, contrats de crédit-bail ou de location avec option d'achat, ou grand livre de l'exercice (à-nouveaux compris) sans aucun compte 20, 21, 22, 23, 28, 612, 6135 ni 68, ou déclaration du dirigeant qu'aucune déduction exceptionnelle n'est pratiquée (CGI art. 39 decies à 39 decies G : déduction pratiquée dans la déclaration)",
+      "source": "config/liasse_is.json › cadre_b › règles « dont » 39 decies à 39 decies G (cases 641, 643, 645, 647, 648, 649, 655, 990), rendues par lignes-cadre-b.js l.193 (« aucun compte <préfixes> vu, ce qui ne prouve pas l'absence de droit … ; <raison de la règle> ») ; grand livre rangé : la case attend le lecteur nommé liasse-lecture-39decies (préfixes de la règle v5), aucune fouille de factures avant lui ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-39decies ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^cadre-b : aucun compte 21 vu, ce qui ne prouve pas l'absence de droit \\(bien pris en crédit-bail ou en location avec option d'achat compris\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies E du CGI possible \\(simulateurs de conduite acquis du 09\\/05\\/2019 au 08\\/05\\/2021\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies A du CGI possible \\(poids lourds et véhicules utilitaires à énergie propre\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies B du CGI possible \\(transformation numérique et robotisation, biens acquis en 2019 et 2020\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies C du CGI possible \\(navires et bateaux à propulsion décarbonée\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies D du CGI possible \\(équipements sans hydrofluorocarbures, biens acquis de 2019 à 2022\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies G du CGI possible \\(commerce de détail de gazole non routier, biens acquis de 2020 à 2022\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies du CGI possible \\(biens acquis du 15\\/04\\/2015 au 14\\/04\\/2017\\)$",
+        "^immobilisation corporelle : déduction exceptionnelle de l'art\\. 39 decies F du CGI possible \\(engins non routiers, biens acquis de 2020 à 2022 et de 2024 à 2026\\)$",
+        "^à lire : facture, nature et date d'acquisition du bien$"
+      ]
+    },
+    {
+      "id": "P-TRANSFERT-DEFICITS",
+      "papier": "K-bis, BODACC ou procès-verbal d'assemblée de l'opération, ou Kbis à jour sans aucune fusion, scission ni apport partiel d'actif, ou déclaration du dirigeant qu'aucune opération n'a eu lieu (CGI art. 209, II-2-a)",
+      "source": "compta/faits/deficits-entite.js › PAPIER_TRANSFERT (l.16), cases 2033-D 982 bis et 982 ter (l.74) ; levée : papier trouvé (pc/fouille.mjs puis lecteur) ⇒ montant lu sur la pièce par le lot nommé liasse-lecture-transfert ; introuvable après fouille écrite ⇒ déclaration du dirigeant préparée et signée par Franck à la date du jour, case lue dessus, jamais 0 par absence",
+      "motifs": [
+        "^déficits transférés de plein droit \\(CGI art\\. 209, II-2-a ; notice 2033-NOT-SD\\) : à lire, K-bis, BODACC ou procès-verbal d'assemblée de l'opération \\(aucun écrit lu\\)$"
+      ]
     }
   ],
   "contextes": [
@@ -105,6 +203,24 @@
       "id": "C-ALTERNATIVE",
       "forme": "compte <n> : <partie du réglage>",
       "source": "réglage comptes_a_prouver de la société calculée (config/journal-entites.json, lu par casesEntite, jamais recopié ici) : partie de la raison qui décrit l'alternative de classement, avant le papier ; jamais suffisante seule"
+    },
+    {
+      "id": "C-AUCUN-ECRIT",
+      "textes": ["aucun écrit de ce régime pour l'entité", "aucun écrit de cette option pour l'entité"],
+      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC"],
+      "source": "config/liasse_is.json (raison_vide et dont des régimes) et config/liasse-cadre-c.json : constat générique ; vaut seulement avec un de ces papiers sur la même case, jamais un papier"
+    },
+    {
+      "id": "C-SANS-MONTANT",
+      "textes": ["montant de la case : ligne sans montant ou montant négatif"],
+      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC", "P-39DECIES"],
+      "source": "compta/faits/liasse-entite.js l.444 (« montant de la case : … ») : une ligne chiffrée apporte son propre segment, hors liste ; vaut seulement avec un de ces papiers sur la même case, jamais un papier"
+    },
+    {
+      "id": "C-PLAQUETTE-0",
+      "textes": ["plaquette : 0 (montré, jamais pris)"],
+      "papiers": ["P-TRANSFERT-DEFICITS"],
+      "source": "compta/faits/deficits-entite.js l.73 : montant de la plaquette montré, jamais pris ; seul 0 est couvert ; vaut seulement avec P-TRANSFERT-DEFICITS sur la même case"
     }
   ]
 }
