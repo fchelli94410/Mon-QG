@@ -55,7 +55,7 @@ async function valider(an, calcul, o) {
   const preparer = async () => {
     let lire; try { lire = await meuble(an, { ...o, depot, faits }, maintenant); } catch { return refus('base'); }
     if (lire.gel.etat === 'ok') return { valide: true };
-    const r = lire(), { journal, comparaison, cases } = lire.lus;
+    const r = /** @type {any} */ (lire()), { journal, comparaison, cases } = lire.lus;
     if (r.code) return refus(r.code);
     if (journal.calcul !== calcul) return refus('journal-change');
     if (r.etat !== 'pret') return refus('pas-pret');
