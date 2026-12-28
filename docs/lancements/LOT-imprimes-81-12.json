@@ -1,0 +1,89 @@
+{
+  "lot": "imprimes-81-12",
+  "demande": [
+    "DRI : la notice officielle 2041-DRI des revenus 2025 est rangée en PDF ; recompter ses codes dans les deux sens et lever les sept codes « à relire ». C'est la liste de la notice, pas celle de la déclaration en ligne : le statut et la raison le disent.",
+    "Quatre codes ajoutés aux cases sûres avec le libellé de la partie 6-8 : DSGA et DSGB (activité conventionnée, bénéfice), DSHA et DSHB (activité conventionnée, déficit). Total : 78 codes, les mêmes que dans la notice. DSEC et DSED : libellé élargi au titre de la partie 6-3 (entreprises individuelles et sociétés à l'IS, régime des salaires).",
+    "Colonne « declarant » : la notice imprime des paires (« DSGA/DSGB ») sans dire quel déclarant. Un champ declarant_source l'écrit : « ordre de la paire imprimée, déclarant non dit par la notice ». Rien d'autre n'en est tiré.",
+    "Nouveau champ hors_notice pour DSAE, DSCA et DSEA (raison obligatoire), distinct de ecarts, qui devient vide. DSAE : source = déclarations déposées des revenus 2024 et 2025. DSCA : la notice, partie 3, range « les cotisations sociales obligatoires » dans les rubriques supprimées, « ces montants ne sont plus à déclarer », sans écrire le code ; lien avec le code lu sur la déclaration déposée des revenus 2024. DSEA : la notice supprime « les cotisations facultatives Madelin » ; le sort des versements d'épargne retraite, que le tableau 2024 y ajoute, n'est pas dit, et c'est écrit.",
+    "Nouveau statut fermé « liste recomptée sur le PDF de la notice », avec empreintePdf (64 lettres a à p, comme la 2044) et nombre. À l'écran perso, un imprimé à ce statut, bien formé, n'a plus de point « liste » (comme la 2044, déjà recomptée) ; son point « parution 2027 » reste. Mal formé : point rouge « non écrite ». raison et doutes_leves réécrits (plus de « PDF non rangé », « sept codes à relire », « peut être incomplète »).",
+    "Provenance du PDF écrite : pdf.lu_le et pdf.origine (static.impots.gouv.fr, téléchargé le 28/12/2026). source et copie_du restent ceux de la copie web lue le 27/12 : on ne dit pas que c'est le même fichier.",
+    "Tests changés, contrôles remplacés et jamais retirés : imprimes-81 (statuts fermés, 74 et 7 → 78 et 0, écarts → hors_notice, empreinte des cases, IMP81-5 qui lit aussi hors_notice), imprimes-81-8 (erreursEcran, cas 1, date absente : la 3916 prend la place de la DRI), imprimes-81-11 (raisons lues dans hors_notice). Les 78 codes et leurs libellés sont figés par un essai, le nombre seul ne prouve rien. Fautes d'essai : « case en double » et « code sûr et en écart » restent sur la DRI recomptée (la seconde vise hors_notice) ; « empreinte inventée » passe sur la 2086.",
+    "2086, 3916 et 3916-bis ne changent pas : leurs PDF ne sont pas arrivés. config/efi.json et le refus de signer après 2024 ne changent pas. Pas de nouvel écran, rien d'autre."
+  ],
+  "existant": "config/imprimes-2026.json › statuts_81.DRI, api/_feuille.js › texte81 (statut « liste lue deux fois »), tests/imprimes-81.test.js, tests/imprimes-81-8.test.js et tests/imprimes-81-11.test.js, config/efi.json › jusqu_aux_revenus (inchangé). La DRI reste dans statuts_81 et pas dans « imprimes » : c'est une notice, sans cases dessinées à mesurer.",
+  "preuve_de_fin": "Recomptage du PDF dans les deux sens : 78 codes lus, 78 dans la liste, aucun manque, aucun en trop, et chaque code présent dans la partie écrite ; tests IMP81-12 verts avec leurs pannes ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Notice des revenus 2025, 22 pages : codes DS à quatre lettres distincts.",
+      "attendu": "78, identiques à la liste dans les deux sens",
+      "piege": false
+    },
+    {
+      "cas": "DSGA, DSGB, DSHA, DSHB, partie 6-8, titre et corps du texte.",
+      "attendu": "« revenus de l'activité conventionnée », bénéfice puis déficit",
+      "piege": false
+    },
+    {
+      "cas": "Titre de la partie 5-4 (sommaire et corps) : paire imprimée « DSDC/DSFD », faute de la notice.",
+      "attendu": "DSFC et DSFD retenus (tableau et corps du texte), doute toujours écrit",
+      "piege": true
+    },
+    {
+      "cas": "DSCA et DSEA : la notice dit les rubriques supprimées sans écrire les codes.",
+      "attendu": "raison qui cite la notice, dit d'où vient le lien avec le code et ce que la notice ne dit pas ; refus après 2024 inchangé",
+      "piege": true
+    },
+    {
+      "cas": "DSAE : absente de la notice, mais imprimée sur la déclaration déposée des revenus 2025.",
+      "attendu": "reste acceptée par la feuille, reste hors des 78, source écrite",
+      "piege": true
+    },
+    {
+      "cas": "Écran perso : DRI recomptée, parution 2027 inconnue.",
+      "attendu": "plus de point « liste », le point « parution » reste rouge, feuille toujours non signable pour cette raison",
+      "piege": true
+    },
+    {
+      "cas": "2086, 3916 et 3916-bis sans PDF.",
+      "attendu": "mêmes points « lue : N sûres, K à relire » qu'avant, mot pour mot",
+      "piege": true
+    },
+    {
+      "cas": "Colonne déclarant des 78 codes.",
+      "attendu": "jamais présentée comme lue dans la notice : declarant_source le dit",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "nombre différent du nombre de cases, code en double à nombre égal, empreinte absente ou mal formée, case à relire ou écart restant, raison hors_notice vide, code à la fois dans cases et dans hors_notice : point rouge « non écrite », jamais un silence",
+    "service_sature": "sans objet : aucun appel réseau, réglages embarqués",
+    "donnee_absente": "cases, a_relire, ecarts ou hors_notice absents avec le statut recompté : point rouge « non écrite »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent neuf (second avis avant code du 28/12/2026, après un premier « non » d'un autre agent, corrigé)",
+    "verdict": "pro",
+    "avis": "Compte refait sur le PDF : 78 codes distincts, 74 déjà écrits, quatre manquants (partie 6-8), aucun en trop ; citations de la partie 3 exactes ; aucun déclarant dit par la notice. Demandé et fait : panne « code dans cases et dans hors_notice », essais déplacés nommés, provenance du PDF, libellé DSEC sans guillemets. À dire dans la relecture : le doute sur DSEA et l'absence de DSAE ne se lisent plus à l'écran, seulement dans la config."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots imprimes-81-10 et 81-11 en ligne (b6960278), relus « pro »"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/imprimes-2026.json et api/_feuille.js : aucun autre fil ne les change (regardé le 28/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "PDF officiel rangé hors du dépôt, empreinte contrôlée le 28/12/2026 ; texte extrait et lu"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "point rouge retiré à tort : essai qui exige le point si nombre, empreinte ou cases ne vont pas ensemble, et le point « parution » toujours là"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code du lot : une liste de config, une fonction de api/_feuille.js et des tests"
+    }
+  }
+}
