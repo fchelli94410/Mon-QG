@@ -66,14 +66,14 @@ test('cas 1 et 2 : débit et crédit sans aucune pièce au montant : nature-non-
   assert.equal(bloque(ecr(j, src(l)).lignes[1].causes), true);
 });
 
-test('cas 3, 4 et 5 : parts de carte : code du verdict ; date d\'achat absente : puis periode-a-prouver ; exercice précédent : aucune cause', () => {
+test('cas 3, 4 et 5 : parts de carte : code du verdict ; date d\'achat absente : puis periode-a-prouver ; exercice précédent : periode-a-prouver (lot causes-rangees-2)', () => {
   const a = L(1, -500), p1 = { montant: -300, date_achat: '2031-02-20' }, p2 = { montant: -150, date_achat: null }, p3 = { montant: -50, date_achat: '2030-12-30' };
   const v1 = VD(a, {}, 1), v2 = VD(a, {}, 2), v3 = VD(a, {}, 3);
   const j = J([a], [P(a, v1, p1, 1), P(a, v2, p2, 2), P(a, v3, p3, 3)], { verdicts: V(v1, v2, v3) });
   assert.deepEqual(ecr(j, id(a, 1)).lignes[1].causes, [{ code: 'nature-non-lue', ref: id(a, 1) }]);
   assert.deepEqual(ecr(j, id(a, 2)).lignes[1].causes, [{ code: 'nature-non-lue', ref: id(a, 2) }, { code: 'periode-a-prouver', ref: id(a, 2) }]);
   assert.ok(ecr(j, id(a, 2)).lignes[1].raison.startsWith('date d\'achat absente'));
-  assert.equal(ecr(j, id(a, 3)).lignes[1].causes, undefined);
+  assert.deepEqual(ecr(j, id(a, 3)).lignes[1].causes, [{ code: 'periode-a-prouver', ref: id(a, 3) }], 'lot causes-rangees-2 : achat de l\'exercice précédent');
   assert.equal(ecr(j, id(a, 3)).lignes[1].compte, '108000');
   assert.equal(ecr(j, id(a, 1)).lignes[0].causes, undefined);
   assert.equal(ecr(j, src(a)).lignes[1].causes, undefined, 'prélèvement de la carte prouvé : aucune cause');
@@ -146,9 +146,9 @@ test('cas 18 : ligne « pièce attendue » prise par une décision écrite du pr
   assert.equal(Object.hasOwn(c, 'causes'), false);
 });
 
-test('cas 19 : lignes classées par une règle LMNP, à prouver : aucune cause (lot suivant)', () => {
+test('cas 19 : lignes classées par une règle LMNP, à prouver : cause posée par le chemin (lot causes-rangees-2)', () => {
   const l = L(1, -1200), u = { id: id(l), compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle: 'charge', type: 'lmnp', pcg: '614000', bien: 'b1', statut: 'classee', raison: null, journal_ok: true };
   const j = J([l], [u], { verdicts: V() });
   assert.equal(ecr(j, src(l)).lignes[1].statut, 'a-prouver');
-  assert.equal(Object.hasOwn(ecr(j, src(l)).lignes[1], 'causes'), false);
+  assert.deepEqual(ecr(j, src(l)).lignes[1].causes, [{ code: 'cause-inconnue', ref: src(l) }]); // aucune pièce reliée
 });
