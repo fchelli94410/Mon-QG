@@ -101,6 +101,6 @@ test('codes et versions : nouveau code non bloquant pour la forme, ancien bloqua
   assert.equal(c.valeurs[NOUVEAU], 'N'); assert.equal(c.valeurs[ANCIEN], 'B');
   assert.ok(c.permanent.includes(ANCIEN) && !c.permanent.includes(NOUVEAU));
   assert.ok(RAISONS.includes(NOUVEAU) && RAISONS.includes(ANCIEN));
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-23');
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-24');
   assert.ok(LISTE.journaux.lmnp);
 });

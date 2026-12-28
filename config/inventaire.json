@@ -599,6 +599,7 @@
   "compta/preuves/acquisitions-fenetre.js": "moteur",
   "compta/preuves/acquisitions-paiement.js": "moteur",
   "compta/preuves/classement-base.mjs": "moteur",
+  "compta/preuves/pieces-reportees.js": "moteur",
   "compta/preuves/societe-base.mjs": "moteur",
   "compta/preuves/empreinte-code.js": "moteur",
   "compta/preuves/liasse-natures.js": "moteur",

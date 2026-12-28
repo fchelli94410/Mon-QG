@@ -56,6 +56,7 @@ import { amortissementsSuperieurs, immobilisationsDuJournal, immobilisationsOuve
 import { CONFIG_EXTOURNES, VERSION_EXTOURNES_OUVERTURE, extournesOuverture } from '../compta/preuves/extournes-ouverture.js';
 import { CONFIG_PART_PRIVEE, controlePartPrivee, VERSION_PART_PRIVEE_CONTROLE } from '../compta/preuves/part-privee-controle.js';
 import { clesDeLAnnee, VERSION_CLE_EN_ATTENTE } from '../compta/preuves/cle-en-attente.js';
+import { piecesDAvant } from '../compta/preuves/pieces-reportees.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
@@ -275,7 +276,7 @@ async function ranger(an, d) {
   // avis de taxe foncière prouvés par la liasse (lot foncier-prouve-1) : leur texte gardé, tous les avis rangés de l'année et le jugement des immeubles
   const finL = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, fonciers = new Set(avisFonciers(finL && finL.impots));
   const lirePieces = async () => {
-    const toutes = aLire.size || aussi ? await piecesDeLAnnee(avecFaits, an) : [], lues = toutes.filter((/** @type {any} */ p) => aLire.has(String(p.cle))), deJeu = aussi ? new Set([...piecesConciergerie(toutes, jc), ...toutes.filter((/** @type {any} */ p) => utiles.has(String(p.cle)) || (reliees || []).includes(String(p.cle)))]) : new Set();
+    const toutes = aLire.size || aussi ? await piecesDeLAnnee(avecFaits, an) : [], rangees = new Set(toutes.map((/** @type {any} */ p) => String(p.cle))), lues = [...toutes.filter((/** @type {any} */ p) => aLire.has(String(p.cle))), ...await piecesDAvant({ an, cles: [...aLire].filter((c) => !rangees.has(c)), lire: (c) => depot.etatLire(c), lirePieces: (a) => piecesDeLAnnee(avecFaits, a) })], deJeu = aussi ? new Set([...piecesConciergerie(toutes, jc), ...toutes.filter((/** @type {any} */ p) => utiles.has(String(p.cle)) || (reliees || []).includes(String(p.cle)))]) : new Set();
     const deTaxe = [...new Set(lues.filter((/** @type {any} */ p) => fonciers.has(String(p.cle)) && p.empreinte_fichier).map((/** @type {any} */ p) => String(p.empreinte_fichier)))].sort();
     return { textes: await textesDe(empreintes), textes_avis: await textesDe(deTaxe), textes_gerants: await textesDe(deGerants), avis: avisRanges(toutes), conciergerie: [...deJeu].map(pieceUtile), pieces: lues.filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile), pieces_gerants: lues.filter((/** @type {any} */ p) => duGerant.has(String(p.cle))).map(pieceUtile), debits: debits && debits.flatMap((cle) => { const ps = lues.filter((/** @type {any} */ p) => String(p.cle) === cle); return ps.length ? ps.map((/** @type {any} */ p) => ({ cle, vendeur: p.vendeur || p.nom || null })) : [{ cle, vendeur: null }]; }) };
   };
