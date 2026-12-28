@@ -396,3 +396,25 @@ test('c2c-21 (FAIBLE) : case citée hors liste commune = bloquante ; statut de l
   for (const st of ['ecart', 'illisible', 'erreur-cabinet', 'repris-n-1', undefined]) assert.equal(avec([{ num: 'OD-1', source: 's1', lignes: [{ compte: n, statut: st }] }]), 'bloquante', String(st));
   assert.equal(avec([]), 'bloquante', 'jambe introuvable dans les écritures');
 });
+
+test('c2c-22 (M-b) : PV rangé mais écarté = dit et bloquant, jamais « PV approuvant les comptes de N-1 non rangé »', () => {
+  const NON_RANGE = 'affectation du résultat de N-1 : PV non lu (PV : PV approuvant les comptes de N-1 non rangé)';
+  const SANS = 'PV AG sans date'; // inventé
+  /** @type {[string, any[], any, RegExp][]} */ const cas = [
+    ['(a) nom sans date, aucun fait lu', [pvLu(SANS, null)], cfgJur(), /PV : PV AG sans date : nom sans date de l'exercice/],
+    ['(a) nom sans date, PV d\'un autre exercice lu', [pvLu(SANS, { ...BONS, clos: AN - 2 })], cfgJur(), /PV : PV AG sans date : nom sans date de l'exercice/],
+    ['(b) nom sans date, fait d\'un autre modèle', [pvLu(SANS, { ...BONS, modele: 'decisions' })], cfgJur(), /PV : PV AG sans date : .*autre modèle de PV que la config/],
+    ['(b) nom daté hors exercice, fait de N-1 d\'un autre modèle', [pvLu(`${AN - 1}-12-20 PV AG`, { ...BONS, modele: 'decisions', date_ag: `${AN - 1}-12-20` })], cfgJur(), /autre modèle de PV que la config \(« decisions »\)/], // inventé
+    ['(c) nom qui passe deux motifs', [pvLu(NOM, BONS)], cfgJur({ motifs: { pv: /PV/u, statuts: /AG/u } }), /pièce dont le nom passe deux motifs \(statuts et pv\) : ignorée/]
+  ];
+  for (const [nom, lus, cfg, attendu] of cas) {
+    const { jur, texte } = raisonAff(lus, cfg);
+    assert.equal(jur.pv_affectation, null, nom); assert.notEqual(texte, NON_RANGE, nom); assert.match(texte, attendu, nom);
+    const r = e38({ [A]: ap(texte), [B]: ok, [C]: ok, [D]: ok });
+    assert.equal(etat(r, A), 'bloquante', nom); assert.deepEqual(papiersDe(r, A), [], nom);
+  }
+  // non-régression : PV daté d'un autre exercice (celui de N-2) toujours écarté sans rien dire ; deux motifs sans pv hors de la parenthèse
+  assert.equal(raisonAff([pvLu(`${AN - 1}-06-01 PV AG`, { ...BONS, date_ag: `${AN - 1}-06-01`, clos: AN - 2 })], cfgJur()).texte, NON_RANGE); // inventé
+  const autres = raisonAff([{ ...pvLu('statuts attestation', null) }], cfgJur({ motifs: { pv: /PV/u, statuts: /statuts/u, attestation: /attestation/u } })); // inventé
+  assert.match(autres.jur.a_prouver.join(' | '), /deux motifs \(attestation et statuts\)/); assert.equal(autres.texte, NON_RANGE);
+});
