@@ -25,7 +25,7 @@ import { codePieceAttendue } from './causes-pieces.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-22'; // lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-23'; // lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -489,7 +489,7 @@ function construire(/** @type {any} */ e) {
   si(dettes.length, 'dettes-ou-creances-ouvertes', dettes.length);
   si(!od, 'ecritures-de-fin-d-annee-non-fournies');
   si(true, 'achats-de-decembre-non-lus');
-  si(true, 'operations-hors-comptes-suivis-non-lues');
+  si(true, 'operations-hors-comptes-suivis-a-prouver'); // lot hors-suivis-a-prouver-1 : réponse de l'exploitant (27/12) « on ne peut pas le savoir » : limite à prouver, listée, jamais prouvée
   si(true, 'validation-dans-un-autre-lot');
   return {
     version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, annulations, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,

@@ -22,7 +22,7 @@ const PERMISES = {
     '.erreur': '',
     '.raisons[].code': 'fec-absent',
     '.journal.statut': 'brouillon valide',
-    '.journal.raisons[].code': 'sans-justificatif validation-dans-un-autre-lot',
+    '.journal.raisons[].code': 'operations-hors-comptes-suivis-a-prouver sans-justificatif validation-dans-un-autre-lot', // lot hors-suivis-a-prouver-1
     '.journal.ecritures[].origine': 'banque od ouverture',
     '.journal.ecritures[].lignes[].statut': 'prouve reliee a-prouver',
     '.journal.balance.*.statut': 'prouve a-prouver',
@@ -88,7 +88,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
   // lot FCI-34-causes-1 : données .statuts[].leve et .statuts[].lignes (compte, débit, crédit) ajoutées
   // lot FCI-34-471-2 : donnée .statuts[].cases (cases de la liasse nommées par un statut, M3) ajoutée
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '19b1ce616a8e2db7', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '6b1e74e5556b1e6b', /* lot hors-suivis-a-prouver-1 : code nouveau, relu */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

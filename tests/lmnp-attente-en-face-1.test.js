@@ -11,7 +11,7 @@ import { virementsLettres } from '../compta/preuves/lettrage-statut.js';
 import { REGLAGES, jugerJournal } from '../compta/preuves/journal-validable.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
-import { copie, juste } from './monde-journaux-justes.js';
+import { copie, juste, sansLimite } from './monde-journaux-justes.js';
 
 const JE = createRequire(import.meta.url)('../config/journal-entites.json');
 const AN = 2031; // inventé
@@ -167,7 +167,7 @@ function societe() {
   return v;
 }
 const comparaison = () => { const f = juste('fec-lmnp', { an: AN, calcul: CALCUL }); f.calcul = CALCUL; return f; };
-const M = (journal) => jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison() }, PF);
+const M = (journal) => sansLimite(jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal, comparaison: comparaison() }, PF)); // lot hors-suivis-a-prouver-1 : limite jugée à part
 const S = (journal) => jugerJournal({ entite: 'FCI', an: AN, jour: APRES, a_jour: true, journal }, REGLAGES);
 const dit = (r) => r.raisons.map((x) => `${x.champ}=${x.vu}(${x.nombre})`);
 const ATT = 'compte d\'attente, référence de la ligne en face non rangée';

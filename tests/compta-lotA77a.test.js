@@ -289,7 +289,7 @@ test('écritures reçues : source en double ou à-nouveau de passage refusés et
 test('toujours « brouillon », avec ses raisons, même quand tout ce qui est écrit est juste', () => {
   const a = L(1, -100), o = { releves: [RELEVES[0]], soldesOuverture: { A: 1000, B: 0 }, soldesFin: { A: 900, B: 0 }, verdicts: V(reliee(a)), od: [] };
   const j = J([a], [C(a, 'charge')], o);
-  assert.equal(j.statut, 'brouillon'); assert.deepEqual(codes(j), ['achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-non-lues', 'validation-dans-un-autre-lot']);
+  assert.equal(j.statut, 'brouillon'); assert.deepEqual(codes(j), ['achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-a-prouver', 'validation-dans-un-autre-lot']); // lot hors-suivis-a-prouver-1 : limite à prouver
   assert.ok(codes(J([a], [C(a, 'charge')], { ...o, od: undefined })).includes('ecritures-de-fin-d-annee-non-fournies')); assert.ok(codes(J([a], [C(a, 'charge')], { ...o, verdicts: undefined })).includes('lignes-a-prouver'));
 });
 

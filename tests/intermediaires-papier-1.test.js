@@ -11,7 +11,7 @@ import { REGLAGES, jugerJournal } from '../compta/preuves/journal-validable.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
-import { copie, juste } from './monde-journaux-justes.js';
+import { copie, juste, sansLimite } from './monde-journaux-justes.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, S = 'c'.repeat(64);
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
@@ -72,7 +72,7 @@ function meuble(/** @type {any} */ f = gerant(), R = RG, solde = SOLDE) {
   v.plateformes.restes = restesIntermediaires(cfg.intermediaires, v.journal.balance, [...v.plateformes.familles, ...v.gerants.familles]).map((r) => (JEUX_PLATEFORMES.includes(r.famille) ? { ...r, du: 0, ecart: 0, du_statut: 'lue', du_raisons: [], du_attente: [], du_dit: 'x' } : r));
   return v;
 }
-const M = (/** @type {any} */ v, R = RG) => jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal: v, comparaison: (() => { const c = juste('fec-lmnp', { an: AN, calcul: CALCUL }); c.calcul = CALCUL; return c; })() }, R);
+const M = (/** @type {any} */ v, R = RG) => sansLimite(jugerJournal({ entite: 'LMNP', an: AN, jour: APRES, a_jour: true, journal: v, comparaison: (() => { const c = juste('fec-lmnp', { an: AN, calcul: CALCUL }); c.calcul = CALCUL; return c; })() }, R)); // lot hors-suivis-a-prouver-1 : limite jugée à part
 /** sans la raison « à trancher » du solde imprimé, gardée comme avant pour un gérant non comparé (testée à part) */
 const sans = (/** @type {string[]} */ x) => x.filter((y) => !y.startsWith('.plateformes.restes[].imprime='));
 const dit = (/** @type {any} */ r) => r.raisons.map((/** @type {any} */ x) => `${x.champ}=${x.vu}(${x.nombre})${x.permanent ? '!' : ''}`);
