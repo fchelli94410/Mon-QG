@@ -139,4 +139,5 @@ test('réserve d\'ouverture et famille incomplète : la raison de la famille blo
 test('pannes : valeurs illisibles jamais en exception', () => {
   for (const x of [{ soldes: 'x' }, { virements: 'x' }, { attendu: 'x' }, { ouverture_reprise: 'oui' }, { autres_lots: 'x', virements: undefined }]) assert.doesNotThrow(() => assert.deepEqual(sans(dit(M(meuble(gerant(x))))).filter((y) => !/champ inconnu|\.gerants\./.test(y)), [PAS], JSON.stringify(x)));
   const v = meuble(); v.gerants.familles = 'x'; assert.doesNotThrow(() => M(v));
+  for (const egal of [undefined, null, 'oui']) { const w = meuble(); w.plateformes.restes.find((/** @type {any} */ r) => r.famille === GERANT).egal = egal; assert.ok(dit(M(w)).includes(PAS), String(egal)); }
 });
