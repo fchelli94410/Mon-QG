@@ -72,3 +72,62 @@ Points FAIBLE (non bloquants) :
 
 Ajout de l'auteur pour la fiche de fin (l'avis ci-dessus n'est pas changé) : base aa8f236817e46f20b0e16146eb577ca75a65958a ; relu 930c9bd695efd0754d457affa4d1f3d8525ef80c = commit des essais docs/essais/LOT-chelsy-c1.json (version essayée e24071fe36d5f38d30cb711c1586e84240bb81d5, dernier code relu ci-dessus) ; ce commit n'ajoute que le fichier des essais, aucun code.
 Copie : les deux montants d'exemple de l'essai du MOYEN 2 sont retirés de cette copie (contrôle des valeurs privées du dépôt public) ; aucun autre mot changé.
+
+---
+
+## Relecture de la fusion c38f533b et du test 20195f48 (élargissement du lot chelsy-c1)
+
+Relecteur indépendant a45926ffa37acf333 (n'a écrit ni la fusion ni le test), 28/12/2026. Copie de son rapport (seuls les deux nombres de la suite entière sont écrits sans espace de milliers, contrôle des valeurs privées ; aucun autre mot changé) :
+
+Verdict : pro
+
+Relecture de la fusion c38f533ba8cb421e3694ca6244e7cc6e201eb553 et du test 20195f4892ee242b5d02285fcdaefda6755fa265
+
+- base : aa8f236817e46f20b0e16146eb577ca75a65958a
+- relu : 20195f4892ee242b5d02285fcdaefda6755fa265
+- Relecteur indépendant (n'a écrit ni la fusion ni le test). Lecture seule ; essais dans des copies de travail temporaires, supprimées ensuite.
+
+## 1. Fusion c38f533b (parents a5abe17dc336bccf79a828adecb8a573b0e87600 et ace4515695c69b07e7f5557e61339033cc0a0e03)
+
+Fusion automatique refaite (`git merge-tree --write-tree`, arbre e021bdf2…) : 10 fichiers en conflit. Écart entre la fusion automatique et c38f533b (13 fichiers) :
+- compta/faits/liasse-entite.js : seule la ligne VERSION_LIASSE_ENTITE change → 'liasse-entite-26' (26 cause reprise, 25 compteur, 24 rf-lignes-1). Le reste du fichier = fusion automatique : import motifsCadreB / table CORR (rf-lignes-1), compterEtape38 (étape 38) et causeEcartCase avec « repris-n-1 » présents ensemble, rien de perdu.
+- config/decisions-compta.json et tests/regles-choix.json : union. Contrôle par identifiant (fusion à trois voies règle par règle) : chaque règle de c38f533b = celle attendue, 67 choix sans doublon (et 23 entités dans regles-choix sans doublon). lmnp-pret-hors-bilan : changée par main dans regles-choix.json, la version de main est gardée ; inchangée dans decisions-compta.json.
+- Tests de version : passent à 'liasse-entite-26' (cc2-0, cause-case-1, E48C-1, reprise-n1-branche, c2c-15, cr-0) ; les essais de version retirés par main (C2-2c6-0, repris-0, rf28-5, lot tests-inutiles-1) restent retirés.
+- docs/PLAN-RECONSTRUCTION.md = main (aucune différence avec ace45156) ; docs/PLAN-RECONSTRUCTION-AVANCEMENT.md : seulement 3 lignes ajoutées à la fin (chelsy-c1, chelsy-c2-compteur, chelsy-cause-repris-1).
+- Aucun autre écart. Fusion à 2 parents.
+
+Essais au commit relu 20195f48 : `bash tests/syntaxe.sh` OK ; chelsy-c2-compteur, chelsy-cause-repris, chelsy-c1-fin et les 36 fichiers de test qui importent liasse-entite / lignes-cadre-b / liasse-etape38 (dont lignes-cadre-b.test.js de rf-lignes-1/2) : 384/384 réussis ; toute la suite `node --test tests/*.test.js` : 11130 tests, 10877 réussis, 0 échec, 253 sautés (tests d'écran sans Chromium ici) ; eslint et tsc à 0 erreur. Les scripts .mjs de `npm test` n'ont pas été lancés.
+
+## 2. Test 20195f48 (C1-LOYER-1, tests/chelsy-c1-fin.test.js)
+
+Le test couvre le sous-point (d′) de l'étape 79, dernière phrase de docs/FEUILLE-DE-ROUTE.md l. 153 : « loyers du bureau = deux lignes inverses reliées par la règle de l'action 8, même montant, même pièce, un seul classement (REFERENCE n° 8) ».
+- Règle de l'action 8 : le crédit est classé par loyer-chelsy (config/classement.json réelle), son lien `contrat` pointe vers CHELSY › loyer, la même entrée que celle qui relie le débit côté Chelsy ; ce crédit est relié par contratDuJeu / jugerLignes.
+- Un seul classement : chaque ligne a sa règle, et la règle de l'autre côté ne la prend pas.
+- Même pièce : preuve Chelsy = pièce du bailleur = le document.
+- Même montant : les deux côtés sont jugés sur le même loyer mensuel lu. Le piège (montant différent) met chaque côté « à prouver ».
+- Pas de code changé. Toutes les valeurs du test sont inventées.
+
+Tests de mutation (une mutation à la fois, ensuite remise en état) :
+
+| Mutation | Résultat |
+|---|---|
+| contrôle du montant côté Chelsy retiré (banque-entite.js) | ROUGE |
+| contrôle du montant côté bailleur retiré (contrat-loyer.js) | ROUGE |
+| lien loyer-chelsy → entrée « autre » | ROUGE |
+| pièce du bailleur vide | ROUGE |
+| preuve Chelsy différente | ROUGE |
+| sens « debit » retiré de chelsy-loyer-bureau | ROUGE |
+| règle Chelsy sans motif | ROUGE |
+| sens « credit » retiré de loyer-chelsy | VERT |
+
+Le test n'est pas vide.
+
+## Remarques
+
+- GRAVE : aucune.
+- MOYEN : aucune.
+- FAIBLE 1 : `assert.equal(debit.montant, -credit.montant)` est vrai par construction du jeu inventé ; la preuve du « même montant » vient en fait du même loyer lu des deux côtés et du piège.
+- FAIBLE 2 : retirer le sens « credit » de loyer-chelsy n'est pas détecté. Le libellé du débit ne correspond pas à son motif, donc rien n'est faux aujourd'hui.
+- FAIBLE 3 : les deux lignes sont reliées chacune à la même pièce, jamais l'une à l'autre. La ligne d'en face reste « candidate non prouvée » (famille 6), ce qui est conforme au texte (d′) et à REFERENCE n° 8. Le test ne vérifie pas la raison « ligne de montant opposé trouvée ».
+
+Ajout de l'auteur pour la fiche de fin (l'avis ci-dessus n'est pas changé) : base aa8f236817e46f20b0e16146eb577ca75a65958a ; relu 12fbf58123e5d44c120509e04f1e30f94052d73a = commit des essais docs/essais/LOT-chelsy-c1.json refaits à la version essayée 20195f4892ee242b5d02285fcdaefda6755fa265 (dernier code relu ci-dessus) ; ce commit ne change que le fichier des essais, aucun code.
