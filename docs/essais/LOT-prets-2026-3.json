@@ -1,0 +1,91 @@
+{
+ "lot": "prets-2026-3",
+ "code": "94c728169fd9c3c9b04be9039f869d63ef250ad6",
+ "cas": [
+  {
+   "cas": "Arles et Courbevoie 2 : douze débits le 5 du mois, égaux à l'échéance imprimée ; tableaux édités le 26/10/2026, déjà rangés pour 2025",
+   "conforme": true,
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Arles et Courbevoie 2 : douze sur douze, « partage »"
+  },
+  {
+   "cas": "Courbevoie 1 (seul prêt avec un délai de retard) : en juillet, l'échéance est débitée le même jour en deux lignes dont la somme égale l'échéance imprimée",
+   "conforme": true,
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Courbevoie 1 : treize sur treize, juillet en deux lignes ; règle tenue par tests/compta-lotA77m.test.js et tests/compta-lot-prets-credit-tiers-1.test.js"
+  },
+  {
+   "cas": "Courbevoie 1 : intérêts différés de la pause de 2025 ; janvier 2026 n'imprime aucun capital et rembourse une partie du stock, le reste part en février",
+   "conforme": true,
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Courbevoie 1 complet ; différés tenus par tests/compta-lot-prets-differes-2.test.js"
+  },
+  {
+   "cas": "Le Havre : lignes « ECH » jusqu'en octobre puis numérotées en novembre et décembre ; aucun différé dû au 01/01/2026",
+   "conforme": true,
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Le Havre : onze sur onze"
+  },
+  {
+   "cas": "Montévrain, nouveau prêt : franchise jusqu'au 07/11/2026 inclus, seule l'assurance est débitée ; première échéance avec capital et intérêts le 07/12/2026 ; quote-part du studio",
+   "conforme": true,
+   "resultat": "essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59 ; Montévrain : onze sur onze ; tests/compta-lot-prets-2026-3.test.js, P3-8"
+  },
+  {
+   "cas": "Le Havre et Montévrain : l'échéance de décembre est imprimée, le relevé de banque de décembre n'est pas encore reçu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-7 ; essai à blanc du vrai calcul (partagePrets) sur les vrais tableaux et la forme des vrais libellés, hors dépôt : 59 débits sur 59, les deux prêts « incomplet » pour la seule échéance de décembre"
+  },
+  {
+   "cas": "Prêt complet dont l'ouverture du 01/01/2026, reprise du bilan déposé, ignore la pause ou l'arrondi de 2025 (Arles ; Le Havre et Montévrain une fois complets)",
+   "conforme": true,
+   "resultat": "règle en place « capital-restant-du-different », tests/compta-lotA77b.test.js ; rien ajusté dans ce lot"
+  },
+  {
+   "cas": "Dette d'ouverture autre qu'un fournisseur non soldée",
+   "conforme": true,
+   "resultat": "règle en place (compta/preuves/journal-lmnp.js, doute des prêts sur une dette d'ouverture), tests/compta-lotA77b.test.js et tests/compta-lotA26j-1.test.js ; code inchangé dans ce lot"
+  },
+  {
+   "cas": "Montévrain : trois anciens tableaux finis en 2025 et attestations d'intérêts de 2025",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-1 : cinq tableaux exactement, aucune attestation"
+  },
+  {
+   "cas": "Saint-Maurice : un débit et un crédit de janvier 2026, prêt sans compte d'emprunt",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-1 : aucun tableau ni prêt hors bilan déclaré en 2026 ; règle en place, tests/compta-lotA77a.test.js"
+  },
+  {
+   "cas": "Première échéance de chaque prêt en 2026 : elle couvre aussi des jours de 2025",
+   "conforme": true,
+   "resultat": "règle en place, tests/compta-lotA77b.test.js et tests/compta-lotA77m.test.js (première échéance) ; code du partage inchangé dans ce lot"
+  },
+  {
+   "cas": "Entrée 2026 sans liasse déposée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-2"
+  },
+  {
+   "cas": "Même tableau déclaré en 2025 et 2026, même document et mêmes octets",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-3"
+  },
+  {
+   "cas": "Tableau réédité par la banque sous le même document (octets différents), ou autre document pour le même prêt",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-4 (octets, document) et P3-5"
+  },
+  {
+   "cas": "Texte de l'an dernier vide, trop long, ou lu par le lecteur d'attestation ou d'avenant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-4 (vide, illisible, trop long, attestation, avenant)"
+  },
+  {
+   "cas": "Réglage 2025 et rangement 2025",
+   "conforme": true,
+   "resultat": "réglage 2025 inchangé (git diff) ; tests/compta-lot-prets-2026-3.test.js, P3-3 : rangement 2025 identique ; tests/compta-lot30.test.js"
+  },
+  {
+   "cas": "Exercice 2027 sans entrée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-2026-3.test.js, P3-1 et P3-2"
+  }
+ ]
+}

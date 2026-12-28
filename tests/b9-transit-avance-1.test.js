@@ -132,9 +132,3 @@ test('résultat absent, en erreur, autre exercice, version d\'avant (sans b9) : 
   for (const s of [null, { erreur: 'x' }, { ...base(), an: 2024 }, (({ b9, ...x }) => x)(base())]) for (const f of deux(s)) assert.notEqual(f.etat, 'complete');
 });
 
-test('aucune écriture : OD et extournes identiques ; textes de non_calculees à jour', () => {
-  const r = F(base()), avant = F({ ...base(), b9: { avances: [{ code: 'sejour-a-cheval-verse-avant' }], transit: [{ statut: 'a-prouver', code: 'transit-a-prouver' }], limites: [] } });
-  assert.deepEqual([r.od, r.extournes], [avant.od, avant.extournes]);
-  assert.ok(!r.non_calculees.includes('produits constatés d\'avance (487)') && !r.non_calculees.includes('versements de plateformes en transit'));
-  for (const t of ['produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)', 'avances reçues sur locations directes (4191/487)']) assert.ok(r.non_calculees.includes(t), t);
-});

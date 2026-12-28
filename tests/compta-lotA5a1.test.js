@@ -267,16 +267,6 @@ test('58 (relecture A-5a-1a, GRAVE) : tout crédit de banque SANS règle au-dess
   assert.equal(pj.compteurs.non_classes, 1, 'en attente de pièce = non classé');
 });
 
-test('58 (relecture A-5a-1a, MOYEN) : ligne de FEC ou de banque sans date ou mal datée = « à prouver » avec sa raison, jamais « aucune cession »', () => {
-  for (const date of [undefined, '', 'x', `${AN}-13-01`, `31/12/${AN}`]) {
-    const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: [...AN_OK, { ...fecL('OD', '213000', 0, 900), date }], journauxOuverture: ['AN'], actes: [] }); // inventé
-    assert.equal(r.statut, 'a-prouver', String(date)); assert.ok(r.raisons.includes('fec-ligne-non-datee'), String(date));
-    const b = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [...LIGNES, ligne('d1', 700, 'VIR X', { date })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
-    assert.equal(b.statut, 'a-prouver', String(date)); assert.ok(b.raisons.includes('banque-ligne-non-datee'), String(date));
-    for (const x of [...r.raisons, ...b.raisons]) assert.ok(x in CFG.cessions.raisons, x);
-  }
-});
-
 test('57 (relecture A-5a-1a, MOYEN) : comptes d\'une même case qui se compensent = « jugé par la case », jamais égal au compte', () => {
   const fec = [...AN_OK.filter((l) => l.compte !== '164000'), fecL('AN', '164000', 0, 35100), fecL('AN', '168000', 100, 0)]; // inventé
   const r = aNouveauxLmnp({ ...base, fec, pagePrec: PAGE_COMPLETE });

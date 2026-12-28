@@ -70,7 +70,8 @@ test('C2-2b3a-4 : cases 330 / 350 : toujours à prouver, raisons des lignes, mon
   assert.deepEqual(r.corrections, corr.lignes);
   const s = casesEntite({ an: AN, cfg: CFG, journal: JOURNAL, liasse: null, regles: LIASSE_IS });
   assert.ok(!('corrections' in s)); assert.match(s.cases['2033-B|330'].raison, /corrections fiscales \(lot 2b3\)/);
-  for (const id of Object.keys(s.cases)) if (!(id in DEP.corrections)) assert.deepEqual(r.cases[id], s.cases[id], id);
+  // lot rf-lignes-1 : sans corrections, les cases du cadre B gardent leur raison hors calcul ; avec, seules les cases du cadre B changent
+  for (const id of Object.keys(s.cases)) if (!(id in DEP.corrections) && !(id in DEP.resultat_fiscal_classement)) assert.deepEqual(r.cases[id], s.cases[id], id);
 });
 
 test('C2-2b3a-5 : serveur : lignes rangées dans le jeu, rendues par la recherche, périmées si le jeu sci change ; réponse du robot sans montant', async () => {
@@ -80,10 +81,10 @@ test('C2-2b3a-5 : serveur : lignes rangées dans le jeu, rendues par la recherch
   const r = await rangerLiasseEntite(AN, 'CHELSY', { faits, cfg: CFG, maintenant: new Date('2026-01-03T00:00:00Z') });
   assert.equal(r.ok, true); assert.ok(!JSON.stringify(r).includes('corrections'));
   const jeu = await faits.jeuActif('liasse-appli-chelsy', AN);
-  assert.ok(jeu); assert.equal(jeu.valeur.sources.sci, ksci); assert.equal(jeu.valeur.corrections.length, 4);
+  assert.ok(jeu); assert.equal(jeu.valeur.sources.sci, ksci); assert.equal(jeu.valeur.corrections.filter((/** @type {any} */ l) => l.sci).length, 4); // lot rf-lignes-1 : plus les lignes du cadre B
   const c = await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits);
   assert.equal(c.enPlus.a_jour, true);
-  assert.deepEqual(c.enPlus.corrections.map((/** @type {any} */ l) => [l.sci, l.motif, l.case, l.appli]), [['a', 'sci-n', '330', 100], ['a', 'sci-n1', '350', 200], ['b', 'sci-n', '350', 50], ['b', 'sci-n1', '330', 100]]);
+  assert.deepEqual(c.enPlus.corrections.filter((/** @type {any} */ l) => l.sci).map((/** @type {any} */ l) => [l.sci, l.motif, l.case, l.appli]), [['a', 'sci-n', '330', 100], ['a', 'sci-n1', '350', 200], ['b', 'sci-n', '350', 50], ['b', 'sci-n1', '330', 100]]);
   const S2 = { ...SCI, a_prouver: ['x'] }, k2 = cleJeu('sci-chelsy', AN, S2);
   await faits.ajouter([[k2, S2], [cleFin('sci-chelsy', AN, new Date('2026-01-04T00:00:00Z')), { jeu: k2 }]]);
   const c2 = await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits);

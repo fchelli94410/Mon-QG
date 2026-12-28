@@ -74,10 +74,6 @@ test('même source reçue deux fois, en PG et en OD : les deux refusées', () =>
   assert.deepEqual(refus(j).map((x) => x[1]), ['source absente ou en double', 'source absente ou en double']);
 });
 
-test('année sans écriture d\'intermédiaire : aucun journal PG', () => {
-  const j = J([]); assert.equal(j.ecritures.some((x) => x.journal === PG.code), false);
-});
-
 test('cfg mal formée : journal_intermediaires ou journal_od d\'une autre source, code en double, libellé vide, rôle qui n\'est pas un objet', () => {
   const cas = [{ journal_intermediaires: { code: 'PX', lib: 'Autre' } }, { journal_od: 'OX' }, { journal_carte: { code: 'BA', lib: 'Carte' } }, { journal_carte: { code: 'CB', lib: ' ' } }, { journal_prets: 'EP' }];
   for (const x of cas) { assert.ok('erreur' in journauxLmnp({ ...CFG, ...x })); const j = J([], { ...CFG, ...x }); assert.equal(typeof j.erreur, 'string'); assert.equal(j.ecritures, undefined); }

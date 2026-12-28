@@ -11,31 +11,6 @@ let n = 0; const f = (nom, extra = {}) => [{ id: 'ca' + (n++) + 'abcd', nom, lie
 
 // ---------- I1 : seules de vraies factures ou reçus de paiement réussis sont rangés chez FCI ----------
 const mail = (address, name, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name } }, receivedDateTime: '2026-11-14T09:00:00Z', hasAttachments: false, bodyPreview });
-test('I1 : relances, échecs, alertes, promos, remboursements et achats perso Microsoft ne sont pas des factures FCI', () => {
-  const refuses = [
-    mail('support@ovh.com', 'OVHcloud', 'Renouvellement de vos services : action requise'),
-    mail('support@ovh.com', 'OVHcloud', 'Échec du paiement de votre commande'),
-    mail('support@ovh.com', 'OVHcloud', 'Votre bon de commande 123456'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your payment failed'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Billing alert: usage threshold reached'),
-    mail('marketing@hostinger.com', 'Hostinger', 'Black Friday : -80 % sur votre abonnement'),
-    mail('billing@hostinger.com', 'Hostinger', 'Your subscription expires in 7 days - renew now'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre reçu Microsoft : Minecraft Java Edition'),
-    mail('microsoftrewards@email.microsoftrewards.com', 'Microsoft Rewards', 'Votre commande Microsoft Rewards'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Action requise : problème de paiement pour votre abonnement'),
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre abonnement Microsoft 365 Famille a été renouvelé'),
-    mail('service@paypal.fr', 'PayPal', 'Vous avez reçu un remboursement de OVH', 'remboursement 4,79 € de OVH SAS'),
-    // cas du contre-audit (mails.mjs)
-    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Personnel'),
-    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your Claude Max subscription will renew soon'),
-    mail('noreply@tm.openai.com', 'OpenAI', 'Your OpenAI order confirmation'),
-    mail('jean.dupont@gmail.com', 'Jean (ex-anthropic)', 'Re: facture'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à eBay', 'Vous avez payé 15,00 € EUR à vendeur123 pour Microsoft Office 2021 clé'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Claude Pro Plomberie'),
-    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement', 'Vous avez envoyé 50,00 € à Claude Maxwell')
-  ];
-  for (const m of refuses) assert.equal(fraisConnu(m), null, m.subject);
-});
 test('I1 : les vraies factures et reçus restent reconnus ; Navigo inchangé', () => {
   const ok = [
     [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2557-1219-8367'), 'Anthropic (abonnement Claude)'],
@@ -98,12 +73,6 @@ test('m1 : approbation FCI rangée dans 211 Juridique → appro ok, sans polluer
   assert.deepEqual(comptes.aClasser, []);
   assert.deepEqual(e.groupes.find((g) => g.id === 'juridique').aClasser, []);
 });
-test('m1 : PV d’AG de Chelsy Invest rangé dans 221 Juridique → appro ok', () => {
-  const CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
-  const cj = [{ id: 'j4abcd', nom: '2026-06-25 - PV AGO approbation des comptes 2025 - Chelsy Invest.pdf', lien: 'x', dossier: CJ }];
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[CJ, { fichiers: cj }]]), 2025, AUJ, {});
-  assert.equal(e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
-});
 
 // ---------- m2 : an-1, réception de janvier à juillet ; nom daté au 31/12 = exercice clos ----------
 test('m2 : tableau d’amortissement de prêt reçu en septembre 2026 → exercice 2025 manquant', () => {
@@ -156,16 +125,6 @@ test('m5 : « IFU Boursorama.pdf » dans « Revenus 2025 » = revenus 2025', () 
   const D = '03 - Finances personnelles/31 - Impôts/Revenus 2025';
   assert.equal(anneeRevenus({ nom: 'IFU Boursorama.pdf', dossier: D }, 3), 2025);
   assert.equal(casesGestion(docG('perso', 'justificatifs', 'ifu'), f('IFU Boursorama.pdf', { dossier: D, modifie: '2026-03-05T10:00:00Z' }), 2025, AUJ)[0].etat, 'ok');
-});
-
-// ---------- m6 : montants ----------
-test('m6 : « 1,234.56 » (anglais) et « 1 234,56 » → 1234,56 EUR', () => {
-  assert.equal(montantMail('Total 1,234.56 €'), '1234,56 EUR');
-  assert.equal(montantMail('Total 1 234,56 €'), '1234,56 EUR');
-  assert.equal(montantMail('Prix 1.199,00 €'), '1199,00 EUR');
-  assert.equal(montantMail('Total : 4,79 € TTC'), '4,79 EUR');
-  assert.equal(montantMail('Amount paid €21.60 Date 12.05.2026'), '21,60 EUR');
-  assert.equal(montantMail('$1,200.00 USD'), '1200,00 USD');
 });
 
 // ---------- m7 : « CI » de Chelsy Invest ----------

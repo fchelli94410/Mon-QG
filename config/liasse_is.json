@@ -1278,5 +1278,457 @@
     "raison": "compte de l'exploitant, assurance ou cotisation sociale (compte {n}) : cotisations facultatives non calculées"
    }
   ]
+ },
+ "cadre_b": {
+  "_source": "Lot rf-lignes-1 (28/12/2026, fiche docs/lancements/LOT-rf-lignes-1.json, deux avis, le second « pro ») : lignes des corrections fiscales du cadre B du 2033-B tirées des comptes vus au journal de l'appli ou au grand livre du cabinet (compta/faits/lignes-cadre-b.js). Imprimé 2033-SD 2026 et notice 2033-NOT-SD 2026 (refaire-zero/imprimes-2026/, section « B - RÉSULTAT FISCAL »), CGI cité règle par règle. « prefixes » : comptes qui ouvrent une ligne ; « sauf » : comptes exclus de la règle (déductibles ou pris par une autre règle) ; « chiffre » : montant = débit du compte au journal de l'appli s'il n'a aucun crédit, sinon ligne sans montant ; « credit » : seul un compte crédité (au journal ou au grand livre du cabinet) ouvre la ligne ; un compte 69 à solde créditeur au journal a déjà sa ligne « produit-impot » (corrections-fiscales.js) et n'en ouvre pas une seconde ; « entree » : seul un débit hors à-nouveaux (journal) ou un débit au grand livre du cabinet ouvre la ligne ; « hors_mere » : le « dont » est imprimé entre parenthèses, pour information, et n'entre pas dans la somme de la case mère (249 dans 251, notice 2033-NOT-SD : part dispensée de réintégration) ; « zero » : sans aucun compte de ses règles dans les deux sources lues, la case (ou son « dont ») reçoit une ligne à 0 ; sinon (aucune règle, ou « zero » absent) une ligne sans montant avec « raison_vide ». Jamais « juste » : la boucle des corrections garde ces cases à prouver.",
+  "sources_prises": [
+   "notaire-correction",
+   "notaire-frais-transfert",
+   "don-",
+   "qp-"
+  ],
+  "cases": [
+   {
+    "case": "316",
+    "raison_vide": "dépenses personnelles des associés-dirigeants comptabilisées en charges (notice 2033-NOT-SD, ligne 316) : aucune règle de compte ne les isole ; à lire : la pièce de chaque charge, au nom de la société",
+    "regles": []
+   },
+   {
+    "case": "318",
+    "zero": true,
+    "regles": [
+     {
+      "motif": "amortissement-vehicule",
+      "prefixes": [
+       "2182",
+       "28182"
+      ],
+      "raison": "véhicule de tourisme : amortissement au-delà du plafond de l'art. 39-4 du CGI ; à lire : carte grise (CO2, première immatriculation) et facture d'acquisition"
+     },
+     {
+      "motif": "amortissement-autre",
+      "prefixes": [
+       "6811",
+       "6812",
+       "6871",
+       "28"
+      ],
+      "sauf": [
+       "28182"
+      ],
+      "raison": "amortissements : amortissement non déductible possible (bien non amortissable, base ou durée non conforme, CGI art. 39-1-2°) ; à lire : tableau des immobilisations et des amortissements"
+     }
+    ]
+   },
+   {
+    "case": "322",
+    "zero": true,
+    "bloque_zero": [
+     "78"
+    ],
+    "regles": [
+     {
+      "motif": "derogatoire",
+      "prefixes": [
+       "145",
+       "6872",
+       "7872"
+      ],
+      "raison": "amortissement dérogatoire : fiscalement déductible, aucune réintégration attendue (CGI art. 39 A et 39 B) ; à lire : tableau des amortissements"
+     },
+     {
+      "motif": "provision",
+      "prefixes": [
+       "68",
+       "14",
+       "15",
+       "29",
+       "39",
+       "49",
+       "59"
+      ],
+      "sauf": [
+       "6811",
+       "6812",
+       "6871",
+       "6872",
+       "145"
+      ],
+      "raison": "provision ou dépréciation : déductibilité à prouver (CGI art. 39-1-5° ; titres de participation : 18e alinéa et art. 219 I a quinquies) ; détail au 2033-D cadre I C ; à lire : nature de l'actif ou du risque et pièces de la perte probable"
+     }
+    ]
+   },
+   {
+    "case": "324",
+    "zero": true,
+    "regles": [
+     {
+      "motif": "impot-societes",
+      "prefixes": [
+       "695"
+      ],
+      "chiffre": true,
+      "raison": "impôt sur les sociétés comptabilisé, non déductible (CGI art. 213)"
+     },
+     {
+      "motif": "taxe-vehicules",
+      "prefixes": [
+       "63514"
+      ],
+      "chiffre": true,
+      "raison": "taxes sur l'affectation des véhicules, non déductibles (CGI art. 213)"
+     },
+     {
+      "motif": "impot-nature",
+      "prefixes": [
+       "63",
+       "69"
+      ],
+      "sauf": [
+       "63511",
+       "63512",
+       "63513",
+       "63514",
+       "631",
+       "633",
+       "695"
+      ],
+      "raison": "impôt ou taxe dont la déductibilité n'est pas écrite (notice 2033-NOT-SD, ligne 324 ; CGI art. 39-1-4°) ; à lire : avis d'imposition ou nature de la taxe"
+     }
+    ],
+    "raison_zero": "un impôt passé hors des comptes 63 et 69 (658 par exemple) n'est pas vu"
+   },
+   {
+    "case": "330",
+    "raison_vide": "réintégrations diverses (notice 2033-NOT-SD, ligne 330) : liste ouverte ; aucune ligne trouvée par les règles de compte, rien recherché au-delà",
+    "regles": [
+     {
+      "motif": "amende",
+      "prefixes": [
+       "6712"
+      ],
+      "raison": "amendes et pénalités : seules les sanctions sont non déductibles (CGI art. 39-2) ; les intérêts de retard et pénalités contractuelles le sont : nature de chaque pénalité à lire sur sa pièce"
+     },
+     {
+      "motif": "charge-diverse",
+      "prefixes": [
+       "678",
+       "658"
+      ],
+      "raison": "charge diverse : abandon de créance ou aide (CGI art. 39-13), libéralité ou charge non déductible possible ; à lire : la pièce de la charge"
+     },
+     {
+      "motif": "loyer-vehicule",
+      "prefixes": [
+       "6122",
+       "6135"
+      ],
+      "raison": "location ou crédit-bail de plus de 3 mois : part du loyer qui correspond à l'amortissement au-delà du plafond de l'art. 39-4 du CGI (notice 2033-NOT-SD, ligne 330) ; à lire : contrat (durée, prix d'acquisition du bailleur) et carte grise (CO2)"
+     },
+     {
+      "motif": "cession-titres",
+      "prefixes": [
+       "675",
+       "775"
+      ],
+      "raison": "cession d'éléments d'actif : quote-part de 12 % des plus-values à 0 % ou moins-value nette à long terme (CGI art. 219 I a quinquies) ; à lire : acte de cession, prix de revient et date d'acquisition des titres ; titres de sociétés à prépondérance immobilière exclus du taux de 0 %"
+     },
+     {
+      "motif": "quote-part-dividendes",
+      "prefixes": [
+       "761"
+      ],
+      "raison": "dividendes : quote-part de frais et charges de 5 % si le régime des sociétés mères s'applique (CGI art. 145 et 216) ; à lire : registre des titres ou statuts de la filiale (au moins 5 % détenus depuis 2 ans) ; dividendes passés en 764 ou 768 possibles aussi (art. 145, seuil de 5 %)"
+     },
+     {
+      "motif": "dons",
+      "prefixes": [
+       "6238",
+       "6713"
+      ],
+      "raison": "dons : don réintégré puis réduction d'impôt (CGI art. 238 bis) ; à lire : reçu fiscal (aucune ligne « don » de l'entité)",
+      "sauf_motif": "don"
+     },
+     {
+      "motif": "charges-financieres-autres",
+      "prefixes": [
+       "668"
+      ],
+      "raison": "autre charge financière : intérêts d'une somme mise à disposition possibles (CGI art. 39-1-3°, 212 et 212 bis) ; à lire : nature de la charge sur la pièce"
+     },
+     {
+      "motif": "interets-autres-bloque",
+      "dont": "247",
+      "zero": true,
+      "bloque": true,
+      "prefixes": [
+       "668"
+      ],
+      "raison": "compte 668 vu : sa ligne est en 330 ; il empêche le 0 de 247"
+     },
+     {
+      "motif": "interets-comptes-courants",
+      "dont": "247",
+      "zero": true,
+      "prefixes": [
+       "661"
+      ],
+      "sauf": [
+       "6616"
+      ],
+      "raison": "intérêts : fraction excédentaire non calculée (CGI art. 39-1-3° : taux maximal de l'exercice publié par l'administration et capital entièrement libéré ; art. 212 : sommes mises à disposition par des sociétés liées) ; à lire : prêteur, contrat ou convention de compte courant, statuts"
+     },
+     {
+      "motif": "ecart-opc",
+      "dont": "248",
+      "zero": true,
+      "prefixes": [
+       "50",
+       "27"
+      ],
+      "raison": "valeurs mobilières de placement ou titres immobilisés : parts ou actions d'OPC à identifier, écart de valeur liquidative entre l'ouverture et la clôture (CGI art. 209-0 A) non calculé ; à lire : relevé de portefeuille ; OPC investis pour 90 % au moins en actions exclus"
+     },
+     {
+      "motif": "repli-67",
+      "prefixes": [
+       "67"
+      ],
+      "sauf": [
+       "6712",
+       "6713",
+       "675",
+       "678"
+      ],
+      "raison": "charge exceptionnelle qu'aucune règle ne nomme : nature et déductibilité à lire sur la pièce"
+     }
+    ],
+    "toujours": {
+     "motif": "somptuaires",
+     "raison": "dépenses somptuaires (CGI art. 39-4 : chasse, pêche, résidences de plaisance, yachts) : aucun compte ne les isole ; chaque charge à relier à sa pièce (lignes de charge à prouver du journal)"
+    }
+   },
+   {
+    "case": "251",
+    "zero": true,
+    "regles": [
+     {
+      "motif": "credit-bail-immobilier",
+      "prefixes": [
+       "6125"
+      ],
+      "raison": "loyers de crédit-bail immobilier : réintégration à la levée d'option possible (CGI art. 239 sexies) ; à lire : contrat de crédit-bail ; part du loyer liée au terrain non déductible chaque année (CGI art. 39-10), à lire au contrat"
+     },
+     {
+      "motif": "entree-immeuble",
+      "prefixes": [
+       "21"
+      ],
+      "entree": true,
+      "raison": "entrée d'immobilisation corporelle : levée d'option d'un crédit-bail immobilier possible (CGI art. 239 sexies) ; à lire : acte d'acquisition ou contrat de crédit-bail"
+     },
+     {
+      "motif": "loyers-dispenses",
+      "dont": "249",
+      "hors_mere": true,
+      "zero": true,
+      "prefixes": [
+       "6125"
+      ],
+      "raison": "part des loyers dispensée de réintégration (CGI art. 239 sexies D) : à lire avec le contrat de crédit-bail"
+     }
+    ]
+   },
+   {
+    "case": "998",
+    "raison_vide": "régime de la taxation au tonnage (CGI art. 209-0 B) : sur option seulement ; à lire : option de l'entreprise et activité de transport maritime ; aucun écrit de ce régime pour l'entité",
+    "regles": []
+   },
+   {
+    "case": "999",
+    "raison_vide": "régime de la taxation au tonnage (CGI art. 209-0 B) : sur option seulement ; à lire : option de l'entreprise et activité de transport maritime ; aucun écrit de ce régime pour l'entité",
+    "regles": []
+   },
+   {
+    "case": "997",
+    "raison_vide": "régime de la taxation au tonnage (CGI art. 209-0 B) : sur option seulement ; à lire : option de l'entreprise et activité de transport maritime ; aucun écrit de ce régime pour l'entité",
+    "regles": []
+   },
+   {
+    "case": "342",
+    "dont": [
+     [
+      "986",
+      "régime des entreprises nouvelles (CGI art. 44 sexies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "987",
+      "régime ZFU-TE (CGI art. 44 octies A) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "989",
+      "régime JEI (CGI art. 44 sexies A) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : dépenses de recherche, date de création et option jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "127",
+      "régime ZRD (CGI art. 44 terdecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "138",
+      "régime ZRR (CGI art. 44 quindecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "991",
+      "régime BER (CGI art. 44 duodecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "181",
+      "régime FRR (CGI art. 44 quindecies A) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "345",
+      "régime ZFANG (CGI art. 44 quaterdecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "344",
+      "régime des investissements outre-mer (CGI art. 217 undecies et 217 duodecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : investissements et souscriptions outre-mer de l'exercice ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "992",
+      "régime BUD (CGI art. 44 sexdecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ],
+     [
+      "993",
+      "régime ZDP (CGI art. 44 septdecies) : bénéfice exonéré ou abattement seulement sur option ou éligibilité écrite ; à lire : Kbis ou statuts (date de création, adresse du siège, activité) et option ou attestation d'éligibilité jointe à la déclaration ; aucun écrit de ce régime pour l'entité"
+     ]
+    ],
+    "regles": []
+   },
+   {
+    "case": "350",
+    "raison_vide": "déductions diverses (notice 2033-NOT-SD, ligne 350) : liste ouverte ; aucune ligne trouvée par les règles de compte, rien recherché au-delà",
+    "regles": [
+     {
+      "motif": "reprise-provision",
+      "prefixes": [
+       "78"
+      ],
+      "raison": "reprise de provision ou de dépréciation : déductible si la dotation a été réintégrée ; à lire : 2033-D cadre I C de l'exercice précédent"
+     },
+     {
+      "motif": "dividendes-meres",
+      "prefixes": [
+       "761"
+      ],
+      "raison": "dividendes : déduction si le régime des sociétés mères s'applique (CGI art. 145 et 216) ; à lire : registre des titres ou statuts de la filiale (au moins 5 % détenus depuis 2 ans) ; dividendes passés en 764 ou 768 possibles aussi"
+     },
+     {
+      "motif": "plus-value-long-terme",
+      "prefixes": [
+       "775"
+      ],
+      "raison": "cession d'éléments d'actif : plus-value nette à long terme à 0 % sur titres de participation possible (CGI art. 219 I a quinquies) ; à lire : acte de cession, prix de revient et date d'acquisition des titres"
+     },
+     {
+      "motif": "produit-impot-cabinet",
+      "prefixes": [
+       "695",
+       "699"
+      ],
+      "credit": true,
+      "raison": "produit d'impôt (report en arrière du déficit, dégrèvement, crédit ou réduction d'impôt) : à déduire selon sa nature (CGI art. 220 quinquies, 213) ; à lire : relevé de solde d'IS ou avis"
+     },
+     {
+      "motif": "produit-financier",
+      "prefixes": [
+       "762"
+      ],
+      "raison": "produit financier : dividende ou intérêt à lire sur la pièce"
+     },
+     {
+      "motif": "repli-77",
+      "prefixes": [
+       "77"
+      ],
+      "sauf": [
+       "775",
+       "778"
+      ],
+      "raison": "produit exceptionnel qu'aucune règle ne nomme : nature et imposition à lire sur la pièce"
+     },
+     {
+      "motif": "produit-divers",
+      "prefixes": [
+       "778",
+       "758"
+      ],
+      "raison": "produit divers : abandon de créance reçu ou produit non imposable possible ; à lire : la pièce du produit"
+     },
+     {
+      "motif": "deduction-655",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies du CGI possible (biens acquis du 15/04/2015 au 14/04/2017) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "655"
+     },
+     {
+      "motif": "deduction-643",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies A du CGI possible (poids lourds et véhicules utilitaires à énergie propre) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "643"
+     },
+     {
+      "motif": "deduction-645",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies B du CGI possible (transformation numérique et robotisation, biens acquis en 2019 et 2020) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "645"
+     },
+     {
+      "motif": "deduction-647",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies C du CGI possible (navires et bateaux à propulsion décarbonée) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "647"
+     },
+     {
+      "motif": "deduction-648",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies D du CGI possible (équipements sans hydrofluorocarbures, biens acquis de 2019 à 2022) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "648"
+     },
+     {
+      "motif": "deduction-641",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies E du CGI possible (simulateurs de conduite acquis du 09/05/2019 au 08/05/2021) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "641"
+     },
+     {
+      "motif": "deduction-990",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies F du CGI possible (engins non routiers, biens acquis de 2020 à 2022 et de 2024 à 2026) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "990"
+     },
+     {
+      "motif": "deduction-649",
+      "prefixes": [
+       "21"
+      ],
+      "raison": "immobilisation corporelle : déduction exceptionnelle de l'art. 39 decies G du CGI possible (commerce de détail de gazole non routier, biens acquis de 2020 à 2022) ; à lire : facture, nature et date d'acquisition du bien",
+      "dont": "649"
+     }
+    ]
+   }
+  ]
  }
 }

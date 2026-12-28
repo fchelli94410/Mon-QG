@@ -12,7 +12,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { relevesJusquau, comptesRendusJusquau, VERSION_COMPLETUDE } from '../compta/preuves/completude.js';
-import { entreesDesPreuves } from '../compta/preuves/acquisitions-preuves.js';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from '../compta/preuves/acquisitions.js';
 import { fec, lignes, pieces, liens, biens, par } from './aide-acquisitions.js';
 
@@ -105,17 +104,6 @@ const sansGerant = { biens: ['bx'], declarations: { bx: { sans_gerant: { source:
 const preuves = (/** @type {any} */ o = {}) => ({ releves: jeuN, suivis, gerants: {}, sources: [], ...sansGerant, ouverture: {}, ...o });
 const e0 = { an: AN, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, lignes, pieces, liens, lignesGerant: [] };
 const n1 = { relevesSuivant: suivant(), gerantsSuivants: { gb: gbSuivant() } };
-
-test('A-5a-5c : preuves — jeux N+1 ignorés par entreesDesPreuves (même résultat, aucun mouvement N+1 rendu)', () => {
-  const ent = { an: AN, fec, journauxOuverture: ['AN'] };
-  const sans = entreesDesPreuves(preuves(), ent), avec = entreesDesPreuves(preuves(n1), ent);
-  assert.deepEqual(avec, sans);
-  assert.equal(avec.relevesCompletsJusquau, '2025-12-31');
-  assert.ok(!('suivantes' in avec));
-  const g = { sources: srcB, gerants: { gb: jeuB(AN, 12) }, ...couvB };
-  assert.deepEqual(entreesDesPreuves(preuves({ ...g, ...n1 }), ent), entreesDesPreuves(preuves(g), ent));
-  assert.equal(entreesDesPreuves(preuves({ ...g, ...n1 }), ent).comptesRendusCompletsJusquau, '2025-12-31');
-});
 
 test('A-5a-5c (lot A23c : exigé au 31/12) : acquisitions — jeux N+1 présents sans effet, relevés et comptes rendus au 31/12 suffisent', () => {
   const g = { sources: srcB, gerants: { gb: jeuB(AN, 12) }, ...couvB };

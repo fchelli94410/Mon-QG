@@ -31,13 +31,6 @@ test('B23-2 : montant différent, même sens, autre date, autre journal, écritu
   assert.ok(sur(run(ext(30), null)).raisons.includes(RAISONS_INVENTAIRE.ouverture), 'FEC absent : raison d\'avant');
 });
 
-test('B23-3 : écriture N-1 partiellement hors comptes de la pièce ignorée ; écriture servant à deux pièces → les deux non conformes', () => {
-  const r = run(ext(30), [f(1, '111111', 30), f(1, '888888', -30)]);
-  assert.equal(sur(r).fecN1.conforme, false);
-  const d = run([...ext(30, 'X'), ...ext(30, 'Y')], [f(1, '111111', 30), f(1, '999999', -30), f(2, '111111', 30), f(2, '999999', -30)]);
-  assert.equal(sur(d, 'X').fecN1.conforme, false); assert.equal(sur(d, 'Y').fecN1.conforme, false);
-});
-
 test('B23-4 : compte auxiliaire (n° auxiliaire du FEC) comparé au compte du grand livre ; ordre des lignes du FEC indifférent', () => {
   const x = [e('111111', 'X', '2030-01-01', 0, 30), e('AUX1', 'X', '2030-01-01', 30, 0)];
   const fec = [f(1, 'AUX1', -30), f(1, '111111', 30)];

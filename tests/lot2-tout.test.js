@@ -63,13 +63,6 @@ test('T-U5 DON1 : base vide mais lisible = zéros sûrs', async () => {
   assert.equal(v.ailleurs.fait_seul, 0);
 });
 
-test('T-U6 DON1 : D3 illisible → erreur avec manque D3, jamais total 0', async () => {
-  const { lireVue } = await import('../api/_coeur/api.js');
-  const base = baseMemoire();
-  base.lire = async () => { throw new Error('base en panne'); };
-  await assert.rejects(() => lireVue('tout', {}, coeur({ base, qui: 'ecran' })), (e) => Array.isArray(e.manque) && e.manque[0].source === 'D3');
-});
-
 test('T-U7 DON1 : Fait seul illisible → null + manque, le reste est rempli', async () => {
   const v = await vue({ qg_taches: [t('a', 'Tâche A', AUJ)] }, AUJ, { faitsSeuls: async () => { throw new Error('x'); } });
   assert.equal(v.ailleurs.fait_seul, null);

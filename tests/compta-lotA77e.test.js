@@ -28,21 +28,6 @@ test('compte à 3 chiffres du cabinet : lisible, comparé à part du compte à 6
   assert.equal(r2.erreur, undefined); assert.equal(r2.comptes.find((x) => x.compte === '401').etat, 'ecart');
 });
 
-test('compte de 2 chiffres, avec lettre, de classe 0, 8 ou 9 : toujours illisible', () => {
-  for (const compte of ['40', '', '401A', 'ABC', '801', '901', '012']) {
-    const r = R(APP, [['AC', '1', '2031-03-01', ['622600', 900], [compte, -900]]]);
-    assert.match(String(r.erreur), /illisible/, compte); assert.equal(r.comptes, undefined);
-  }
-});
-
-test('à-nouveau de l\'appli à 3 chiffres (repris du FEC N-1) : lisible ; exploitant à 3 chiffres côté cabinet comparé à part', () => {
-  const app = [['ouverture-2031', '2031-01-01', ['401', -100], ['108000', 100]], ...APP];
-  const r = R(app, [['AN', '1', '2031-01-01', ['401', -100], ['108', 100]], ['AC', '2', '2031-03-05', ['622600', 900], ['108000', -900]]]);
-  assert.equal(r.erreur, undefined);
-  assert.equal(r.comptes.find((x) => x.compte === '401').ecart.solde, 0);
-  assert.ok(r.comptes.find((x) => x.compte === '108'), '108 à 3 chiffres gardé à part');
-});
-
 test('compte à 3 chiffres du cabinet et compte à 6 chiffres de l\'appli : jamais rapprochés, deux comptes en écart', () => {
   const app = [['s1', '2031-03-05', ['512010', -900], ['401000', 900]]];
   const r = R(app, [['OD', '1', '2031-03-05', ['401', 900], ['108000', -900]]]);

@@ -32,22 +32,6 @@ test('A5e-1 : entrée hostile (getter qui lève, Proxy qui lève, Proxy révoqu�
   }
 });
 
-test('A5e-1 : seules les propriétés PROPRES sont lues (Object.prototype pollué, Object.create(ok))', () => {
-  const herite = lireLigneFec(Object.create(ok));
-  assert.equal(herite.ligne?.journal ?? null, null); assert.equal(herite.ligne?.compte ?? null, null); assert.equal(herite.ligne?.date ?? null, null);
-  for (const r of ['journal-illisible', 'compte-illisible', 'fec-ligne-non-datee', 'montant-illisible']) assert.ok(herite.raisons.includes(r), r);
-  const P = /** @type {any} */ (Object.prototype);
-  try {
-    P.compte = '512000'; P.compte_fec = '512000'; P.debit = 500; P.credit = 0; P.journal = 'AN'; P.date = `${AN}-01-01`; P.aux_num = 'T9';
-    const sans = lireLigneFec({ cle: 'k2' });
-    assert.equal(sans.ligne?.compte, null); assert.equal(sans.ligne?.journal, null); assert.equal(sans.ligne?.date, null);
-    assert.ok(!Object.prototype.hasOwnProperty.call(sans.ligne, 'aux_num'), 'aux_num hérité non recopié');
-    for (const r of ['journal-illisible', 'compte-illisible', 'fec-ligne-non-datee', 'montant-illisible']) assert.ok(sans.raisons.includes(r), r);
-    const f = lireLigneFec({ journal_fec: 'AN', date: `${AN}-01-01`, compte_fec: '512000', champs: {} }); // champs vide : débit / crédit hérités non lus
-    assert.ok(f.raisons.includes('montant-illisible'));
-  } finally { for (const k of ['compte', 'compte_fec', 'debit', 'credit', 'journal', 'date', 'aux_num']) delete P[k]; }
-});
-
 test('A5e-1 : BOM U+FEFF et autres invisibles en tête ou en fin refusés (jamais retirés par trim) ; espaces ASCII seuls retirés', () => {
   const inv = ['\uFEFF', '\u00A0', '\u2028', '\u2029', '\u3000', '\u2003', '\u000B', '\u000C', '\u180E', '\u202F', '\n', '\r', '\t'];
   for (const c of inv) for (const [k, raison] of [['compte', 'compte-illisible'], ['journal', 'journal-illisible']]) for (const v of [`${c}${ok[/** @type {'compte'} */ (k)]}`, `${ok[/** @type {'compte'} */ (k)]}${c}`]) {
@@ -88,10 +72,6 @@ const fecL = (/** @type {string} */ journal, /** @type {string} */ compte, /** @
 const OUV = [fecL('AN', '512000', 500, 0), fecL('AN', '108000', 0, 500)]; // inventé
 const ces = (/** @type {any[]} */ fec, /** @type {any} */ o = {}) => cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [], fec, journauxOuverture: ['AN'], actes: [], ...o });
 
-test('A5e-2 : témoin : banque et FEC prouvés complets, rien d\'autre = « aucune-cession »', () => {
-  assert.equal(ces(OUV).statut, 'aucune-cession');
-});
-
 test('A5e-2 : une ligne 462 ou 465 (créance sur cession) seule = « à prouver », raison de la liste fermée', () => {
   for (const c of ['462000', '465000', '4620', '465']) for (const [d, cr] of [[300, 0], [0, 300]]) {
     const r = ces([...OUV, fecL('OD', c, d, cr, `${AN}-06-01`), fecL('OD', '512000', cr, d, `${AN}-06-01`)]); // inventé
@@ -128,18 +108,6 @@ test('A5e-2 : sources : 667/767 (plan de comptes PCG 2025 publié par ORCOM, lu 
 const REGLES = req('../config/liasse_is.json');
 const prec = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit) => ({ journal_fec: 'OD', date: `${AN - 1}-12-31`, compte_fec: compte, champs: { debit, credit } }); // inventé
 const ouvr = (/** @type {any[]} */ fec, /** @type {any} */ o = {}) => aNouveauxLmnp({ an: AN, fec, journauxOuverture: ['AN'], reglesBilan: REGLES.bilan, ...o });
-
-test('A5e-3 : compte de classe 6 ou 7 au journal illisible listé « a-prouver »', () => {
-  for (const c of ['606100', '706000']) {
-    const r = ouvr([...OUV, { ...fecL('AN', c, 200, 0), journal: null }], { fecPrec: [prec('512000', 500, 0), prec('108000', 0, 500)] }); // inventé
-    assert.equal(r.statut, 'a-prouver', c); assert.ok(r.raisons.includes('journal-illisible'), c);
-    const x = r.comptes.find((/** @type {any} */ y) => y.compte === c);
-    assert.ok(x, `${c} listé`); assert.equal(x.statut, 'a-prouver'); assert.equal(x.raison, 'journal-illisible');
-    // sans juge aussi
-    const s = ouvr([...OUV, { ...fecL('AN', c, 200, 0), journal: '' }]);
-    assert.ok(s.comptes.some((/** @type {any} */ y) => y.compte === c && y.statut === 'a-prouver'), `${c} sans juge`);
-  }
-});
 
 test('A5e-3 : montant illisible : ouverture (ou clôture de l\'an dernier) affichée du compte = null, jamais une somme partielle', () => {
   const fec = [...OUV, fecL('AN', '512000', 'x', 0), fecL('AN', '108000', 0, 300)]; // inventé

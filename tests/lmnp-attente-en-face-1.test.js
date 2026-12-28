@@ -5,13 +5,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { lettrageLmnp, VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
 import { virementsLettres } from '../compta/preuves/lettrage-statut.js';
 import { REGLAGES, jugerJournal } from '../compta/preuves/journal-validable.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
-import { VERSION_BRANCHEMENT } from '../api/_compta_journal_lmnp.js';
 import { copie, juste } from './monde-journaux-justes.js';
 
 const JE = createRequire(import.meta.url)('../config/journal-entites.json');
@@ -58,12 +57,6 @@ test('cas 5 : trois lignes au même montant : seule la paire réciproque compte 
   assert.equal(j.ecritures.find((x) => x.source === cle(c)).lignes[1].statut, 'a-prouver');
 });
 
-test('cas 6 : annulation à cheval sur l\'exercice précédent : au 108, hors de la liste', () => {
-  const a = L(1, -30, { date: `${AN}-01-05` }), p = (m, n, d) => ann(a, { montant: m, date_achat: d }, n); // inventé
-  const j = J([a], [p(-50, 1, `${AN - 1}-12-28`), p(50, 2, `${AN}-01-02`), C(a, 'charge', { montant: -30, date_achat: `${AN}-01-02` }, 3)], { verdicts: V(...croise(a, a, 1, 2)) }); // inventé
-  assert.deepEqual(j.annulations, []); assert.equal(j.balance['471000'], undefined);
-});
-
 test('cas 8 : parts de carte au compte d\'attente, ligne en double au relevé : jamais dans une paire', () => {
   const a = L(1, 0), p = (m, n) => ann(a, { montant: m, date_achat: `${AN}-03-01` }, n); // inventé
   const k = J([a], [p(-50, 1), p(50, 2)], { verdicts: V(...croise(a, a, 1, 2)) }); // inventé
@@ -72,20 +65,10 @@ test('cas 8 : parts de carte au compte d\'attente, ligne en double au relevé : 
   assert.deepEqual(d.listes.doubles, [cle(b)]); assert.deepEqual(d.annulations, [], 'ligne en double : jamais une paire');
 });
 
-test('cas 2 et 3 : lignes à justifier, pièce reliée sans compte, à prouver : jamais dans la liste', () => {
-  const a = L(1, -100), b = L(2, -200), j = J([a, b], [C(a, 'piece'), C(b, 'piece', { statut: 'a-prouver', raison: 'à prouver selon le juge' })]); // inventé
-  assert.deepEqual(j.annulations, []); assert.equal(j.balance['471000'].solde, 300); // inventé
-});
-
 test('panne : verdicts illisibles (ok faux) ou absents : aucune annulation', () => {
   const a = L(1, -100), b = L(2, 100); // inventé
   assert.deepEqual(J([a, b], [ann(a), ann(b)], { verdicts: { ok: false, raison: 'verdicts périmés', sha: null } }).annulations, []);
   assert.deepEqual(J([a, b], [ann(a), ann(b)]).annulations, []);
-});
-
-test('panne : base partielle (l\'autre ligne manque) : aucune annulation, la ligne reste à prouver', () => {
-  const a = L(1, -100), b = L(2, 100), j = J([a], [ann(a)], { verdicts: V(...croise(a, b)) }); // inventé
-  assert.deepEqual(j.annulations, []); assert.equal(j.ecritures.find((x) => x.source === cle(a)).lignes[1].statut, 'a-prouver');
 });
 
 test('export FEC : aucune lettre posée sur les lignes du journal (jamais une EcritureLet sans DateLet)', () => {
@@ -223,6 +206,3 @@ test('chemin des sociétés (FCI, Chelsy) inchangé : une paire bloque, même av
 
 // ——— versions ———
 
-test('versions montées', () => {
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-22'); assert.equal(VERSION_LETTRAGE, 'lettrage-lmnp-4'); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-43');
-});

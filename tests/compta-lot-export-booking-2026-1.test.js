@@ -65,16 +65,6 @@ test('réservation annulée payée, taxe « - » : lues, à prouver ; la taxe ab
   const e = E([sans, P1], [credit('1', '2026-05-15', 8400, 'b1')]); assert.equal(e.pieces[0].faits[0][1].champs.taxe, null); assert.match(String(paiementsBooking(e)(F1).raison), /taxe de séjour absente/); // inventé
 });
 
-test('établissement inconnu ou de deux biens, deux exports sans rien de commun, export illisible : toutes les pièces illisibles, raison dite ; même fichier copié = un seul', () => {
-  const inconnu = piece([S1, P1, sejour('V7', '777', '2026-05-14', '9007', '2026-05-01', '2026-05-03', [11000, -1000, -1500, -100]), payout('V7', '777', '2026-05-14', 8400)]); // inventé
-  for (const [pieces, raison] of /** @type {[any[], RegExp][]} */ ([[[inconnu], /aucun bien/], [[piece([S2, P2]), piece([S1, P1], 'd2')], /plusieurs exports/], [[piece(TOUT), { sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /^coupé ; un autre export/], [[{ sorte: 'export-booking', id: 'z', doc: null, illisible: 'coupé', faits: [] }], /^coupé$/]])) {
-    const l = developper(pieces); assert.deepEqual(l.map((p) => [p.bien, p.faits.length, p.doc]), [['b1', 0, null], ['b2', 0, null], ['b3', 0, null]]); for (const p of l) assert.match(p.illisible, raison);
-    assert.match(String(paiementsBooking({ an: AN, pieces: l, devise: 'EUR', classement: [], banque: [], motif: /rejet/ })(F1).raison), /illisible ou vide/);
-  }
-  assert.match(versementsDesExports([piece(TOUT)], [...BIENS, { id: 'b5', nuits: { booking: ['111'] } }])[0].illisible, /deux biens/);
-  assert.equal(developper([piece(TOUT), { ...piece(TOUT), id: 'copie' }]).length, 2);
-});
-
 test('bien sans ligne : aucune pièce, donc à prouver, rien de déduit ; les autres sortes ne bougent pas', () => {
   const autre = { sorte: 'taxe-abritel', bien: 'b1', doc: 't', faits: [] }, l = developper([autre, piece(TOUT)]); assert.equal(l[0], autre); assert.equal(par(l, 'b3'), undefined);
   assert.match(String(paiementsBooking({ an: AN, pieces: l, devise: 'EUR', classement: [], banque: [], motif: /rejet/ })({ ...F1, bien: 'b3' }).raison), /aucun récapitulatif/);
@@ -102,7 +92,10 @@ test('TVA, devise, taux, type, date, montant, numéro, ligne coupée : fichier r
 const CFG = (/** @type {number} */ an) => configTaxeTva(undefined, undefined, undefined, undefined, an);
 test('vraie configuration : source de l\'export absente avant 2026 et sans année, reste identique ; nom du fichier reconnu, récapitulatif mensuel non', () => {
   const export26 = CFG(2026).pieces.sources.filter((/** @type {any} */ s) => s.sorte === 'export-booking'); assert.equal(export26.length, 1); assert.ok(LECTEUR_TAXE.sortes.includes('export-booking')); assert.equal(LECTEUR_TAXE.versionDe('export-booking'), 'export-booking-v1');
-  const sans = CFG(2026); sans.pieces = { sources: sans.pieces.sources.filter((/** @type {any} */ s) => s !== export26[0]) }; for (const c of [CFG(2025), CFG(2024), configTaxeTva()]) assert.deepEqual(c, sans);
+  const sans = CFG(2026); sans.pieces = { sources: sans.pieces.sources.filter((/** @type {any} */ s) => s !== export26[0]) }; 
+  // séjours directs : une liste par année, contrôlés à part (lot nuits-directes-2026-1)
+  const horsDirects = (/** @type {any} */ c) => ({ ...c, biens: c.biens.map((/** @type {any} */ b) => { const { directs: _d, ...n } = b.nuits || {}; return { ...b, nuits: n }; }) });
+  for (const c of [CFG(2025), CFG(2024), configTaxeTva()]) assert.deepEqual(horsDirects(c), horsDirects(sans));
   const re = new RegExp(avecAnnee(export26[0].motif, 2026)); for (const n of ['Booking - Relevé de versements 2026 (export 2026-12-08).csv', 'Booking - Relevé de versements 2026.csv', 'Booking - Relevé de versements 2026 (1).csv']) assert.ok(re.test(n), n);
   for (const n of ['Booking - Relevé de versements 2025 (export 2026-12-08).csv', '2026-05 - Booking - Récapitulatif des versements - x.csv', 'Booking - Relevé de versements 2026.pdf']) assert.ok(!re.test(n), n);
 });

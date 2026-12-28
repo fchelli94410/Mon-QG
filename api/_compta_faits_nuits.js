@@ -11,19 +11,21 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { memeBien } from './_meme_bien.js';
 import { LMNP_BRUT as LMNP } from './_brut.js';
 import { jeuNuits, VERSION_NUITS } from '../compta/faits/nuits.js';
+import { directsDe } from '../compta/faits/preuve-nuits.js';
+import { LECTEUR_MOIS, relevesUtiles } from '../compta/faits/booking-mois.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces } from './_compta_pieces_nuits.js';
 
 const req = createRequire(import.meta.url);
-const INTER = req('../config/intermediaires.json');
+const INTER = req('../config/intermediaires.json'), PAPIERS = req('../config/papiers-annee.json');
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const CLES_NUITS = ['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'];
 
-/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) */
-export function configNuits(lmnp = LMNP, inter = INTER) {
+/** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) ; an : séjours directs de cette année seulement */
+export function configNuits(lmnp = LMNP, inter = INTER, an = /** @type {number | null} */ (null)) {
   const src = (/** @type {string} */ id) => inter.sources.find((/** @type {any} */ s) => s.id === id) || {};
   const ab = src('abritel'), ai = src('airbnb'), pn = inter.piecesNuits;
   return {
-    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.nuits).map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, nuits: Object.fromEntries(CLES_NUITS.filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) })),
+    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.nuits).map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, nuits: Object.fromEntries(CLES_NUITS.filter((k) => b.nuits[k] !== undefined).map((k) => [k, k === 'directs' && an ? directsDe(b.nuits[k], an) : b.nuits[k]])) })),
     abritel: { proprietes: ab.proprietes ?? null, nuits: ab.nuits ?? null },
     airbnb: { annonces: ai.annonces ?? null, date_export: ai.date_export ?? null, types: ai.types ?? null, nuits: ai.nuits ?? null },
     autres: ((lmnp.nuits || {}).faits || {}).autres || [],
@@ -32,21 +34,24 @@ export function configNuits(lmnp = LMNP, inter = INTER) {
 }
 
 /**
- * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: any, maintenant?: Date, at?: string, piecesNuits?: any, lister?: any, telecharger?: any, textePdf?: any }} [d]
+ * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: any, maintenant?: Date, at?: string, piecesNuits?: any, lister?: any, telecharger?: any, textePdf?: any, relevesMois?: any }} [d]
  *   at : jeton OneDrive, obligatoire dès que la config a des pièces des nuits
  */
 export async function rangerNuits(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const config = d.config || configNuits();
+  const config = d.config || configNuits(undefined, undefined, an);
   const [ab, abSuivant, ai, actif] = await Promise.all([faits.jeuActif('abritel', an), faits.jeuActif('abritel', an + 1), faits.jeuActif('airbnb', an), faits.jeuActif('nuits', an)]);
   const jeuxAb = [ab, abSuivant].filter(Boolean).map((x) => /** @type {any} */ (x).cle);
   const v = actif && actif.valeur;
   if (config.pieces && !d.at) throw new Error('nuits : jeton OneDrive absent, pièces des nuits non listées');
   const liste = config.pieces ? await listerPiecesNuits(/** @type {string} */ (d.at), an, d) : [], avant = (v && v.entrees && v.entrees.pieces) || [];
-  const { pieces: _p, ...autres } = (v && v.entrees) || {};
-  if (v && v.version_code === VERSION_NUITS && canon(autres) === canon({ abritel: jeuxAb, airbnb: ai ? ai.cle : null }) && memesPieces(liste, avant) && canon(v.config) === canon(JSON.parse(JSON.stringify(config)))) {
+  // lot nuits-booking-mois-1 : relevés mensuels, à part des pièces (la taxe de séjour lit entrees.pieces) ; aucun avant leur première année
+  const dm = config.pieces && an >= PAPIERS.depuis ? { ...d, piecesNuits: d.relevesMois || PAPIERS.nuits, lecteur: LECTEUR_MOIS } : null;
+  const listeMois = dm ? relevesUtiles(await listerPiecesNuits(/** @type {string} */ (d.at), an, dm), an, dm.piecesNuits.mois_suivants) : [], avantMois = (v && v.entrees && v.entrees.releves_mois) || [];
+  const { pieces: _p, releves_mois: _m, ...autres } = (v && v.entrees) || {};
+  if (v && v.version_code === VERSION_NUITS && canon(autres) === canon({ abritel: jeuxAb, airbnb: ai ? ai.cle : null }) && memesPieces(liste, avant) && !!dm === !!_m && memesPieces(listeMois, avantMois) && canon(v.config) === canon(JSON.parse(JSON.stringify(config)))) {
     return { ok: true, deja: true, biens: v.biens.length, ecrites: 0, ms: Date.now() - t0 };
   }
   // faits des documents des jeux actifs (lus en base, jamais téléchargés)
@@ -55,14 +60,15 @@ export async function rangerNuits(an, d = {}) {
   const d0 = ai && ai.valeur.docs && ai.valeur.docs[0];
   const expAi = d0 ? { doc: d0.doc, nom: String(d0.nom || ''), faits: await faits.faitsDuDoc('airbnb', d0.doc, { max: 200000 }) } : null;
   const lues = await lirePiecesNuits(String(d.at), liste, avant, faits, d);
+  const luesMois = dm ? await lirePiecesNuits(String(d.at), listeMois, avantMois, faits, dm) : null;
   const { jeu, fin } = jeuNuits(an, {
     abritel: jeuxAb.length ? { jeux: jeuxAb, comparaison: ab ? ab.valeur.comparaison : null, exports: [...docs.values()] } : null,
     airbnb: ai ? { jeu: ai.cle, export: expAi } : null,
-    pieces: lues.pieces
+    pieces: lues.pieces, ...(luesMois ? { releves_mois: luesMois.pieces } : {})
   }, config, d.maintenant || new Date());
-  const base = { ok: true, biens: jeu[1].biens.length, moisComplets: jeu[1].biens.reduce((/** @type {number} */ s, /** @type {any} */ b) => s + b.mois.filter((/** @type {any} */ m) => !m.incomplet).length, 0), mois: jeu[1].biens.length * 12, aProuver: jeu[1].a_prouver.length, abritel: jeuxAb.length > 0, airbnb: !!ai, pieces: lues.pieces.length, piecesIllisibles: lues.pieces.filter((p) => p.illisible).length };
+  const base = { ok: true, biens: jeu[1].biens.length, moisComplets: jeu[1].biens.reduce((/** @type {number} */ s, /** @type {any} */ b) => s + b.mois.filter((/** @type {any} */ m) => !m.incomplet).length, 0), mois: jeu[1].biens.length * 12, aProuver: jeu[1].a_prouver.length, abritel: jeuxAb.length > 0, airbnb: !!ai, pieces: lues.pieces.length, piecesIllisibles: lues.pieces.filter((p) => p.illisible).length, ...(luesMois ? { relevesMois: luesMois.pieces.length, relevesMoisIllisibles: luesMois.pieces.filter((p) => p.illisible).length } : {}) };
   if (actif && actif.cle === jeu[0]) return { ...base, deja: true, ecrites: 0, ms: Date.now() - t0 };
-  const r = await faits.ajouter([...lues.paires, jeu, fin]);
+  const r = await faits.ajouter([...lues.paires, ...(luesMois ? luesMois.paires : []), jeu, fin]);
   return { ...base, deja: false, ecrites: r.ecrites, ms: Date.now() - t0 };
 }
 

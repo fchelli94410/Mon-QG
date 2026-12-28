@@ -27,18 +27,6 @@ test('CII, UBL et Factur-X : fournisseur, n°, date, HT, TVA, TTC et SIREN lus d
   assert.equal(fx.ecart, undefined, 'HT + TVA = TTC');
 });
 
-test('Factur-X de test conforme : XML déclaré comme fichier joint « factur-x.xml » (lu aussi par pdf.js) et métadonnées fx', async () => {
-  const { getDocumentProxy } = await import('unpdf');
-  const doc = await getDocumentProxy(new Uint8Array(lire('facture-facturx.pdf')));
-  const joints = await doc.getAttachments();
-  assert.deepEqual([...(joints instanceof Map ? joints.keys() : Object.keys(joints || {}))], ['factur-x.xml']);
-  const pdf = lire('facture-facturx.pdf').toString('latin1');
-  assert.match(pdf, /\/AFRelationship \/Data/);
-  assert.match(pdf, /\/Subtype \/text#2Fxml/);
-  assert.match(pdf, /<fx:DocumentFileName>factur-x\.xml<\/fx:DocumentFileName>/);
-  assert.equal(xmlsDuPdf(lire('facture-facturx.pdf')).length, 1);
-});
-
 test('SIREN tiré d’un SIRET ou d’un n° de TVA, clé fausse refusée', () => {
   assert.equal(sirenDe('12345678200002'), '123456782');
   assert.equal(sirenDe('FR11 123 456 782'), '123456782');

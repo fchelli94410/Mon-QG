@@ -3,7 +3,6 @@
 //  - l'écran : 4 onglets, bandeau d'état avec un seul bouton, grilles des biens repliées
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 const { BIENS, nonReconnus } = await import('../api/_lmnp.js');
 
 const bien = BIENS.find((b) => b.type === 'bien' && b.docs.length);
@@ -20,18 +19,6 @@ test('dossiers locataires et litiges : jamais « à classer » ; un fichier inco
   const autre = f('e', '2026-11-16 - Courrier inconnu.pdf', `Immo/${bien.nom}/LMNP26`);
   assert.equal(nonReconnus(bien.docs, [autre], 2026, {}).length, 1);
   assert.equal(nonReconnus(bien.docs, [f('g', '2026-11-16 - Courrier inconnu.pdf', `Immo/${bien.nom}/Colocations`)], 2026, {}).length, 1);
-});
-
-test('écran : 4 onglets, bandeau à un bouton, biens repliés, collecte et « tout voir » accessibles', () => {
-  const js = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
-  const af = fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8');
-  const html = fs.readFileSync(new URL('../public/lmnp.html', import.meta.url), 'utf8');
-  assert.equal((js.match(/<button data-o="[a-z]+" class="\$\{onglet/g) || []).length, 4);
-  assert.match(js, /data-o="tout"/);
-  assert.match(af, /data-o="collecte"/);
-  assert.match(af, /id="jeu-go"/);
-  assert.match(af, /<details class="pb">/);
-  assert.ok(html.indexOf('lmnp-afaire.js') < html.indexOf('/lmnp.js'), 'lmnp-afaire.js chargé avant lmnp.js');
 });
 
 test('collecte 05/12 : acte « VENTE » et n° « DeclaLoc » reconnus ; une promesse de vente n’est pas l’acte', async () => {

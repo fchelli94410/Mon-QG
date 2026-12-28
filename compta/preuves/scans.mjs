@@ -143,3 +143,14 @@ export function lireScan(octets) {
   const scannees = pagesScannees(reel);
   return { reel, scannees, vues: motsLecteur2(octets, scannees) };
 }
+
+/**
+ * Lot lignes-lmnp-2026-1 : scans déjà lus par les deux lecteurs, jugés AVANT les liens (rien n'est lu ni téléchargé). La dernière étape le
+ * refait après ses lectures ; un passage arrêté avant elle ne jugeait jamais les siens. Appelé seulement pour une année sans cabinet : une
+ * année comparée au cabinet garde l'ordre de toujours. Une panne est dite, ce qui est déjà retrouvé est gardé et le passage continue.
+ * @param {number} an @param {(q: string, corps?: any) => Promise<any>} appel @param {(t: any) => string} net texte sans chiffre @returns {Promise<string>} ligne du journal
+ */
+export async function rejugerAvant(an, appel, net) {
+  const r = await appel('op=scansrobot', { finir: true, an }).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message }));
+  return r && r.ok ? `scans déjà lus, jugés avant les liens : ${r.relues} pièce(s) en doute, ${r.prouvees} retrouvée(s)` : `scans déjà lus : jugement arrêté avant les liens (${net((r && r.erreur) || 'réponse vide')}), ce qui est retrouvé est gardé, le reste au prochain passage`;
+}

@@ -1,0 +1,46 @@
+{
+ "lot": "huit-regles-1",
+ "code": "97cf532c239304d3536237c70985beb10dc12a38",
+ "cas": [
+  {
+   "cas": "Un nouveau chantier compta lit CLAUDE.md puis le plan",
+   "conforme": true,
+   "resultat": "CLAUDE.md s'ouvre sur les 8 règles (test vert) ; section Compta : plan, REFERENCE, FEUILLE-DE-ROUTE et journal nommés ; le plan passe de 50 549 à 2 498 mots"
+  },
+  {
+   "cas": "Superpowers demande à Franck d'approuver une conception, un plan ou de choisir dans un menu de fin",
+   "conforme": true,
+   "resultat": "CLAUDE.md, « Méthode et skills », point 3 : « Ne pas poser ses questions d'accord (conception, plan, choix de méthode, menu de fin) : la règle 5 dit seule quoi demander »"
+  },
+  {
+   "cas": "Lignes de journal ajoutées par erreur après le tableau de l'annexe du plan",
+   "conforme": true,
+   "resultat": "37 lignes trouvées après le tableau, déplacées à la fin du journal ; 304 lignes avant, 304 après, même ordre, une seule différente (deux exemples inventés de nombres, écrits sans chiffres décimaux) ; le tableau est resté dans le plan"
+  },
+  {
+   "cas": "Une règle contrôlée par la recette (fiche de lancement, essais, relecture, tests retirés, montants en clair, Urgence) est cherchée dans CLAUDE.md allégé",
+   "conforme": true,
+   "resultat": "chaque mot cherché dans le nouveau CLAUDE.md : fiche de lancement, essais, relecture, tests_retires, aucun montant réel, Urgence, tous présents ; relecture « affichage compris (alors rapide) » écrit"
+  },
+  {
+   "cas": "Un autre chantier, commencé avant, ajoute sa ligne de journal à la fin de l'ancien plan",
+   "conforme": true,
+   "resultat": "fusion d'essai avec claude/project-thread-npbmlx dans une copie : conflit visible sur le plan ; ligne « - Lot essai » ajoutée au plan : test rouge « lignes de journal à déplacer à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md »"
+  },
+  {
+   "cas": "Un programme renvoie au plan pour une convention écrite en fait dans le journal (date de lettrage du FEC, lecture des relevés)",
+   "conforme": true,
+   "resultat": "tête du plan et section D nomment le journal ; recherche de la date de lettrage : 2 lignes trouvées, réglage 300 dpi : 1 ligne trouvée"
+  },
+  {
+   "cas": "Un montant en euros et centimes de moins de 4 chiffres est écrit un jour dans le journal sorti du plan",
+   "conforme": true,
+   "resultat": "montant court ajouté au journal dans une copie : test « aucun montant au centime dans le plan ni dans son journal » rouge"
+  },
+  {
+   "cas": "Les phrases exigées par les tests déjà en place (« fabrication-appli gagne sur quoi construire », « ordre écrit le plus récent de Franck gagne ») restent dans CLAUDE.md",
+   "conforme": true,
+   "resultat": "les deux phrases sont dans CLAUDE.md, la première commence par « Sous les 8 règles » ; tests skills-methode et reference-70 verts"
+  }
+ ]
+}

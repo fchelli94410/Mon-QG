@@ -65,3 +65,16 @@ test('clé réécrite une fois, puis deuxième passage avec les mêmes sources :
   let n = 0; const e = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrire = async (k, v) => { n += 1; return e(k, v); };
   const s = await lancer(b); assert.equal(s.deja, true); assert.equal(n, 0);
 });
+
+test('nuits-directes-2026-1 : le journal range la clé du bien à usage mixte, avec ou sans fin d\'année ; elle suit le jeu des nuits, sans aucune part', async () => {
+  const nuits = (statut) => ({ biens: [{ bien: 'saintmaurice', complet: false, rouge: false, total: 5, nuits_louees: 5, nuits_a_prouver: 2, aVerifier: [], aFournir: [], preuves_annuelles: [{ plateforme: 'booking', prouvee: false, sejours_lus: 3, a_fournir: `relevé fiscal annuel Booking ${AN} (jours loués par bien) avec une ligne pour ce bien` }],
+    mois: Array.from({ length: 12 }, () => ({ aVerifier: statut, reservations: [] })) }] });
+  for (const o of [{}, { liasse: true }]) {
+    const b = await base(o); await lancer(b); const x0 = (await lu(b))[0];
+    assert.equal(x0.part_privee.cles[0].etat, 'a-prouver'); assert.deepEqual(x0.part_privee.cles[0].raisons.slice(0, 1), ['nuits-non-rangees']);
+    await jeu(b.faits, 'nuits', AN, nuits(0)); const r = await lancer(b), x = (await lu(b))[0];
+    assert.equal(r.deja, false, 'jeu des nuits changé = journal refait'); assert.equal(x.part_privee.cles[0].etat, 'en-attente', JSON.stringify(x.part_privee.cles)); assert.equal(x.part_privee.cles[0].cle, null);
+    assert.equal(x.part_privee.cles[0].papiers.length, 1); assert.ok(x.sources.part_privee_cles_sha); assert.ok(x.part_privee.lignes.every((l) => l.part === null));
+    assert.deepEqual(x.journal.ecritures, x0.journal.ecritures, 'aucune écriture ne change');
+  }
+});

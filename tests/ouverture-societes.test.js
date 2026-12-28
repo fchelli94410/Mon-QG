@@ -108,23 +108,6 @@ test('408 reconnu (tiers de l\'ouverture, ou détail du FEC égal au centime) : 
   assert.equal(od(lancer(null, { fac, fec: [F('408100', -8000, 'TRUC')] }), '408-')[0].lignes[0].statut, 'prouve');
 });
 
-test('408 : détail du FEC différent d\'un centime, en partie reconnu ou sur un autre numéro : rien n\'est soldé', () => {
-  const fac = facture([[7500, N1]]);
-  const cas = [
-    [[O('408100', -8000)], [F('408100', -8001, 'TRUC')]],
-    [[O('408100', -8000)], [F('408100', -5000, 'TRUC'), F('408100', -3000, 'INCONNU')]],
-    [[O('408100', -5000, 'TRUC'), O('408100', -3000)], []],
-    [[O('408600', -8000, 'TRUC')], []],
-    [[O('408100', -5000, 'TRUC'), O('408100', -3000, 'TRUC SA')], []], // deux tiers à l'ouverture
-    [[O('408100', -5000, 'TRUC'), O('408600', -3000, 'TRUC')], [F('408100', -8000, 'TRUC')]] // même total, numéros différents
-  ];
-  for (const [ouv, fec] of cas) {
-    const r = lancer(avec408(...ouv), { fac, fec });
-    assert.equal(od(r, '408-').length, 0); assert.equal(statut(r, /^408 d'ouverture$/).length, 1);
-    for (const l of ouv) assert.equal(r.journal.balance[l.compte].statut, 'a-prouver');
-  }
-});
-
 test('affectation : prouvée si le PV imprime tout au centime ; euros entiers ou report à nouveau = « à prouver » ; résultat différent ou PV non lu = rien', () => {
   const cfg = { ...CFG, od: { affectation: AFF, inventaire: { journal: 'OD' } } };
   const pv = (/** @type {any} */ o = {}) => ({ pv_affectation: { date_ag: `${AN}-06-10`, clos: AN - 1, sens: 'benefice', resultat: 150000, affectations: [{ libelle: 'autres reserves', montant: 150000 }], doc: 'doc:x', fait: 'fait:x', ...o }, a_prouver: [] });

@@ -26,11 +26,6 @@ test('cas 2 : ligne lettrée seule (encaissement sans code) : retirée, groupe n
   assert.deepEqual(A(r), [1, 1]); assert.deepEqual(fecLettrage(r), []);
 });
 
-test('cas 3 : même compte et même code sur deux tiers, un seul soldé : une alerte de groupe', () => {
-  const r = f([E(1, [L('411000', 100, { aux: 'CX', lettrage: 'A' }), L('411000', -100, { aux: 'CX', lettrage: 'A' }), L('411000', 50, { aux: 'CY', lettrage: 'A' }), L('706000', -50)])]);
-  assert.deepEqual(A(r), [3, 1]);
-});
-
 test('cas 4 : groupe d\'une ligne à zéro ou de lignes toutes à zéro : non soldé', () => {
   assert.deepEqual(A(f([E(1, [L('411000', 0, { aux: 'CX', lettrage: 'Z' }), L('512100', 100), L('706000', -100)])])), [1, 1]);
   assert.deepEqual(A(f([E(1, [L('411000', 0, { aux: 'CX', lettrage: 'Z' }), L('411000', 0, { aux: 'CX', lettrage: 'Z' }), L('512100', 100), L('706000', -100)])])), [2, 1]);

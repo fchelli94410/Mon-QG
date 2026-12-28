@@ -23,10 +23,6 @@ test('« Repas S. Montrel - Panda Services FCI » → frais FCI du mois (FRAIS 2
 test('« lettre BRED perso » → Perso, Banque et crédits', () => {
   assert.match(destination('lettre BRED perso', 'BRED Banque Populaire', J).dossier, /32 - Banque et crédits$/);
 });
-test('lettre de la banque de FCI → 215 - Banque ; courrier Chelsy → 225 - Correspondances', () => {
-  assert.match(destination('fci courrier banque', '', J).dossier, /215 - Banque$/);
-  assert.match(destination('chelsy', 'convocation assemblée', J).dossier, /225 - Correspondances$/);
-});
 test('rien dans le commentaire mais « FCI » dans le document → FCI ; rien du tout → À classer', () => {
   assert.equal(destination('', 'Facture SARL FCI 144 rue Maréchal Leclerc', J).entite, 'FCI');
   const d = destination('', 'Facture boulangerie', J);

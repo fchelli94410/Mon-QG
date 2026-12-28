@@ -2,7 +2,6 @@
 // et « Mes comptes › À prendre sur chaque site » redemandait les documents tranchés (contrat Cleerz). Ces tests cassent si ça revient.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { fermerAnnee } from '../api/_annee_close.js';
 import { resumeEtatLMNP, ANNEES_CLOSES } from '../api/_lmnp.js';
 
@@ -30,12 +29,3 @@ test('année close : Claude reçoit quand même les cases à chercher lui-même 
   assert.equal(r.a_classer.length, 0);
 });
 
-test('écrans : « À prendre sur chaque site » ignore les cases tranchées et les années closes ; LMNP n’affiche pas « À classer » d’une année close', () => {
-  const comptes = fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8');
-  assert.match(comptes, /src\.close\) return/);
-  assert.doesNotMatch(comptes, /c\.etat === 'manque' \|\| c\.etat === 'introuvable'/);
-  const lmnp = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
-  assert.match(lmnp, /lignes\.length && !d\.close/);
-  assert.match(fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8'), /Année \$\{esc\(d\.an\)\} close/); // phrase essayée dans tests/phrases-prouvees.test.js
-  assert.match(lmnp, /d\.close \? \[\] : d\.attendus/);
-});

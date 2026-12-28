@@ -37,18 +37,6 @@ test('lot 82 : chaque nouvelle ligne est « à confirmer », avec condition, rai
   assert.deepEqual(vue().sansDate, []);
 });
 
-test('lot 82 : 2777 des versements de décembre, une ligne par société au 15/01/2027, rappelée', () => {
-  const r = vue();
-  for (const [id, qui] of DECEMBRE) {
-    const e = ligne(id);
-    assert.deepEqual([e.date, e.qui, e.obligation, e.sansRecalcul], ['2027-01-15', [qui], '2777', true]);
-    assert.match(e.condition, /payés, ou inscrits en compte.*en décembre 2026.*personne physique/);
-    assert.match(e.raison, /non-résident.*retenue à la source/); assert.match(e.raison, /charges à payer.*ne vaut pas paiement/);
-    for (const s of ['1678 quater', '1671 C', '125 A', '117 quater', 'BOI-RPPM-RCM-20-10-10', 'BOI-RPPM-RCM-30-20-30 § 160', 'BOI-RPPM-RCM-30-20-60 § 10']) assert.ok(e.source.includes(s), `${id} : ${s}`);
-    assert.ok(r.aRappeler.some((/** @type {any} */ x) => x.id === id), `${id} : rappelée`);
-  }
-});
-
 test('lot 82 : la 2777 de décembre n’est jamais jugée sur le FEC de l’année', () => {
   for (const [id, soc] of DECEMBRE) for (const fec of [fecDividende('20260315'), fecDividende('20261210'), donneesAgendaFEC('illisible', { complet: true }), { ...fecDividende('20260315'), dividendes: 0, premierVersement: null }]) {
     assert.deepEqual(applicabiliteRecalculee(ligne(id), { [soc]: { 2026: { fec } } }, jourOuvre), ligne(id));

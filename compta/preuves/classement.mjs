@@ -22,13 +22,14 @@ import { messageJournalLmnp, journalRange } from './journal-message.js';
 import { formeFec } from './pieces-entite.mjs';
 import { messageOuverture } from './ouverture-suivante.js';
 import { lirePieceJointe } from './pj.js';
-import { etapeScans } from './scans.mjs';
+import { etapeScans, rejugerAvant } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
 import { memoireSurPlace } from './memoire-fichier.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 import { ligneCompteur } from './raisons.js';
+import { messageCompteurLignes } from './compteur-lignes.js';
 import { SANS_CABINET, fecNonCompare, sansCabinet, texteFin, texteJustes } from './annee-en-cours.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
@@ -156,8 +157,10 @@ async function main() {
   }
   bilan('liasse déposée et tableaux de prêt', t0, {});
   t0 = Date.now();
+  if (hors) console.log(await rejugerAvant(AN, appli, sansChiffre));
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
+  if (bb.ok) { const cl = messageCompteurLignes(bb.compteur_lignes); if (cl.ecart) bloquants++; for (const t of cl.textes) console.log(t); }
   if (bb.ok) console.log(ligneCompteur(bb.compteur)); // lot A-13 : factures de gérants, compteur avant/après et raisons (liste fermée)
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
   if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }

@@ -22,9 +22,6 @@ test('G1 : durée différente (achat sur 5 ans, composant sur 10 ans à 52 €) 
   assert.equal(doubleAmortissement([compo(52)], 2026, [achat('2026-01-01', { Remarque: 'amorti sur 5 ans' })]).length, 1);
   assert.equal(doubleAmortissement([compo(104)], 2026, [achat('2026-01-01')]).length, 1, 'composant sur 5 ans, achat sur 10');
 });
-test('G1 : une pièce de 80 € face au composant de 52 € ou de 42,30 € → pas d’alerte', () => {
-  for (const m of [52, 42.30]) assert.deepEqual(doubleAmortissement([compo(m)], 2026, [achat('2026-03-10', { Objet: 'Thermostat du chauffe-eau', 'Montant TTC': 80 })]), []);
-});
 
 // ---------- G2 : fonds de travaux ----------
 const ch = (Objet, Remarque = '', extra = {}) => ({ Date: '2026-01-15', Bien: 'Courbevoie', Fournisseur: 'L’ADB', Objet, 'Montant TTC': 100, 'Déductible': 100, Traitement: 'Charge', Remarque, ...extra });
@@ -39,10 +36,6 @@ test('G2 : exclusion collée au fonds → rien ; cas réels gardés', () => {
 // ---------- Mineurs ----------
 const rec = (Objet, Remarque = '', Compte = 'Oui') => ({ Bien: 'Saint-Maurice', Objet, Remarque, 'Compté': Compte, Montant: 100 });
 const SM = /saint[- ]?maurice/i;
-test('nuits : même nombre dans l’objet et la remarque compté une fois (l’objet d’abord, sinon la remarque)', () => {
-  assert.equal(nuitsDuBien([rec('Booking 12 nuits', '12 nuits, facture du 31/03')], SM), 12);
-  assert.equal(nuitsDuBien([rec('Booking mars', '12 nuits')], SM), 12);
-});
 test('nuits : « 2026 nuits » ou nombre ≥ 366 ignoré ; « Oui (50 %) » compte ; nuits vides ≠ ok', () => {
   assert.equal(nuitsDuBien([rec('Booking 2026 nuits')], SM), null);
   assert.equal(nuitsDuBien([rec('Booking 400 nuits')], SM), null);

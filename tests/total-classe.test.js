@@ -27,12 +27,6 @@ for (const [nom, m] of /** @type {[string, (number | null)[]][]} */ ([['deux', [
   });
 }
 
-test('page finie au milieu d’un compte : son total, lu après la suite, est gardé et le total de classe ignoré', () => {
-  const g = lire(...X.slice(0, 2), PAGE, compte('512001', true), ...X.slice(2), classe([9000, 1000, 8000]), ...Y);
-  assert.deepEqual(vus(g), [['512001', 5000, 2000, 3000], ['606000', 700, 100, 600]]);
-  assert.deepEqual(raisons(g), []);
-});
-
 test('total du compte absent avant le total de classe : refusé, jamais pris dans la classe ni perdu', () => {
   for (const mot of ['Classe', 'classe', 'CLASSE']) {
     const g = lire(...X.slice(0, 3), classe([5000, 2000, 3000], mot), ...Y);

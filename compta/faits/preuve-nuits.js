@@ -38,11 +38,16 @@ export function preuveAnnuelle({ an, plateforme, nom, pieces, estDuBien, sejours
   return { ...base, prouvee: true };
 }
 
-/** nuits à prouver des séjours directs déclarés pour l'année ; null = année non déclarée
+/** séjours directs utiles à une année (lot nuits-directes-2026-1) : sa liste telle quelle, même vide ; des autres années, les seuls séjours qui
+ * la touchent (départ au 1er janvier exclu). Déclarer une année ne change donc pas les réglages rangés des autres @param {any} directs @param {number} an */
+export const directsDe = (directs, an) => Object.fromEntries(Object.entries(directs || {}).map(([a, l]) => [a, a === String(an) || !Array.isArray(l) ? l : l.filter((s) => s && s.arrivee <= `${an}-12-31` && s.depart > `${an}-01-01`)])
+  .filter(([a, l]) => a === String(an) || !Array.isArray(l) || l.length));
+
+/** nuits à prouver des séjours directs qui touchent l'année ; null = année non déclarée (un séjour rangé sous une autre année ne la déclare pas)
  * @param {any} directs { <année> : [{ arrivee, depart, raison }] } @param {number} an @param {any[]} sejours réservations non annulées du bien */
 export function nuitsDirectes(directs, an, sejours) {
-  const l = directs && directs[String(an)];
-  if (!Array.isArray(l)) return null;
+  if (!directs || !Array.isArray(directs[String(an)])) return null;
+  const l = Object.values(directsDe(directs, an)).filter(Array.isArray).flat();
   const jour = (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(String(d));
   if (l.some((s) => !s || !jour(s.arrivee) || !jour(s.depart) || !(ecartJours(s.arrivee, s.depart) > 0) || !s.raison)) throw new Error('séjour direct déclaré illisible (config/lmnp.json › biens[].nuits.directs : arrivee, depart, raison)');
   const prises = new Set(sejours.filter((s) => s.etat !== 'annulee' && ecartJours(s.arrivee, s.depart) > 0).flatMap((s) => nuitsDe(s, an)));

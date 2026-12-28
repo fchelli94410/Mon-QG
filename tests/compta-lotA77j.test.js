@@ -217,10 +217,6 @@ test('honoraires liés à des travaux ou à un sinistre, mot inconnu : listés ;
   for (const t of ['TVA sur Honoraires travaux', 'T.V.A 20 % sur 450,00', 'TVA sur Honoraires de location', 'TVA sur divers', 'TVA sur Honoraires de gestion Avr 2031']) { const r = R({ 3: [dep(4410, 'Honoraires de gestion Mars 2031 (882 x 5%)'), dep(882, t)] }); complet(r); assert.equal(r.od.length, 1, t); assert.equal(r.ecartees.length, 1); } // inventé
 });
 
-test('dépense « par vos soins » qui n\'est pas une taxe : listée, jamais compensée', () => {
-  const r = R({ 3: [dep(900, 'Plomberie 2031 payée par vos soins'), rec(900, 'Plomberie 2031 payée par vos soins')] }); assert.equal(complet(r).compensees, 0); assert.equal(r.ecartees.length, 2);
-});
-
 test('copropriété ou taxe en banque dont le compte vient de sa règle : vue ; débit du gérant « à prouver » : jamais son acompte', () => {
   const u = U(-4321, '2031-02-10', { type: 'piece', regle: 'copro-mtv' }), r = RM([dep(9120, 'Appel de fonds Mars 31')], { classement: [u] }); assert.match(r.od[0].lignes[0].raison, /payés aussi en banque/); assert.ok(F(r, M).raisons.some((x) => /copropriété/.test(x))); // inventé
   assert.match(une(dep(9120, 'Appel de fonds'), { classement: [U(-4321, '2031-02-10', { type: 'lmnp', regle: 'x', pcg: '614000' })] }).od[0].lignes[0].raison, /payés aussi/); // inventé

@@ -8,7 +8,7 @@
 // la même nuit dans le même bien, ou plus de nuits que de jours dans le mois = rouge. Dates gardées en texte AAAA-MM-JJ.
 // Ce qui est propre à Franck (fichiers, annonces, établissements) est dans config/lmnp.json (« nuits »), jamais dans ce code.
 
-const MOYENNE_DUREE = 30; // plus de 30 nuits = moyenne durée (cahier L17)
+export const MOYENNE_DUREE = 30; // plus de 30 nuits = moyenne durée (cahier L17)
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -136,6 +136,9 @@ export function sejoursConciergerie(texte, fichier = '') {
 const plus = (d, n) => { let x = d; for (let i = 0; i < n; i++) x = jourSuivant(x); return x; };
 const premierDuMoisSuivant = (d) => { const [y, m] = d.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; };
 const periodesEntre = (a, b) => { const out = []; let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); while (y < yb || (y === yb && m <= mb)) { out.push(`${y}-${String(m).padStart(2, '0')}`); [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]; } return out; };
+// lot nuits-booking-mois-1 : mois « AAAA-MM » dont les relevés par mois de départ peuvent porter une nuit du mois (jusqu'au plus long séjour)
+/** @param {number} an @param {number} mois @param {number} plusLong */
+export const moisBesoin = (an, mois, plusLong) => { const fin = finDuMois(an, mois); return periodesEntre(fin.slice(0, 7), plus(fin, Math.max(MOYENNE_DUREE, plusLong)).slice(0, 7)); };
 export function moisCouvert(source, an, mois) {
   // lot A25 : année entière prouvée par le relevé fiscal annuel de la plateforme (compta/faits/preuve-nuits.js)
   if (source.anneeProuvee === an) return true;
@@ -156,6 +159,7 @@ export function moisCouvert(source, an, mois) {
     }
     return true;
   }
+  if (source.type === 'booking-mois') return moisBesoin(an, mois, source.plusLong).every((p) => source.prouves.includes(p)) && !source.trous.some((p) => p >= finDuMois(an, mois).slice(0, 7));
   if (source.type === 'conciergerie') {
     const besoin = periodesEntre(fin.slice(0, 7), T.slice(0, 7));
     return source.annonces.length > 0 && source.annonces.every((a) => besoin.every((p) => { const r = (source.rapports[a] || {})[p]; return r && !r.erreur && r.genereLe > finDuMois(+p.slice(0, 4), +p.slice(5, 7)); }));

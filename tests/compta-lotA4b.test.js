@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { lireAttestationInterets, controleInterets, interetsTableau, corpsDocumentPret, LECTEURS_ATTESTATION } from '../compta/preuves/prets-interets.js';
 import { lireEcheances } from '../compta/preuves/prets-bilan.js';
-import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { rangerJugeLiasse } from '../api/_compta_liasse_juge.js';
 import { depotMemoire } from '../api/_pieces.js';
 const req = createRequire(import.meta.url);
@@ -146,6 +145,3 @@ test('serveur : attestation rangée avec sa version de lecture (relue si la vers
   } finally { globalThis.fetch = avant; }
 });
 
-test('version de la liasse changée (lecteur des intérêts changé : base-liasse refaite)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-10'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27)
-});

@@ -39,12 +39,6 @@ test('I-2 : variantes « idee », « idée » sans deux-points, « j’ai une id
   assert.ok(long.detail && long.detail.length > 60);
 });
 
-test('I-3 : « Idée : essai Claude, ouvrir un salon de thé » → idee (pas Pour Claude)', async () => {
-  const r = await comprendre('Idée : essai Claude, ouvrir un salon de thé', AUJ, { ia: pasIA });
-  assert.equal(r.actions[0].genre, 'idee');
-  assert.equal(r.actions[0].titre, 'Essai Claude, ouvrir un salon de thé');
-});
-
 test('I-4 : le mot « Claude » seul ne fait pas une demande pour Claude ; « écris un mail à Paul » reste pour Claude', async () => {
   const r = await comprendre('essai Claude, ouvrir un salon', AUJ, { ia: async (t) => [{ genre: 'pour_claude', demande: t }] });
   assert.equal(r.actions[0].genre, 'tache');

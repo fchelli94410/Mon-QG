@@ -93,6 +93,15 @@ export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c
   return { nom: ok.length ? ok[ok.length - 1] : null, candidats: ok.length };
 }
 
+/** range le tableau d'un prêt à côté des autres, avec la signature (elle change dès qu'un tableau change : la liasse calculée avant
+ * devient « à vérifier »), puis le relit @param {any} depot @param {string} cle @param {any} tous @param {string} pret @param {any} tableau */
+async function rangerTableau(depot, cle, tous, pret, tableau) {
+  const docs = { ...(tous.docs || {}), [pret]: tableau };
+  await depot.etatEcrire(cle, { docs, sig: signaturePrets(docs) });
+  const relu = await depot.etatLire(cle);
+  if (!relu || !relu.docs || !relu.docs[pret] || relu.docs[pret].sha256 !== tableau.sha256) throw new Error('tableau non relu après écriture');
+}
+
 /**
  * doc = « plaquette » (défaut) : sans corps, rend le PDF à lire (ou « deja » si ses pages sont rangées pour cette empreinte) ;
  * avec { octetsSha, page, pages } : range la page 2033-B et les pages du lot 29 (PAGES_JUGE).
@@ -117,17 +126,21 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
     // lot A-4b : attestation d'intérêts : texte lu par le lecteur du robot (OCR compris), rangé avec sa version de lecture (relu si
     // elle change) et le compte des pages OCR ; un texte vide est gardé (scan illisible : statut « illisible » avec la raison)
     const attestation = LECTEURS_ATTESTATION.includes(t.lecteur), lecture = (corps && corps.lecture) || null, d0 = tous.docs && tous.docs[pret];
+    // lot prets-2026-3 : même document et mêmes octets que l'an dernier = texte déjà lu, repris tel quel (lu une fois = rangé), jamais
+    // une attestation ni un avenant, dont le texte vient d'une autre lecture
+    if (vide && !(corps && corps.octetsSha) && !(d0 && d0.sha256 === sha && d0.fichier === ref) && !attestation && t.lecteur !== 'lcl-avenant') {
+      const v = await depot.etatLire(`base-juge-prets:${an - 1}`), a = v && v.docs && v.docs[pret];
+      if (a && a.fichier === ref && a.sha256 === sha && !a.lecture && typeof a.texte === 'string' && a.texte.length && a.texte.length <= 200000) {
+        await rangerTableau(depot, cle, tous, pret, { fichier: ref, sha256: sha, texte: a.texte, le: new Date().toISOString() });
+        return { ok: true, deja: true };
+      }
+    }
     if (vide && !(attestation && corps && typeof corps.texte === 'string')) return d0 && d0.sha256 === sha && d0.fichier === ref && (d0.lecture || null) === lecture ? { ok: true, deja: true } : { ok: true, deja: false, nom: String(ref).split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
     if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
     if (typeof corps.texte !== 'string' || (!attestation && !corps.texte.length) || corps.texte.length > 200000) return { ok: false, erreur: 'texte du tableau absent ou trop long' };
     const ocr = corps.ocr;
     if (attestation && (typeof lecture !== 'string' || !ocr || !Number.isInteger(ocr.relues) || !Number.isInteger(ocr.nonLues))) return { ok: false, erreur: 'attestation sans version de lecture ni compte des pages OCR' };
-    const docs = { ...(tous.docs || {}), [pret]: { fichier: ref, sha256: sha, texte: corps.texte, ...(attestation ? { lecture, ocr: { relues: ocr.relues, nonLues: ocr.nonLues } } : {}), le: new Date().toISOString() } };
-    // signature : change dès qu'un tableau change (la liasse calculée avant devient « à vérifier »)
-    const sig = signaturePrets(docs);
-    await depot.etatEcrire(cle, { docs, sig });
-    const relu = await depot.etatLire(cle);
-    if (!relu || !relu.docs || !relu.docs[pret] || relu.docs[pret].sha256 !== sha) throw new Error('tableau non relu après écriture');
+    await rangerTableau(depot, cle, tous, pret, { fichier: ref, sha256: sha, texte: corps.texte, ...(attestation ? { lecture, ocr: { relues: ocr.relues, nonLues: ocr.nonLues } } : {}), le: new Date().toISOString() });
     return { ok: true, rangee: true };
   }
   if (doc === 'precedente' || doc === 'accuse') {
@@ -156,6 +169,8 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
     if (!relu || relu.sha256 !== sha) throw new Error('document non relu après écriture');
     return { ok: true, rangee: true };
   }
+  // lot prets-2026-3 : exercice déclaré pour ses seuls prêts, liasse pas encore déposée
+  if (!cfg.fichier) return { ok: true, absent: true, raison: 'aucune liasse déposée déclarée pour cet exercice (config/liasses-deposees.json)' };
   const octets = await octetsDe(at, cfg.fichier);
   if (!octets) return { ok: false, erreur: 'plaquette déposée introuvable dans OneDrive' };
   const sha = crypto.createHash('sha256').update(octets).digest('hex');

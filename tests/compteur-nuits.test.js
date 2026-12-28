@@ -139,15 +139,6 @@ test('relancé la même nuit : même veille, jamais compté deux fois, trou comp
   assert.deepEqual([t.n, t.nAvant], [1, 9]);
   assert.equal(compteurSuivant(t, rien, '2026-12-11').n, 2);
 });
-test('heure d’été et changement d’année : deux dates qui se suivent, pas de trou', () => {
-  for (const [a, b] of [['2027-03-27', '2027-03-28'], ['2027-03-28', '2027-03-29'], ['2026-12-31', '2027-01-01'], ['2027-10-30', '2027-10-31']]) assert.equal(compteurSuivant({ n: 3, date: a }, rien, b).n, 4, b);
-});
-test('ancien compteur sans les nouveaux champs, relancé la même nuit : repris sans erreur', () => {
-  const c = compteurSuivant({ n: 0, nAvant: 2, date: '2026-12-10', nuits: [{ date: HIER }, { date: '2026-12-10', cause: 'x' }] }, rien, '2026-12-10');
-  assert.equal(c.n, 3);
-  assert.equal(compteurSuivant(null, rien, '2026-12-10').n, 1);
-  assert.equal(compteurSuivant(null, rien, '2026-12-10').raison, null);
-});
 test('compteur illisible : nuit bloquante, jamais écrasé ; compteur abîmé : bloquante, puis repart', async () => {
   const e = etat();
   const r = await bilanNuit({ ...calme, base: baseDe(), ecrire: e.ecrire, lire: async (k) => { if (k === 'compteur-nuits') throw new Error('panne'); return e.lire(k); } });

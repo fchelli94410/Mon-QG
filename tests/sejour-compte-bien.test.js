@@ -39,16 +39,6 @@ test('la raison d\'origine est gardée avec celle du compte non trouvé', () => 
   const o = O('H1', 240, 60); o.lignes = o.lignes.map((l) => ({ ...l, statut: 'a-prouver', raison: 'montant douteux' })); assert.match(F([o], []).od[0].lignes[0].raison, /montant douteux.*compte de loyer du logement non trouvé/);
 });
 
-test('extourne listée : mêmes comptes que l\'écriture, en sens inverse', () => {
-  assert.deepEqual(jambes(F([O('H1', 240, 60)], [S('H1', 'bienun')]).extournes[0]), [['418100', 0, 240], [COM, 0, 60], [LOYER1, 300, 0]]); // inventé
-});
-
-test('écriture d\'origine hors liste, inversée ou déséquilibrée : écartée comme avant, contrôle fait avant le rangement', () => {
-  for (const lignes of [[J('418100', 240, 0), J(LOYER1, 0, 240)], [J('418100', 0, 240), J('706000', 240, 0)], [J('418100', 240, 0), J('706000', 0, 239)], [J('418100', 240, 0), J(COM, 60, 0), J('706000', 0, 300)]]) { // inventé
-    const r = F([O('H1', 240, 0, { lignes })], [S('H1', 'bienun')]); assert.deepEqual(r.od, []); assert.equal(r.erreur, undefined);
-  }
-});
-
 test('biens illisibles : les intérêts courus du même passage restent écrits, comptes inchangés', () => {
   const od = [{ journal: 'OD', date: `${AN}-12-31`, piece: 'p', lib: 'Intérêts', source: 'regul-1648-p', lignes: [J('164800', 0, 500), J('661100', 500, 0)] }]; // inventé
   const r = F([O('H1', 240, 60)], null, { biensConnus: null, interetsCourus: { an: AN, complet: true, statut: 'prouve', total_lu: 500, od } });

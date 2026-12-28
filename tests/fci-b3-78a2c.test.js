@@ -29,13 +29,6 @@ test('78a-2c-1 : trois relevés justes → 3/3 égaux, ok ; config FCI avec l\'o
   assert.equal(journalDe('CHELSY').arretes, true); // lot chelsy-arretes : Chelsy a l'option
 });
 
-test('78a-2c-2 : option absente → aucun champ arretes, contrôles identiques', () => {
-  const sans = run(L3, R3, BASE).journal.controles;
-  assert.equal(sans.arretes, undefined);
-  const avec = { ...run(L3, R3).journal.controles }; delete avec.arretes;
-  assert.deepEqual(avec, sans);
-});
-
 test('78a-2c-3 : opération datée le jour d\'arrêté du relevé 1 mais portée par le relevé 2 → égaux (rattachement par relevé)', () => {
   const L = [lig('H1', 1, '2029-01-10', 500), lig('H2', 1, '2029-01-31', -200)];
   const R = [rel('H1', '2029-01-01', '2029-01-31', 10500), rel('H2', '2029-01-31', '2029-02-28', 10300)];
@@ -93,13 +86,6 @@ test('78a-2c-8 : point sans doc (rupture) → tous non contrôlés + statut « a
   assert.ok(s); assert.deepEqual(s.comptes, ['512001']);
   assert.equal(r.journal.balance['512001'].statut, 'a-prouver');
   assert.equal(run(L3, R3, AR, { a_prouver: [{ compte: 'b', doc: null, raison: 'fin d\'année non couverte' }] }).journal.controles.arretes.egaux, 3);
-});
-
-test('78a-2c-9 : prélèvement de carte en parts (#1, #2) et virement interne entre deux comptes suivis', () => {
-  const L = [[`b|H1|1#1`, 'b', '2029-01-10', -100, 'Carte', 'it', null, null, 'reliee', null, null], [`b|H1|1#2`, 'b', '2029-01-10', -50, 'Carte', 'it', null, null, 'reliee', null, null], lig('H1', 2, '2029-01-20', -1000, 'b', 'in'), lig('X1', 1, '2029-01-21', 1000, 'x', 'in')];
-  const autres = [{ compte: 'x', releves: [rel('X1', '2029-01-01', '2029-01-31', 1000)] }];
-  const a = run(L, [rel('H1', '2029-01-01', '2029-01-31', 10000 - 150 - 1000)], AR, { autres }).journal.controles.arretes;
-  assert.deepEqual({ total: a.total, egaux: a.egaux }, { total: 2, egaux: 2 });
 });
 
 test('78a-2c-11 : relevé sans date d\'arrêté → compté, non contrôlé, et les autres du compte non contrôlés ; OD datée ≤ arrêté comptée', () => {

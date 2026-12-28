@@ -1,0 +1,84 @@
+{
+ "lot": "huit-regles-1",
+ "demande": [
+  "Franck, 28/12/2026, oui à la carte « Remplacer les 25 règles du projet par les 8 du document ? » : CLAUDE.md porte les 8 règles mot pour mot et dit qu'elles gagnent sur tous les autres textes, fabrication-appli et Superpowers compris.",
+  "CLAUDE.md allégé : doublons, règles remplacées et historique retirés ; les règles techniques encore valables (lots, mise en ligne, dépôt public, fouille avant un site, carte du code) restent.",
+  "Le journal des travaux passés sort de docs/PLAN-RECONSTRUCTION.md vers docs/PLAN-RECONSTRUCTION-AVANCEMENT.md, sans perdre une ligne ; un chantier compta ne lit plus que les règles et les étapes. Seuls textes changés : un exemple de nombre à point que le contrôle des montants prend pour un montant (dit en toutes lettres) ; dans le plan, la tête, la règle 15 (où écrire le journal) et la condition de passage d'une étape à la suivante, mise d'accord avec la règle 2 (un papier manquant ne bloque aucune étape)."
+ ],
+ "existant": "CLAUDE.md (52 consignes, 2 040 mots) ; docs/PLAN-RECONSTRUCTION.md (50 549 mots dont 44 928 de journal, section D, et des lignes de journal ajoutées après l'annexe) ; tests qui citent ces fichiers : skills-methode, reference-70, plan-reconstruction, outils-cloud, fouille, cartographie ; texte validé des 8 règles : dossier du projet, huit-regles/consignes.md",
+ "preuve_de_fin": "tests/huit-regles.test.js : les 8 règles comparées au texte exact validé, écrit dans le test ; tailles maximales de CLAUDE.md et du plan ; aucune ligne de journal dans le plan. Table dans docs/lots/LOT-huit-regles-1-consignes.md : chacune des 52 anciennes consignes de CLAUDE.md est « gardée », « fusionnée » ou « remplacée par la règle n ». Comparaison git du journal (lignes, ordre et nombre), refaite après toute fusion avec un autre lot : tout l'ancien plan est dans l'un des deux fichiers, sauf les exceptions nommées dans la demande. npm test à 0 échec",
+ "cas_reels": [
+  {
+   "cas": "Un nouveau chantier compta lit CLAUDE.md puis le plan",
+   "attendu": "il trouve les 8 règles, les règles et étapes du plan, la référence et la feuille de route, sans devoir lire le journal",
+   "piege": false
+  },
+  {
+   "cas": "Superpowers demande à Franck d'approuver une conception, un plan ou de choisir dans un menu de fin",
+   "attendu": "CLAUDE.md dit de ne pas poser cette question : la règle 5 donne la liste fermée de ce qui lui est demandé",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de journal ajoutées par erreur après le tableau de l'annexe du plan",
+   "attendu": "elles vont aussi dans le journal, dans le même ordre ; le tableau de l'annexe reste dans le plan",
+   "piege": true
+  },
+  {
+   "cas": "Une règle contrôlée par la recette (fiche de lancement, essais, relecture, tests retirés, montants en clair, Urgence) est cherchée dans CLAUDE.md allégé",
+   "attendu": "chacune a sa phrase ou son renvoi à docs/lancements/MODELE.json ; les essais et les montants en clair, absents aujourd'hui, sont ajoutés ; il est dit que la relecture rapide et la suppression de tests passent quand même par la fiche du lot",
+   "piege": true
+  },
+  {
+   "cas": "Un autre chantier, commencé avant, ajoute sa ligne de journal à la fin de l'ancien plan",
+   "attendu": "conflit de fusion visible, ou test rouge qui dit où mettre la ligne ; la comparaison des lignes est refaite après la fusion, jamais une ligne perdue en silence",
+   "piege": true
+  },
+  {
+   "cas": "Un programme renvoie au plan pour une convention écrite en fait dans le journal (date de lettrage du FEC, lecture des relevés)",
+   "attendu": "la tête du plan et sa section D disent où est le journal : la convention reste retrouvable en une recherche",
+   "piege": true
+  },
+  {
+   "cas": "Un montant en euros et centimes de moins de 4 chiffres est écrit un jour dans le journal sorti du plan",
+   "attendu": "tests/plan-reconstruction.test.js lit aussi le journal et tombe rouge, comme pour le plan",
+   "piege": true
+  },
+  {
+   "cas": "Les phrases exigées par les tests déjà en place (« fabrication-appli gagne sur quoi construire », « ordre écrit le plus récent de Franck gagne ») restent dans CLAUDE.md",
+   "attendu": "elles y sont, sous les 8 règles, et le texte dit que les 8 règles gagnent sur elles",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : textes et un test qui lit deux fichiers du dépôt, aucun service appelé",
+  "service_sature": "sans objet : aucun service extérieur n'est appelé par ce lot",
+  "donnee_absente": "fichier du journal, règle ou renvoi absent : le test tombe rouge et nomme ce qui manque"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a5a418ae5c6eb93bc",
+  "verdict": "pro",
+  "avis": "Deux premiers avis « non » (agents a6678b748f23ecf20 et a3f18c47e8f2f127c) : preuve de fin intenable, texte exact pas prouvé, renvois du code vers le journal, essais et montants en clair absents de CLAUDE.md, montants du journal plus contrôlés, 52 consignes pas suivies une par une. Fiche corrigée, puis troisième avis « pro » : cas, pièges et pannes couverts ; à la relecture, vérifier la table consigne par consigne."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "oui de Franck le 28/12 à 0 h 49 ; les 8 règles sont écrites dans les consignes du projet (coordinateur, 0 h 51)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branches des chantiers comparées à main le 28/12 : aucune ne change CLAUDE.md ; une seule, en pause depuis le 27/12 (claude/project-thread-npbmlx), ajoute une ligne au plan ; le coordinateur prévient les chantiers du nouveau fichier"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt ; aucune donnée de la base ni accès à un site n'est utile"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "règle utile perdue : relecture ligne à ligne de l'ancien CLAUDE.md ; ligne de journal perdue : comparaison automatique ; conflit avec un autre lot : texte seul, pas de code"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les deux textes reviennent, l'appli en ligne n'est pas touchée"
+  }
+ }
+}

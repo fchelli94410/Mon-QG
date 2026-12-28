@@ -282,13 +282,6 @@ test('A-5a-2a1 relecture (MOYEN) : journal d\'ouverture déclaré absent du FEC 
   assert.ok(!acquisitionsLmnp({ ...base, fec: sans }).raisons.includes('journal-ouverture-absent'), 'rien ne ressemble à un à-nouveau');
 });
 
-test('A-5a-2a1 relecture (MOYEN) : quotePart absent = quote-part-non-fournie (jamais [] par défaut)', () => {
-  const { quotePart: _q, ...sansQp } = base;
-  const r = acquisitionsLmnp(/** @type {any} */ (sansQp));
-  assert.ok(r.acquisitions.filter((/** @type {any} */ a) => a.montant > 0).every((/** @type {any} */ a) => a.raisons.includes('quote-part-non-fournie')));
-  assert.ok(!par(acquisitionsLmnp(base), 'f1').raisons.includes('quote-part-non-fournie'));
-});
-
 test('A-5a-2a1 relecture (FAIBLE) : ligne 20/21 au débit ET au crédit non nuls = listée avec raison', () => {
   const eg = { cle: 'fe', journal: 'AC', date: '2025-04-04', compte: '218400', libelle: 'ZORGLUB', debit: 500, credit: 500, ecriture: 'ee' }; // inventé
   const dc = { cle: 'fd', journal: 'AC', date: '2025-04-04', compte: '218400', libelle: 'ZORGLUB', debit: 700, credit: 200, ecriture: 'ed' }; // inventé

@@ -5,7 +5,7 @@
 //    (montant_ocr false) et aucun bien de la ligne ni de ses pièces à quote-part non prouvée.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerLignes, VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
+import { jugerLignes } from '../compta/preuves/verdicts.js';
 import { liasse2033B } from '../compta/preuves/liasse.js';
 import { createRequire } from 'node:module';
 
@@ -13,8 +13,6 @@ const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').result
 
 const L = (/** @type {string} */ id, /** @type {string} */ type, extra = {}) => ({ id, compte: 'banque1', date: '2025-03-10', montant: -1000, libelle: `Fournisseur ${id}`, regle: 'r', type, ...extra }); // inventé
 const P = (/** @type {string} */ cle, domaine = 'lmnp') => ({ cle, domaine, type: 'facture', vendeur: 'Fournisseur', date: '2025-03-05', montant: 1000, montant_verifie: true, bien: 'b' }); // inventé
-
-test('version du juge montée', () => assert.equal(VERSION_VERDICTS, 'verdicts-6'));
 
 test('lignes « lmnp » jugées comme « piece » ; perso, interne, prêt : jamais', () => {
   const ls = [L('a', 'piece'), L('b', 'lmnp'), L('c', 'perso'), L('d', 'interne'), L('e', 'pret'), L('f', 'lmnp', { montant: -2000 })];

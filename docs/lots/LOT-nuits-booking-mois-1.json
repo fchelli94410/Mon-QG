@@ -1,0 +1,148 @@
+{
+ "lot": "nuits-booking-mois-1",
+ "objet": "Relevés mensuels des réservations Booking de 2026 lus et rangés, mois prouvés par bien",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents aedd45af611232840, a5b43f826709987dd et a9976c7ab8165cc7b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "502ade8c3e599ff0565563cc0a84ff4a0124582f",
+ "relu": "a8c40d7fd17e8f4fe7f5bc3d9d52ed66516d902f",
+ "rapport": "docs/lots/LOT-nuits-booking-mois-1-relecture.md",
+ "rapport_sha256": "c0f1744d351ef43a316193f78c3348ddfd25d8f40b789de51d299c35e7dfc0ea",
+ "refus": [],
+ "regles_comptables": "aucune : aucun compte, aucune écriture ; des nuits comptées depuis les relevés, la clé et son calcul ne changent pas",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 76, nuits 2026 de Saint-Maurice : les séjours Booking comptés par le programme à partir des relevés déposés mois par mois, un fichier pour tous les biens",
+    "fait": true,
+    "preuve": "compta/faits/booking-mois.js ; tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : tous les relevés là… » et « rangement… »"
+   },
+   {
+    "demande": "Un mois est complet pour Booking seulement quand les relevés facturés qui peuvent contenir ses nuits sont tous là, chacun avec au moins une ligne du bien",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : mois sans ligne du bien… », « calcul : ligne sans n° de facture… », « calcul : relevé manquant au milieu… »"
+   },
+   {
+    "demande": "Un papier absent est en attente, dit par son nom ; la clé de l'année reste calculée par le programme en place, qui attend le relevé fiscal annuel de chaque plateforme, publié en janvier suivant",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé attendu nommé… » ; clé de l'année inchangée (compta/preuves/part-privee.js pas touché)"
+   },
+   {
+    "demande": "2025 inchangé : nuits, taxe de séjour et TVA, clé",
+    "fait": true,
+    "preuve": "Ancien et nouveau code comparés sur les mêmes entrées 2025 : jeu des nuits identique ; aucun relevé mensuel listé avant 2026 ; la taxe de séjour ne lit que les pièces, pas ces relevés"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Relevé d'un mois, une à treize lignes, deux établissements dans le même fichier",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « lecture : classeur nommé .xls… » et « calcul : tous les relevés là… » : chaque ligne à son bien"
+   },
+   {
+    "cas": "Fichier nommé .xls qui est un classeur zippé",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « lecture : classeur nommé .xls… » : lu d'après son contenu"
+   },
+   {
+    "cas": "Fichier .xls de l'ancien format binaire, page web déguisée, zip qui n'est pas un classeur, deux feuilles remplies",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « lecture : autre format, deux feuilles… » et « calcul : relevé illisible… » : refusé, mois incomplet"
+   },
+   {
+    "cas": "Mois sans aucune ligne du bien (février 2026 : une seule réservation, d'un autre bien)",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : mois sans ligne du bien… » : incomplet, dit dans « à fournir » seulement"
+   },
+   {
+    "cas": "Réservation annulée, avec ou sans frais, ou voyageur absent (NO_SHOW)",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : annulée, absent, statut inconnu… » : 0 nuit, état ok"
+   },
+   {
+    "cas": "Statut inconnu, ou nuits écrites différentes des dates",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : annulée, absent, statut inconnu… » : nuits « à vérifier », pas dans le total"
+   },
+   {
+    "cas": "Séjour arrivé un mois et parti le suivant (30 août au 2 septembre), ou arrivé en décembre d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : séjour à cheval… » : chaque nuit dans son mois"
+   },
+   {
+    "cas": "Couverture d'un mois",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : un séjour long lu allonge… » et « calcul : relevé attendu nommé… »"
+   },
+   {
+    "cas": "Relevé dont un départ n'est pas dans le mois du nom, ou fichier renommé d'un mois à l'autre sans changer de contenu",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé mal nommé refusé… » et « rangement… » : renommé sans être relu, refusé"
+   },
+   {
+    "cas": "Relevé pris avant la fin du mois : une ligne sans n° de facture",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : ligne sans n° de facture… » : nuits lues, mois incomplet"
+   },
+   {
+    "cas": "Relevé de décembre pas encore fait, relevé de janvier suivant rangé dans le dossier de l'année ou de l'année suivante",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé attendu nommé… » et « rangement… » : dossier de l'année suivante lu, relevé attendu nommé"
+   },
+   {
+    "cas": "Même contenu déposé deux fois, ou deux versions différentes du même mois",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé attendu nommé ; copie… » : copie une fois ; deux versions = à vérifier"
+   },
+   {
+    "cas": "Établissement inconnu de la configuration ; nom proche sans mois lisible",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé illisible, nom sans mois, établissement inconnu… » : dits"
+   },
+   {
+    "cas": "Relevé fiscal annuel de Booking présent, mais illisible, différent ou douteux",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé fiscal annuel présent… » : illisible ou différent = année incomplète"
+   },
+   {
+    "cas": "Année 2025 : CSV annuel par bien et relevé fiscal, relevés 2026 présents ou illisibles",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « sans relevé mensuel (2025 et avant)… » et « rangement… » : rien listé en 2025 ; ancien et nouveau code comparés sur la même entrée 2025 : jeu identique"
+   },
+   {
+    "cas": "N° écrit en nombre par le tableur, date avec une heure ou en jours de tableur",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « lecture : nombres et dates du tableur… »"
+   },
+   {
+    "cas": "Relevé fiscal annuel de l'année présent et égal aux relevés mensuels, tous là et valides",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé fiscal annuel présent… » : année prouvée, même avec un mois sans ligne du bien ; janvier suivant absent, vide ou pas facturé, ou un CSV annuel seul = pas prouvée"
+   },
+   {
+    "cas": "Même séjour dans le CSV annuel et dans un relevé mensuel",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : même séjour dans le CSV annuel… » : une fois ; différent = à vérifier"
+   },
+   {
+    "cas": "Dossier de l'année suivante : relevés de juin suivant, lisibles ou non",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « rangement… » : juin et juillet suivants jamais ouverts"
+   },
+   {
+    "cas": "Deux passages de suite sans fichier nouveau",
+    "fait": true,
+    "preuve": "tests/compta-lot-nuits-booking-mois-1.test.js, « rangement… » : 2e passage « déjà rangé », rien relu"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-nuits-booking-mois-1.test.js, « lecture : autre format, deux feuilles… » et « calcul : relevé illisible… »",
+   "service_sature": "tests/compta-lot-nuits-booking-mois-1.test.js, « rangement… » : OneDrive en panne = rien d'écrit",
+   "donnee_absente": "tests/compta-lot-nuits-booking-mois-1.test.js, « calcul : relevé attendu nommé… » : mois incomplet, relevé nommé"
+  },
+  "tests": "Suite complète lancée sur la réunion des lots lignes-lmnp-2026-1 et nuits-booking-mois-1 avant l'envoi, et relancée par la recette.",
+  "retour_arriere": "git revert du lot puis un passage « Comptes intermédiaires » 2026 ; aucune donnée rangée ne change de forme",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : passage « Comptes intermédiaires » 2026, onze relevés mensuels lus, 0 illisible ; nuits Booking de Saint-Maurice par mois, relevés attendus nommés ; passage 2025 « déjà rangé »."
+ }
+}

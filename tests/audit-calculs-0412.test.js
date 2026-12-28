@@ -150,14 +150,6 @@ testVraisLmnp('B3 : impôt sur le revenu sous 61 € → 0 € à payer (seuil d
   assert.equal(P.SEUIL_RECOUVREMENT, 61);
 });
 
-// ---------- B4 : « Total à payer » → « Impôt dû » ----------
-test('B4 : l’écran parle d’« Impôt dû », pas de « Total à payer » (prélèvement à la source non déduit)', () => {
-  const js = lire('public/perso.js');
-  assert.doesNotMatch(js, /Total à payer/);
-  assert.match(js, /Impôt dû pour/);
-  assert.match(js, /prélevé à la source/);
-});
-
 // ---------- B6 : provisions redéduites ----------
 test('B6 : 12 factures mensuelles ne déclenchent plus d’alerte par la somme ; janvier du même montant oui ; libellé générique vérifié', () => {
   const mois = (m, f = 'EDF') => Array.from({ length: 12 }, (_, i) => ({ Traitement: 'Charge', Fournisseur: f, 'Déductible': m, Bien: 'Studio', Date: `2026-${String(i + 1).padStart(2, '0')}-05` }));

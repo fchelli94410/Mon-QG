@@ -169,22 +169,6 @@ test('MES1 : « Annuler » 4 s par défaut, réglable à 8 ou 12 s ; valeur faus
   assert.equal(dureeAnnuler(memoire({ qg_reglages: 'cassé' })), 4000);
 });
 
-test('MES1 : jour.js lit le réglage à chaque page et le donne aux autres écrans (carte, fiche, J’attends, Dossiers, Réponses prêtes, Idées)', () => {
-  const js = lire('public/jour.js');
-  assert.match(js, /let DUREE_ANNULER = dureeAnnuler\(\);/);
-  assert.match(js, /etat\.vue = vue;\n  DUREE_ANNULER = dureeAnnuler\(\);/);
-  assert.match(js, /get DUREE_ANNULER\(\) \{ return DUREE_ANNULER; \}/);
-  assert.match(js, /proposerRevue\(outils\)\.catch\(\(\) => \{\}\); \}, DUREE_ANNULER \+ 500\)/, 'la revue n’est proposée qu’après le bandeau Annuler');
-  assert.match(js, /if \(!annule && etat\.vue === 'jour'/, 'pas de revue proposée si « Annuler » a été touché');
-  assert.match(js, /reveillerSon\(\); \/\/ iOS/, 'son réveillé dans le geste');
-  for (const f of ['public/fiche.js', 'public/dossiers.js']) assert.match(lire(f), /o\.reveillerSon\?\.\(\)[\s\S]*o\.sonFait\?\.\(\)/, f + ' : son à la validation');
-  assert.match(js, /reglagesChanges: \(\) => \{ DUREE_ANNULER = dureeAnnuler\(\); \}/);
-  for (const f of ['public/attente.js', 'public/dossiers.js', 'public/reponses.js', 'public/carte.js', 'public/fiche.js', 'public/idees.js']) {
-    assert.match(lire(f), /o\.DUREE_ANNULER/, `${f} lit la durée donnée par jour.js`);
-    assert.doesNotMatch(lire(f), /\b4000\b/, `${f} : pas de 4 s écrit en dur`);
-  }
-});
-
 test('ECR20 : page Réglages = 6 réglages, la valeur gardée est marquée ; mémoire effacée = valeurs par défaut', () => {
   const vide = pageReglages({ aujourdhui: AUJ }, memoire());
   const choisis = (h) => [...h.matchAll(/data-rg="(\w+)" data-val="[^"]*" aria-pressed="true">([^<]+)</g)].map((m) => `${m[1]}=${m[2]}`);

@@ -90,10 +90,6 @@ test('Abritel, somme reprise : le séjour visé reste à prouver ; sans séjour 
   non(R({ ab: [A1, autre, A('r1', 'SX', '2031-07-02', null, null, -2000, 0)], credits }), 'S1', /séjour visé non lu/); // inventé
 });
 
-test('Abritel, lignes à prouver dans le jeu : aucune ligne prouvée', () => {
-  const r = R({ ab: [A1], credits: [c1], aProuver: [{ fait: 'z', raison: 'propriété inconnue' }] }); non(r, 'S1', /somme de chaque versement non sûre/); assert.equal(fam(r, 'abritel').prouvees, 0);
-});
-
 test('Abritel, taxe : couple « plateforme » du même export exigé, même si la colonne est vide ou à zéro', () => {
   const c = COUPLES[0];
   for (const taxe of [{ version_code: 'vieux' }, { cles_jeux: { abritel: 'autre' } }, { cles_jeux: null }, { taxe_sejour: [] }, { taxe_sejour: [c, c] }, { taxe_sejour: [{ ...c, statut: 'a-prouver' }] }, { taxe_sejour: [{ ...c, bien: 'b1' }] }, { a_prouver_706: null }, { taxe_dans_706: [{ bien: 'b2', plateforme: 'abritel', montant: 1 }] }, ...[{ fait: 'a1', raison: 'x' }, { fait: null, raison: 'S1 : non lu' }, { fait: null, raison: 'non lu' }, { fait: 'absent', raison: 'non lu' }].map((x) => ({ a_prouver_706: [{ bien: 'b2', plateforme: 'abritel', ...x }] }))]) non(R({ ab: [A1], credits: [c1], taxe }), 'S1', /^taxe de séjour peut-être comprise/);

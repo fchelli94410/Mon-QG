@@ -91,14 +91,6 @@ test('P5-8 : Bilan perso : étape « revenus » avec un bouton vers Résultats ;
   assert.match(a, /Number\(cases\[k\]\) !== 0/);
 });
 
-test('P5-9 : versions montées dans compta.html (?v=)', () => {
-  const h = src('compta.html');
-  for (const [f, v] of [['accueil', 31], ['papiers', 29], ['bilan', 29], ['comptable', 33]]) {
-    const m = h.match(new RegExp(`compta-${f}\\.js\\?v=(\\d+)`));
-    assert.ok(m && Number(m[1]) >= v, f);
-  }
-});
-
 test('P5-R1 (relecture) : Bilan perso : titres des liens vers /perso sans année devinée depuis l’année affichée', () => {
   const c = src('compta-comptable.js');
   assert.doesNotMatch(c, /Déclaration \$\{an \? Number\(an\)/, 'plus d’année tirée de l’année affichée');

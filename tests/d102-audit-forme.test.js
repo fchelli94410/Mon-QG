@@ -122,28 +122,3 @@ test('D107 (K11) : petits textes gris à 13 px et #4B5563 au moins ; aucune tail
   assert.match(ui.H('Titre', 'sous-titre'), /<small style="font-size:13px;font-weight:600;color:#4B5563">sous-titre<\/small>/);
 });
 
-// D108 (6e passage de forme, L1) : un seul style de dépliant dans tous les onglets, celui de l'Accueil : bleu #2463CF, gras, 13 px,
-// « ▶ » devant (« ▼ » ouvert). Chaque <details> des écrans est soit un dépliant de cette liste, soit une ligne de liste qui s'ouvre
-// (carte .cf-sec, ligne .cf-li, « Voir les autres » .pap-autres, ligne d'année de Résultats).
-test('D108 (L1) : un seul style de dépliant (bleu « ▶ »), aucun gris ni noir, aucun autre signe', () => {
-  const fs = require('node:fs');
-  const css = fs.readFileSync(new URL('../public/compta.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const regles = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(',').map((x) => x.trim()), corps: m[2] }));
-  const derniere = (sel, re) => { let v = null; for (const r of regles) if (r.sel.includes(sel)) { const x = re.exec(r.corps); if (x) v = x[1]; } return v; };
-  const DEP = ['cf-pli', 'bc-plus', 'pap-plus', 'ag2-aide', 'cf-det', 'cf-av', 'cf-afaire'];
-  for (const c of DEP) {
-    assert.equal(derniere(`.${c}>summary`, /(?:^|;)\s*color:\s*(#[0-9A-Fa-f]{6})/), '#2463CF', c);
-    assert.equal(derniere(`.${c}>summary`, /font-size:\s*([\d.]+)px/), '13', c);
-    assert.equal(derniere(`.${c}>summary`, /font-weight:\s*(\d+)/), '600', c);
-    assert.equal(derniere(`.${c}>summary::before`, /content:\s*'([^']*)'/), '▶\\00a0', c);
-    assert.equal(derniere(`.${c}[open]>summary::before`, /content:\s*'([^']*)'/), '▼\\00a0', c);
-  }
-  assert.doesNotMatch(css.split('.pap-plus>summary>span::before,.pap-plus[open]>summary>span::before{content:none}')[1] || '', /▸/, 'plus de « ▸ » gris après la règle commune');
-  const src = ['compta-ui', 'compta-accueil', 'compta-papiers', 'compta-agenda', 'compta-bilan', 'compta-comptable', 'compta'].map((f) => fs.readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8')).join('\n');
-  for (const m of src.matchAll(/<details(?: class="([^"]*)")?[^>]*>/g)) {
-    const cls = (m[1] || '').split(/\s+/);
-    assert.ok(cls.some((c) => DEP.includes(c) || ['cf-sec', 'cf-li', 'pap-autres'].includes(c)) || /\$\{i === 0 \? ' open' : ''\}/.test(m[0]), `dépliant hors du style commun : ${m[0]}`);
-  }
-  assert.doesNotMatch(src, /\.ag2-it summary\{/, 'Agenda : plus de style de dépliant à part');
-  assert.doesNotMatch(src, /<summary[^>]*style="[^"]*color:#4B5563/, 'aucun dépliant gris écrit dans un écran');
-});

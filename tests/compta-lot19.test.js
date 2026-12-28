@@ -5,7 +5,7 @@
 //    autre pièce ; les deux valeurs doivent être écrites dans le texte gardé de la pièce.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joindre, VERSION_JOINDRE } from '../compta/preuves/joindre.js';
+import { joindre } from '../compta/preuves/joindre.js';
 import { noterPieces, CLE_TEXTE, LIBELLES_VENDEURS } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { clePiece } from '../api/_verite.js';
@@ -13,8 +13,6 @@ import { clePiece } from '../api/_verite.js';
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 const alias = [{ vendeur: 'fournisseur', libelle: ['societe de fourniture'], source: 'relevé fictif « PRLV SOCIETE DE FOURNITURE » (lot 21 : source obligatoire)' }];
-
-test('version des liens : joindre-7', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('config : libellesVendeurs lus (forme { vendeur, libelle[] })', () => {
   assert.ok(Array.isArray(LIBELLES_VENDEURS) && LIBELLES_VENDEURS.length >= 1);

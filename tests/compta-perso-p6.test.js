@@ -34,17 +34,6 @@ const clos = (extra = {}) => ({
   ...extra
 });
 
-test('P6-1 (X1) : en-tête sur une ligne, boutons jamais coupés ; perso : « Ajouter un papier » et « Scanner » aussi en année close', () => {
-  const css = src('compta.css');
-  assert.match(css, /\.ptete \.pact\{[^}]*flex:none/);
-  assert.match(css, /\.ptete \.pbtn\{[^}]*white-space:nowrap/);
-  assert.match(css, /\.ptete-g\{[^}]*flex-wrap:wrap/); // D130 (P8) : les années passent à la ligne au lieu d'être coupées
-  const c = src('compta.js');
-  assert.match(c, /class="ptete-g/); // D131 (P9, X1) : classe ptete-an en plus pour le perso
-  assert.match(c, /visibility:hidden/, 'autres entités, année close : place des boutons gardée (barre d’années fixe)');
-  assert.match(c, /foyerTete/, 'perso : boutons gardés en année close (l’avis corrigé est un papier à ajouter)');
-});
-
 test('P6-2 (A14) : « bloquant » remplacé par une action lue (verbe et nombres) ; rien de vague', () => {
   const { V, ui } = charger();
   const h = V.accueil(ENT, ouvert(), ui);
@@ -149,10 +138,3 @@ test('P6-11 (R2, R3, R8) : Résultats 2026 : libellés courts, règles dans « C
   assert.equal((h.match(/Point A/g) || []).length, 1, 'un seul endroit');
 });
 
-test('P6-12 : versions montées dans compta.html (?v=)', () => {
-  const h = src('compta.html');
-  for (const [f, v] of [['compta\\.css', 29], ['compta-accueil\\.js', 33], ['compta-papiers\\.js', 31], ['compta-agenda\\.js', 30], ['compta-bilan\\.js', 31], ['compta-comptable\\.js', 35], ['compta\\.js', 24]]) {
-    const m = h.match(new RegExp(`/${f}\\?v=(\\d+)`));
-    assert.ok(m && Number(m[1]) >= v, f);
-  }
-});

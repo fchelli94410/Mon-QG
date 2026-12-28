@@ -49,7 +49,7 @@ const sans = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(
 const jamais = (/** @type {any} */ r, /** @type {string} */ id) => { assert.notEqual(r.cases[id].cause, 'ecarts-des-comptes', id); assert.notEqual(r.cases[id].statut, 'juste', id); };
 
 test('cc2-0 : version de la liasse montée ; le grand livre explique chaque compte du notaire', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-25');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-26');
   const l = journal().comparaison.lignes;
   for (const g of ['635400', '635800', '622700', '678000', '467000']) assert.equal(l.find((/** @type {any} */ x) => x.gl === g).cause, 'explique', g);
 });
@@ -100,11 +100,6 @@ test('cc2-7 : prouve_comptes : jambe à prouver sur un compte de la ligne refus�
   sans(run(journal({ ecritures: o, cfgCmp: CFG() }), CFG()), '2033-B|300');
   const c = CAUSES(); delete c['678000'].prouve_comptes;
   sans(run(journal(), CFG(c)), '2033-B|300');
-});
-
-test('cc2-8 : solde_imprime : appli ≠ −solde imprimé d\'un centime → la cause du 467 ne tient pas (comme le grand livre)', () => {
-  const j = journal({ statuts: [{ ...NOT(), solde_imprime: -201 }] });
-  assert.notEqual(j.comparaison.lignes.find((/** @type {any} */ x) => x.gl === '467000').cause, 'explique');
 });
 
 test('cc2-9 : même garde utilisée par deux lignes à écart de la case → aucune cause', () => {

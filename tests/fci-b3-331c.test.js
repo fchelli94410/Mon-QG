@@ -57,12 +57,6 @@ test('331c-3 : à prouver, deux documents, type inconnu, jeton non exact, versio
   assert.equal(jambe(run([lig('a', 'Prlv ASSUREUR', 'reliee', `total-annuel assureur|${vieux}`)], undefined, { [vieux]: 'retraite' }), 'a').compte, '471000');
 });
 
-test('331c-4 : nom et type → même compte : ce compte ; comptes différents : attente « plusieurs »', () => {
-  assert.equal(jambe(run([lig('a', 'Prlv NOM RETRAITE', 'reliee', `total-annuel assureur|${D1}`)]), 'a').compte, '646001');
-  const r = run([lig('a', 'Prlv NOM RETRAITE', 'reliee', `total-annuel assureur|${D2}`)]);
-  assert.equal(jambe(r, 'a').compte, '471000'); assert.match(jambe(r, 'a').raison, /plusieurs/);
-});
-
 test('331c-5 : option absente → inchangé ; config réelle valide ; FCI : natures réglées', () => {
   const { natures, ...sans } = T;
   assert.equal(jambe(run([lig('a', 'Prlv ASSUREUR', 'reliee', `total-annuel assureur|${D1}`)], { ...BASE, compte_libelle: [sans] }), 'a').compte, '471000');

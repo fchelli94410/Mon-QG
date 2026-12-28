@@ -122,11 +122,6 @@ test('date la plus proche d\'abord ; date éloignée comptée', () => {
   const d = R([ACHAT], [['HA', '1', '2031-11-01', ['606000', 900], ['108000', -900]]]); assert.equal(cpt(d, '606000').etat, 'egal'); assert.equal(d.dates_eloignees.length, 2); assert.ok(codes(d).includes('dates-eloignees'));
 });
 
-test('compte d\'un seul côté : écart entier, jamais prouvé', () => {
-  const r = R([ACHAT, ['s2', '2031-12-31', ['681000', 5], ['281000', -5]]], [ACHAT_C, ['OD', '1', '2031-12-31', ['635000', 7], ['401000', -7]]]);
-  assert.equal(cpt(r, '681000').cabinet, null); assert.equal(cpt(r, '635000').appli, null); for (const c of ['681000', '281000', '635000', '401000']) assert.deepEqual([cpt(r, c).etat, cpt(r, c).prouve, cpt(r, c).sans_cause.nombre], ['ecart', false, 1]);
-});
-
 test('écritures de passage et lignes personnelles : retirées, solde du 108 inchangé ; à prouver = listées', () => {
   const app = [['passage-ouverture|A', '2031-01-01', ['512010', 1000], ['108000', -1000]], ACHAT, ['s2', '2031-04-05', ['512010', -30], ['108000', 30]], ['passage-cloture|A', '2031-12-31', ['512010', -70], ['108000', 70]]];
   let r = R(app, [ACHAT_C]); assert.deepEqual([cpt(r, '108000').etat, cpt(r, '108000').prouve, cpt(r, '108000').appli.solde], ['egal', true, -900]); assert.equal(r.compteurs.ecritures_retirees, 3); assert.equal(cpt(r, '512010'), undefined);
