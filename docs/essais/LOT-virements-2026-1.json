@@ -70,7 +70,7 @@
   {
    "cas": "Facture de fin d'année payée en janvier par carte, par prélèvement et en plusieurs pièces pour un seul paiement",
    "conforme": true,
-   "resultat": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier … par prélèvement, par carte, deux pièces pour un paiement », « au journal : facture de l'année d'avant » et « au journal, règle à compte fixe », verts ; vraies lignes de janvier 2026 : sept lignes de facture reliées, deux non reliées avec leur raison, compte d'attente"
+   "resultat": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier … par prélèvement, par carte, deux pièces pour un paiement », « au journal : facture de l'année d'avant » et « au journal, règle à compte fixe », verts ; vraies lignes de janvier 2026 : six débits reliés, trois non reliés avec leur raison, compte d'attente"
   },
   {
    "cas": "Facture datée de l'année et rangée dans le dossier de l'année d'avant",
