@@ -198,13 +198,6 @@ test('reports A77b : carte à zéro au détail illisible, règle visant un prêt
   const l = L('BA', S1, 2, '2031-02-03', -60); j = J([l], [{ ...C(l, 'charge'), regle: 'fantome', type: 'pret', pcg: null }]); assert.equal(j.erreur, undefined); assert.equal(j.ecritures.find((e) => e.origine === 'banque').lignes[1].statut, 'a-prouver');
 });
 
-test('reports A63a : 661 et 27 comparés chacun à leur compte, causes à null', () => {
-  const E = (source, date, ...js) => ({ source, date, lignes: js.map(([compte, m]) => ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut: 'reliee' })) }), ecritures = [E('s1', '2031-03-04', ['512910', -30], ['661100', 20], ['275000', 10])];
-  const balance = Object.fromEntries(ecritures[0].lignes.map((y) => [y.compte, { solde: y.debit - y.credit }])), f = (n, compte, m) => ({ cle: `k${n}`, journal: 'HA', ecriture: '1', date: '2031-03-04', compte, debit: Math.max(m, 0), credit: Math.max(-m, 0) });
-  const r = comparerFec({ an: AN, cfg: CFG, journal: { ecritures, balance, raisons: [] }, fec: [f(1, '661100', 10), f(2, '275000', 20), f(3, '108000', -30)], causes: null });
-  assert.equal(r.erreur, undefined); const e = Object.fromEntries(r.comptes.map((x) => [x.compte, x.ecart.solde])); assert.deepEqual([e['661100'], e['275000'], e['108000']], [10, -10, 0]); assert.equal(r.compteurs.sans_cause, 2); assert.deepEqual(r.causes_refusees, []);
-});
-
 test('verdictsDuJeu : même empreinte que celle rangée dans le jeu « classement »', () => {
   assert.equal(verdictsDuJeu({ maj: 'l', banque_maj: 'b', version: VERSION_VERDICTS, verdicts: PIECES }, 'b', 'l').sha, empreinteVerdicts(PIECES));
 });

@@ -66,10 +66,3 @@ test('GL2-3 : jeu gl : totaux et à prouver inchangés ; écritures égales au t
   assert.equal(c.ecritures.lues, 6);
 });
 
-test('GL2-4 : document déjà rangé : jeu refait depuis les faits seuls (sans texte), même résultat', () => {
-  const f = faitsPiece('gl', { texte: GL, nom: 'gl.pdf', id: 'G', empreinte: 'a'.repeat(64) });
-  const m = new Date('2031-01-01T00:00:00Z');
-  const a = jeuPieces('gl', 'TEST', 2030, [f], m).jeu[1].ecritures;
-  const b = jeuPieces('gl', 'TEST', 2030, [{ doc: f.doc, faits: f.faits, refus: f.refus }], m).jeu[1].ecritures;
-  assert.deepEqual(a, b);
-});

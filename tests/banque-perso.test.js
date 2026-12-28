@@ -179,13 +179,6 @@ test('feuille perso d’une année suivie sans banque lue, ou PayPal non fourni 
   assert.equal(ligneBanquePerso(tot).bloquant, true, 'feuille : PayPal pas encore lu = pas vert');
 });
 
-test('écran : la feuille perso affiche la ligne banque, PayPal et les comptes non repris', () => {
-  const js = fs.readFileSync(new URL('../public/feuille.js', import.meta.url), 'utf8');
-  assert.match(js, /f\.banque/);
-  assert.match(js, /non repris/);
-  assert.match(js, /b\.bloquant \? '✖' : 'ℹ'/); // jamais de coche verte, année exemptée ou non (lot ecrans-bandeau)
-});
-
 test('V3 (4e relecture) : les comptes écrits en objet sont acceptés (perso { compte, ouvert }, LMNP { dossier, compte, ouvert })', () => {
   assert.deepEqual([{ compte: 'N26', ouvert: '2026-04-02' }, ['bunq', 'bunq'], { dossier: 'bunq', compte: 'bunq Montevrain', ouvert: '2026-05' }, 'BRED'].map(nomCompte), ['N26', 'bunq', 'bunq Montevrain', 'BRED']);
   for (const c of LMNP.comptesPointes.map(nomCompte)) assert.equal(typeof c, 'string');

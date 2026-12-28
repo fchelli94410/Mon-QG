@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { acquisitionsLmnp } from '../compta/preuves/acquisitions.js';
-import { b2, c2, cG, fec, par, lignes, unG, forcer } from './aide-acquisitions.js';
+import { b2, c2, fec, par, lignes, unG, forcer } from './aide-acquisitions.js';
 
 /** f1 payé par banque, avec une ligne de banque en plus @param {any} x */
 const banque = (x) => { const e = { ...b2, lignes: [...lignes, { id: 'LR', type: 'lmnp', date: '2025-04-20', ...x }] }; return { e, r: acquisitionsLmnp(e) }; };
@@ -20,13 +20,6 @@ const bloque = (/** @type {any} */ r, /** @type {string} */ raison, /** @type {s
 test('A-5a-2a2c prudence : référence, achat payé par banque puis par gérant sans mouvement inverse = prouvée', () => {
   assert.equal(par(acquisitionsLmnp(b2), 'f1').statut, 'prouvee');
   assert.equal(par(acquisitionsLmnp(unG), 'f1').statut, 'prouvee');
-});
-
-test('A-5a-2a2c prudence : le gérant rembourse (fait contrôlé « ZORGLUB RENO » négatif, même bien) un achat payé par gérant', () => {
-  const k2 = { fait: 'k2', montant: -123456, controlee: true, classe: 'depense', sens: 'debit', bien: 'by', date: '2025-04-01', libelle: 'ZORGLUB RENO' }; // inventé
-  const e = { ...unG, lignesGerant: [...unG.lignesGerant, k2] };
-  bloque(acquisitionsLmnp(e), 'remboursement-gerant-possible', 'gérant négatif');
-  assert.ok(cG(forcer(acquisitionsLmnp(e), 'f1', {}), { lignesGerant: e.lignesGerant }).some((y) => y.startsWith('f1')), 'contrôle');
 });
 
 test('A-5a-2a2c prudence : fait de gérant au crédit du même montant sur un achat payé par banque', () => {

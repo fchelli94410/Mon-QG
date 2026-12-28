@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { versCentimes, doublonsCharges, provisionsRededuites, retenirMontant, quotePart, quotePartLignes, recetteDeuxBiens } from '../api/_controles.js';
+import { versCentimes, doublonsCharges, provisionsRededuites, retenirMontant, quotePart, recetteDeuxBiens } from '../api/_controles.js';
 
 test('versCentimes : 3e décimale 5 arrondit vers le haut, 4 vers le bas', () => {
   assert.equal(versCentimes('0,005'), 1); assert.equal(versCentimes('0,004'), 0); assert.equal(versCentimes('1,235'), 124); assert.equal(versCentimes('-1,235'), -124);
@@ -9,11 +9,6 @@ test('quotePart : arrondi à la plus proche, reste tracé (pas vers le bas)', ()
   assert.deepEqual(quotePart(1000, 2794), { part: 279, arrondi: 4000 });      // 279,4 → 279
   assert.deepEqual(quotePart(1001, 5000), { part: 501, arrondi: -5000 });     // 500,5 → 501
   assert.deepEqual(quotePart(10000, 5000), { part: 5000, arrondi: 0 });
-});
-test('quotePartLignes : somme des parts, global et écart d\'arrondi exacts', () => {
-  const r = quotePartLignes([1001, 1001, 1001], 5000);
-  assert.equal(r.somme, 1503); assert.equal(r.global, 1502); assert.equal(r.ecartArrondi, 1);
-  assert.equal(r.details.length, 3);
 });
 test('retenirMontant : relevé fait foi, écart signé et tracé', () => {
   assert.deepEqual(retenirMontant({ releve: 100, facture: 99.5 }), { montant: 10000, source: 'releve', ecart: 50, trace: 'relevé retenu : 10000 c, facture 9950 c (écart 50 c)' });
@@ -51,14 +46,10 @@ test('recette sur deux biens : même source, mois, montant, deux biens', () => {
   assert.equal(recetteDeuxBiens([r('A'), r('B', 'Non')]).length, 0);
 });
 
-import { autocontroleChiffres, autocontroleGestion, sommeExacte } from '../api/_autocontrole.js';
+import { autocontroleChiffres, autocontroleGestion } from '../api/_autocontrole.js';
 test('autocontroleChiffres : ok vrai si zéro anomalie, faux dès qu\'une ligne est illisible', () => {
   const ch = { total: { recettes: 0, charges: 0, avantAmort: 0, amort: 0 }, biens: [], erreurs: [] };
   assert.equal(autocontroleChiffres(ch).ok, true);
   const r = autocontroleChiffres({ ...ch, erreurs: ['ligne 3'] });
   assert.equal(r.ok, false); assert.equal(r.anomalies[0].code, 'ligne_registre_illisible');
-});
-test('sommeExacte : écart d\'un centime détecté, égalité exacte acceptée', () => {
-  assert.equal(sommeExacte([100, 200], 300, 'x'), null);
-  assert.ok(sommeExacte([100, 200], 301, 'x'));
 });

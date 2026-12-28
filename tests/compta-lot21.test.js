@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { joindre, VERSION_JOINDRE, libellesVendeurs } from '../compta/preuves/joindre.js';
+import { joindre, libellesVendeurs } from '../compta/preuves/joindre.js';
 import { jugerLignes } from '../compta/preuves/verdicts.js';
 import { noterPieces, CLE_TEXTE, dateDansTexte, contratControle } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
@@ -18,8 +18,6 @@ const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montan
 const C = (cle, x = {}) => ({ cle, domaine: 'lmnp', type: 'assurance', vendeur: 'Assureur Essai', date: '2025-05-20', montant: 19032, montant_verifie: true,
   ref_contrat: '1234567890', periode_du: '2025-06-08', periode_au: '2026-06-07', mensualites: [1586, 1588], ...x });
 const lib = (m) => `PRLV SEPA ASSURANCE ESSAI ${m} COTISATION DU CONTRAT ASSUR 1234567890 REF.CLIENT:99`;
-
-test('version des liens : joindre-7', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('contrat : toutes les lignes de la période, au montant d’une mensualité, avec la référence du contrat', () => {
   const ls = [L('mai', '2025-05-09', -1459, lib('05')), L('juin', '2025-06-10', -1586, lib('06')), L('juil', '2025-07-14', -1588, lib('07')),

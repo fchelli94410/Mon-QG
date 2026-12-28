@@ -6,7 +6,7 @@
 //    le juge des virements internes ne lui cherche pas d'autre jambe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lireReleve, jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
+import { lireReleve, jugerReleve } from '../compta/preuves/releves.js';
 import { classer, jugerClassement } from '../compta/preuves/classement.js';
 import { createRequire } from 'node:module';
 
@@ -25,8 +25,6 @@ const releve = (/** @type {string[]} */ principal, /** @type {string[]} */ annex
     'Informations complémentaires', '  Livret Test n° 000', '  intérêts depuis le 01.01.2031', '140,86'] : [])
 ].join('\n');
 const lib = (/** @type {any} */ r, /** @type {number} */ i) => r.ops[i].libelle;
-
-test('version du lecteur montée', () => assert.equal(VERSION_LECTEUR, 'releves-3'));
 
 test('crédit venu du livret et débit vers le livret : mention en tête ; virement d\'un tiers : inchangé', () => {
   const r = lireReleve(releve([op('12.06', 'Virement', '1111111', '10,00', true), '              motif un', op('12.06', 'Virement', '2222222', '7,50', false), '              motif deux',
@@ -51,11 +49,6 @@ test('relevé sans poste annexe : lecture identique ; soldes et totaux du poste 
   assert.equal(sans.ops[0].libelle, 'Virement 1111111');
   for (const k of ['ancien', 'nouveau', 'totD', 'totC']) assert.equal(avec[k], sans[k]);
   assert.deepEqual(jugerReleve(avec), jugerReleve(sans));
-});
-
-test('nom du livret illisible (aucune ligne de nom) : aucune mention', () => {
-  const t = releve([op('12.06', 'Virement', '1111111', '10,00', true)], [op('12.06', 'Virement', '1111111', '10,00', false)]).replace('             Livret Test\n', '');
-  assert.doesNotMatch(lireReleve(t, 'BRED').ops[0].libelle, /poste annexe/);
 });
 
 test('règle dédiée en premier : interne, jambe poste-annexe ; avec un pied de page aussi', () => {

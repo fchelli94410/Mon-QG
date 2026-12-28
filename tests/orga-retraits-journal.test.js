@@ -22,16 +22,6 @@ const typeDe = (p) => p.properties.Type && p.properties.Type.select && p.propert
 let base;
 beforeEach(() => { M = creerMonde(); installer(M); base = baseMemoire(); brancherBase(base); });
 
-test('RET7 : noter_journal type Objectif refusé avec un message clair, 0 ligne Objectif créée', async () => {
-  const r = await outil('noter_journal').run({ type: 'Objectif', titre: 'Mission inventée', resume: 'où on en est', etape: 2, tour: 1 });
-  assert.equal(r.ok, false);
-  assert.match(r.erreur, /Objectif/);
-  assert.match(r.erreur, /Activité/);
-  assert.match(r.erreur, /Décision/);
-  assert.equal(lignesJournal().filter((p) => typeDe(p) === 'Objectif').length, 0, '0 type Objectif créé');
-  assert.equal(M.appels.filter((a) => a.method === 'POST' && /\/pages$/.test(a.url)).length, 0, 'rien écrit dans Notion');
-});
-
 test('RET7 : variantes du mot (« objectif », « OBJECTIF », « Objectif  », « Objectifs ») et type inconnu refusés, rien écrit', async () => {
   for (const type of ['objectif', 'OBJECTIF', 'Objectif ', 'Objectifs', 'Mission', '', undefined]) {
     const r = await outil('noter_journal').run({ type, titre: 'Mission inventée' });

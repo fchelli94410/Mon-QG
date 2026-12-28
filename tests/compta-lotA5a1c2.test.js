@@ -15,10 +15,6 @@ const ligne = (/** @type {string} */ id, /** @type {any} */ montant, /** @type {
 const TOUT = { types: ['perso', 'intermediaire'], regles: [] }; // injecté (la config réelle est vide) pour isoler chaque cas
 const ces = (/** @type {any[]} */ fec, /** @type {any} */ o = {}) => cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [], fec, journauxOuverture: ['AN'], actes: [], autorises: TOUT, ...o });
 
-test('C2 témoin : ouverture seule, aucun crédit = « aucune-cession »', () => {
-  assert.equal(ces(OUV).statut, 'aucune-cession');
-});
-
 test('C2 (MOYEN) : crédit au libellé neutre rangé par une règle large au-dessus du seuil = « non classé », jamais « aucune cession »', () => {
   for (const type of ['perso', 'intermediaire', 'interne', 'lmnp']) {
     const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('n1', 30000000, 'VIR M X', { type })], fec: OUV, journauxOuverture: ['AN'], actes: [] }); // inventé
@@ -106,10 +102,6 @@ test('C2 (FAIBLE) : 269 / 279 créditeurs ne sont pas des sorties ; liste d\'exc
     assert.equal(r.statut, 'aucune-cession', c); assert.equal(r.compteurs.sorties, 0, c);
   }
   assert.equal(ces([...OUV, fecL('AN', '271000', 0, 400)]).compteurs.sorties, 1, '271 au crédit reste une sortie');
-});
-
-test('C2 : version relevée', () => {
-  assert.equal(CFG.cessions.version, 'cessions-8');
 });
 
 // relecture du lot A-5a-1c2 (« non ») : lignes du FEC lues brutes (cessions.js:67-68) ; banque [] prise pour complète (:48, :59) ;

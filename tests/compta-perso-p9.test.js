@@ -37,12 +37,6 @@ const ouvert = (extra = {}) => ({
   ...extra
 });
 
-test('P9-1 (X1) : perso : titre seul sur sa ligne, années dessous, sur les 5 onglets (Agenda compris), autres entités inchangées', () => {
-  const js = src('compta.js'), css = src('compta.css');
-  assert.match(js, /class="ptete-g\$\{foyerTete \? ' ptete-an' : ''\}"/);
-  assert.match(css, /\.ptete-an h1\{flex-basis:100%\}/);
-});
-
 test('P9-2 (X7) : pastille « À jour » : en année close, pas de « N retards » rouge (retards des sources d’aujourd’hui) ; sens dit au survol', () => {
   const js = src('compta.js');
   assert.match(js, /aJour\(d\._fraicheur, d\._ajOuvert, ui, close\)/);
@@ -163,14 +157,3 @@ test('P9-11 (G2, G3) : Agenda : « Déclarer en ligne les revenus 2026 », bouto
   for (const id of ['avis-ir-2026', 'solde-ir-2026']) assert.match(String((E.find((x) => x.id === id).lien || {}).url), /^https:\/\/www\.impots\.gouv\.fr\//);
 });
 
-test('P9-12 : ?v= montés (css, compta, accueil, agenda, papiers, bilan, comptable)', () => {
-  const h = src('compta.html');
-  const v = (f) => Number((new RegExp(`${f}\\?v=(\\d+)`).exec(h) || [])[1]);
-  assert.ok(v('compta.css') >= 31);
-  assert.ok(v('compta.js') >= 25);
-  assert.ok(v('compta-accueil.js') >= 35);
-  assert.ok(v('compta-agenda.js') >= 32);
-  assert.ok(v('compta-papiers.js') >= 34);
-  assert.ok(v('compta-bilan.js') >= 32);
-  assert.ok(v('compta-comptable.js') >= 37);
-});

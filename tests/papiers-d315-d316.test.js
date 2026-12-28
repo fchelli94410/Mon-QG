@@ -16,17 +16,6 @@ test('D315 : bunq principal est un compte mixte ; le Crédit Agricole (prêts et
   for (const c of ['Crédit Agricole', 'bunq Courbevoie', 'bunq Arles', 'BRED', 'LCL', 'Crédit Agricole FCI', 'bunq principal 2']) assert.ok(!POINTAGE.comptesMixtes.test(c), c);
 });
 
-test('D315 : débit sans piste LMNP d’un compte mixte = perso par défaut ; avec piste LMNP (Ohm, Orange) = reste à justifier', () => {
-  const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
-  const r = pointer([d('bunq principal', '2026-11-07', 100.97, 'Auchan Auchan Villeneuve d\', FR'), d('bunq principal', '2026-02-19', 47.91, 'Prlv Ohm Energie / 1er Prelevement'),
-    d('Crédit Agricole', '2026-01-05', 1.25, 'Prlv Floa / 4424247511')], []);
-  const q = (m) => r.find((x) => x.libelle.includes(m));
-  assert.equal(q('Auchan').statut, 'sans facture');
-  assert.equal(q('Auchan').raison, POINTAGE.sansFactureMixte);
-  assert.equal(q('Ohm').statut, 'à justifier', 'piste LMNP (Ohm) : jamais perso par défaut');
-  assert.equal(q('Floa').statut, 'à justifier', 'compte d’un bien : jamais perso par défaut');
-});
-
 testVraisPointage('D315 : payeur hors LMNP écrit avec sa source : classé, source dans la raison ; un autre payeur reste une question', () => {
   const a = credit('Virement Vir Inst de Mme B Conceicao Ou M', 70, 'Crédit Agricole', '2026-03-03');
   const b = credit('Virement Vir Inst de Mme X Durand', 70, 'Crédit Agricole', '2026-03-04');

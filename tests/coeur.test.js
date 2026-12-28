@@ -12,16 +12,6 @@ import { maJournee, reponseFerme, peutRanger, unJourAReproposer, relancesADecide
 const JOUR = '2026-11-26'; // un jeudi
 const neuf = () => coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
 
-// ---------- 1. Pas de doublons ----------
-test('Doublon : la même tâche dite deux fois = une seule ligne', async () => {
-  const c = neuf();
-  const a = await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant' });
-  const b = await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant' });
-  assert.equal(a.action, 'cree');
-  assert.equal(b.action, 'maj');
-  assert.equal(c.base.tables.qg_taches.length, 1);
-});
-
 test('Doublon : formulée autrement (ordre, synonymes, accents) = mise à jour, pas de nouvelle ligne', async () => {
   const c = neuf();
   await c.creerTache({ titre: 'Appeler Firmin pour le volet roulant', date: '2026-11-28' });

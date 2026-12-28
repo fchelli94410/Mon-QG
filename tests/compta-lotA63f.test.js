@@ -67,12 +67,6 @@ test('ligne du cabinet annulée, ou deux lignes du même net possibles : aucune 
   assert.deepEqual(R([...MOIS, S('d', '11-10', 500, 60)], [K('1', '06-01', 1810), K('2', '12-20', 1810)]).types, [BN]);
 });
 
-test('une vente du mois déjà rapprochée ailleurs : le mois n\'est plus entier, aucune cause', () => {
-  const x = R([...MOIS, S('d', '08-10', 500, 60)], [K('1', '06-01', 910), K('2', '05-03', 900)]); // net des deux autres = 1010 - 100
-  assert.deepEqual(x.types, []);
-  assert.deepEqual(R([...MOIS, S('d', '08-10', 500, 60)], [K('1', '06-01', 1010), K('2', '05-03', 900)]).types, []);
-});
-
 test('deux ventes dans une écriture, avoir de commission, à-nouveau : aucune cause', () => {
   non([['double', '2031-05-03', [V, -900], [V, -300], [T, 100], [P, 1100]]], [K('1', '06-01', 1100)]); non([['double', '2031-05-03', [V, -900], [W, -300], [T, 100], [P, 1100]]], [K('1', '06-01', 800)]);
   non([S('a', '05-03', 900, 100), ['avoir', '2031-05-09', [V, -700], [T, -90], [P, 790]]], [K('1', '06-01', 1590)]);
@@ -95,10 +89,6 @@ test('même montant avec commission, ou séjour isolé d\'un mois incomplet : ja
 test('deux groupes qui se partagent une ligne : aucun ; groupes identiques : une seule cause', () => {
   non([S('a', '05-03', 80), S('b', '05-04', 80), S('c', '09-04', 80)], [K('1', '06-01', 160), K('2', '12-31', 240)]);
   const x = R([S('a', '05-03', 80), S('b', '05-04', 80)], [K('1', '06-01', 160)]); assert.deepEqual(x.types, [RG]);
-});
-
-test('vente sur un compte absent du cabinet ; aucune vente, aucune commission : aucune cause, aucune erreur', () => {
-  non([S('a', '12-30', 900, 100, W)], [K('1', '12-31', 800)], W); assert.deepEqual(R([['x', '2031-05-01', ['606100', 50], ['512010', -50]]], [['1', '2031-05-01', ['606100', 60], ['108000', -60]]]).types, []);
 });
 
 test('commission déjà rapprochée au cabinet, ligne déjà citée par une cause écrite : cause calculée refusée, et c\'est dit', () => {

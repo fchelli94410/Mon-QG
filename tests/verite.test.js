@@ -363,13 +363,6 @@ test('2e relecture 6 : un écart non résolu reste rouge pendant une panne ; l�
   assert.doesNotMatch(ecran(ok.liste, '2026-12-04'), /écart \+ contrôle impossible/);
 });
 
-test('1re relecture 6 : l’alerte « plus de 7 jours » est affichée à l’écran des sites', () => {
-  const liste = verifie(), id = liste[0].id;
-  const p = /** @type {any} */ (noterPassage(liste, id, null, '2026-12-02T10:00:00.000Z'));
-  assert.doesNotMatch(ecran(p.liste, '2026-12-09'), /contrôle impossible depuis plus de 7 jours/);
-  assert.match(ecran(p.liste, '2026-12-10'), /alerte : contrôle impossible depuis plus de 7 jours/);
-});
-
 test('1re relecture 7 : un site rouvert repart « non vérifié », sans la panne d’avant', () => {
   const liste = verifie(), id = liste[0].id;
   const p = /** @type {any} */ (noterPassage(liste, id, null, '2026-12-02T10:00:00.000Z')).liste;

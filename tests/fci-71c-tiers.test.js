@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formeFec } from '../compta/preuves/forme-fec.js';
 import { glPourForme } from '../api/_compta_fec_forme.js';
-import { VERSION_FORME_FEC } from '../compta/preuves/forme-fec.js';
 
 const AN = 2031, SIREN = '000000000';
 const CFG = { comparer_aux: ['411000', '401000'], journaux: { b: { code: 'BQ1', lib: 'Banque ZORGLUB' } }, ouverture: { code: 'AN', lib: 'A-nouveaux' }, correspondance: {}, alternatives: {}, reprise: {} };
@@ -17,8 +16,6 @@ const AVANT = [FA('512100', 'Banque'), FA('101000', 'Capital'), FA('411000', 'Cl
 const GL = (totaux) => ({ totaux });
 const f = (lignes, o = {}) => formeFec({ an: AN, journal: { ecritures: [AN_E, E(1, lignes)], ...(o.auxiliaires ? { auxiliaires: o.auxiliaires } : {}) }, cfg: o.cfg || CFG, communs: {}, fecAvant: o.avant || AVANT, siren: SIREN, gl: o.gl === undefined ? GL({ CNOUVEAU: { lib: 'NOUVEAU CLIENT' } }) : o.gl });
 const T = (r) => [r.erreurs['tiers-sans-nom'], r.erreurs['tiers-ambigu'], r.dits['tiers-gl-n']];
-
-test('version : forme-fec-8 (lot FCI-71j)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-8'));
 
 test('cas 1 : code nouveau sur un collectif listé, libellé au grand livre : pris, dit « tiers-gl-n »', () => {
   assert.deepEqual(T(f([L('411000', 100, 'CNOUVEAU'), L('512100', -100)])), [undefined, undefined, 1]);
@@ -36,10 +33,6 @@ test('cas 4 et 15 : code imprimé deux fois au grand livre (ou grand livre lu de
 
 test('cas 5 et 14 : absent du grand livre, libellé vide ou de blancs : « tiers-sans-nom »', () => {
   for (const gl of [GL({}), GL({ CNOUVEAU: { lib: '' } }), GL({ CNOUVEAU: { lib: '   ' } })]) assert.deepEqual(T(f([L('411000', 100, 'CNOUVEAU'), L('512100', -100)], { gl })), [1, undefined, undefined]);
-});
-
-test('cas 6 : collectif non listé en comparer_aux : grand livre jamais lu', () => {
-  assert.deepEqual(T(f([L('408100', 100, 'CNOUVEAU'), L('512100', -100)])), [1, undefined, undefined]);
 });
 
 test('cas 7 : code numérique : jamais pris comme nom de tiers', () => {

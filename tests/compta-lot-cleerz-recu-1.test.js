@@ -19,10 +19,6 @@ test('virement mensuel et virement instantané de la conciergerie : règle « cl
   for (const l of [MENSUEL, INSTANTANE]) assert.deepEqual(classer({ compte: 'SG', montant: 100, libelle: l }, CFG).categorie, { type: 'intermediaire', source: ID });
 });
 
-test('nom de l\'émetteur en tête, avec ou sans suite, majuscules ou non, sur chaque banque', () => {
-  for (const l of ['S.A.S. CLEERZ', 'S.A.S. CLEERZ COMPTE GESTION - virement', 's.a.s. cleerz versement']) for (const c of ['SG', 'CA', 'BRED', 'LCL', 'N26']) assert.equal(regle(l, 100, CFG, c), REGLE, `${l} ${c}`);
-});
-
 test('autre émetteur, nom presque pareil, pied de page, autre écriture, libellé vide, débit : même règle qu\'avant le lot', () => {
   const cas = ['VIR RECU 1 | DE: M DUPONT PAUL | MOTIF: cleerz mars', 'VIR INST RE 1 | DE: M DUPONT PAUL | MOTIF: S.A.S. CLEERZ', 'VIR DE: S.A.S. CLEERZOR | MOTIF: loyer', 'Virement inconnu | Page 1 / 3 | DE: S.A.S. CLEERZ',
     'VIR RECU 1 | DE: M DUPONT PAUL | MOTIF: remb facture DE: S.A.S. CLEERZ', 'VIR RECU 1 | DE: M DUPONT PAUL | DE: S.A.S. CLEERZ', 'VIR RECU 1 DE: S.A.S. CLEERZ MOTIF: mars', 'VIR RECU 1 | DE: SAS CLEERZ | MOTIF: mars', 'Vir Inst de S.A.S. CLEERZ', 'Super BnB remboursement', '', 'S.A.S.'];

@@ -126,21 +126,6 @@ test('P4 : DRI pas remplie : DSAE inconnue (pas décochée), DSEC et DSAA à col
   assert.deepEqual(etatDri3916(PERSO).find((y) => y.annee === 2025).dri.aCollecter, [], '2025 déposée : rien à collecter');
 });
 
-test('P4 : revenu de gérant (1GB, 6DE) : déclaration déposée pour 2025, comptes FCI de Mon QG et Urssaf dès 2026 ; aucun brouillon à Fideliance', () => {
-  const g = doc('perso', 'justificatifs', 'gerant');
-  const d25 = docDeLAnnee(g, 2025), d26 = docDeLAnnee(g, 2026);
-  assert.equal(d25.collecte, 'toi');
-  assert.match(d25.ou, /déclaration de revenus déposée/);
-  // 07/12 (relecture M2) : calcul 644 + 646 depuis le FEC pas branché : la case reste « à collecter » (toi), jamais « à produire »
-  assert.equal(d26.collecte, 'toi');
-  assert.match(d26.ou, /Mon QG.*644.*646.*tant que le calcul n’est pas branché.*urssaf\.fr/);
-  assert.ok(!marquerConnuEtDemande(d26, { periode: '2026', etat: 'manque' }, 2026, [], 'perso').aProduire);
-  for (const d of [d25, d26]) {
-    assert.doesNotMatch(d.ou, /sinon Fideliance/);
-    assert.equal(destinataire(d, { etat: 'manque' }, COMPTABLE, 'Compta perso'), null);
-  }
-});
-
 // ---------- S7 : TVA de FCI ----------
 test('S7 : aucune déclaration = inconnu (pas vert) + case de collecte impots.gouv ; périodicité inconnue = à recopier depuis impots.gouv', () => {
   const r = rapprocherTVA(FCI, null, [], { an: 2026, op: 'fci', nom: 'FCI' });
@@ -313,27 +298,6 @@ test('RBE et cession : papier unique manquant = « à retrouver » (mails, OneDr
   const e = etatDepuisFichiers(SOCIETES.fci, new Map(), 2026, '2027-07-15', {}, [], [], {});
   const rbe = e.groupes.find((x) => x.id === 'juridique').docs.find((x) => x.id === 'rbe');
   assert.ok(rbe.cases.every((c) => c.etat !== 'manque' || (c.aRetrouver && !c.aProduire)), JSON.stringify(rbe.cases));
-});
-
-test('SCI de Chelsy : plaquette jamais à Fideliance ni produite par Mon QG ; compte courant lu dans le FEC de Chelsy dès 2026', () => {
-  for (const id of ['les3m', 'freeriders', 'trident']) {
-    const d = doc('chelsy', 'sci', id), d25 = docDeLAnnee(d, 2025), d26 = docDeLAnnee(d, 2026);
-    assert.equal(d25.collecte, 'mail');
-    assert.match(d25.ou, /mails reçus.*OneDrive.*seulement si introuvable : le gérant ou l’expert-comptable/);
-    assert.equal(d26.collecte, 'mail', `${id} : les comptes de la SCI ne sont pas tenus par Mon QG`);
-    assert.match(d26.ou, /gérant ou l’expert-comptable.*ni demandée à Fideliance/);
-    assert.equal(destinataire(d26, { etat: 'manque' }, undefined, 'chelsy'), null);
-  }
-  for (const id of ['cc3m', 'ccfreeriders', 'cctrident']) {
-    const d = doc('chelsy', 'sci', id);
-    assert.notEqual(docDeLAnnee(d, 2025).collecte, 'comptable');
-    // 07/12 (relecture M2) : calcul depuis le FEC de Chelsy pas branché : reste « à collecter » (toi), jamais « à produire »
-    assert.equal(docDeLAnnee(d, 2026).collecte, 'toi');
-    assert.match(docDeLAnnee(d, 2026).ou, /comptes de Chelsy Invest.*tant que le calcul n’est pas branché/);
-  }
-  const reste = Object.values(SOCIETES).filter((s) => ['fci', 'chelsy'].includes(s.id)).flatMap((s) => s.groupes.flatMap((g) => g.docs.map((x) => [s.id, g.id, x])))
-    .filter(([, , x]) => docDeLAnnee(x, 2026).collecte === 'comptable').map(([s, g, x]) => `${s}|${g}|${x.id}`);
-  assert.deepEqual(reste, [], 'aucun papier FCI ou Chelsy demandé au comptable pour 2026 (D01)');
 });
 
 testVraisSocietes('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du 1er trimestre 2024), jamais devinée pour 2026', async () => {

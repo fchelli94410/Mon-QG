@@ -9,13 +9,6 @@ const AUJ = '2026-12-05';
 const fic = [{ id: 'scan1abcd', nom: 'Scan_0042.pdf', lien: 'x', dossier: B }];
 const mars = (e) => e.groupes.find((g) => g.id === 'banque').docs.find((d) => d.id === 'releve').cases.find((c) => c.periode === '2026-03');
 
-test('sans fiche : un papier mal nommé reste « manque » (comportement d’avant inchangé)', () => {
-  const e = etatDepuisFichiers(SOCIETES.fci, new Map([[B, { fichiers: fic }]]), 2026, AUJ, {});
-  assert.equal(mars(e).etat, 'manque');
-  const e2 = etatDepuisFichiers(SOCIETES.fci, new Map([[B, { fichiers: fic }]]), 2026, AUJ, {}, [], [], undefined, null);
-  assert.deepEqual(e2, e);
-});
-
 test('fiche sûre (CP3) : le relevé mal nommé remplit mars dans FCI', () => {
   const fiches = new Map([['scan1abcd', { type_doc: 'releve', periode: '2026-03', confiance: 0.95, bien: 'fci:banque', fournisseur: 'Crédit Agricole' }]]);
   const e = etatDepuisFichiers(SOCIETES.fci, new Map([[B, { fichiers: fic }]]), 2026, AUJ, {}, [], [], undefined, fiches);

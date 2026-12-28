@@ -37,16 +37,8 @@ test('A77vl1-3 : deux totaux : lecture d\'avant', () => {
   assert.deepEqual([r.totD, r.totC, r.ops.length], [70000, 3000, 2]); assert.deepEqual(j.ecarts, []);
 });
 
-test('A77vl1-4 : un seul total et une opération de l\'autre côté : refusé', () => {
-  refuse(livret({ ops: [debit, credit] }), 'somme des crédits ≠ total imprimé');
-});
-
 test('A77vl1-5 : un seul total imprimé sous la mauvaise colonne : refusé', () => {
   refuse(livret({ total: [col(T, '700,00', C)] }), 'soldes imprimés incohérents'); // inventé
-});
-
-test('A77vl1-6 : un seul total sans en-tête de colonnes : rien n\'est choisi', () => {
-  refuse(livret({ entete: [] }), ILLISIBLE);
 });
 
 test('A77vl1-7 : en-tête décalé en deuxième page : le dernier en-tête lu avant le total décide', () => {

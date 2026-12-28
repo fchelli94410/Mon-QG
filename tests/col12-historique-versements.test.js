@@ -244,11 +244,6 @@ test('relecture 2.4 : versement annulé, annulation, refund, remboursé = jamais
   assert.match(T('2026-03-15 Versement remboursé 450,00\n').erreur, /aucun versement/);
 });
 
-test('relecture 2.5 : CSV sans colonne Type : la description décide ; sans type ni description, la colonne Versé suffit', () => {
-  assert.deepEqual(V('Date;Versé;Description\n2026-03-15;450,00;Virement vers votre compte\n2026-03-16;13,00;Frais de service\n2026-03-17;20,00;Remboursement voyageur\n'), [['2026-03-15', 45000]]);
-  assert.deepEqual(V('Date;Versé\n2026-03-15;450,00\n'), [['2026-03-15', 45000]]);
-});
-
 test('relecture 2.6 : rattachement au bien par mot entier : « CHARLES » ne nomme pas Arles', () => {
   const CA = 'LMNP26/Arles/2026 - Airbnb - Historique des versements.csv';
   const r = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-03-20', 450, 'VIR AIRBNB CHARLES')], recettes: [], versements: [CA], historiques: { [CA]: 'Date;Type;Versé\n2026-03-20;Versement;450,00\n' }, auj: '2026-12-06' });

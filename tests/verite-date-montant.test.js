@@ -33,12 +33,6 @@ test('date JJ/MM sans année : seulement devant un montant avec centimes', () =>
   a('lot 25/12 456 €', 1245600, 'sans centimes : inchangé');
   a('fraction 1/2 456,78', 245678, 'un seul chiffre : inchangé'); // inventé
 });
-test('dates déjà bien lues : inchangées', () => {
-  seulement('01/07/2025 456,78', 45678, 202545678); // inventé
-  seulement('01/01/2025 31/12/2025 456,78', 45678, 202545678); // inventé
-  a('01.07.2025 456,78', 45678); // inventé
-  a('01.07.25 456,78', 45678); // inventé
-});
 test('heure juste avant un montant', () => {
   seulement('14:32 456,78', 45678, 3245678); // inventé
   seulement('14:32:35 456,78', 45678, 3545678); // inventé

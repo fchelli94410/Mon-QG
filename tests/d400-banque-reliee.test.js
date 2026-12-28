@@ -128,13 +128,6 @@ test('relecture MOYEN 2 : charge d’un mois pas encore compté (après le derni
   assert.deepEqual(cf.banqueReliee, [], 'décembre hors du chiffre : rien relié');
 });
 
-test('relecture MOYEN 3 : un même débit pris par deux lignes n’est compté qu’une fois (son jumeau reste listé)', () => {
-  const r = calcul([C('2031-03-05', 2972, 'Magasin', 'achat'), C('2031-03-05', 2972, 'Magasin', 'achat')], [D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-19', 99, 'VIR GESTION')]);
-  const n = r.banqueReliee.reduce((a, [, k]) => a + k, 0);
-  assert.ok(n <= 2, 'au plus un compte par débit lu');
-  assert.ok(r.banqueNonReliee.lignes.some((x) => x.montant === 9900));
-});
-
 test('relecture MOYEN 4 : année close = contrôle banque → trésorerie jamais appliqué (chiffres figés)', async () => {
   const { photo } = await import('../api/_compta_etat.js');
   const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => null, copieGardee: async () => {} };

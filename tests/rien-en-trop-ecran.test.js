@@ -35,19 +35,6 @@ test('D168 : lecture pour l’écran : entité → destination, absent dit, pers
   assert.equal(await rienEnTropDe('perso', 2031, ST, { etatLire: lire }), null);
 });
 
-test('D168 : onglet Papiers montre les factures sans paiement trouvé, la date du contrôle, et « à vérifier » sans contrôle', () => {
-  const b = bilanRienEnTrop(V, '2031-12-01T03:00:00Z');
-  const h = texte(papiers({ id: 'lmnp' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: { le: b.le, ...b.par.LMNP } }, ui));
-  assert.match(h, /Factures sans paiement trouvé 1/);
-  assert.match(h, /contrôle du 01\/12 : 3 factures rangées, 1 réglée \(paiement trouvé ou décision\), 1 récente/);
-  assert.match(h, /aucun paiement trouvé/);
-  assert.match(h, /12,00 €/);
-  const h2 = texte(papiers({ id: 'lmnp' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: { absent: true } }, ui));
-  assert.match(h2, /chaque facture a son paiement » : à vérifier/);
-  const h3 = texte(papiers({ id: 'perso' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: null }, ui));
-  assert.doesNotMatch(h3, /sans paiement trouvé/);
-});
-
 test('D168 (relecture) : PayPal non lu = « à vérifier » ; relevés pas pointés = dit ; aucune facture = pas de vert', async () => {
   const b = bilanRienEnTrop(V, '2031-12-01T03:00:00Z', ['PayPal : relevé absent']);
   const lire = async () => b;

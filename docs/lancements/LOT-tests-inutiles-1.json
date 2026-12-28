@@ -1,0 +1,97 @@
+{
+ "lot": "tests-inutiles-1",
+ "demande": [
+  "Franck, 27/12, 20 h 26 UTC : « le but, c'est de supprimer les tests qui servent à rien […] vire tous les tests qui servent à rien »",
+  "Franck, 27/12, 20 h 48 UTC (consigne 26) : tests et code inutiles, récupérables dans l'historique, supprimés sans demander ; papiers, mails et données : accord toujours requis",
+  "Coordinateur, 27/12 : retirer les doublons, les tests de textes ou de documents et ceux qui n'attrapent rien au test de mutation ; garder ceux qui protègent un calcul, les données privées, la sauvegarde ou le code d'une règle",
+  "Coordinateur, 27/12 : vérifier que ce qui reste attrape autant de fausses erreurs, sur celles essayées ; donner la liste retirée avec la raison, le nombre et la durée avant et après ; rien en recette avant la fin des passages de la nuit"
+ ],
+ "existant": "Aucun test de mutation ni mesure de doublons dans le dépôt (cherché : « mutation », « stryker », scripts/, docs/). Réutilisé : l'instrumenteur de Stryker 10.2.0 (Apache-2.0, gratuit, sur place, hors du dépôt, aucune dépendance ajoutée) et le lanceur node --test actuel. Le programme de mesure reste hors du dépôt.",
+ "methode": "Copie locale de main avec api/, compta/, robots/ et pc/ instrumentés (360 921 erreurs possibles). Chaque essai est rejoué seul avec une erreur active à la fois. Doublon = chaque erreur qu'il attrape, sur toutes celles essayées, est aussi attrapée par un autre test gardé (choix fait un par un, jamais deux tests qui se couvrent l'un l'autre). Écartés d'office des doublons : nom avec BLOQUANT, GRAVE, cas réel, privé, secret, sauvegarde, restauration, jeton, public, interdit, sécurité, clôture, verrou, suppression, montant, figé, validé, IBAN, TVA, réglage, configuration, autre personne, journal public, adresse, téléphone, identité, SIREN, signature, source, décision, règle, liste fermée, version ; tout essai qui lit config/, public/, scripts/ ou docs/ ou contrôle directement un réglage ; fichiers de garde, réglages privés, connexion, contrôle des lots ; essais instables, trop lents ou non mesurés ; essais cités par une règle, un réglage ou un document. Textes = essais qui ne lancent aucun code : numéro de version recopié, document abandonné (matrice compta), mots ou style cherchés dans un fichier d'écran. Un essai de calcul est retiré seulement s'il est un doublon mesuré : le calcul reste contrôlé par l'essai remplaçant, nommé dans la liste. Doublon retiré seulement si au moins 90 % des erreurs possibles sur son passage ont été essayées ; la part est écrite dans la liste. Les imports et aides devenus inutiles sont enlevés aussi ; un fichier vidé est supprimé et écrit dans tests_retires. Un essai dont le fichier a changé depuis la mesure (256089fb) est gardé, contrôlé par le programme.",
+ "limites": "Une erreur qui n'est pas du genre que Stryker fabrique (donnée d'entrée nouvelle, cas oublié dans le code) n'est pas mesurée. Une partie seulement des erreurs possibles a été essayée ; config/, public/ et scripts/ n'ont pas été mesurés, donc leurs essais ne sont jamais retirés comme doublons ; un essai long a été mesuré sur un nombre limité d'erreurs ou pas du tout, et un délai dépassé avec une erreur active compte comme erreur attrapée ; un essai lent sur machine chargée peut donc être compté à tort comme remplaçant. Les textes d'écran retirés (nombre exact dans la liste) attrapaient un changement de mot ou de style : cette surveillance est abandonnée. Aucun test non mesuré n'est retiré.",
+ "preuve_de_fin": "1) la liste docs/essais/tests-inutiles-1.json : fichier, essai, raison, test gardé qui le remplace ; 2) liste refaite après le dernier passage : 0 erreur sans essai gardé, recompté sur la liste finale entière (doublons, textes, versions), sur les erreurs essayées ; 3) npm test à 0 échec sur ce qui reste, même nombre d'essais moins ceux de la liste ; 4) relecture par un agent neuf.",
+ "cas_reels": [
+  {
+   "cas": "Essai dont chaque erreur attrapée l'est aussi par un autre essai gardé",
+   "attendu": "retiré, le remplaçant est écrit dans la liste",
+   "piege": false
+  },
+  {
+   "cas": "Essai qui recopie seulement un numéro de version",
+   "attendu": "retiré, aucun résultat n'était contrôlé",
+   "piege": false
+  },
+  {
+   "cas": "Essai qui relit un document compta abandonné ou un mot d'écran sans lancer de code",
+   "attendu": "retiré avec sa raison",
+   "piege": false
+  },
+  {
+   "cas": "Piège : deux essais jumeaux qui se couvrent l'un l'autre",
+   "attendu": "un seul retiré, l'autre gardé",
+   "piege": true
+  },
+  {
+   "cas": "Piège : essai qui semble un doublon mais seul à attraper une erreur rare",
+   "attendu": "gardé dès qu'une seule erreur lui est propre",
+   "piege": true
+  },
+  {
+   "cas": "Piège : essai cité par une règle, un réglage ou un document (regles-choix.json, matrice, liste des incidents)",
+   "attendu": "gardé",
+   "piege": true
+  },
+  {
+   "cas": "Piège : essai sur les données privées, la sauvegarde, la sécurité ou une règle de méthode",
+   "attendu": "gardé même s'il fait doublon",
+   "piege": true
+  },
+  {
+   "cas": "Piège : essai retiré qui préparait l'état d'un essai suivant du même fichier",
+   "attendu": "les fichiers changés passent tous, sinon l'essai est remis",
+   "piege": true
+  },
+  {
+   "cas": "Piège : fichier d'essai changé depuis la mesure (256089fb)",
+   "attendu": "gardé",
+   "piege": true
+  },
+  {
+   "cas": "Piège : import enlevé qui préparait l'état du fichier",
+   "attendu": "fichier relancé seul, sinon import remis",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "essai sans résultat de mesure ou résultat incomplet : compté « non mesuré », jamais retiré ; essai contaminé à un passage (il a laissé une erreur aux suivants) : jamais retiré",
+  "service_sature": "essai trop lent ou arrêté par le temps limite : jamais retiré ; aucune mesure ne passe par un service extérieur (sauf délai dépassé pendant une erreur active, voir limites)",
+  "donnee_absente": "essai sauté dans la copie faute de vraies données : non mesuré, jamais retiré"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent neuf « avis avant code, tests inutiles » (n'a écrit ni la fiche ni le programme)",
+  "verdict": "pro",
+  "avis": "1er agent : « non » (mots protégés trop peu nombreux, limites pas dites), puis « pro » une fois corrigés. 2e agent, 28/12 : « pro » à condition d'écrire et d'appliquer 2 points graves (calcul retiré seulement si doublon mesuré ; au moins 90 % des erreurs essayées) et 4 moyens. Tous écrits ici et appliqués dans le programme avant tout retrait ; le relecteur final le recontrôle."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mesure faite sur une copie de main 256089fb ; branche partie de main aa8f2368 ; un essai changé depuis la mesure n'est pas retiré comme doublon"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "seuls des fichiers tests/*.test.js sont touchés, plus la liste docs/essais/ et les fiches du lot ; d'autres fils en modifient : fusion de main juste avant l'envoi et conflits réglés en gardant la version de l'autre fil"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est sur place : dépôt, réglages d'essai inventés ; aucune donnée réelle lue ni envoyée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "perdre une protection : mesure avant et après, sujets sensibles gardés d'office, relecture neuve ; aucun code de l'appli changé, donc aucun effet en ligne"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de retrait remet tous les essais ; la liste donne le nom de chacun"
+  }
+ }
+}

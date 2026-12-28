@@ -6,8 +6,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { calendrierDe, opComptaEtat } from '../api/_compta_etat.js';
 import { lecturePermise } from '../api/_session_ecran.js';
-import { CALENDRIER, IDS_SOCIETES } from '../api/_config.js';
-import { echeances } from '../api/_calendrier.js';
+import { IDS_SOCIETES } from '../api/_config.js';
 
 const SRC = ['compta-ui.js', 'compta-accueil.js', 'compta-agenda.js', 'compta.js'].map((f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8'));
 const texte = (h) => h.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -155,9 +154,3 @@ test('serveur : vue=calendrier rend le calendrier des réglages, protégé, ouve
   assert.equal(lecturePermise({ method: 'GET', url: '/api/compta-etat?s=lmnp&vue=calendrier' }), true); assert.equal(lecturePermise({ method: 'POST', url: '/api/compta-etat?s=lmnp&vue=calendrier' }), false);
 });
 
-test('2777 : décembre 2026 et versements de 2027 ont des titres distincts, dans l’écran perso (« quoi ») et dans l’Agenda', () => {
-  const E = CALENDRIER.echeances.filter((e) => e.obligation === '2777'); assert.equal(E.length, 4);
-  for (const e of E) { const m = e.id.includes('-dec-') ? /versés en décembre 2026/ : /versés en 2027/; assert.match(e.quoi, m, e.id); assert.match(e.titreEcran, m, e.id); assert.ok(e.noteEcran, e.id); }
-  assert.equal(new Set(E.map((e) => e.quoi)).size, 4);
-  const r = echeances(CALENDRIER, '2026-12-27', {}); assert.equal(r.aConfirmer.filter((e) => /versés en 2027/.test(e.quoi)).length, 2);
-});

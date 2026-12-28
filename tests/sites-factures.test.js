@@ -371,12 +371,6 @@ test('contre-relecture 1 : compte sous son titre, RIB en tableau, séparateurs q
   assert.equal(sansRequete('https://a.fr/p;jsessionid=1'), 'https://a.fr/p');
 });
 
-test('contre-relecture 2 : liste blanche des liens (télécharger, download, PDF ou fichier .pdf seulement)', () => {
-  for (const [t, h] of [['Facture de novembre', '/factures/123'], ['Relevé de compte', ''], ['Invoice', '/doc/1'], ['Receipt', '/r/2'], ['Voir le détail', '/detail']]) assert.equal(lienPermis({ texte: t, href: h }), false, t);
-  assert.equal(lienPermis({ texte: 'Voir', href: '/doc/f.PDF?v=2' }), true);
-  assert.equal(lienPermis({ texte: 'Télécharger et payer', href: '/x.pdf' }), false, 'mots interdits toujours refusés');
-});
-
 test('contre-relecture 4 : « mot de passe refusé » seulement sur la page de connexion ET avec un champ mot de passe visible', () => {
   assert.doesNotMatch(FACTURES, /deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier/);
 });

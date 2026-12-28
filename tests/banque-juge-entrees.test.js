@@ -194,11 +194,6 @@ test('décision d’entrée : libellé obligatoire et gardé ; libellé changé 
   assert.equal(autre.bloquant, true);
   assert.match(autre.questions[0].question, /avait été donnée pour « Virement Sarl Xyz », le libellé ne correspond plus/);
 });
-test('clé d’entrée : « |c01 » refusé, « |c10 » accepté', () => {
-  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
-  assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c01', 'entrée : acompte', fci), false);
-  assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c10', 'entrée : acompte', fci), true);
-});
 
 test('relecture de 3a39d2b : décision d’entrée sans libellé gardé = question à redonner, jamais « décidée »', () => {
   const r = jugerEntrees({ operations: [entree('2026-10-25', 'Virement Sarl Xyz', 300)], decisions: { 'banque|512001|2026-10-25|300.00|c': 'entrée : acompte client' } });

@@ -30,11 +30,6 @@ test('« bilans FCI » : la carte envoie droit dans 21.FCI', () => {
   assert.ok(r.lignes.some((l) => l.includes('21.FCI/CLAUDE.md')), 'les règles du dossier sont rendues');
 });
 
-test('sujet lié sans sous-dossier nommé : le dossier du thème', () => {
-  assert.deepEqual(dossiersDeLaCarte(CARTE, ['attestation BRED']).dossiers, ['03 - Finances personnelles']);
-  assert.deepEqual(dossiersDeLaCarte(CARTE, ['acte Suffren']).dossiers, ['01 - Immobilier']);
-});
-
 test('sous-dossiers : accents, pluriel et chemins complets', () => {
   assert.deepEqual(dossiersDeLaCarte(CARTE, ['impot 2025']).dossiers, ['03 - Finances personnelles/31 - Impôts']);
   assert.deepEqual(dossiersDeLaCarte(CARTE, ['cours anglais']).dossiers, ['05 - Projets/54.Anglais']);

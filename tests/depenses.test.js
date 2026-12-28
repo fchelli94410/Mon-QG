@@ -50,11 +50,6 @@ test('carte perso : abonnement Claude sans facture → question « c’est pour 
   assert.equal(noteDeFrais(l, 'FCI', '2026-11').etat, 'en attente');
 });
 
-test('carte perso : courses et Uber Eats ne sont jamais proposés à FCI', () => {
-  const l = ventiler([d('Société Générale', '2026-11-10', 54.2, 'CARTE MONOPRIX'), d('Société Générale', '2026-11-11', 16.9, 'CARTE UBER EATS')], [], societes());
-  assert.equal(l.length, 0);
-});
-
 test('décision de Franck « fci: Repas Dupont - projet X » → ligne de la note avec cet objet ; « perso » → rien', () => {
   const ops = [d('Société Générale', '2026-11-12', 48, 'CARTE BRASSERIE DU MARCHE'), d('Société Générale', '2026-11-13', 30, 'CARTE BRASSERIE DU PORT')];
   const l = ventiler(ops, [], societes(), { 'Société Générale|2026-11-12|48,00': 'fci: Repas Dupont - projet X', 'Société Générale|2026-11-13|30,00': 'perso' });

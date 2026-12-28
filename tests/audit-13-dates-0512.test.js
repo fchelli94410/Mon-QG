@@ -34,12 +34,6 @@ test('M1 — appel de fonds : la date d\'exigibilité fixe le trimestre', () => 
   assert.equal(per('2025-12-15 - Appel de fonds Citya - exigible au 01.01.2026.pdf', { freq: 'trimestre', exigibilitePropre: false }), '2025-T4');
 });
 
-test('M1 — autres papiers : l\'exigibilité reste la date d\'une autre chose', () => {
-  assert.equal(per('2026-09-01 - Taxe foncière à payer avant le 15-10-2026.pdf', DOCS.an), '2026');
-  assert.equal(per('2025-12-10 - Relevé Poulet - à régler 31.12.2025.pdf', DOCS.crg), '2025-11');
-  assert.equal(per('2026-01-05 - Facture SFR - date limite 15.01.2026.pdf', DOCS.mois), '2026-1');
-});
-
 test('M2 — « valeur au » = date d\'arrêté', () => {
   assert.equal(per('2026-03-10 - Relevé portefeuille titres valeur au 31.12.2025.pdf', DOCS.portefeuille), '2025');
   assert.equal(per('2026-03-10 - Relevé portefeuille - valeur au 31 décembre 2025.pdf', DOCS.portefeuille), '2025');

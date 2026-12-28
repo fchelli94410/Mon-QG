@@ -114,10 +114,6 @@ test('C3 (MOYEN) : compte touché par une ligne sans date ou hors du 01/01 = « 
   }
 });
 
-test('C3 : version relevée (relecture du lot A-5a-1c3)', () => {
-  assert.equal(CFG.ouverture.version, 'ouverture-8'); // lot A-57
-});
-
 // 2e relecture du lot A-5a-1c3 (« non »), corrigée au lot A-5a-1d3.
 const egaux = (/** @type {any} */ r) => [...r.comptes, ...r.cases].filter((x) => /^egal-|^juge-par-case$|^lu-cabinet$/.test(x.statut));
 test('D3 (GRAVE) : ligne au journal illisible (null, vide, objet…) = « journal-illisible », son compte « a-prouver », jamais « prouve »', () => {

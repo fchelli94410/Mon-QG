@@ -52,15 +52,6 @@ test('B35a-3 : associé rémunéré sans phrase d\'intérêts (daté ou non) →
   assert.deepEqual(lire(doc(SOLDE('ZETA', 'non rémunéré'))).l.interetsAProuver, []);
 });
 
-test('B35a-4 : non-régression des 455 : soldes, dénomination et contrôles du document inchangés quand seuls les intérêts sont illisibles', () => {
-  const sans = doc(SOLDE('ZETA'), SOLDE('ENTITE'));
-  const avec = doc(SOLDE('ZETA'), 'Les intérêts s’élèvent à 25,00 euros.', SOLDE('ENTITE'), INT('1,00'), INT('2,00')); // inventé
-  const a = lire(sans), b = lire(avec);
-  assert.deepEqual(b.r.aProuver, a.r.aProuver); assert.deepEqual(b.r.soldes.map((s) => [s.titulaire, s.montant]), a.r.soldes.map((s) => [s.titulaire, s.montant]));
-  assert.equal(b.l.denomination, a.l.denomination); assert.deepEqual(b.l.soldes.map((s) => s.montant), a.l.soldes.map((s) => s.montant));
-  assert.equal(b.l.interets.length, 0);
-});
-
 test('B35a-5 : pied de page Docusign entre le solde et les intérêts : lu', () => {
   const t = doc(SOLDE('ZETA'), 'Docusign Envelope ID: 1234-ABCD', INT());
   assert.deepEqual(lire(t).l.interets.map((x) => x.montant), [2500]);

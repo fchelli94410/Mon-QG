@@ -1,0 +1,104 @@
+{
+ "lot": "tests-inutiles-1",
+ "objet": "247 essais inutiles retirés : doublons mesurés, textes d'écran, numéros de version, documents abandonnés",
+ "auteur": "fil Planifier la livraison de l'appli",
+ "relecteur": "agents neufs a3bc0c96e80994e67 (non) puis a22da0ab7e19dfc27 (pro) ; avis avant code : a8217d16fd415a5cf",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Deux règles comptables n'étaient plus protégées (512 et 58 dans les à-nouveaux, TVA sur titres et prêts) : le programme de mesure ne modifiait pas l'intérieur des expressions régulières ; 26 essais remis"
+  }
+ ],
+ "base": "aa8f236817e46f20b0e16146eb577ca75a65958a",
+ "relu": "cff34ece7cb0b15db756e81c8c58003f9a4e7035",
+ "rapport": "docs/lots/LOT-tests-inutiles-1-relecture.md",
+ "rapport_sha256": "ad4311855f8454b9b306a93cffb168c12e0a0c418a99c272ac486bcaaa3091d6",
+ "regles_comptables": "aucune : seuls des essais sont retirés, aucun calcul ni règle comptable de l'appli ne change",
+ "sans_test": "aucun programme de l'appli changé ; seuls des essais sont retirés",
+ "tests_retires": "raison et remplaçants de chaque essai : docs/essais/tests-inutiles-1.json. tests/accueil-v4.test.js : 2 ; tests/afaire-0512.test.js : 1 ; tests/agenda-calendrier-frais-1.test.js : 1 ; tests/ajouter-idee.test.js : 1 ; tests/annee-close.test.js : 1 ; tests/audit-11-0512.test.js : 2 ; tests/audit-13-dates-0512.test.js : 1 ; tests/audit-3-0412.test.js : 1 ; tests/audit-calculs-0412.test.js : 1 ; tests/audit-docs.test.js : 3 ; tests/audit-donnees-entree-0712.test.js : 2 ; tests/audit-gestion-2-0412.test.js : 1 ; tests/b9-transit-avance-1.test.js : 1 ; tests/banque-juge-entrees.test.js : 1 ; tests/banque-lmnp-plusieurs.test.js : 1 ; tests/banque-perso.test.js : 1 ; tests/banque-societe.test.js : 2 ; tests/boite.test.js : 1 ; tests/calendrier-obligations-2027.test.js : 1 ; tests/carte.test.js : 1 ; tests/cca-ouverture.test.js : 1 ; tests/chelsy-an-controle-1.test.js : 1 ; tests/chelsy-c2-2a1-juge.test.js : 1 ; tests/chelsy-c2-2c6.test.js : 1 ; tests/chelsy-c2-2c7.test.js : 1 ; tests/chelsy-c2-rf28.test.js : 1 ; tests/chelsy-cause-case-2.test.js : 1 ; tests/chelsy-notaire-v5.test.js : 1 ; tests/chelsy-rf-formules.test.js : 1 ; tests/chelsy35-releves.test.js : 1 ; tests/coeur.test.js : 1 ; tests/col12-historique-versements.test.js : 1 ; tests/col12-relecture5.test.js : 8 ; tests/col12-relecture6.test.js : 7 ; tests/col12-relecture7.test.js : 9 ; tests/col12-relecture8.test.js : 1 ; tests/compta-faits-gerant.test.js : 1 ; tests/compta-forme-chelsy-c4.test.js : 1 ; tests/compta-forme-fci-f7.test.js : 1 ; tests/compta-ligne-fec.test.js : 4 ; tests/compta-lot-cleerz-recu-1.test.js : 1 ; tests/compta-lot-export-booking-2026-1.test.js : 1 ; tests/compta-lot17.test.js : 3 ; tests/compta-lot18.test.js : 3 ; tests/compta-lot19.test.js : 1 ; tests/compta-lot21.test.js : 1 ; tests/compta-lot25.test.js : 1 ; tests/compta-lot30.test.js : 1 ; tests/compta-lot34.test.js : 3 ; tests/compta-lotA22a.test.js : 1 ; tests/compta-lotA26-impots.test.js : 1 ; tests/compta-lotA26c.test.js : 1 ; tests/compta-lotA26d.test.js : 2 ; tests/compta-lotA26e.test.js : 2 ; tests/compta-lotA26j-3.test.js : 1 ; tests/compta-lotA4-relecture.test.js : 1 ; tests/compta-lotA4b.test.js : 1 ; tests/compta-lotA5a1.test.js : 1 ; tests/compta-lotA5a1c2.test.js : 2 ; tests/compta-lotA5a1c3.test.js : 1 ; tests/compta-lotA5a1e.test.js : 3 ; tests/compta-lotA5a2-acquisitions.test.js : 1 ; tests/compta-lotA5a2a2c-prudence.test.js : 1 ; tests/compta-lotA5a2b1.test.js : 1 ; tests/compta-lotA5a5c-sans-suivant.test.js : 1 ; tests/compta-lotA63a.test.js : 1 ; tests/compta-lotA63f.test.js : 2 ; tests/compta-lotA77a.test.js : 1 ; tests/compta-lotA77b1.test.js : 1 ; tests/compta-lotA77d.test.js : 1 ; tests/compta-lotA77e.test.js : 2 ; tests/compta-lotA77ep.test.js : 2 ; tests/compta-lotA77f.test.js : 1 ; tests/compta-lotA77j.test.js : 1 ; tests/compta-lotA77k.test.js : 1 ; tests/compta-lotA77ls.test.js : 1 ; tests/compta-lotA77m.test.js : 2 ; tests/compta-lotA77n.test.js : 1 ; tests/compta-lotA77se.test.js : 1 ; tests/compta-lotA77t.test.js : 1 ; tests/compta-lotA77v.test.js : 1 ; tests/compta-lotA77vi.test.js : 2 ; tests/compta-lotA77vl1.test.js : 2 ; tests/compta-lotPP4.test.js : 1 ; tests/compta-perso-p2.test.js : 1 ; tests/compta-perso-p3.test.js : 1 ; tests/compta-perso-p5.test.js : 1 ; tests/compta-perso-p6.test.js : 2 ; tests/compta-perso-p7.test.js : 5 ; tests/compta-perso-p8.test.js : 2 ; tests/compta-perso-p9.test.js : 2 ; tests/compta-relier-pieces.test.js : 1 ; tests/compteur-nuits.test.js : 2 ; tests/contre-audit.test.js : 3 ; tests/controles.test.js : 1 ; tests/copie-ecran-0912.test.js : 1 ; tests/d102-audit-forme.test.js : 1 ; tests/d369-ecart-gerant.test.js : 1 ; tests/d400-banque-reliee.test.js : 1 ; tests/d6-ouverture-havre-1.test.js : 1 ; tests/declaration-archives.test.js : 1 ; tests/declaration-lmnp.test.js : 1 ; tests/depenses.test.js : 1 ; tests/dossiers-introuvables.test.js : 1 ; tests/ecarts-constates-ecran.test.js : 1 ; tests/echeances-oubliees-82.test.js : 1 ; tests/ecriture-base.test.js : 1 ; tests/factures-electroniques.test.js : 1 ; tests/fci-71a-date-piece.test.js : 3 ; tests/fci-71b-libelles.test.js : 1 ; tests/fci-71c-tiers.test.js : 2 ; tests/fci-71d-lettrage.test.js : 1 ; tests/fci-71f-lettrage-ventes.test.js : 4 ; tests/fci-71g-date-lettrage.test.js : 3 ; tests/fci-71h-pcg-notaire.test.js : 4 ; tests/fci-b22-ouverture.test.js : 1 ; tests/fci-b235a-interets.test.js : 1 ; tests/fci-b3-331c.test.js : 1 ; tests/fci-b3-331e.test.js : 1 ; tests/fci-b3-348.test.js : 1 ; tests/fci-b3-78a2c.test.js : 2 ; tests/fci-repris-depose.test.js : 1 ; tests/fci31b1-frais.test.js : 1 ; tests/gestion-fiches.test.js : 1 ; tests/gl-entite-2.test.js : 1 ; tests/huit-jours.test.js : 3 ; tests/inventaire-docs.test.js : 2 ; tests/liens-outlook.test.js : 1 ; tests/liens.test.js : 1 ; tests/lmnp-attente-en-face-1.test.js : 4 ; tests/lmnp-relecture2-0612.test.js : 2 ; tests/lot2-fiche.test.js : 1 ; tests/lot2-tout.test.js : 1 ; tests/lot7.test.js : 1 ; tests/matrice.test.js : 5 ; tests/mutation-renfort-reglees.test.js : 1 ; tests/mutation-renfort.test.js : 2 ; tests/orga-retraits-journal.test.js : 1 ; tests/outlookpc.test.js : 1 ; tests/ouverture-lue.test.js : 1 ; tests/ouverture-societes.test.js : 1 ; tests/papiers-d315-d316.test.js : 1 ; tests/participations.test.js : 1 ; tests/phrases-prouvees.test.js : 1 ; tests/plan-tests.test.js : 1 ; tests/pointage-d101.test.js : 2 ; tests/pointage-tickets.test.js : 1 ; tests/ranger.test.js : 1 ; tests/recherche-papier.test.js : 1 ; tests/relances-recherche.test.js : 3 ; tests/reprise-n1.test.js : 1 ; tests/rien-en-trop-ecran.test.js : 1 ; tests/sans-justificatif-2.test.js : 2 ; tests/seance-code.test.js : 1 ; tests/sejour-compte-bien.test.js : 2 ; tests/sites-factures.test.js : 1 ; tests/societes-annuel.test.js : 1 ; tests/statuts-cases.test.js : 1 ; tests/total-classe.test.js : 1 ; tests/verite-date-montant.test.js : 1 ; tests/verite.test.js : 1. tests/matrice.test.js : vide, supprimé.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 27/12, 20 h 26 UTC : « le but, c'est de supprimer les tests qui servent à rien […] vire tous les tests qui servent à rien »",
+    "fait": true,
+    "preuve": "docs/essais/tests-inutiles-1.json : 247 essais retirés sur 11 265"
+   },
+   {
+    "demande": "Franck, 27/12, 20 h 48 UTC (consigne 26) : tests et code inutiles, récupérables dans l'historique, supprimés sans demander ; papiers, mails et données : accord toujours requis",
+    "fait": true,
+    "preuve": "essais, code des essais seulement, tous dans l'historique ; aucun papier, mail ni donnée touché"
+   },
+   {
+    "demande": "Coordinateur, 27/12 : retirer les doublons, les tests de textes ou de documents et ceux qui n'attrapent rien au test de mutation ; garder ceux qui protègent un calcul, les données privées, la sauvegarde ou le code d'une règle",
+    "fait": true,
+    "preuve": "docs/essais/tests-inutiles-1.json : 192 doublons, 28 textes d'écran, 20 numéros de version, 7 documents abandonnés ; 26 essais protégeant un calcul ou une règle remis après la relecture"
+   },
+   {
+    "demande": "Coordinateur, 27/12 : vérifier que ce qui reste attrape autant de fausses erreurs, sur celles essayées ; donner la liste retirée avec la raison, le nombre et la durée avant et après ; rien en recette avant la fin des passages de la nuit",
+    "fait": true,
+    "preuve": "docs/essais/tests-inutiles-1.json, mesure_avant_apres et raisons ; docs/lots/LOT-tests-inutiles-1-relecture.md : 0 erreur perdue sur 81 683 ; envoi après la levée du gel (28/12, 1 h 17)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Essai dont chaque erreur attrapée l'est aussi par un autre essai gardé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : 192 doublons retirés ; docs/essais/tests-inutiles-1.json donne pour chacun des essais gardés qui attrapent les mêmes erreurs ; recompté : 0 erreur perdue sur 81 683 attrapées avant"
+   },
+   {
+    "cas": "Essai qui recopie seulement un numéro de version",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : 20 essais retirés, leur seule vérification était un numéro de version"
+   },
+   {
+    "cas": "Essai qui relit un document compta abandonné ou un mot d'écran sans lancer de code",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : 7 essais de documents abandonnés et 28 textes d'écran retirés, chacun avec sa raison ; tests/matrice.test.js, vide, supprimé ; 2 textes d'écran remis (double envoi, lecture gardée)"
+   },
+   {
+    "cas": "Piège : deux essais jumeaux qui se couvrent l'un l'autre",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : Choix un par un : un essai n'est retiré que si chaque erreur reste attrapée par un essai pas encore retiré ; recompte final à 0 erreur perdue"
+   },
+   {
+    "cas": "Piège : essai qui semble un doublon mais seul à attraper une erreur rare",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : Sur 359 candidats, 167 gardés : essai seul à attraper une erreur, moins de 90 % essayé, fichier changé ou contaminé, ou seul à protéger une expression régulière (240 variantes essayées en plus, que Stryker ne fabrique pas : 24 essais remis)"
+   },
+   {
+    "cas": "Piège : essai cité par une règle, un réglage ou un document (regles-choix.json, matrice, liste des incidents)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : Le premier lancement complet a montré 2 essais retirés à tort, cités par la matrice de l'agenda : remis ; un numéro de version cité : gardé. Limite vue à la relecture : seuls les réglages, les tests de règles et les documents placés directement dans docs/ sont lus ; des essais nommés comme preuve d'anciens lots (docs/lots, docs/essais) sont retirés, l'historique les garde"
+   },
+   {
+    "cas": "Piège : essai sur les données privées, la sauvegarde, la sécurité ou une règle de méthode",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : Aucun essai au nom protégé parmi les doublons (contrôlé par le premier et le deuxième agent d'avis)"
+   },
+   {
+    "cas": "Piège : essai retiré qui préparait l'état d'un essai suivant du même fichier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : Tous les essais du dépôt lancés après le retrait : 11 018 essais, 0 échec, 253 sautés faute de vraies données"
+   },
+   {
+    "cas": "Piège : fichier d'essai changé depuis la mesure (256089fb)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : 3 candidats écartés : fichier changé depuis la mesure (plaquette-n1-texte-1) ou essai contaminé ; essais comparés à la version vraiment mesurée, 9c1ddfd06 (la fiche écrit 256089fb par erreur)"
+   },
+   {
+    "cas": "Piège : import enlevé qui préparait l'état du fichier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-tests-inutiles-1.json : 37 imports et aides morts enlevés ; tous les essais relancés : 0 échec ; eslint et tsc sans erreur"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "essai sans résultat de mesure ou résultat incomplet : compté « non mesuré », jamais retiré ; essai contaminé à un passage (il a laissé une erreur aux suivants) : jamais retiré",
+   "service_sature": "essai trop lent ou arrêté par le temps limite : jamais retiré ; aucune mesure ne passe par un service extérieur (sauf délai dépassé pendant une erreur active, voir limites)",
+   "donnee_absente": "essai sauté dans la copie faute de vraies données : non mesuré, jamais retiré"
+  },
+  "tests": "Tous les essais lancés en local sur e449a6e0 : syntaxe, eslint, tsc, 11 018 essais, 10 765 réussis, 253 sautés, 0 échec, puis 7 fichiers .mjs sans erreur",
+  "retour_arriere": "git revert du lot : tous les essais reviennent, l'appli n'est pas touchée",
+  "controle_en_ligne": "essais seulement, aucun écran ni calcul changé : vérifier que la recette est verte et que main porte le lot"
+ }
+}

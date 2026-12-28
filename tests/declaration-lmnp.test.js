@@ -41,11 +41,6 @@ test('état 39 C : reports anciens par bien lus dans la colonne « Bien » de l\
   assert.ok(erreur.erreurs.some((x) => /bien inconnu « Lune »/.test(x)));
 });
 
-test('état 39 C sans dotations ni reports : tout à zéro, pas de division par zéro', () => {
-  const e = etat39C([{ nom: 'X', recettes: 0, charges: 0, amort: 0 }], { B: 0, C: 0, G: 0 });
-  assert.deepEqual([e.total.D, e.biens[0].H], [0, 0]);
-});
-
 test('2031 bis : cadres E et I = résultat avant déficits antérieurs (bénéfice ou déficit)', () => {
   const ch = calculerChiffres({ ...vide, an: 2026, recettes: [rec('Arles', 500)], charges: [{ Bien: 'Arles', Date: '2026-05', 'Catégorie': 'Entretien', Objet: 'Plombier', 'Montant TTC': 800, 'Déductible': 800, Traitement: 'Charge' }] });
   const b = liasseLMNP(ch).d2031bis;

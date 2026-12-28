@@ -123,13 +123,6 @@ test('à-nouveaux absents (non lus) : aucune écriture, raison dite, famille inc
   assert.equal(f.etat, 'incomplete'); assert.ok(f.raisons.some((r) => /^à-nouveaux absents/.test(r)));
 });
 
-test('gérant à récapitulatif : aucune écriture d\'ouverture, aucune cause nouvelle', () => {
-  const b = monde(); for (const l of b.jeu.lignes) l.bien = 'bien-b';
-  const r = ecrituresGerants({ an: AN, comptes: LMNP.intermediaires, exploitant: X, biensConnus: BIENS, biensQuotePart: [], jeux: { [GERANT]: null, [M]: { cle: 'jM', valeur: b.jeu } }, od: [], classement: b.classement, banque: b.banque, lignesAvecPiece: [], ouvertures: [], textes: b.textes });
-  assert.equal(r.erreur, undefined); assert.deepEqual(ouverture(r), []); const f = r.familles.find((x) => x.famille === M);
-  assert.ok(!f.causes.some((c) => c.startsWith(NON) || c === RESERVE_OUVERTURE));
-});
-
 test('sens inverse : solde dû par le propriétaire, payé par lui en janvier : 467 crédité, 108 débité, prouvée, résultat identique', () => {
   const b = monde({ debut: -DEBUT }), { g, j } = calcul(b), [o] = ouverture(g);
   assert.ok(o); assert.deepEqual(o.lignes.map((l) => [l.compte, l.debit, l.credit]), [[K, 0, DEBUT], [X, DEBUT, 0]]); assert.equal(o.statut, 'prouve');

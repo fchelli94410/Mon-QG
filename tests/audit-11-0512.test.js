@@ -82,22 +82,6 @@ test('M2 : compteur des lectures illisible (base en panne) → rien de fermé, I
   assert.equal(base.tables.qg_relances[0].statut, 'ouverte');
 }));
 
-test('M2 : relance Notion (lireAvantFermer) avec IA en panne → « garder »', () => silence(async () => {
-  const base = baseMemoire();
-  robots.brancherBase(base);
-  try {
-    const k = coeur({ base, aujourdhui: () => JOUR });
-    await k.creerRelance({ objet: 'Devis toiture', contact: 'Martin', destinataires: ['martin@couverture.fr'], envoye_le: '2026-12-01', notion_id: 'N1' });
-    // le cœur de robots.js lit avec la vraie IA : sans clé → inconnu
-    const cle = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
-    try {
-      const v = await robots.lireAvantFermer({ id: 'N1' }, { id: 'R1', subject: 'RE: Devis', bodyPreview: 'Bien reçu', from: { emailAddress: { address: 'martin@couverture.fr', name: 'Martin' } } });
-      assert.equal(v, 'garder');
-    } finally { if (cle !== undefined) process.env.ANTHROPIC_API_KEY = cle; }
-    assert.equal(base.tables.qg_relances[0].statut, 'ouverte');
-  } finally { robots.brancherBase(null); }
-}));
-
 test('M2 : la doc du lecteur ne dit plus « inconnu → fermeture »', () => {
   const src = fs.readFileSync(new URL('../api/_coeur/lecteur.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /on garde l'ancienne règle \(fermeture\)/);
@@ -196,8 +180,3 @@ test('M3 : FEC rangé en .zip / .xml / .xlsx → « FEC trouvé dans un format n
   assert.equal((await CPT.fecAnnee('t', 2025, { entite: 'FCI' })).nom, 'FEC 2025 FCI.txt');
 }));
 
-test('M3 : Chelsy sans balance, FEC illisible → nonLu (pas « Pas de FEC »)', () => {
-  const r = LI.liasseSociete(CHELSY, 2024, { nonLu: true, illisible: true, erreur: 'FEC trouvé dans un format non lu (FEC 2024.zip) : il faut le fichier texte (.txt), dézippé ou réexporté' });
-  assert.equal(r.absent, true); assert.equal(r.nonLu, true);
-  assert.match(r.raison, /format non lu/); assert.doesNotMatch(r.raison, /Pas de FEC/);
-});
