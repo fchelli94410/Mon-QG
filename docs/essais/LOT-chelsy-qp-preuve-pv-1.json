@@ -1,0 +1,66 @@
+{
+  "lot": "chelsy-qp-preuve-pv-1",
+  "code": "ca84789f494baf3feeab8569902c67ff8b982429",
+  "cas": [
+    {
+      "cas": "Cas réel (7e OD de Chelsy 2025, QP-sci-2) : jambe du compte courant « a-prouver », raison = trois segments fixes de RAISON_QP_CONTREPARTIE + papier P-QP-CONTREPARTIE + segment preuve du PV (date ISO, deux sources avec parenthèses, guillemets et un « ; » intérieur), sans réserve ni limite.",
+      "conforme": true,
+      "resultat": "Essai sur jeu inventé (script hors dépôt, sources avec parenthèses, guillemets et « ; » intérieur) : raison RAISON_QP_CONTREPARTIE + segmentPreuvePv : case seule « en attente », papier P-QP-CONTREPARTIE, segments_hors_liste vide ; même résultat par la jambe « compte <n> à prouver » ; justes et total inchangés. Raisons de preuvePvSci identiques : tests chelsy-qp-ag et grand-livre-entite-1 verts sans changer leurs attendus."
+    },
+    {
+      "cas": "Cas réel (6e OD, QP-sci-1) : même raison, suivie de « réserve : <texte> » et « limite de la lecture : <texte> ».",
+      "conforme": true,
+      "resultat": "Même raison suivie de « réserve : … » et « limite de la lecture : … » (inventés) : case bloquante, 2 segments hors liste (réserve et limite), preuve du PV non comptée hors liste."
+    },
+    {
+      "cas": "Segment qui ressemble mais n'est pas une preuve de PV : « PV de l'AG de la SCI : <échec> » (raison d'échec de preuvePvSci), préfixe juste mais fin différente, texte ajouté après « (rattachement à la décision d'AG) », ou « signature vue » / « statuts lus » manquant ou dans un autre ordre.",
+      "conforme": true,
+      "resultat": "Essayés : échec « PV de l'AG de la SCI : AG hors de l'exercice … », texte ajouté après la fin, fin coupée, signature vue retirée ; test : statuts lus retiré, ordre inversé, préfixe précédé de texte, « deux lectures » changé, « ) » en trop : tous bloquants, segment gardé hors liste, lirePreuvePv rend null."
+    },
+    {
+      "cas": "PV absent ou non prouvé : aucune écriture QP, statut « a-prouver » de la SCI avec « aucune écriture (sans PV d'attribution lu et prouvé) : … ».",
+      "conforme": true,
+      "resultat": "Raison aFournirSci « aucune écriture (sans PV d'attribution lu et prouvé) : … » (inventée) : même résultat avant le lot (b6960278, liste 5) et après (liste 6) : en attente de P-PV-SCI ; une raison d'échec hors motifs reste bloquante (test pv-4)."
+    },
+    {
+      "cas": "Date mal formée : « 2025-1-5 », « 2025-13-40 », « 25-06-30 », date vide ou suivie d'un texte.",
+      "conforme": true,
+      "resultat": "Dates 2025-1-5, 2025-13-40, 25-06-30, vide, « 2025-06-30 x », 2025-02-30, 2025-04-31 (et 2025-00-10, blanc devant, 2025-02-29 au test) : bloquantes, dateIsoStricte faux (aller-retour AAAA-MM-JJ) ; 2024-02-29 et 2025-12-31 acceptées."
+    },
+    {
+      "cas": "Deux segments preuve du PV dans la même raison (deux PV collés, ou raison dupliquée).",
+      "conforme": true,
+      "resultat": "Deux segments preuve du PV dans la même raison (différents, puis identiques) : bloquante, le second gardé dans segments_hors_liste."
+    },
+    {
+      "cas": "Source vide « signature vue () », source réduite à des blancs, source aux parenthèses ou guillemets non équilibrés, ou source de plus de 300 caractères.",
+      "conforme": true,
+      "resultat": "Sources vide, blanche, blanc autour, « p. 2) », « (p. 2 », « ) ( », guillemet seul ou inversé, 301 caractères, et source contenant « ), statuts lus ( » ou « ), signature vue ( » (deux décompositions) : bloquantes ; 300 caractères accepté ; reconstruction par segmentPreuvePv égale au texte vérifiée ; decouperRaison ne rend pas null sur la « ) » en trop (test gardé)."
+    },
+    {
+      "cas": "Segment preuve du PV seul, sans P-QP-CONTREPARTIE sur la même raison (compte courant non décidé : raisonCompte ou « nature du compte courant à prouver » devant).",
+      "conforme": true,
+      "resultat": "« nature du compte courant à prouver ; <preuve du PV> », contrepartie seule sans papier, et preuve du PV seule : bloquantes, aucun papier compté."
+    },
+    {
+      "cas": "Case de la liasse « juste » ou de statut autre que « a-prouver » portant le segment.",
+      "conforme": true,
+      "resultat": "Case « juste » portant le segment : comptée juste comme avant ; cases « ecart » et « illisible » : bloquantes ; case « a-prouver » : en attente. Aucun statut changé par le lot."
+    },
+    {
+      "cas": "Compte courant de la SCI avec d'autres lignes à prouver que la quote-part (cas réel du compte de QP-sci-2).",
+      "conforme": true,
+      "resultat": "Compte courant avec la jambe QP et une autre ligne à prouver hors liste (inventée) : case bloquante (règle du pire) ; sans l'autre ligne : en attente."
+    },
+    {
+      "cas": "Journal Chelsy 2025 figé (clé journal-valide:chelsy:2025) au moment du passage.",
+      "conforme": false,
+      "resultat": "Pas essayable hors ligne : la fonction est pure sur le journal fourni et ne lit aucune clé de gel ; code de lecture du journal et du gel (liasse-entite.js, robot) non modifié par le lot. À voir au contrôle en ligne (gel lu par clé exacte avant l'envoi)."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Raison « a ; ; b » : bloquante (decouperRaison null) ; segment preuve du PV tronqué : bloquant, hors liste ; config avec contexte reconnu sans papier permis ou reconnaisseur inconnu : verifierAttente lève une erreur (« contexte lié sans papier permis », « reconnaisseur inconnu du code »).",
+    "service_sature": "Sans objet : fonction pure, aucune lecture réseau ajoutée.",
+    "donnee_absente": "Journal absent (journal null) et case « compte <n> à prouver » : bloquante, aucun papier ; sans écriture QP : rien à classer."
+  }
+}
