@@ -32,9 +32,10 @@ const run = (/** @type {any} */ j = journal(), cfg = CFG(), pl = PL) => casesEnt
 
 test('cause-case-1 : écart du seul compte d\'intérêts expliqué et revérifié → cause écrite sur 280 (et 084) ; totaux sans cause ; version 21', () => {
   const r = run();
-  assert.equal(r.version, VERSION_LIASSE_ENTITE); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-36');
+  assert.equal(r.version, VERSION_LIASSE_ENTITE); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-37');
   const x = r.cases['2033-B|280'];
-  assert.equal(x.statut, 'ecart'); assert.equal(x.appli, 531); // inventé
+  // lot liasse-ecarts-2 : cause « ecarts-des-comptes », lignes toutes « prouve » : juste par le document, avec avertissement (choix liasse-ecart-document-gagne)
+  assert.equal(x.statut, 'juste'); assert.match(x.avertissement, /^écart avec la liasse du cabinet/); assert.ok(r.compteur.avertissements.includes('2033-B|280')); assert.equal(x.appli, 531); // inventé
   assert.equal(x.cause, 'ecarts-des-comptes');
   assert.match(x.raison, /compte 768000/); assert.match(x.raison, /texte inventé § 1/); assert.match(x.raison, /au centime/);
   assert.equal(r.cases['2033-A|084'].cause, 'ecarts-des-comptes');
