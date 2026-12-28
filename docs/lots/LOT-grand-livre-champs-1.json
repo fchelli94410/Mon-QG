@@ -1,0 +1,81 @@
+{
+ "lot": "grand-livre-champs-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot grand-livre-champs-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a0bcf0521933e4aeb929413ac4ea273d2c830b45",
+ "relu": "89f5ab691e6af16724d91b09c4a5a5428155a459",
+ "rapport": "docs/lots/LOT-grand-livre-champs-1-relecture.md",
+ "rapport_sha256": "d579beba42432fb43414af78d549fb20a3c8fe85b44e18a2c42384d9efbba22c",
+ "refus": [],
+ "regles_comptables": "aucune : deux champs recopiés du journal, aucun montant ni compte ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 28/12 : écran « Le grand livre » de la maquette validée par Franck (« Banque » et « En face » sous chaque ligne, nombre de lignes par compte). « Petits lots. » « Le nombre et le total sont lus en base, jamais recalculés dans l'écran. » Ce lot : les champs qui manquent à la réponse des deux routes ; l'écran vient après.",
+    "fait": true,
+    "preuve": "routes du grand livre : « nb_lignes », « releves » et « releves_illisibles » rendus pour la location meublée et pour une société (glc-1 à glc-4)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "essais sur deux entités et deux années inventées ; comptes bancaires lus dans les réglages, aucun dans le code"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Écriture d'origine « banque » (compté en base le 28/12 : 3 lots de comptes, location meublée et sociétés, 2025 et 2026)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Écritures de banque des deux journaux inventés, rangés par le vrai moteur : une ligne de relevé par numéro, recopiée (glc-1) ; en base le 28/12, première ligne toujours un compte bancaire des réglages"
+   },
+   {
+    "cas": "Achat par carte (CB), mouvement repris du cabinet (BR), compte suivi ouvert ou fermé (PS), écriture de fin d'année, à-nouveau",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Compte suivi ouvert contre le 108, sur le compte bancaire : aucune ligne de relevé ; aucune autre origine n'en rend (glc-1)"
+   },
+   {
+    "cas": "Première ligne d'une écriture « banque » qui n'est pas le compte bancaire de son journal, ou deux comptes bancaires des réglages dans la même écriture, le même ou deux différents",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Lignes inversées, autre journal, contrepartie bancaire : rien de rendu, écriture comptée illisible, grand livre et « complet » inchangés (glc-2)"
+   },
+   {
+    "cas": "Compte ouvert par plusieurs lignes, compte à une ligne, deux lignes d'une même écriture sur le même compte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : nb_lignes = lignes rendues de chaque compte, somme = lignes de la réponse (glc-3)"
+   },
+   {
+    "cas": "« En face » d'une ligne",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Aucun champ nouveau ; les autres lignes du même numéro sont déjà dans la réponse (relu dans le code)"
+   },
+   {
+    "cas": "Refus sans montant (jamais calculé, en erreur, à recalculer, illisible, différent de la balance)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Refus : seulement le code, comme avant (glc-4, essais de compta-lotA77gm)"
+   },
+   {
+    "cas": "Export csv de chaque route",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Export de la location meublée comparé à la copie d'avant : identique (gle-lmnp) ; le code de l'export n'a pas changé"
+   },
+   {
+    "cas": "Autre entité, autre année, réglages sans compte bancaire",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-champs-1.json : Autre entité et 2025 : mêmes champs (glc-4) ; réglages sans compte bancaire : aucune ligne de relevé, toutes comptées illisibles (glc-2)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "écriture illisible : refusée avant, aucun champ nouveau (essais d'avant verts)",
+   "service_sature": "aucune lecture de plus : 503 et phrase comme avant",
+   "donnee_absente": "journal absent : « pas-calcule » ; compte absent des réglages : compté illisible (glc-2)"
+  },
+  "tests": "npm test du 28/12/2026 sur 89f5ab69 : 11789 tests, 11535 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette), code de sortie 0",
+  "retour_arriere": "git revert du commit de code ; aucune donnée en base n'est écrite",
+  "controle_en_ligne": "Lecture seule : grand livre 2025 et 2026 de la location meublée et des sociétés : « releves_illisibles » à 0, mêmes comptes et mêmes soldes qu'avant",
+  "reste": [
+   "Même compte bancaire donné deux fois : essai ajouté avec la page",
+   "Réunir plus tard l'objet semblable de la carte des cases"
+  ]
+ }
+}
