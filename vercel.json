@@ -76,6 +76,10 @@
       "destination": "/ecarts-constates.html"
     },
     {
+      "source": "/grand-livre",
+      "destination": "/grand-livre.html"
+    },
+    {
       "source": "/api/lmnp",
       "destination": "/api/home?op=lmnp"
     },

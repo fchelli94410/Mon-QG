@@ -22,6 +22,7 @@ export const ECRANS = [
   { fichier: 'public/justificatifs.html', adresse: '/justificatifs', appels: [home({ op: 'sans-justificatif' }, 403)] },
   { fichier: 'public/sans-justificatif.html', adresse: '/sans-justificatif', appels: [home({ op: 'sans-justificatif' }, 403)] },
   { fichier: 'public/ecarts-constates.html', adresse: '/ecarts-constates', appels: [home({ op: 'ecarts-constates' }, 403)] },
+  { fichier: 'public/grand-livre.html', adresse: '/grand-livre', appels: [home({ op: 'grand-livre-lmnp' }, 403), compta({ s: 'liste' })] },
   { fichier: 'public/siri.html', adresse: '/siri.html', appels: [home({ op: 'siri-cle' }, 403)] }
 ];
 /** Écran cassé exprès (entrée « casse » du lancement à la main) : toutes ses lectures attendues rendent 500. */

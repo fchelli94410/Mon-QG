@@ -1,0 +1,46 @@
+{
+  "lot": "grand-livre-champs-1",
+  "code": "fd0dd4c7102238217e861b2f8599b8ba81299251",
+  "cas": [
+    {
+      "cas": "Écriture d'origine « banque » (compté en base le 28/12 : 3 lots de comptes, location meublée et sociétés, 2025 et 2026)",
+      "conforme": true,
+      "resultat": "Écritures de banque des deux journaux inventés, rangés par le vrai moteur : une ligne de relevé par numéro, recopiée (glc-1) ; en base le 28/12, première ligne toujours un compte bancaire des réglages"
+    },
+    {
+      "cas": "Achat par carte (CB), mouvement repris du cabinet (BR), compte suivi ouvert ou fermé (PS), écriture de fin d'année, à-nouveau",
+      "conforme": true,
+      "resultat": "Compte suivi ouvert contre le 108, sur le compte bancaire : aucune ligne de relevé ; aucune autre origine n'en rend (glc-1)"
+    },
+    {
+      "cas": "Première ligne d'une écriture « banque » qui n'est pas le compte bancaire de son journal, ou deux comptes bancaires des réglages dans la même écriture, le même ou deux différents",
+      "conforme": true,
+      "resultat": "Lignes inversées, autre journal, contrepartie bancaire : rien de rendu, écriture comptée illisible, grand livre et « complet » inchangés (glc-2)"
+    },
+    {
+      "cas": "Compte ouvert par plusieurs lignes, compte à une ligne, deux lignes d'une même écriture sur le même compte",
+      "conforme": true,
+      "resultat": "nb_lignes = lignes rendues de chaque compte, somme = lignes de la réponse (glc-3)"
+    },
+    {
+      "cas": "« En face » d'une ligne",
+      "conforme": true,
+      "resultat": "Aucun champ nouveau ; les autres lignes du même numéro sont déjà dans la réponse (relu dans le code)"
+    },
+    {
+      "cas": "Refus sans montant (jamais calculé, en erreur, à recalculer, illisible, différent de la balance)",
+      "conforme": true,
+      "resultat": "Refus : seulement le code, comme avant (glc-4, essais de compta-lotA77gm)"
+    },
+    {
+      "cas": "Export csv de chaque route",
+      "conforme": true,
+      "resultat": "Export de la location meublée comparé à la copie d'avant : identique (gle-lmnp) ; le code de l'export n'a pas changé"
+    },
+    {
+      "cas": "Autre entité, autre année, réglages sans compte bancaire",
+      "conforme": true,
+      "resultat": "Autre entité et 2025 : mêmes champs (glc-4) ; réglages sans compte bancaire : aucune ligne de relevé, toutes comptées illisibles (glc-2)"
+    }
+  ]
+}
