@@ -1,0 +1,86 @@
+{
+  "lot": "constat-pages-1",
+  "code": "c18685a9273d4beef158da3b8b0310c451d7a32d",
+  "cas": [
+    {
+      "cas": "Facture EDF scannée de 4 pages : 3 pages lues par OCR, la 4e ne porte que « Page 4/4 » ; les deux agents disent page 4 « rien à lire »",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « robot : pièces couvertes… » : B1 (3 pages OCR, page 4 non lue, fait [4]) n'est plus compté « lus en partie » ; « pieceCouverte » : LEC pages 2 et 4 couverte"
+    },
+    {
+      "cas": "Avis d'échéance de 2 pages dont la 2e est vraiment blanche (verso)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « robot : pièces couvertes… » : B2 (page 2 vierge, fait [2]) : « OCR : 0 pièce(s) à page blanche » au journal"
+    },
+    {
+      "cas": "Fichier à deux pages blanches (2 vierges)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « pièce couverte seulement si… » : vierges 2, pagesVierges [1,3], fait [1,3] : couverte (« deux pages blanches couvertes »)"
+    },
+    {
+      "cas": "Le robot rend pagesNonLues [3] mais le fait ne couvre que la page 4 (la page 3 porte du texte que l'OCR n'a pas lu)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « pieceCouverte » : pagesNonLues [3] contre fait [2,4] : faux ; « robot : page hors du fait… » : fait [3] pour une page 4 non lue : « 1 scan(s) lus en partie » reste"
+    },
+    {
+      "cas": "Page dite douteuse par le 2e agent (texte fantôme très pâle)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « refus » : listes différentes entre A et B (« lectures différentes : pages ») : aucun fait, la pièce reste non couverte"
+    },
+    {
+      "cas": "Page portant seulement un montant imprimé en couleur pâle (vu « à lire » par un agent)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « phrase… aucun montant » : « page 4 : total 38,17 € », « montant 12 », « 120 EUR », « un chiffre 7 » refusés (« montant ou chiffre ») : aucun fait « rien à lire »"
+    },
+    {
+      "cas": "Fichier remplacé dans OneDrive après le constat (autre empreinte)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « aller-retour » : faitEnregistre avec une autre empreinte rend « fichier changé » ; pieceCouverte(LEC, undefined) faux"
+    },
+    {
+      "cas": "Deux lectures du même agent, ou listes de pages différentes entre A et B",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « refus » : même agent (« deux agents distincts ») et listes différentes (« lectures différentes : pages ») refusés par fusionnerLectures, donc par noter_fait_lu"
+    },
+    {
+      "cas": "Lecture rangée avant ce lot (sans numéros de pages)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « pieceCouverte » : lecture sans pagesVierges/pagesNonLues : faux ; schéma : lecture ancienne acceptée ; lecture.mjs modifié donc versionLecture change et la pièce est relue une fois"
+    },
+    {
+      "cas": "PDF coupé au plafond de 30 pages d'OCR (25 pages non lues)",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « pieceCouverte » : nonLues 25 (pages 31 à 55) contre fait [2] : faux"
+    },
+    {
+      "cas": "Nombre de pages du PDF inconnu et rien lu",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « plafond… nombre de pages inconnu » : pagesNonLues [] avec nonLues 1 ; « pieceCouverte » : non couverte"
+    },
+    {
+      "cas": "Fait rangé à la main illisible ou avec un seul agent en base",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « op pagesvues » : fait d'un seul agent et valeur illisible ignorés, refuses 2 ; seul le fait valide est rendu"
+    },
+    {
+      "cas": "Facture couverte de 4 pages dont 3 lues par OCR (relues 3) et 1 vue à l'œil",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « robot : pièces couvertes… » : B1 couverte envoyée à piecesrobot avec ocr true et complet false (calcul machine)"
+    },
+    {
+      "cas": "Nombre de pages inconnu, page OCR vierge, fait [1] rangé",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « plafond… » : relireParOcr('', null, vierge) rend vierges 1, nonLues 1, pagesVierges [1], pagesNonLues [] ; pieceCouverte(…, [1]) faux"
+    },
+    {
+      "cas": "Phrase de constat « page 2 : total 38,17 € » donnée comme « rien à lire »",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « phrase… aucun montant » : « page 4 : total 38,17 € » refusée par controlerLectureCitee, donc par noter_fait_lu (rien rangé)"
+    },
+    {
+      "cas": "Fait rangé par noter_fait_lu (lectures A et B, deux citations par page), relu par l'op pagesvues puis appliqué à la pièce",
+      "conforme": true,
+      "resultat": "tests/constat-pages-1.test.js « aller-retour » : fusionnerLectures (deux citations par page) puis faitEnregistre rend pages [2,4] ; « op pagesvues » rend ce fait ; « robot » : pièce couverte"
+    }
+  ]
+}
