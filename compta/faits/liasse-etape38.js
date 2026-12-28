@@ -157,7 +157,10 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     const causes = [...lignes.map((/** @type {any} */ y) => {
       const sj = statutsJambe.get(`${y.num}|${y.compte}`) || [];
       if (!sj.length || sj.some((x) => x !== 'a-prouver')) return non; // jambe introuvable, ou en écart, illisible, reprise… : bloquante
-      const p = parCas(parSource.get(String(y.source))); return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
+      // relecture 1 (G1) : pièce qui nomme son compte (compte d'attente, journal-entite.js poserPiecesAttente) = vaut pour la jambe de ce compte
+      // seulement ; pièce sans compte (autres traitements) : lue pour l'écriture, comme avant
+      const m = parSource.get(String(y.source)), pour = !m || m.compte === undefined || String(m.compte) === String(y.compte);
+      const p = pour ? parCas(m) : null; return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
     }),
     ...sts.map((/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null)),
     // M-a (relecture du 28/12) : raison posée sur la balance par le réglage comptes_a_prouver (journal-entite.js) = une cause du compte
