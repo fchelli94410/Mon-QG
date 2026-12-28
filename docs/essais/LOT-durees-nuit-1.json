@@ -1,6 +1,6 @@
 {
  "lot": "durees-nuit-1",
- "code": "2c0671cc9c984568c797453b74e40d82e0ae6ff0",
+ "code": "cae92a2e2b7e4b43ebc9a878fcfae8edd92ad0fa",
  "cas": [
   {
    "cas": "Robot passé il y a moins de 26 heures, sous son maximum",
@@ -15,12 +15,12 @@
   {
    "cas": "Passage annulé alors qu'il avait déjà tourné au moins son maximum, dernier ou suivi d'un passage court",
    "conforme": true,
-   "resultat": "tests/durees-nuit.test.js : annulé à 10 min sur 10, dernier puis suivi d'un court : « TROP LONG, annulé après son maximum » ; limites de temps des huit robots contrôlées (celle des Fiches relevée de 17 à 20 min), vert"
+   "resultat": "tests/durees-nuit.test.js : annulé à 10 min sur 10, dernier puis suivi d'un court ; coupé la veille sans réussite depuis 46 heures ; seul passage ; après un échec : « TROP LONG, annulé après son maximum » à chaque fois ; limites de temps des huit robots contrôlées (celle des Fiches relevée de 17 à 20 min), vert"
   },
   {
    "cas": "Passage annulé avant son maximum, ou jamais démarré (attente en file)",
    "conforme": true,
-   "resultat": "tests/durees-nuit.test.js : annulé à 9 min, liste vide, sans machine, sans étape, dates vides ou inversées : écarté, vert"
+   "resultat": "tests/durees-nuit.test.js : annulé à 9 min puis à 9,9 min, liste vide, sans machine, sans étape, dates vides ou inversées : écarté, vert"
   },
   {
    "cas": "Passage encore en cours à l'heure du bilan",
@@ -50,7 +50,7 @@
   {
    "cas": "Métrique 17 du tableau « travail pro »",
    "conforme": true,
-   "resultat": "tests/tableau-pro-17.test.js, inchangé : vert"
+   "resultat": "tests/tableau-pro-17.test.js, inchangé : vert ; passage annulé pile à son maximum = rouge (tests/durees-nuit.test.js)"
   },
   {
    "cas": "Lancement à la main volontairement long de la sauvegarde (allègement)",
