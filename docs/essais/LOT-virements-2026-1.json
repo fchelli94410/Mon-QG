@@ -1,6 +1,6 @@
 {
  "lot": "virements-2026-1",
- "code": "63a18abdff9169469780abf3cbc664995ba04625",
+ "code": "ac088313eefb23fc2c61896a4ec98bcd6fdb1f4e",
  "cas": [
   {
    "cas": "Virement instantané émis le même jour que deux crédits de même montant sur deux autres comptes, un seul porte la même référence européenne",
@@ -40,7 +40,7 @@
   {
    "cas": "Motif du virement qui cite le nom d'une autre banque que la banque destinataire",
    "conforme": true,
-   "resultat": "tests/virements-2026-1.test.js : « le motif du virement ne nomme jamais la banque », vert"
+   "resultat": "tests/virements-2026-1.test.js : « le motif du virement ne nomme jamais la banque », vert, avec et sans le mot « motif » (forme de trois banques)"
   },
   {
    "cas": "Virement vers un second compte de la même banque, non suivi",
@@ -70,7 +70,7 @@
   {
    "cas": "Facture de fin d'année payée en janvier par carte, par prélèvement et en plusieurs pièces pour un seul paiement",
    "conforme": true,
-   "resultat": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier » et « au journal : facture de l'année d'avant », verts ; vraies lignes de janvier 2026 : huit débits reliés, compte d'attente"
+   "resultat": "tests/virements-2026-1.test.js : « facture de décembre payée en janvier … par prélèvement, par carte, deux pièces pour un paiement », « au journal : facture de l'année d'avant » et « au journal, règle à compte fixe », verts ; vraies lignes de janvier 2026 : huit débits reliés, compte d'attente"
   },
   {
    "cas": "Facture datée de l'année et rangée dans le dossier de l'année d'avant",
@@ -130,7 +130,7 @@
   {
    "cas": "Abonnement mensuel : facture de décembre sans ligne, débit de janvier de même montant, facture de janvier pas encore rangée",
    "conforme": true,
-   "resultat": "tests/virements-2026-1.test.js : « abonnement au même prix à cheval sur deux années », vert ; règle lue aussi sur les lignes de l'année d'avant"
+   "resultat": "tests/virements-2026-1.test.js : « abonnement au même prix à cheval sur deux années », vert : tout débit égal des deux années compte, quels que soient son compte et sa règle ; banque de l'année d'avant absente : non reliée"
   }
  ]
 }
