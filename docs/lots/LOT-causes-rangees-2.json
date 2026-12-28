@@ -34,11 +34,6 @@
     "demande": "Même fil, 28/12 14 h 19 UTC : « Accord, reprends-le maintenant sous un nouveau nom : fiche réécrite en entier, relue par toi point par point contre les deux refus, puis relecteur neuf. Si un troisième « non » porte sur le fond, coupe : d'abord seulement les dotations reprises. »",
     "fait": true,
     "preuve": "Nouveau nom, fiche réécrite, relue contre les deux refus, avis « pro » d'un relecteur neuf (a0043aba78aaea84f) avant code ; relecture du code « pro » (aaad2424b36640689)."
-   },
-   {
-    "demande": "Fil voisin, 28/12 15 h 53 UTC : « Fusionne origin/main dans ta branche, prends journal-lmnp-26, fais relire la fusion et refaire les essais, puis donne-moi la nouvelle tête avant 19 h pour le 2e envoi du soir. »",
-    "fait": true,
-    "preuve": "Fusion 8788cf4f (journal-lmnp-26), relue (1 non puis pro), correctif 8fdf38e7, essais refaits c253816f ; compta-lot51e 10/10, virements-2026-1 27/27, causes-rangees-2 16/16."
    }
   ],
   "cas": [
@@ -123,7 +118,7 @@
    "service_sature": "Sans objet : fonctions pures, aucune lecture ajoutée (diff).",
    "donnee_absente": "Verdicts absents ou périmés : controle-non-fait (essai 6) ; à-nouveaux absents : controle-non-fait (essai 3) ; quote-part absente : controle-non-fait (essais 7 et 12)."
   },
-  "reste": "MOYEN : essai avant/après tautologique, égalité prouvée par la comparaison base/tête du relecteur ; instantané figé au prochain lot. FAIBLE : codes des raisons de prêts (journal-lmnp.js:433) ; essai de la décision « comptée » sans date. Versions journal-lmnp-25 et journal-fin-annee-9 à reprendre sur la recette à l'envoi.",
+  "reste": "MOYEN : essai avant/après tautologique, égalité prouvée par la comparaison base/tête du relecteur ; instantané figé au prochain lot. FAIBLE : codes des raisons de prêts (journal-lmnp.js:433) ; essai de la décision « comptée » sans date. Versions journal-lmnp-25 et journal-fin-annee-9 à reprendre sur la recette à l'envoi. Fusion de main demandée par un fil voisin (28/12 15 h 53 UTC) : faite en 8788cf4f (journal-lmnp-26), relue (1 non puis pro), correctif 8fdf38e7, essais refaits c253816f.",
   "tests": "TZ=Europe/Paris node --test tests/causes-rangees-2.test.js (16 réussis) et 140 fichiers voisins sans échec ; tsc et eslint propres. Après fusion de main : compta-lot51e 10/10, virements-2026-1 27/27, causes-rangees-2 16/16, 157 fichiers voisins verts sauf compta-lot51e (corrigé) ; tsc et eslint propres.",
   "retour_arriere": "git revert des commits du lot ; rien rangé : le journal est recalculé au passage LMNP suivant.",
   "controle_en_ligne": "Après le passage LMNP 2025 suivant, en lecture seule sur qg_etat base-journal-lmnp:2025 : version journal-lmnp-25 ; jambes à prouver sans champ causes : seulement hors du lot (décisions, OD reçues) ; aucune cause nature-non-lue ni montant-incertain hors des lignes « pièce attendue » ; dotations egal-cabinet avec reprise-cabinet ; nombres d'écritures, total à prouver et balance identiques au passage d'avant."
