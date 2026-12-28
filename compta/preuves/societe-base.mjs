@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Robot « Journal de banque », passage « depuis la base » d'une société (lot societes-base, 24/12/2026), lancé à la main seulement :
+// Robot « Journal de banque », passage « depuis la base » d'une société (lot societes-base, 24/12/2026), lancé à la main, ou la nuit (lot nuit-legere-1) :
 //   node compta/preuves/societe-base.mjs --an=2025 --entite=E
 // Quand OneDrive n'est pas joignable (appli de secours) : jeux contrôlés, inventaire et classement refaits (op societebase), puis ouverture, journal,
 // forme du FEC et liasse, comme au passage complet. N'est PAS un passage complet : ni relevé, ni papier, ni FEC, ni avis relus ; il le dit

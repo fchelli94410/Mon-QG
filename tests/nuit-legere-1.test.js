@@ -1,9 +1,11 @@
 // Lot nuit-legere-1 (28/12/2026, étape 50) : à l'horaire, Classement et Journal recalculent depuis la base ; le jour, rien ne change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { societesReglees, toutesLesSocietes } from '../compta/preuves/societe-base.mjs';
 import { dureesRobots } from '../scripts/durees-robots.mjs';
 import { cibleAlerte } from '../api/_cible_alerte.js';
@@ -30,6 +32,10 @@ test('NUIT-1 : tâche de nuit : garde-fou d’abord, secours seul, année des r�
     assert.match(b, /\n {4}concurrency:\n {6}group: compta-secours\n {6}cancel-in-progress: false\n/); assert.match(b, /\n {6}GARDE_COMPTA: \$\{\{ github\.workspace \}\}\/garde-compta\.json/);
     assert.equal((b.match(/MONQG_URL: https:\/\/mon-qg-secours\.onrender\.com/g) || []).length, 1); assert.doesNotMatch(b, /inputs\.|secrets\.|apt-get|vars\./);
     assert.match(b, /if: always\(\)\n {8}uses: \.\/\.github\/actions\/compte-compta\s*$/);
+    // une étape de calcul sautée ou dont l'échec est caché donnerait une nuit verte sans calcul
+    assert.doesNotMatch(b, /continue-on-error|\|\||; *true|set \+e/); assert.deepEqual([...b.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]), w === 'journal' ? ['always()', 'always()'] : ['always()']);
+    const calcul = b.split(/\n {6}- /).find((x) => x.includes(prog)) || ''; assert.doesNotMatch(calcul, /\bif:/); assert.ok(calcul.endsWith(`run: node compta/preuves/${prog}`), calcul);
+    assert.match(b, /GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: node scripts\/garde-fou\.mjs debut-compta\n/);
     const p = plafonds.find((/** @type {any} */ x) => x.workflow === `compta-${w}.yml`); assert.equal(p.tache_nuit, 'nuit'); assert.ok(Number((/timeout-minutes: (\d+)/.exec(b) || [])[1]) > p.minutes);
   }
   assert.match(taches(lire('.github/workflows/compta-journal.yml')).nuit, /if: always\(\)\n {8}run: node compta\/preuves\/annees\.mjs --limite\n/, 'exercice clos pas jugé : rouge, comme avant');
@@ -60,17 +66,22 @@ test('NUIT-1 : sociétés l’une après l’autre ; un écart ou une panne lais
   assert.ok(societesReglees().length > 0, 'vrais réglages'); assert.ok(!societesReglees().includes('LMNP'));
 });
 
-test('NUIT-1 : le vrai programme arrêté faute de place : rouge, sociétés non faites nommées, aucun appel à l’appli', async () => {
-  const appels = /** @type {string[]} */ ([]), srv = createServer((q, r) => { appels.push(String(q.url)); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ value: 'jeton' })); });
-  await new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok(null)));
+/** Le vrai programme, appels réseau remplacés et comptés (jamais envoyés) ; accord = place accordée par le garde-fou, null = fichier absent. @param {number | null} accord */
+async function vraiProgramme(accord) {
+  const d = mkdtempSync(join(tmpdir(), 'nuit-')), journal = join(d, 'appels'), garde = join(d, 'garde.json'), MO = 1e6;
+  writeFileSync(journal, ''); if (accord !== null) writeFileSync(garde, JSON.stringify({ accorde: accord * MO, appel: 5 * MO, hebergement: 0, base: 0, enVol: 0, nuit: true }));
+  writeFileSync(join(d, 'faux.mjs'), `import { appendFileSync } from 'node:fs';\nglobalThis.fetch = async (u) => { const jeton = String(u).startsWith('https://jeton.invalid'); if (!jeton) appendFileSync(${JSON.stringify(journal)}, new URL(String(u)).searchParams.get('entite') + '\\n'); return new Response(JSON.stringify(jeton ? { value: 'x' } : { ok: false, erreur: 'refus lisible' }), { status: 200, headers: { 'content-type': 'application/json' } }); };\n`);
   try {
-    const u = `http://127.0.0.1:${/** @type {any} */ (srv.address()).port}`, env = { ...process.env, GARDE_COMPTA: '/inexistant/garde.json', MONQG_URL: u, ACTIONS_ID_TOKEN_REQUEST_URL: `${u}/jeton?x=1`, ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x' };
-    const c = spawn(process.execPath, ['compta/preuves/societe-base.mjs', '--an=2025', '--toutes'], { cwd: RACINE.pathname, env, timeout: 60000 });
-    let dit = ''; c.stdout.on('data', (d) => { dit += d; }); c.stderr.on('data', (d) => { dit += d; });
-    const code = await new Promise((ok) => c.on('close', ok));
-    assert.equal(code, 1, dit); assert.match(dit, /aucune place accordée/); assert.match(dit, new RegExp(`::error::pas fini : ${societesReglees().join(', ')}`));
-    assert.deepEqual(appels.filter((x) => !x.startsWith('/jeton')), []);
-  } finally { srv.close(); }
+    const env = { ...process.env, GARDE_COMPTA: garde, MONQG_URL: 'https://appli.invalid', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton.invalid/?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x' };
+    const r = spawnSync(process.execPath, ['--import', pathToFileURL(join(d, 'faux.mjs')).href, 'compta/preuves/societe-base.mjs', '--an=2025', '--toutes'], { cwd: RACINE.pathname, env, encoding: 'utf8', timeout: 25000 });
+    return { code: r.status, dit: r.stdout + r.stderr, appels: readFileSync(journal, 'utf8').split('\n').filter(Boolean) };
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
+test('NUIT-1 : le vrai programme : sans place accordée, aucun appel ; place épuisée en route, la suite nommée ; refus de l’appli, rouge', async () => {
+  const S = societesReglees(); assert.ok(S.length >= 2);
+  const sans = await vraiProgramme(null); assert.equal(sans.code, 1, sans.dit); assert.deepEqual(sans.appels, []); assert.match(sans.dit, new RegExp(`::error::pas fini : ${S.join(', ')}\\n`));
+  const court = await vraiProgramme(6); assert.equal(court.code, 1, court.dit); assert.deepEqual(court.appels, [S[0]]); assert.match(court.dit, /arrêt avant la limite gratuite/); assert.match(court.dit, new RegExp(`::error::pas fini : ${S.slice(1).join(', ')}\\n`));
+  const refus = await vraiProgramme(25); assert.equal(refus.code, 1, refus.dit); assert.deepEqual(refus.appels, S, 'une demande chacune, refus lisible jamais redemandé'); assert.doesNotMatch(refus.dit, /pas fini/);
 });
 
 test('NUIT-1 : durée : la tâche qui a travaillé est mesurée ; ancien passage sans tâche de nuit, nuit sautée, nuit coupée', async () => {
