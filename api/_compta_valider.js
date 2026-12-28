@@ -34,7 +34,7 @@ function conclureMeuble(an, lus, gel, maintenant, reglages) {
   if (gel.etat === 'ok') {
     if (!memesEcritures(an, gel, v)) return refus('journal-valide-different');
     const g = grandLivre(gel.valide, an);
-    return g.code ? refus(g.code) : lectureValider({ entite: LMNP, an, gl: g, valide_le: jourParis(new Date(gel.fiche.le)) });
+    return g.code ? refus(g.code) : lectureValider({ entite: LMNP, an, gl: g, valide_le: jourParis(new Date(gel.fiche.le)), papiers: gel.fiche.papiers ?? null }); // ceux de la fiche, jamais recomptés
   }
   if (!v || v.erreur) return refus(grandLivre(v, an).code);
   if (!v.calcul || !cases || cases.calcul !== v.calcul || (comparaison && comparaison.calcul !== v.calcul)) return refus('a-recalculer');

@@ -39,3 +39,6 @@ html{scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .controles i{flex:none;width:24px;height:24px;border-radius:50%;background:#1E8A52;color:#fff;display:grid;place-items:center;font-size:14px;font-style:normal;font-weight:700}
 .controles .so{color:#4B5160;padding-left:36px}
 .effet p+p{margin-top:8px}
+/* lot valider-clic-2 : bouton actif (écran 3 de la maquette) */
+.bas button:not([disabled]){background:#1A1C21;color:#fff;cursor:pointer}
+.resume:focus{outline:none}

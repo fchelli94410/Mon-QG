@@ -88,9 +88,9 @@ async function vue(rep, largeur, f, image = '') {
 
 for (const largeur of [390, 1440]) test(`VE3-E1 ${largeur} : « prêt » avec papiers attendus : trois nombres lus, papiers, contrôles cochés, effet du bouton ; bouton grisé`, saut, () => vue(lecture(par([PAP, NON])), largeur, async (p, t) => {
   assert.equal(await p.textContent('.resume .tag'), 'Prêt à valider'); const l = lecture().lignes; assert.equal((await p.textContent('.n')).trim(), `${l.prouvees} ligne${l.prouvees > 1 ? 's' : ''} prouvée${l.prouvees > 1 ? 's' : ''} sur ${l.total}`);
-  assert.deepEqual(await p.locator('.groupe h2').allTextContents(), ['Papier attendu', 'Contrôlé par l’appli', 'Ce que fait « Valider »']); assert.match(await p.textContent('.attendu'), /papier attendu1\s236 lignes, pas prouvées12\s345,00.*montant non mesuré.*Pas dans une déclaration tant que le papier manque\./); assert.match(t, /hors motifs non mesurés/);
+  assert.deepEqual(await p.locator('.groupe h2').allTextContents(), ['Papier attendu', 'Contrôlé par l’appli', 'Ce que fait « Valider »']); assert.match(await p.textContent('.attendu'), /papier attendu1\s236 lignes, pas prouvées12\s345,00.*montant non mesuré.*Reste à prouver tant que la preuve manque\./); assert.match(t, /hors motifs non mesurés/);
   assert.equal(await p.locator('.controles .ok i').count(), 4); assert.match(t, /12 dépenses sans facture tranchées par choix écrit, comptées ou non\./); assert.match(t, new RegExp(`Les écritures de ${AN} sont figées.*Rien n’est envoyé aux impôts\\.`)); assert.match(t, /À relire avant de valider/); assert.doesNotMatch(t, /Réponse attendue|L’appli s’en occupe|arrive\.\s*L’écran/);
-  assert.equal(await p.locator('.bas button').isDisabled(), true); await p.locator('.bas button').click({ force: true }); assert.match(await p.textContent('.bas'), /Le bouton arrive\./); assert.equal(etat.urls.length, 2, 'aucun appel de plus');
+  assert.equal(await p.locator('.bas button').isDisabled(), true); await p.locator('.bas button').click({ force: true }); assert.match(await p.textContent('.bas'), /validation impossible\./); assert.equal(etat.urls.length, 2, 'aucun appel de plus');
   await p.evaluate(() => window.scrollTo(0, 1e6)); const [fin, bas] = await Promise.all(['.fin', '.bas'].map((x) => p.locator(x).boundingBox())); assert.ok(fin.y + fin.height <= bas.y, 'fin cachée');
 }, 'pret'));
 

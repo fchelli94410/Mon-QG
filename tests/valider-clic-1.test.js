@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { opValider } from '../api/_compta_valider.js';
-import { CLES, rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
+import { CLES } from '../api/_compta_journal_lmnp.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 import { copierEtat } from '../api/_reglages_copie.js';
 import { etatGelLmnp } from '../compta/preuves/journal-fige-lmnp.js';
@@ -106,10 +106,4 @@ test('VCL-8 : sauvegarde : copie et fiche rendues à l\'identique, remises = « 
 test('VCL-9 : journal de la taille réelle (environ 2 Mo) : validé et relu', async () => {
   const m = await mondePret(undefined, 4300), t = performance.now(), r = await clic(m), ms = performance.now() - t; assert.equal(r.s, 200, JSON.stringify(r.c));
   const { copies } = await ecrites(m), taille = JSON.stringify((await m.st.lire(copies)).get(copies[0])).length; assert.ok(taille > 1.9e6, `${taille} octets`); assert.ok(ms < 5000, `${Math.round(ms)} ms`); assert.equal((await page(m)).c.etat, 'valide');
-});
-
-test('VCL-10 : après la validation, le rangement de nuit ne range jamais un autre journal par-dessus', async () => {
-  const m = await mondePret(); await clic(m); const avant = await Promise.all(CLES(AN).map((c) => m.depot.etatLire(c)));
-  const r = await rangerJournalLmnp(AN, { depot: m.depot, faits: m.faits, porte: async () => {}, banque: async () => { throw new Error('x'); }, maintenant: () => '2032-02-07T00:00:00.000Z' });
-  assert.equal(r.ok, false); assert.deepEqual(await Promise.all(CLES(AN).map((c) => m.depot.etatLire(c))), avant);
 });

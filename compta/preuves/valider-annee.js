@@ -4,7 +4,7 @@
 // entier (controle_le, compta/preuves/controle-complet.js), aucune raison, lignes comptées ; un papier attendu ne l'empêche pas.
 import { DIT_REPRIS } from '../faits/grand-livre.js';
 
-export const VERSION_VALIDER = 'valider-annee-3';
+export const VERSION_VALIDER = 'valider-annee-4';
 /** raisons qu'un choix de l'utilisateur lève (liste fermée) ; toute autre raison, connue ou non, va à l'appli */
 const REPONSES = ['compte d\'attente, choix comptable à faire', 'decisions-refusees'];
 export const GROUPES = Object.freeze([
@@ -82,14 +82,15 @@ export function choixLus(v) {
 }
 
 /**
- * @param {{ entite: string, an: number, gl: any, jugement?: any, rechercheLue?: boolean, perime?: boolean, valide_le?: string | null, controle_le?: string | null, controles?: any[] | null, choix?: number | null }} e
+ * @param {{ entite: string, an: number, gl: any, jugement?: any, rechercheLue?: boolean, perime?: boolean, valide_le?: string | null, controle_le?: string | null, controles?: any[] | null, choix?: number | null, papiers?: any }} e
  *   gl : grand livre du même journal ; jugement : jugerJournal du même journal ; perime : une source comparée a changé ; valide_le : jour de
  *   la validation (heure de Paris) d'une année déjà validée ; controle_le : début du dernier calcul complet de ce journal, null s'il ne vaut plus ;
- *   controles, choix : controlesLus et choixLus du même journal, exigés pour « pret » et rendus avec lui seulement
+ *   controles, choix : controlesLus et choixLus du même journal, exigés pour « pret » et rendus avec lui seulement ;
+ *   papiers : ceux de la fiche d'une année validée, rendus tels quels
  */
-export function lectureValider({ entite, an, gl, jugement, rechercheLue = false, perime = false, valide_le = null, controle_le = null, controles = null, choix = null }) {
+export function lectureValider({ entite, an, gl, jugement, rechercheLue = false, perime = false, valide_le = null, controle_le = null, controles = null, choix = null, papiers = null }) {
   const tete = { version: VERSION_VALIDER, entite, an, maj: gl ? gl.maj : null, controle_le: /** @type {string | null} */ (null) };
-  if (valide_le) return { ...tete, etat: 'valide', valide_le, lignes: lignesDe(gl), groupes: [], papiers: null };
+  if (valide_le) return { ...tete, etat: 'valide', valide_le, lignes: lignesDe(gl), groupes: [], papiers };
   if (perime) return { ...tete, etat: 'bloque', valide_le: null, lignes: null, groupes: grouper([{ ...FRAICHEUR, vu: 'périmé' }]), papiers: null };
   const dite = jugement.raisons.some((/** @type {any} */ x) => x.champ === 'à jour'), frais = !dite && !!controle_le, lignes = lignesDe(gl);
   const raisons = [...(dite || frais ? [] : [FRAICHEUR]), ...jugement.raisons, ...(lignes ? [] : [LIGNES])];

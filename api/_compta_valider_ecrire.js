@@ -27,10 +27,12 @@ function memeSite(h) {
 /** corps { e, an, calcul } et rien d'autre, 1 Ko au plus ; null = illisible @param {any} requete */
 async function demandeLue(requete) {
   if (!/^application\/json(?:\s*;|$)/i.test(String(requete.headers['content-type'] || '')) || Number(requete.headers['content-length'] || 0) > TAILLE_MAX) return null;
-  let b = requete.body;
+  /** @type {any} */ let b;
   try {
+    b = requete.body; // sur Vercel, accesseur qui lève quand le JSON est cassé
     if (b === undefined) { const l = []; let n = 0; for await (const c of requete) { n += c.length; if (n > TAILLE_MAX) return null; l.push(Buffer.from(c)); } b = Buffer.concat(l).toString('utf8'); }
-    if (typeof b === 'string') b = b.length > TAILLE_MAX ? null : JSON.parse(b);
+    if (Buffer.byteLength(typeof b === 'string' ? b : JSON.stringify(b) || '') > TAILLE_MAX) return null;
+    if (typeof b === 'string') b = JSON.parse(b);
   } catch { return null; }
   return b && typeof b === 'object' && !Array.isArray(b) && Object.keys(b).sort().join() === 'an,calcul,e' && typeof b.e === 'string' && Number.isInteger(b.an) && b.an >= 2000 && b.an <= 2099 && typeof b.calcul === 'string' && /^[0-9a-f]{64}$/.test(b.calcul) ? b : null;
 }
