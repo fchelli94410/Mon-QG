@@ -1,0 +1,183 @@
+{
+ "lot": "cases-locations-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot cases-locations-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "1739dffaf7d672a936d00e6fc6efce80490bc1aa",
+ "relu": "bccbf9389840db3771ed5bfa5aa55da3aab151e1",
+ "rapport": "docs/lots/LOT-cases-locations-1-relecture.md",
+ "rapport_sha256": "f2f292e9d6fc4751a244a73d145c1b7a51bc6ae5971d789768d944016adc94c3",
+ "refus": [],
+ "regles_comptables": "aucune : carte de lecture, aucun montant ni compte ne change",
+ "maquettes": "public/compta.html, carte des cases : écran 1 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : la liste de l'écran 1 « Accueil : cases prouvées » de la location meublée, avec sa ligne « Valider l'année ». L'ouverture d'une case sur ses écritures est le lot suivant : aucune case n'est cliquable ici, rien ne laisse croire qu'elle l'est.",
+    "fait": true,
+    "preuve": "Carte de la location meublée : liste des cases et ligne « Valider l'année » ; aucune case cliquable (essai « année calculée », captures regardées)"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année ». « Petits lots. »",
+    "fait": true,
+    "preuve": "Premier lot de l'ordre demandé ; l'ouverture d'une case est le lot suivant, ouverture-locations-1"
+   },
+   {
+    "demande": "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "fait": true,
+    "preuve": "Nombres et montants recopiés de base-cases-lmnp et du grand livre par la route ; aucun calcul dans l'écran (essais « année calculée » et « nombres incohérents »)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année lue dans l'adresse, repli sur l'année d'avant pour l'année en cours seulement ; cases lues dans les réglages, rien de propre à une personne (essai « repli »)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Location meublée, année avec journal, cases et liasse du même calcul, compte d'attente non soldé (lu en base le 28/12 pour 2025)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « année calculée » : montants, lignes et total de la base, nombre sans preuve = grand livre, phrase du compte d'attente, date de Paris (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Année dont la liasse n'est pas rangée (lu en base le 28/12 pour 2026) : aucune ligne base-liasse, cases rangées avec une date de liasse vide",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « liasse absente des deux côtés » : montrée ; d'un seul côté : à refaire (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Case dont toutes les lignes sont prouvées au journal : liste « a_prouver » vide et lignes > 0 (jamais « prouvé = total » : des lignes à prouver peuvent se compenser)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « case prouvée au journal » : raison dite ; deux restes qui se compensent restent à prouver (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Case des dotations entièrement prouvée, sans manque ni écart ; la famille « dotations » peut être « incomplete » sans que la case rangée le dise",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Même essai : phrase de la fin d'année, état à prouver (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Grand livre refusé : journal illisible ou sans écriture, ou différent de la balance",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « refus » : trois refus, 409, phrase existante, aucun nombre (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Ordre des contrôles, pour chaque année lue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « repli », « année validée » et « refus » : fiche de gel d'abord, aucun repli après elle ni après un refus, aucun appel sans journal (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Refus et erreurs lus par l'écran",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « refus », « repli » et « branchement » : phrase dans « erreur », année lue dans le titre (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Case avec des manques, un écart au tableau ou un total inconnu : dotations écartées, prêt dont les intérêts ne sont pas partagés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « case prouvée au journal » : incomplet, à contrôler, non calculé ; jamais 0,00 € (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Montants d'un journal dont la fin d'année n'est pas finie",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « année calculée » : phrase présente (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Cases qui ont des écritures mais ne sont pas parmi les cases rendues (non_rendues)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « cases non rendues » : 2 autres cases dites (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Année validée : fiche de gel présente",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « année validée » : vraie validation sur données inventées ; date, lien, aucune case ; journal différent et fiche illisible refusés (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Case sans aucune ligne au journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « case prouvée au journal » : « aucune écriture au journal, à contrôler », montant tu (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Compte d'attente non soldé, écritures refusées, ou compte sans case : des totaux ne sont pas définitifs",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « année calculée » et « cases non rendues » : une fois sur la carte, compte à solde nul pas compté, aucun numéro (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Plusieurs raisons sur une case",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « case prouvée au journal » et « cases non rendues » : première raison, nombre des autres, sans empreinte (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Nombre de lignes à prouver d'une case",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « case prouvée au journal » et « forme inconnue » : somme faite par la route, incohérence = 500 (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Case en erreur au calcul (somme différente, ligne illisible)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « case prouvée au journal » : « montant non calculé », les autres cases restent (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Classement, verdicts, libellés, relevés, liasse, choix, réglages ou version du code changés depuis le calcul, ou réécriture en cours",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « calcul à refaire » : onze changements, aucun nombre, aucun robot nommé (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Source que recalculer ne compare pas (pièces, plateformes, prêts, à-nouveaux, règles compte vers case) changée depuis",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « année calculée » : phrase et date présentes (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Journal rangé en erreur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « refus » : 409, sans repli (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Année en cours sans cases rangées",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « repli » : cinq situations (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Libellé d'une case",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « écran » : libellé de la liste commune, numéro seul sinon (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Ligne « Bilan » de la maquette",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « écran » : à venir, hors du compte (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Ligne « Valider l'année »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essais « écran », « calcul à refaire », « repli » : lien et nombre ; lien HTML ordinaire, donc au clavier (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Perso et sociétés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « branchement », et les 20 essais existants de la carte des sociétés, seuls les numéros de version des fichiers changés (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Nom, libellé ou raison lus avec du code HTML",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « écran » : balise affichée en texte (tests/cases-locations-1.test.js)"
+   },
+   {
+    "cas": "Changement d'entité pendant la lecture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-cases-locations-1.json : Essai « branchement » : réponse rangée sous son entité et son année (mécanisme existant) (tests/cases-locations-1.test.js)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai des formes inconnues : 500 et phrase, aucun compteur ni montant ; reste : 0 ligne avec un total non nul, et « manques » à null (lot suivant)",
+   "service_sature": "Essai base lente ou muette : 503 et phrase au bout du délai",
+   "donnee_absente": "Essai « repli » : phrase et statut 200 quand aucune case n'est rangée ; lecture ratée : 503"
+  },
+  "tests": "npm test du 28/12/2026 sur bccbf938 : 11985 tests, 11731 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : la carte redevient réservée aux sociétés ; rien n'est écrit en base",
+  "controle_en_ligne": "Lecture seule, session connectée : accueil de la location meublée 2025 et 2026 ; mêmes montants et mêmes nombres de lignes que la base ; compter les raisons affichées en mots du code",
+  "reste": [
+   "Lot ouverture-locations-1 : les deux points MOYEN et les FAIBLE 1 et 3, puis l'ouverture d'une case",
+   "Contrôle pièce et banque par case, et état de la fin d'année, à ranger par le calcul des cases : « juste » reste à 0 d'ici là",
+   "Bilan de la location : étape 77"
+  ]
+ }
+}
