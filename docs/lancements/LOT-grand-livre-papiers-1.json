@@ -1,0 +1,121 @@
+{
+ "lot": "grand-livre-papiers-1",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 4, « Le grand livre », montre le papier de chaque ligne ouverte (« Papier : Facture de janvier », en lien), à la place de « pas encore montré ici ». Location meublée seulement ; les sociétés suivent dans un lot à part.",
+  "Planifier la livraison, 28/12 : « Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année. Petits lots. » « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+  "Reprise de la relecture du lot ouverture-locations-1 : commentaire périmé « une case ne s'ouvre pas encore » dans public/compta-accueil.js."
+ ],
+ "existant": "Papier d'une écriture : compta/preuves/ouverture-cases-lmnp.js › papierDe (verdict du juge, seulement « reliee », clé que lit le journal), relu « pro » au lot ouverture-locations-1 ; fiche du fichier et papier protégé : api/_compta_cases_locations.js › avecPapiers. Les deux deviennent communs aux deux écrans : aucune seconde règle. Route op=grand-livre-lmnp (api/_compta_grand_livre.js) : lit déjà les verdicts et refuse le journal s'ils ne sont pas à jour. Page : public/grand-livre.js et grand-livre-regles.js › detail. Ouverture : route existante op=pieces-ouvrir.",
+ "maquette": "Écran 4 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h ; « Papier » suivi du nom du papier en lien. Rien d'autre n'est dessiné.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées, par la vraie route ; dans un vrai navigateur, 390 et 1440, base à 200 ms par lecture et journal de la taille du plus gros en ligne : page prête, ligne ouverte et papier ouvert en moins de 5 s chacun ; captures regardées ; npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : 2025 et 2026, nombre d'écritures avec papier ouvrable égal au compte fait en base.",
+ "cas_reels": [
+  {
+   "cas": "Ligne d'une écriture dont le verdict est « reliee » et le fichier suivi",
+   "attendu": "« Papier » : nom du fichier en lien, ouvert dans un autre onglet par op=pieces-ouvrir ; même papier sous toutes les lignes de la même écriture, compte de banque compris ; plusieurs fichiers : tous montrés, chacun une fois",
+   "piege": false
+  },
+  {
+   "cas": "Même écriture vue dans le grand livre et dans la case de la liasse",
+   "attendu": "même réponse mot pour mot, sauf la phrase des papiers non lus (« ferme puis rouvre la case » d'un côté, « recharge la page » de l'autre) : une seule règle, essayée sur les deux routes avec le même journal",
+   "piege": true
+  },
+  {
+   "cas": "Verdict « a-prouver », « perso » ou « annule » avec pièces candidates, sur un relevé ou un achat par carte ; verdict inconnu ou en double",
+   "attendu": "« aucun papier relié » pour les trois premiers ; « à revoir » sinon ; nom et identifiant du candidat absents du champ « papiers » ; le reste de la réponse (références, raisons du journal) reste celui d'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Papier de locataire ou en quarantaine",
+   "attendu": "« protégé », dit une fois même si plusieurs papiers le sont ; nom, dossier et identifiant absents du champ « papiers »",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée sans fiche suivie, ou clé d'un contrat (« doc:… »)",
+   "attendu": "« relié, pas ouvrable ici », sans identifiant ; jamais « aucun »",
+   "piege": true
+  },
+  {
+   "cas": "Écriture sans verdict : achat par carte, gérant, conciergerie, plateforme, prêt, fin d'année, solde repris au 1er janvier",
+   "attendu": "relevé ou carte : « aucun papier relié » ; référence lisible du journal : « Référence du journal, papier non contrôlé ici : … » ; sinon « non contrôlé ici » ; jamais une phrase qui dit qu'un papier existe ; la référence peut être lue deux fois (« Papier » et « Référence »), c'est voulu",
+   "piege": true
+  },
+  {
+   "cas": "Écriture de relevé ou de carte sans papier et sans aucun compte de charge ni de produit : prélèvement de la carte (ses achats ont leurs papiers ailleurs), virement interne, échéance de prêt",
+   "attendu": "« aucun papier relié ; cette écriture ne touche ni charge ni produit », même phrase dans la règle commune ; jamais « aucun papier relié » seul, qui laisserait croire à un papier manquant",
+   "piege": true
+  },
+  {
+   "cas": "Fichier disparu de OneDrive alors que sa fiche existe",
+   "attendu": "lien montré ; la route d'ouverture répond par son refus d'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Papier relié sur une ligne « sans preuve »",
+   "attendu": "lien montré, étiquette « sans preuve » et raison gardées ; aucun nombre ni statut du grand livre ne change",
+   "piege": true
+  },
+  {
+   "cas": "Fichier csv « Télécharger »",
+   "attendu": "identique au caractère près à celui d'aujourd'hui ; aucune fiche de papier lue pour lui",
+   "piege": true
+  },
+  {
+   "cas": "Société, dont le grand livre vient d’une autre route",
+   "attendu": "réponse sans « papiers » : « pas encore montré ici », comme aujourd'hui ; aucune lecture ajoutée",
+   "piege": false
+  },
+  {
+   "cas": "Nombre de lectures",
+   "attendu": "une seule réponse du grand livre par visite, aucun appel au clic sur une ligne ; en base, un appel de plus au total, fait en deux requêtes au plus pour 129 (2025) ou 156 (2026) verdicts reliés",
+   "piege": false
+  },
+  {
+   "cas": "Nom de papier contenant du code de page, vide, ou très long",
+   "attendu": "échappé ; vide : « ouvrir le document » ; retour à la ligne sans déborder ; lien d'au moins 44 px de haut",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant ou clé dans le champ « papiers »",
+   "attendu": "le champ « papiers » porte seulement l'identifiant d'un fichier suivi et non protégé ; ni source d'écriture, ni clé de verdict, ni empreinte ; la page contrôle aussi la forme de l'identifiant avant d'écrire un lien",
+   "piege": true
+  },
+  {
+   "cas": "Règles sorties de la route des cases pour servir aux deux écrans",
+   "attendu": "essais des lots cases-locations-1 et ouverture-locations-1 verts sans changer leurs attentes",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Location meublée : « papiers » absent, de forme inconnue, ou sans l'écriture d'une ligne : page « La réponse est illisible. », aucun montant ; société : champ absent = « pas encore montré ici ». Jamais « aucun papier » par défaut.",
+  "service_sature": "Fiches des papiers en échec ou muettes : délai propre de 5 s ; le grand livre est montré, « non lus : recharge la page » à la place des seuls liens ; base en panne : 503 et phrase, comme aujourd'hui.",
+  "donnee_absente": "Verdict absent : « aucun papier relié » ou « non contrôlé ici » selon l'écriture ; fiche absente : « relié, pas ouvrable ici » ; lien seulement si la fiche est suivie et non protégée."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant neuf (28/12/2026)",
+  "verdict": "pro",
+  "avis": "0 grave. Quatre points moyens écrits dans les cas et les pannes : secrets jugés sur le seul champ « papiers », prélèvement de carte et virements dits sans faire croire à un papier manquant, fichier disparu, champ absent en location meublée. À reprendre ailleurs : la référence « Facture à payer » porte une clé de pièce, déjà visible aujourd'hui dans le grand livre."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot ouverture-locations-1 relu « pro », même branche ; page /grand-livre dans l'envoi de la nuit du 28/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_grand_livre.js, api/_compta_cases_locations.js, un petit module commun api/, compta/preuves/ouverture-cases-lmnp.js, public/grand-livre.js, grand-livre-regles.js, versions ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Formes et nombres des verdicts et des fiches 2025 et 2026 lus en base le 28/12 ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Montrer un papier protégé : même prédicat que la route d'ouverture, essai sur la réponse entière. Ralentir la page : une lecture de plus, bornée à 5 s. Poids : quelques dizaines de ko de plus par visite."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la page redit « pas encore montré ici » ; rien n'est écrit en base."
+  }
+ }
+}

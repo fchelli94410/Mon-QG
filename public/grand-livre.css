@@ -44,6 +44,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1A1C
 .det dt{color:#4B5160;flex:none}
 .det dd{text-align:right;min-width:0;overflow-wrap:anywhere}
 .det dd span{display:block}
+.det dd a{display:flex;align-items:center;justify-content:flex-end;min-height:44px;color:#1F5FC4;font-weight:600;overflow-wrap:anywhere}
+.det dd a:first-child{margin-top:-11px}
 .cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vide{padding:22px 0;text-align:center;color:#4B5160}
 .alerte{background:#FFF1D6;border-radius:14px;padding:12px 16px;color:#5C3B00;margin-bottom:14px}

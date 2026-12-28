@@ -13,7 +13,10 @@
     if (!objet(j) || j.code !== null || j.an !== an || (entite !== LMNP && net(j.entite) !== net(entite)) || !texte(j.statut) || !texte(j.maj) || Number.isNaN(Date.parse(j.maj))) return null;
     if (![j.lignes, j.a_prouver, j.ecritures_refusees, j.releves_illisibles].every(nb) || !Array.isArray(j.comptes) || !j.comptes.length || !Array.isArray(j.reserves) || !j.reserves.every(objet) || !Array.isArray(j.limites) || !j.limites.every(texte) || !objet(j.releves)) return null;
     if (!Object.values(j.releves).every((r) => objet(r) && texte(r.date) && texte(r.compte) && entier(r.debit) && entier(r.credit))) return null;
-    const ligneOk = (l) => objet(l) && texte(l.date) && F.dateFr(l.date) !== '' && texte(l.num) && texte(l.origine) && texte(l.libelle) && texte(l.statut) && nul(l.raison) && nul(l.reference) && nul(l.tiers) && [l.debit, l.credit, l.solde].every(entier);
+    // papiers par écriture : toujours rendus pour la location meublée, jamais pour une société (lot grand-livre-papiers-1)
+    const papierOk = (p) => objet(p) && (p.id === undefined ? texte(p.dit) && p.dit !== '' : texte(p.id) && /^[A-Za-z0-9!_-]{1,80}$/.test(p.id) && nul(p.nom)), papiersOk = (l) => entite !== LMNP || (Object.hasOwn(j.papiers, l.num) && Array.isArray(j.papiers[l.num]) && j.papiers[l.num].length > 0 && j.papiers[l.num].every(papierOk));
+    if (entite === LMNP && !objet(j.papiers)) return null;
+    const ligneOk = (l) => objet(l) && texte(l.date) && F.dateFr(l.date) !== '' && texte(l.num) && texte(l.origine) && texte(l.libelle) && texte(l.statut) && nul(l.raison) && nul(l.reference) && nul(l.tiers) && [l.debit, l.credit, l.solde].every(entier) && papiersOk(l);
     return j.comptes.every((c) => objet(c) && texte(c.compte) && nul(c.intitule) && entier(c.solde) && nb(c.a_prouver) && Array.isArray(c.lignes) && c.nb_lignes === c.lignes.length && c.lignes.every(ligneOk)) ? j : null;
   }
 
@@ -51,8 +54,10 @@
     if (!autres.length) return ['même compte'];
     return autres.length > 3 ? [...dits, `et ${pl(autres.length - 3, 'autre')}`] : dits;
   }
-  /** détail d'une ligne ouverte : [nom, textes] */
-  const detail = (g, index, c, l) => [['Papier', ['pas encore montré ici']], ['Banque', [banque(g, l)]], ['En face', enFace(index, c, l)], ...(l.tiers ? [['Tiers', [l.tiers]]] : []), ['Origine', [`${l.origine}${l.journal ? `, journal ${l.journal}` : ''}`]],
+  /** papiers de l'écriture : texte, ou { lien, texte } pour un fichier ouvrable ; « Papier » est déjà écrit devant */
+  const papiers = (g, l) => (!g.papiers ? ['pas encore montré ici'] : g.papiers[l.num].map((p) => (p.id ? { lien: `/api/home?op=pieces-ouvrir&id=${encodeURIComponent(p.id)}`, texte: p.nom || 'ouvrir le document' } : p.dit.replace(/^papiers? /, ''))));
+  /** détail d'une ligne ouverte : [nom, textes ou liens] */
+  const detail = (g, index, c, l) => [['Papier', papiers(g, l)], ['Banque', [banque(g, l)]], ['En face', enFace(index, c, l)], ...(l.tiers ? [['Tiers', [l.tiers]]] : []), ['Origine', [`${l.origine}${l.journal ? `, journal ${l.journal}` : ''}`]],
     ...(l.reference ? [['Référence', [l.reference]]] : []), ...(l.raison ? [['Raison', [l.raison]]] : [])];
 
   /** texte cherché → mots, et montant en centimes si c'en est un */
@@ -107,7 +112,7 @@
   const entites = (j) => (objet(j) && Array.isArray(j.entites) ? j.entites.filter((x) => objet(x) && texte(x.id) && texte(x.nom) && (x.id === LMNP || x.type === 'societeIS')).map((x) => ({ id: x.id, nom: x.nom })) : []);
   const initiales = (nom) => nom.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join('');
 
-  const api = { lire, solde, mouvement, intitule, jour, etat, sousCompte, banque, parEcriture, enFace, detail, demande, choisir, quand, pied, aSavoir, dateFichier, FICHIER, adresse, route, entites, initiales, PAGE, LMNP };
+  const api = { lire, solde, mouvement, intitule, jour, etat, sousCompte, banque, parEcriture, enFace, papiers, detail, demande, choisir, quand, pied, aSavoir, dateFichier, FICHIER, adresse, route, entites, initiales, PAGE, LMNP };
   racine.GrandLivre = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
