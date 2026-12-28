@@ -141,6 +141,9 @@
   "reste": [
    "MOYEN 1 de la relecture : autres lots, début 0, virement imprimé de janvier sans banque : à exiger au lot suivant",
    "MOYEN 2 : début 0 et à-nouveaux non lus : fait vrai, à trancher par écrit au lot suivant"
-  ]
+  ],
+  "tests": "tests/intermediaires-papier-1.test.js 12/12 (10 échouaient avant le code) ; voisins : 39 fichiers et 16 fichiers lisant decisions-compta, mêmes échecs avant et après (réglages privés absents du poste), empreinte figée de forme-journaux mise à jour ; panne de tests/regles-choix.json vérifiée (le test nommé échoue) ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
+  "retour_arriere": "git revert du lot : la raison redevient permanente pour tout gérant ; le fait « ouverture_reprise » disparaît au calcul suivant ; aucun montant ni statut changé",
+  "controle_en_ligne": "après le premier calcul LMNP 2025 qui suit la mise en ligne : base-journal-lmnp:2025 › gerants.familles[].ouverture_reprise rangé (version journal-gerants-14), puis jugerJournal : raison « solde pas comparé au papier de l'intermédiaire » comptée 2 (conciergerie et gérant à autres lots), aucune raison « écart » pour le gérant sans récapitulatif ; lecture seule, rien envoyé"
  }
 }
