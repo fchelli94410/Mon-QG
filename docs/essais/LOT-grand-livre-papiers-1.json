@@ -1,6 +1,6 @@
 {
  "lot": "grand-livre-papiers-1",
- "code": "2dac6b7a91bc322fc4b70485f84e5711aba13b0c",
+ "code": "16f91b87ffbf7cab54217dfc961bc2726fbffb8c",
  "cas": [
   {
    "cas": "Ligne d'une écriture dont le verdict est « reliee » et le fichier suivi",
@@ -35,7 +35,7 @@
   {
    "cas": "Écriture de relevé ou de carte sans papier et sans aucun compte de charge ni de produit : prélèvement de la carte (ses achats ont leurs papiers ailleurs), virement interne, échéance de prêt",
    "conforme": true,
-   "resultat": "GPA-2 : virement interne et capital de prêt dits « ne touche ni charge ni produit » ; compte d'attente et meuble payé par la banque : « aucun papier relié »"
+   "resultat": "GPA-2 : prélèvement de la carte, virement interne et capital de prêt dits « ne touche ni charge ni produit » ; attente, meuble payé et autre tiers : « aucun papier relié »"
   },
   {
    "cas": "Fichier disparu de OneDrive alors que sa fiche existe",
