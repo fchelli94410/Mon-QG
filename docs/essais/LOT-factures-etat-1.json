@@ -1,11 +1,11 @@
 {
  "lot": "factures-etat-1",
- "code": "174cfebd2dd7816e8d43243c2f5ab8785f0c6555",
+ "code": "040b28c61b10c54d6a9baf9c49f6c570a553049e",
  "cas": [
   {
    "cas": "Facture de l'année reliée à un débit de l'année",
    "conforme": true,
-   "resultat": "tests/factures-etat-1.test.js : « facture reliée à un débit », vert ; vraies lignes : 110 payées par la banque"
+   "resultat": "tests/factures-etat-1.test.js : « facture reliée à un débit », vert ; vraies lignes : 109 payées par la banque"
   },
   {
    "cas": "Facture de décembre payée en janvier, rangée dans la base de l'année (lien reporté) ou dans celle de l'année suivante (lien ordinaire)",
@@ -90,7 +90,7 @@
   {
    "cas": "Débit relié puis rejeté ou remboursé : crédit du même montant sur le même compte dans le délai",
    "conforme": true,
-   "resultat": "tests/factures-etat-1.test.js : « remboursement », vert ; vraies lignes : 5 à voir"
+   "resultat": "tests/factures-etat-1.test.js : « remboursement », vert ; vraies lignes : 6 à voir, dont une dans un relevé de carte"
   },
   {
    "cas": "Facture non reliée d'un bien en gérance, le gérant pouvant l'avoir payée ou retenue sur les loyers",
