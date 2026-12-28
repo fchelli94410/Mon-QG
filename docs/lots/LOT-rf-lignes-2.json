@@ -2,13 +2,13 @@
  "lot": "rf-lignes-2",
  "objet": "Étape 34 (liasse FCI 2025), lot 1 repris de rf-lignes-1 : lignes des corrections fiscales du cadre B de la 2033-B tirées du journal de l'appli et du grand livre du cabinet ; montant seulement à sources égales, 0 seulement sans aucun compte de la case",
  "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
- "relecteur": "adca238f2a311e42f (code) ; a7ef85463c505e5b2 (complément : journal des règles) ; avis avant code aa81e83cdad2b9741 (pro)",
+ "relecteur": "adca238f2a311e42f (code) ; a7ef85463c505e5b2 (complément : journal des règles) ; a8ab9740ca81bf6e3 (fusion de la recette) ; avis avant code aa81e83cdad2b9741 (pro)",
  "verdict": "pro",
  "graves": 0,
  "base": "5b36597bbe1f36588745fea4c3cb98722ba0b6d0",
- "relu": "a1637989f2d347c83053d8717537e99ca915c3a2",
+ "relu": "fba75bf93417a0ea4dc39b848ca83d355be93e71",
  "rapport": "docs/lots/LOT-rf-lignes-2-relecture.md",
- "rapport_sha256": "b5a5d7f8c292a010624e293184bf781a1ad3c6cbe71897d84f8262028658f3b1",
+ "rapport_sha256": "095ab98a4aafdc179e12f3ac6c5ec7e39786be0e5c1252d8598ff88fba3036d1",
  "refus": [
   {
    "raison": "complément 936272b9..f60b3cfc (agent aaae2e295cc87a7e7) : le choix is-cadre-b-montants ne disait pas les exceptions du code (63 déductibles, amortissements) et tests/compta-lot51e.test.js était rouge (ligne de tests/regles-choix.json manquante) ; corrigé en 327b0ee7, relu « pro » par a7ef85463c505e5b2"
@@ -284,6 +284,7 @@
   ],
   "tests": "tests/lignes-cadre-b.test.js 40/40 ; suite ciblée (liasse, chelsy, corrections, fci, cadre, e48, reprise, journal-entite) 1369/1369 (TZ=Europe/Paris node --test, 28/12/2026) ; tests/compta-lot51e.test.js 10/10 ; config-sans-montant, regles-reglages-valeurs, compta-lotA51e, A59, A77m, chelsy-don-fait 116/116 ; eslint et tsc sans erreur ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
   "retour_arriere": "git revert des commits de code 29e4af09, d2cde143, 2398078 et 327b0ee7 (avec leur propre fiche) : la liasse revient à liasse-entite-23, les cases du cadre B reprennent la raison « lot 2b3 » ; aucune donnée en base réécrite, le jeu suivant est recalculé au passage",
-  "controle_en_ligne": "après le prochain passage FCI 2025 et Chelsy 2025, lire en base les jeux de liasse d'entité en lecture seule, sans rien modifier ni envoyer : version liasse-entite-24 ; aucune case du cadre B avec « lot 2b3 » ou « lot C2-3 » hors 346, 356, 360 ; Chelsy 318, 322, 251, 249 à 0 seulement avec les deux sources lues ; somptuaires présent en 330 ; 6995 une seule ligne, en 350 ; FCI 249 sans montant"
+  "controle_en_ligne": "après le prochain passage FCI 2025 et Chelsy 2025, lire en base les jeux de liasse d'entité en lecture seule, sans rien modifier ni envoyer : version liasse-entite-24 ; aucune case du cadre B avec « lot 2b3 » ou « lot C2-3 » hors 346, 356, 360 ; Chelsy 318, 322, 251, 249 à 0 seulement avec les deux sources lues ; somptuaires présent en 330 ; 6995 une seule ligne, en 350 ; FCI 249 sans montant",
+  "fusion": "3dc7518b : fusion de origin/recette ; conflits réglés à la main sur 3 tests de version (retirés par tests-inutiles-1, version de la recette gardée) et sur le journal d'avancement (deux lignes) ; relue à part (a8ab9740ca81bf6e3, « pro »), le reste est la fusion automatique ; 1382 tests voisins verts après fusion"
  }
 }
