@@ -121,5 +121,7 @@
   "tests": "tests/causes-prets-1.test.js 17/17 ; 167 fichiers voisins : mêmes échecs qu'avant le lot (environnement local) ; compta-lot51e : mêmes 2 échecs avant et après (environnement) ; tsc, eslint propres.",
   "retour_arriere": "git revert des commits du lot : journal-lmnp-26 revient, lignes sans la cause du prêt.",
   "controle_en_ligne": "Après le prochain passage LMNP 2025 : base-journal-lmnp:2025 en journal-lmnp-27 ; lignes de banque à prouver d'un prêt avec une cause de prêt après leurs causes d'origine ; mêmes statuts, montants et raisons qu'avant."
- }
+ },
+ "base": "9176882970c5915b46002a721845329b0c98382d",
+ "relu": "bcc8cf2f18b9f0f877be3b819e48629ac25b0ca1"
 }
