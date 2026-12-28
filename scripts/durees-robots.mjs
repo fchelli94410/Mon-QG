@@ -8,22 +8,25 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const JOUR = 86400000;
+/** la tâche qui a fait le travail : l'ordinaire, ou celle de la nuit quand l'ordinaire est sautée (lot nuit-legere-1) ; un ancien passage n'a pas de tâche de nuit
+ * @param {any[]} l @param {string} tache @param {string} [nuit] */
+const vraieTache = (l, tache, nuit) => { const v = l.find((x) => x.name === tache), n = nuit && l.find((x) => x.name === nuit); return n && n.conclusion !== 'skipped' && (!v || v.conclusion === 'skipped') ? n : v; };
 /** durée (minutes, arrondie au-dessus) des tâches exécutées, du début de la première à la fin de la dernière ; null = vraie tâche sautée
- * @param {any} j réponse « jobs » de l'API @param {string} tache @param {number} run */
-function minutesDesTaches(j, tache, run) {
+ * @param {any} j réponse « jobs » de l'API @param {string} tache @param {number} run @param {string} [nuit] */
+function minutesDesTaches(j, tache, run, nuit) {
   const non = new Error(`durée non lue (run ${run})`), l = j && j.jobs;
   if (!Array.isArray(l) || !l.length || l.length !== j.total_count) throw non;
-  const vraie = l.find((x) => x.name === tache);
+  const vraie = vraieTache(l, tache, nuit);
   if (!vraie) throw new Error(`tâche « ${tache} » absente (run ${run})`);
   if (vraie.conclusion === 'skipped') return null;
   const heures = l.filter((x) => x.conclusion !== 'skipped').map((x) => [Date.parse(x.started_at), Date.parse(x.completed_at)]);
   if (heures.some(([d, f]) => !(f >= d))) throw non;
   return Math.ceil((Math.max(...heures.map((h) => h[1])) - Math.min(...heures.map((h) => h[0]))) / 60000);
 }
-/** passage annulé : durée (ms) de sa seule vraie tâche (l'attente en file n'est pas du travail) ; null = jamais démarrée @param {any} j @param {string} tache @param {number} run */
-function dureeAnnule(j, tache, run) {
+/** passage annulé : durée (ms) de sa seule vraie tâche (l'attente en file n'est pas du travail) ; null = jamais démarrée @param {any} j @param {string} tache @param {number} run @param {string} [nuit] */
+function dureeAnnule(j, tache, run, nuit) {
   if (!j || !Array.isArray(j.jobs)) throw new Error(`durée non lue (run ${run})`);
-  const x = j.jobs.find((/** @type {any} */ t) => t.name === tache);
+  const x = vraieTache(j.jobs, tache, nuit);
   if (!x || !x.runner_id || !(x.steps || []).length) return null;
   const ms = Date.parse(x.completed_at) - Date.parse(x.started_at);
   if (!(ms >= 0)) throw new Error(`durée non lue (run ${run})`);
@@ -34,7 +37,7 @@ function dureeAnnule(j, tache, run) {
  * passage court du matin ne cache plus une nuit longue). Dernier passage échoué, ou une seule lecture manquante = erreur dite.
  * Passage annulé alors qu'il avait déjà tourné au moins son plafond (coupé par sa limite de temps) = compté ; les autres annulés, écartés.
  * La durée vient des tâches : `updated_at` change après coup, et l'attente en file n'est pas du travail du robot.
- * @param {{ workflow: string, tache: string, minutes?: number }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
+ * @param {{ workflow: string, tache: string, tache_nuit?: string, minutes?: number }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
  * @param {{ maintenant: number, dit: (p: any, m: any) => void }} [nuit] bilan de nuit : passage de plus de 26 h = pas mesuré ; date ajoutée ; chaque robot dit dès qu'il est lu
  */
 export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch }, nuit) {
@@ -51,8 +54,8 @@ export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch },
       const liste = `workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=100`;
       const mesurer = async (/** @type {any} */ x) => {
         const run = Number(x.id), j = await lire(`runs/${run}/jobs?per_page=100`);
-        if (x.conclusion !== 'cancelled') return { run, minutes: minutesDesTaches(j, p.tache, run), coupe: false };
-        const ms = dureeAnnule(j, p.tache, run);
+        if (x.conclusion !== 'cancelled') return { run, minutes: minutesDesTaches(j, p.tache, run, p.tache_nuit), coupe: false };
+        const ms = dureeAnnule(j, p.tache, run, p.tache_nuit);
         return { run, minutes: ms !== null && p.minutes && ms >= p.minutes * 60000 ? Math.ceil(ms / 60000) : null, coupe: true };
       };
       const recus = (await lire(liste)).workflow_runs, tous = (Array.isArray(recus) ? recus : []).filter((/** @type {any} */ x) => x.conclusion !== 'skipped');
