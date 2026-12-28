@@ -1,6 +1,6 @@
 {
  "lot": "dette-reglee-2",
- "code": "b8304ca1ce22914bdf2375977982fc2de3b01c05",
+ "code": "2bbd4dd4ac24fd5dbc549d40194e6c0cb89e22f1",
  "cas": [
   {
    "cas": "Facture de décembre écrite en dette au 401 dans le journal de N, payée en janvier par une ligne entière, seule à cette date, à ce montant et sur ce compte, reliée à aucune autre pièce",
@@ -105,7 +105,7 @@
   {
    "cas": "Facture d'un gérant payée en janvier",
    "conforme": true,
-   "resultat": "tests/dette-reglee-2.test.js : « relecture : le règlement de la dette est retiré du 467 d'un gérant », vert"
+   "resultat": "tests/dette-reglee-2.test.js : « relecture : le règlement de la dette est retiré du 467 d'un gérant » et « relecture : la dépense du compte rendu du gérant égale à la dette réglée », verts"
   }
  ]
 }
