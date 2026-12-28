@@ -876,7 +876,7 @@
     {
       "id": "cases-sans-regle",
       "date": "2026-12-28",
-      "choix": "Cases des tableaux 2033 restées sans règle de compte, pour une société à l'impôt sur les sociétés. Une case vaut 0 seulement quand aucun compte connu (balance, à-nouveaux compris, statuts du journal, réglages à prouver et leurs alternatives) ne peut la nourrir : réserve d'œuvres d'artistes vivants (2033-A 131 : comptes 21, 23), immobilisations financières à moins d'un an (193 : 267, 268, 27), dettes à plus d'un an (195 : 16, 17, 269, 279, 40 à 48, 50, 519), créances à plus d'un an (197 : 40 à 48), provisions pour implantations à l'étranger (2033-B 259 : 14, 15, 68), cotisations syndicales et professionnelles (260 : 618, 628, 637, 65 sauf 655 ; une cotisation rangée à tort en 622 n'est pas vue). Seul un numéro commençant par 655 est écarté ; un compte parent (65, 650000) bloque le 0. Sinon : sans montant, à prouver, avec les comptes et la pièce à lire. Sans à-nouveaux au journal, une case qui dépend d'un compte de bilan est à prouver ; une cause générale du journal met tout à prouver. Prix de vente des immobilisations cédées (184) : report du total des prix de cession du 2033-C (584). Coût des immobilisations acquises (182) : 0 seulement si le total des augmentations du 2033-C (492) vaut 0 en centimes et si aucun compte connu ne commence par 72 (compte parent compris) ; sinon à prouver, sans montant, de même sans à-nouveaux au journal. Quand la case du 2033-C est à prouver, 182 et 184 le sont aussi. Cadre réservé aux assujettis à la CVAE (020 à 026, 160, 186), charges de la production immobilisée (128) et valeur ajoutée assujettie (117) : toujours à prouver, sans montant, pièce nommée. Effectifs 376, 651, 657 et 861 seulement : une case vide sur une page contrôlée de la plaquette se lit 0, comme pour les montants ; comparaison en nombre ; nombre à virgule ou case illisible : non comparée ; la case 023 n'est jamais lue 0.",
+      "choix": "Cases des tableaux 2033 restées sans règle de compte, pour une société à l'impôt sur les sociétés. Une case vaut 0 seulement quand aucun compte connu (balance, à-nouveaux compris, statuts du journal, réglages à prouver et leurs alternatives) ne peut la nourrir : réserve d'œuvres d'artistes vivants (2033-A 131 : comptes 21, 23), immobilisations financières à moins d'un an (193 : 267, 268, 27), dettes à plus d'un an (195 : 16, 17, 269, 279, 40 à 48, 50, 519), créances à plus d'un an (197 : 40 à 48), provisions pour implantations à l'étranger (2033-B 259 : 14, 687, 787, choix liasse-259-prefixes), cotisations syndicales et professionnelles (260 : 618, 628, 637, 65 sauf 655 ; une cotisation rangée à tort en 622 n'est pas vue). Seul un numéro commençant par 655 est écarté ; un compte parent (65, 650000) bloque le 0. Sinon : sans montant, à prouver, avec les comptes et la pièce à lire. Sans à-nouveaux au journal, une case qui dépend d'un compte de bilan est à prouver ; une cause générale du journal met tout à prouver. Prix de vente des immobilisations cédées (184) : report du total des prix de cession du 2033-C (584). Coût des immobilisations acquises (182) : 0 seulement si le total des augmentations du 2033-C (492) vaut 0 en centimes et si aucun compte connu ne commence par 72 (compte parent compris) ; sinon à prouver, sans montant, de même sans à-nouveaux au journal. Quand la case du 2033-C est à prouver, 182 et 184 le sont aussi. Cadre réservé aux assujettis à la CVAE (020 à 026, 160, 186), charges de la production immobilisée (128) et valeur ajoutée assujettie (117) : toujours à prouver, sans montant, pièce nommée. Effectifs 376, 651, 657 et 861 seulement : une case vide sur une page contrôlée de la plaquette se lit 0, comme pour les montants ; comparaison en nombre ; nombre à virgule ou case illisible : non comparée ; la case 023 n'est jamais lue 0.",
       "source": "Imprimé 2033-SD et notice 2033-NOT-SD 2026 (DGFiP), lignes 131, 182, 184, 376, 106 à 137, 117 ; PCG 2025 ; CGI art. 238 bis AB, 39 octies A, 1586 ter, 223 A, 1449 à 1463 B ; BOI-BIC-CHG-70-10 § 40, 120, 240 à 280 ; BOI-CVAE-BASE-40",
       "date_texte": "2026-02-17",
       "passage": "« Il convient de porter ici le montant total de la colonne 4 du cadre III du tableau n° 2033-C-SD (rubrique 584). »",
@@ -898,6 +898,45 @@
       "relecteur": "agent abb8f303be60a8dc1",
       "rapport": "docs/lots/LOT-liasse-cases-d-2-regle.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "liasse-259-prefixes",
+      "date": "2026-12-28",
+      "choix": "2033-B 259 est à 0 prouvé si aucun compte 14, 687 ou 787 n'apparaît. 6811 (amortissement) et 1518 seul (provision pour risques) ne bloquent pas.",
+      "source": "imprimé 2033-SD 2026, 2033-B ligne 259 ; notice 2033-NOT-SD 2026, rubrique 690 ; PCG art. 313-1 et 1211-14, liste des comptes 687 / 787.",
+      "date_texte": "2025-01-01",
+      "passage": "Les provisions réglementées sont des provisions constituées en application de textes particuliers de niveau supérieur. Elles ne correspondent pas à la définition d'une provision telle que définie à l'article 321-5.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "liasse-125-loyer-piece",
+      "date": "2026-12-28",
+      "choix": "le loyer d'un bien corporel pris en location pour plus de 6 mois, classé d'après la pièce lue, va hors 125 (non déductible, ligne 146). 125 est ensuite comparée à la plaquette. Pièce absente ou périmée : 125 et 146 à prouver.",
+      "source": "notice 2033-NOT-SD 2026, rubriques 125 et 146 ; BOI-CVAE-BASE-20-20 (22/04/2026) § 160.",
+      "date_texte": "2026-04-22",
+      "passage": "Les loyers et redevances, qui doivent être comptabilisés dans les comptes 612 et 613 du PCG, afférents aux biens corporels pris en location ou en sous-location pour une durée de plus de six mois ou en crédit-bail, ne sont pas admis en déduction de la valeur ajoutée.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
+    },
+    {
+      "id": "liasse-2033e-non-a-fournir",
+      "date": "2026-12-28",
+      "choix": "le 2033-E est « non à fournir » si la borne haute du chiffre d'affaires de l'exercice de 12 mois est au plus 152 500 € HT. Borne = 70 nets + 751, 757, 7587, 775 et 76 entiers.",
+      "source": "notice 2033-NOT-SD 2026, 2033-E (l. 1038-1039 et 1040-1042) ; BOI-CVAE-BASE-20-10 § 1 ; BOI-CVAE-BASE-40 § 1 et § 70.",
+      "date_texte": "2026-04-22",
+      "passage": "Les informations du formulaire n° 2033-E-SD doivent être fournies lorsque le chiffre d'affaires réalisé par l'entreprise au cours de l'exercice clos, quelle que soit sa durée et, le cas échéant, ramené à 12 mois, est supérieur à 152 500 € HT.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant expert ameliorations 28/12",
+      "rapport": "docs/lots/LOT-liasse-chelsy-ameliorations-1-regle.md",
+      "auteur": "agent codeur du lot liasse-chelsy-ameliorations-1"
     }
   ]
 }
