@@ -23,10 +23,12 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise;
-export const VERSION_PLATEFORMES = 'journal-plateformes-10';
+export const VERSION_PLATEFORMES = 'journal-plateformes-11'; // lot listes-fixes-1 : liste des sujets non calculés réduite (11)
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits : fait à l\'ouverture pour Airbnb et Abritel ; ni pour une facture Booking du mois, ni pour un séjour versé avant la clôture et fini après'];
+// lot listes-fixes-1 : TVA des commissions dite par tva_commissions (tva-commissions-incompletes) ; séjour versé avant la clôture et fini après
+// dit par la famille produits-constates-avance ; restent les deux sujets que rien ne calcule ni ne dit ailleurs
+export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
