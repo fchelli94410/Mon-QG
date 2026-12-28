@@ -203,7 +203,7 @@ test('comparaison au FEC : absente, d\'un autre calcul ou en erreur bloque ; FEC
 });
 
 test('la comparaison répète les raisons du journal : pas dites deux fois', () => {
-  const v = meuble(), f = comparaison(); v.journal.raisons = [{ code: 'attente-non-soldee', nombre: 1 }, { code: 'validation-dans-un-autre-lot' }, { code: 'operations-hors-comptes-suivis-a-prouver' }]; // lot hors-suivis-a-prouver-1 : limite toujours dite f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver'].map((code) => ({ code, nombre: 1 }));
+  const v = meuble(), f = comparaison(); v.journal.raisons = [{ code: 'attente-non-soldee', nombre: 1 }, { code: 'validation-dans-un-autre-lot' }, { code: 'operations-hors-comptes-suivis-a-prouver' }]; f.comparaison.raisons = ['journal-brouillon', 'raisons-du-journal', 'lignes-a-prouver'].map((code) => ({ code, nombre: 1 })); // lot hors-suivis-a-prouver-1 : limite toujours dite
   assert.deepEqual(dit(M(v, { comparaison: f })), ['.journal.raisons[].code=attente-non-soldee(1)']);
 });
 
