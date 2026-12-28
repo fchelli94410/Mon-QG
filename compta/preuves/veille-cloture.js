@@ -13,12 +13,33 @@ import { VERSION_RELEVES, REGLES_JEU_RELEVES } from '../faits/releves.js';
 import { motsDuVendeur, vendeurDans } from './joindre.js';
 import { pieceVerifiee } from './piece-verifiee.js'; // lot achats-decembre-carte-1 : règle unique (essai compta-lot-piece-verifiee-2)
 
-export const VERSION_VEILLE = 'veille-cloture-2'; // lot achats-decembre-carte-1 : liens groupés et illisibles, intérêts gardés, MOYEN 1 et 2
+export const VERSION_VEILLE = 'veille-cloture-3'; // lot raisons-veille-1 : raisons exactes des pièces vues ; lot achats-decembre-carte-1 : liens groupés et illisibles, intérêts gardés, MOYEN 1 et 2
 /** motifs des opérations « à prouver » (liste fermée, nommée dans le journal) */
 export const MOTIFS_ACHATS = ['aucune-facture-trouvee', 'achat-date', 'frais-de-change', 'forme-non-reconnue', 'jour-non-imprime', 'date-illisible', 'interets'];
 const A_ECRIRE = new Set(['facture-de-l-exercice', 'facture-annee-suivante']);
 const MODES = ['jour-imprime', 'jour-non-imprime', 'sans-carte'];
 const TYPES_CANDIDATS = ['facture', 'ticket'];
+// lot raisons-veille-1 : pourquoi une pièce vue n'est pas retenue pour un débit ; aucune cause = retenue (même condition qu'avant, écrite une
+// fois). Toutes les causes, dans cet ordre : type, montant vérifié, devise, montant. « Même vendeur » = mots du vendeur dans le libellé (vendeurDans).
+/** @param {any} p pièce @param {any} l ligne de banque (débit négatif) @returns {string[]} */
+export function causesPiece(p, l) {
+  const c = [];
+  if (!TYPES_CANDIDATS.includes(p.type)) c.push(typeof p.type === 'string' && p.type ? 'type hors facture et ticket' : 'type illisible');
+  if (!pieceVerifiee(p)) c.push('montant non vérifié');
+  if (p.devise !== 'EUR') c.push(typeof p.devise === 'string' && p.devise ? 'devise autre que EUR' : 'devise absente');
+  if (!Number.isSafeInteger(p.montant)) c.push('montant illisible'); else if (p.montant !== -l.montant) c.push('montant différent');
+  return c;
+}
+/** raison d'un achat dont les pièces vues ne donnent pas une seule pièce retenue ; « au même chiffre » = montant entier égal au débit
+ * @param {any} l @param {any[]} vues @param {any[]} ex retenues */
+function raisonVues(l, vues, ex) {
+  if (vues.length === 1) return `une seule pièce du vendeur dans la fenêtre : ${causesPiece(vues[0], l).join(', ')}`;
+  const tete = ex.length === 1 ? 'plusieurs pièces du même vendeur : une seule retenue égale au centime' : ex.length > 1 ? 'plusieurs pièces retenues égales au centime' : 'pièces du même vendeur : aucune retenue égale au centime';
+  const ecartees = vues.filter((p) => !ex.includes(p) && Number.isSafeInteger(p.montant) && p.montant === -l.montant);
+  if (!ecartees.length) return tete;
+  const vus = new Set(ecartees.flatMap((p) => causesPiece(p, l))), ordre = ['type illisible', 'type hors facture et ticket', 'montant non vérifié', 'devise absente', 'devise autre que EUR'];
+  return `${tete} ; dont ${ecartees.length} au même chiffre ${ecartees.length > 1 ? 'écartées' : 'écartée'} : ${ordre.filter((x) => vus.has(x)).join(', ')}`;
+}
 const estDate = (/** @type {unknown} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -203,7 +224,7 @@ export function veilleCloture(an, e) {
   }
   // achats datés de l'exercice clos : pièces vues
   const fenetreDu = `${an}-12-21`, fenetreAu = `${an + 1}-01-10`;
-  const exactes = (/** @type {any} */ l, /** @type {any[]} */ vues) => vues.filter((p) => TYPES_CANDIDATS.includes(p.type) && pieceVerifiee(p) && p.devise === 'EUR' && Number.isSafeInteger(p.montant) && p.montant === -l.montant);
+  const exactes = (/** @type {any} */ l, /** @type {any[]} */ vues) => vues.filter((p) => !causesPiece(p, l).length);
   // pièce à date ou vendeur illisible : peut-être dans la fenêtre ou du même vendeur, donc vue et citée (jamais « aucune facture »)
   const dateLue = (/** @type {any} */ p) => estDate(p.date), vendeurLu = (/** @type {any} */ p) => typeof p.vendeur === 'string' && motsDuVendeur(p.vendeur).length > 0;
   const illisible = (/** @type {any} */ p) => !dateLue(p) || !vendeurLu(p);
@@ -223,7 +244,7 @@ export function veilleCloture(an, e) {
     if (!vues.length) { op.statut = 'aucune-facture-trouvee'; continue; }
     if (vues.some(illisible)) { op.raison = 'pièce à date ou vendeur illisible'; continue; }
     const ex = exactes(ligne, vues);
-    if (ex.length !== 1 || vues.length !== 1) { op.raison = 'pièces du même vendeur sans égalité unique au centime'; continue; }
+    if (ex.length !== 1 || vues.length !== 1) { op.raison = raisonVues(ligne, vues, ex); continue; }
     const p = ex[0];
     if (!Array.isArray(e.liens) || !e.liens.every(lienLisible)) { op.raison = Array.isArray(e.liens) ? 'liens illisibles' : 'liens non lus'; continue; }
     const ici = sansPart(ligne.id ?? `${ligne.releve}#${ligne.rang}`);
