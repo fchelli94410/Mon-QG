@@ -8,7 +8,7 @@
  "base": "f1a810af1caaf442da2523bac84c63dadf3b7591",
  "relu": "536e34511922359364eaf92bc5a3f2842db509d6",
  "rapport": "docs/lots/LOT-raisons-veille-1-relecture.md",
- "rapport_sha256": "b43fb315f7de94bc3667857f251149a52a67ff481309e3f2611932dfeab1ea11",
+ "rapport_sha256": "3b2d1ec784cc9d559ab64cd0cd03180c14f1f346165436ece937fc88168da36f",
  "refus": [],
  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le texte d'une raison change, aucun statut, motif, nombre ni écriture.",
  "regles_en_attente": [],
@@ -69,7 +69,7 @@
    "service_sature": "Sans objet : fonction pure, aucune lecture ajoutée (diff).",
    "donnee_absente": "tests/achats-decembre-carte-1.test.js « cas 1 » : aucune pièce vue = aucune-facture-trouvee, inchangé."
   },
-  "preuve_de_fin": "tests/raisons-veille-1.test.js écrit avant le code (échec à l'import, puis 9/9) ; voisins 129 réussis, 0 échec ; npm test complet 11260 réussis, 4 échecs étrangers au lot (essais PDF, pdfjs-dist absent du poste) ; eslint et tsc propres ; relecture « pro » avec essai ancien/nouveau module sur 20 000 situations, 0 différence hors texte.",
+  "preuve_de_fin": "tests/raisons-veille-1.test.js écrit avant le code (échec à l'import, puis 9/9) ; voisins 129 réussis, 0 échec ; npm test complet 11260 réussis, 4 échecs étrangers au lot (essais PDF, pdfjs-dist absent du poste) ; eslint et tsc propres ; relecture « pro » avec essai ancien/nouveau module sur 20000 situations, 0 différence hors texte.",
   "reste": "FAIBLE de la relecture pour un lot suivant : mots « Facture »/« eur » trompeurs ; « illisible » contre « absente » ; liste ordre à partager avec causesPiece ; essai ancien/nouveau module à mettre dans le dépôt.",
   "tests": "TZ=Europe/Paris, réglages privés inventés (scripts/reglages-prives.mjs --essais). node --test sur raisons-veille-1, achats-decembre-carte-1, compta-lotA77n-branchement, journal-validable, forme-journaux, compta-lot-piece-verifiee-2, veille-cloture*, hors-suivis-a-prouver-1 : 129 réussis, 0 échec. npm test complet : 11260 réussis, 4 échecs, 252 sautés ; les 4 échecs sont les essais d'image et de polices PDF (pdfjs-dist absent de ce poste, déjà vus avant ce lot, aucun fichier PDF touché). eslint et tsc sans erreur. « statut, motif et pièces inchangés » : vert. Aucun essai sur les vraies données (texte seulement ; l'essai réel du lot A a montré 4 opérations de la forme du cas 1).",
   "retour_arriere": "git revert du commit de code 469f8b33 : l'ancien texte revient ; veille_sha change, le journal est recalculé ; rien en base.",
