@@ -9,6 +9,7 @@
   "rapport": "docs/lots/LOT-imprimes-81-8-relecture.md",
   "rapport_sha256": "ddc42af847a54cf3816216ee790e7f6ccd01a0ebac878469650f08c9efed6805",
   "refus": [],
+  "regles_comptables": "aucune : le lot ne change aucune règle comptable ; il bloque la signature des feuilles 2026 tant que les imprimés officiels 2027 ne sont pas relus et affiche leurs statuts lus en config, sans changer aucun montant ni aucune case",
   "fin": {
     "points": [
       {
