@@ -1,0 +1,61 @@
+{
+ "lot": "durees-nuit-1",
+ "code": "2c0671cc9c984568c797453b74e40d82e0ae6ff0",
+ "cas": [
+  {
+   "cas": "Robot passé il y a moins de 26 heures, sous son maximum",
+   "conforme": true,
+   "resultat": "essai sur les vrais passages du 28/12, lecture seule : bilan 1 min sur 3, journal de banque 4 min sur 10, sauvegarde 24 min sur 35, avec leur date ; test vert"
+  },
+  {
+   "cas": "Un passage au-dessus du maximum dans les 24 heures avant le dernier",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : passage de 12 min avant un de 1 min : « TROP LONG », vert"
+  },
+  {
+   "cas": "Passage annulé alors qu'il avait déjà tourné au moins son maximum, dernier ou suivi d'un passage court",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : annulé à 10 min sur 10, dernier puis suivi d'un court : « TROP LONG, annulé après son maximum » ; limites de temps des huit robots contrôlées (celle des Fiches relevée de 17 à 20 min), vert"
+  },
+  {
+   "cas": "Passage annulé avant son maximum, ou jamais démarré (attente en file)",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : annulé à 9 min, liste vide, sans machine, sans étape, dates vides ou inversées : écarté, vert"
+  },
+  {
+   "cas": "Passage encore en cours à l'heure du bilan",
+   "conforme": true,
+   "resultat": "lecture limitée aux passages terminés (status=completed) ; la date écrite est celle du passage mesuré, vue sur les vrais passages"
+  },
+  {
+   "cas": "Bilan de nuit lui-même en échec",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : étape sous !cancelled() et continue-on-error, vert"
+  },
+  {
+   "cas": "Fichier lancé dans une copie qui ne contient que scripts, config et .github/actions",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : copie de scripts, config et .github/actions seulement : huit lignes, code 0, vert"
+  },
+  {
+   "cas": "Robot pas passé depuis plus de 26 heures",
+   "conforme": true,
+   "resultat": "vrais passages : Mémoire et Fiches « aucun passage terminé depuis 123 et 130 heures » ; test vert"
+  },
+  {
+   "cas": "Dernier passage en échec",
+   "conforme": true,
+   "resultat": "vrais passages : Classement et Comptes intermédiaires « non mesurée (dernier passage terminé en failure) » ; test vert"
+  },
+  {
+   "cas": "Métrique 17 du tableau « travail pro »",
+   "conforme": true,
+   "resultat": "tests/tableau-pro-17.test.js, inchangé : vert"
+  },
+  {
+   "cas": "Lancement à la main volontairement long de la sauvegarde (allègement)",
+   "conforme": true,
+   "resultat": "tests/durees-nuit.test.js : passage au-dessus du maximum dit avec sa date et son numéro, vert"
+  }
+ ]
+}
