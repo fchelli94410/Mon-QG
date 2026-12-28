@@ -1015,6 +1015,19 @@
       "relecteur": "expert-comptable indépendant (agent a91aa522d028afd50)",
       "rapport": "docs/lots/LOT-attente-ocr-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 » (lot attente-ocr-1)"
+    },
+    {
+      "id": "fci-titres-cloture-releve",
+      "date": "2026-12-28",
+      "choix": "Titres de placement d'une société : la position des titres à la clôture de l'exercice est tenue pour prouvée par un relevé de portefeuille de la banque du compte-titres, rangé et contrôlé, arrêté du 31/12 inclus au 31/12 + un délai réglé par entité (31 jours, choix d'expert : aucun texte ne fixe ce délai) inclus, qui n'imprime aucune ligne de position, si les relevés chargés du compte espèces titres couvrent sans trou la période du 01/01 à la date d'arrêté et n'y portent aucune ligne, si aucune opération titres de l'historique de l'exercice suivant rangé n'y tombe (historique non rangé : limite écrite), si chaque vente de l'exercice est appariée à un seul achat de même valeur et de même quantité, sans achat non cédé ni paire qui en chevauche une autre (coût moyen pondéré et premier entré premier sorti alors identiques), si aucun à-nouveau du compte titres n'existe, et si le solde du compte titres est nul au centime. Le relevé le plus proche du 31/12 décide ; s'il est à prouver, tout est à prouver. Position nulle prouvée : dépréciation sans objet. Sinon les écritures du compte titres restent à prouver avec la raison ; aucun montant ni aucune écriture ne change.",
+      "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025) art. 222-1, 221-2 et 221-6 ; C. com. art. L123-12 (non vérifié : texte non recopié).",
+      "date_texte": "2025-01-01",
+      "passage": "« L’évaluation des titres de placement est effectuée dans les mêmes conditions que celles prévues aux articles 221-1, 221-2, 221-6 et 221-7 pour les titres immobilisés. »",
+      "premiere_annee": "2025",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-portefeuille-1)"
     }
   ]
 }
