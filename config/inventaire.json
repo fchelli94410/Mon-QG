@@ -526,6 +526,7 @@
   "compta/faits/convention-loyer.js": "moteur",
   "compta/faits/corrections-fiscales.js": "moteur",
   "compta/faits/lignes-cadre-b.js": "moteur",
+  "compta/faits/deficits-entite.js": "moteur",
   "compta/faits/declaration.js": "moteur",
   "compta/faits/f2031.js": "moteur",
   "compta/faits/f2044.js": "moteur",

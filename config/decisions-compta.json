@@ -835,6 +835,19 @@
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
+      "id": "is-deficits-report",
+      "date": "2026-12-28",
+      "choix": "Liasse des sociétés à l'IS, 2033-D cadre II et 2033-B lignes 346, 356 et 360 : la ligne 982 reprend la ligne 870 de la 2033-D déposée pour l'exercice précédent, lue sur la plaquette du cabinet de l'année d'avant (une seule plaquette rangée, montant imprimé ou ligne vide sur une page lue), seulement pour l'ouverture 2025 ; elle est « reprise », jamais prouvée, et sans montant si cette plaquette n'est pas lue. Les lignes 982 bis et 982 ter restent sans montant tant qu'aucun écrit des transferts de déficits n'est lu. La ligne 360, recopiée en 983, est le plus petit de 982 (plus 982 bis), du bénéfice 352 et du plafond (un million d'euros, plus 50 % du bénéfice au-delà, arrondi à l'euro inférieur) ; elle vaut 0 si 352 est nul, et reste sans montant si 982 est sous les deux autres et que 982 bis n'est pas lu. 984 = 982 + 982 bis − 983 ; 860 = 372 ; 870 = 984 + 860. La ligne 356 (et la créance 346) vaut 0 seulement si l'exercice n'a pas de déficit (354 nul) ou, pour 2025, si la ligne 352 ou la ligne 370 de la 2033-B déposée pour l'exercice précédent est nulle ; sinon elle reste sans montant tant que l'option n'est pas lue (ligne 356 déposée, 2039-SD), et tout crédit au compte 699 la laisse sans montant.",
+      "source": "CGI art. 209, I ; CGI art. 220 quinquies ; Notice 2033-NOT-SD 2026 (DGFiP, cerfa n° 50448#28), lignes 982 et 360",
+      "date_texte": "2026-02-17",
+      "passage": "« 982 • Montant porté sur la ligne 870 du tableau n° 2033-D-SD déposé au titre de l’exercice précédent. » ; « 360 Déficits antérieurs reportables Le montant porté à cette ligne correspond à la fraction des déficits imputés sur le bénéfice de l’exercice par les entreprises relevant de l'impôt sur les sociétés. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a04ec65bbb74ef1c7",
+      "rapport": "docs/lots/LOT-deficits-is-1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
       "id": "is-cadre-c",
       "date": "2026-12-28",
       "choix": "Liasse des sociétés à l'IS, 2065 cadre C et impôt sur les sociétés : bénéfice = case 370 de la 2033-B, déficit = case 372, reprises telles quelles, jamais recalculées. Bénéfice à 15 % = le plus petit de la case 370 et du plafond de l'article 219 I-b ramené à la durée de l'exercice (mois sur 12, jours restants sur 30), le reste au taux normal, seulement quand chiffre d'affaires, durée de l'exercice, groupe, capital libéré et détention sont tous lus sur pièce ; une condition lue non remplie = tout au taux normal ; sinon les deux cases restent sans montant et l'impôt est donné en deux montants, avec et sans taux réduit, à prouver. Intégration fiscale lue : non géré, sans montant. Bénéfice nul établi par la borne haute du résultat fiscal : les deux cases à 0, à prouver tant que le résultat exact l'est. Plus-values et exonérations : reprises de leur case de la 2033-C ou de la 2033-B ; sinon à prouver, pièce nommée. Aucun 0 sans preuve : un résultat partiel négatif ou nul ne donne pas d'impôt.",
@@ -845,6 +858,19 @@
       "verdict": "pro",
       "relecteur": "agent a26c11d3c00a10360",
       "rapport": "docs/lots/LOT-is-cadre-c-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
+    },
+    {
+      "id": "pme-ca-libere",
+      "date": "2026-12-28",
+      "choix": "Taux réduit de l'impôt sur les sociétés (CGI art. 219 I-b), conditions jugées sur pièce. Durée : douze mois lus seulement si l'attestation signée du gérant couvre l'année civile, si les statuts fixent l'exercice du 1er janvier au 31 décembre et si le journal porte des à-nouveaux ; sinon non lue. Chiffre d'affaires de la société seule : ventes et services (2033-B 210, 214, 218), au plus égal au seuil ; les autres produits (230) ne servent que de majorant ; durée lue et quatre cases justes exigées avant de dire « lue » comme avant de dire « non remplie » ; sinon à prouver. Capital libéré : prouvé par l'attestation signée et les statuts concordants ; un solde de capital repris des comptes de l'exercice précédent approuvés est admis comme contrôle s'il est égal au capital des deux pièces, sans mouvement de l'exercice ni compte de capital non appelé ou non versé ; il reste « repris », jamais juste. Groupe : toujours à prouver sans pièce positive (sociétés liées ou partenaires, intégrées fiscalement ou non, avec leur chiffre d'affaires, et absence d'option d'intégration) ; jamais déduit du journal, d'une déclaration vide ni de l'absence de titres. Tant que le groupe est à prouver, le taux réduit n'est jamais appliqué.",
+      "source": "CGI art. 219 I-b, 223 A ; BOI-IS-LIQ-20-10 (21/06/2023) § 30, 40, 70, 120, 140, 150 ; Conseil d'État 13/03/2025 n° 481538",
+      "date_texte": "2023-06-21",
+      "passage": "« Le chiffre d’affaires s’entend du montant hors taxes des recettes réalisées par le redevable »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a11d5f6aab9fc57e2",
+      "rapport": "docs/lots/LOT-pme-ca-libere-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     }
   ]

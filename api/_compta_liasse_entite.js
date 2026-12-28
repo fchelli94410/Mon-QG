@@ -28,7 +28,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const e = E.toLowerCase();
   // lot C2-FG1b-1 : jeu jur (attestation, statuts) pour les conditions PME
-  const [jo, li, sc, ju] = await Promise.all([faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an)]);
+  const [jo, li, sc, ju, l1] = await Promise.all([faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an), faits.jeuActif(`liasse-${e}`, an - 1)]);
   const journal = jo && jo.valeur ? jo.valeur : null;
   // lots C2-2b3a / 2b3b-1 : lignes des corrections fiscales (entité avec SCI ou don en config, ou produit d'impôt au journal)
   const corr = correctionsFiscales({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null });
@@ -40,13 +40,18 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
   // lot chelsyC2-isb : borne haute du résultat fiscal (impôt nul établi) ; seulement si un réglage od.is_bornes existe
   const borne = cfg.od && cfg.od.is_bornes ? borneIs({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : null;
-  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null });
+  // lot deficits-is-1 : plaquette de l'exercice précédent (982 = 870 précédente ; 356 : lignes 352 et 370 précédentes) ; même règle « lue »
+  const v1 = l1 && l1.valeur ? l1.valeur : null;
+  const lue1 = !!v1 && Array.isArray(v1.docs) && v1.docs.length === 1 && !!v1.cases && Object.keys(v1.cases).length > 0;
+  // plaquette lue : jugée case par case (son « a_prouver » ne bloque pas, comme pour la plaquette de l'exercice) ; non lue : ses raisons bloquent
+  const n1 = !v1 ? null : lue1 ? { cases: v1.cases, a_prouver: [] } : { cases: {}, a_prouver: Array.isArray(v1.a_prouver) && v1.a_prouver.length ? v1.a_prouver : ['aucune ou plusieurs plaquettes rangées'] };
+  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null, n1 });
   // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
   const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, repris-n-1 (égal, appuyé sur un solde de départ repris des comptes approuvés, jamais prouvé), a-prouver, ecart, erreur-cabinet, illisible',
-    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
+    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, liasse_n1: l1 ? l1.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
     ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
   };
@@ -81,12 +86,13 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
   const ignores = ['bien', 'mois', 'verdict'].filter((k) => a[k]);
   if (ignores.length) enPlus.filtres_ignores = ignores;
   const e = String(entite).toLowerCase();
-  const [actif, jo, li, sc, ju] = await Promise.all([faits.jeuActif(`liasse-appli-${e}`, an), faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an)]);
+  const [actif, jo, li, sc, ju, l1] = await Promise.all([faits.jeuActif(`liasse-appli-${e}`, an), faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an), faits.jeuActif(`liasse-${e}`, an - 1)]);
   if (!actif) return { lignes: [], enPlus: { ...enPlus, jeu: null, note: 'aucun passage du robot « Journal de banque » avec plaquette réglée pour cette entité et cet exercice' } };
   const v = actif.valeur, src = v.sources || {};
   /** @type {string[]} */ const perimes = [];
   if (src.journal !== (jo ? jo.cle : null)) perimes.push('journal de l\'exercice rangé à nouveau depuis le calcul');
   if (src.liasse !== (li ? li.cle : null)) perimes.push('plaquette rangée à nouveau depuis le calcul');
+  if ('liasse_n1' in src && src.liasse_n1 !== (l1 ? l1.cle : null)) perimes.push('plaquette de l\'exercice précédent rangée à nouveau depuis le calcul'); // lot deficits-is-1
   if ('sci' in src && src.sci !== (sc ? sc.cle : null)) perimes.push('comptes des SCI rangés à nouveau depuis le calcul');
   if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);

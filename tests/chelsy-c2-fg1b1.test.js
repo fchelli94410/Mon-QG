@@ -1,7 +1,7 @@
 // Lot C2-FG1b-1 (plan refaire-zero/chelsy/plan-c2-fg1b-v5.md, section FG1b-1 v6 relue « pro ») : conditions PME du taux réduit
 // d'IS « capital entièrement libéré » et « détention à 75 % par des personnes physiques » (CGI art. 219 I-b ; BOI-IS-LIQ-20-10
 // § 120, 140, 150, 160, 200, 230), jugées sur le jeu jur produit par les VRAIS lecteurs (attestation + statuts) et sur le journal.
-// Conditions CA et groupe : lot FG1b-2 (à prouver ici). Textes, SIREN, noms, montants et empreintes inventés.
+// Chiffre d'affaires, durée et capital repris : tests/pme-ca-libere.test.js (lot pme-ca-libere-1). Textes, SIREN, noms, montants et empreintes inventés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -87,12 +87,12 @@ function journal(o = {}) {
 const CASES = { '2033-A|120': { statut: 'juste', appli: 10000 } }; // inventé
 const pme = (/** @type {any} */ o = {}) => conditionsPme({ cases: o.cases || CASES, jur: o.jur === undefined ? jur() : o.jur, journal: o.journal === undefined ? journal() : o.journal });
 
-test('FG1b1-1 : attestation + statuts concordants, capital = case 120 et comptes 101, journal sain : libéré et détention lus ; global à prouver (CA, groupe : FG1b-2)', () => {
+test('FG1b1-1 : attestation + statuts concordants, capital = case 120 et comptes 101, journal sain : libéré et détention lus ; global à prouver (chiffre d\'affaires, groupe)', () => {
   const j = jur(); assert.ok(j.attestation, j.a_prouver.join()); assert.ok(j.statuts, j.a_prouver.join());
   const r = pme();
   assert.equal(r.conditions.libere.statut, 'lue', r.conditions.libere.raison);
   assert.equal(r.conditions.detention.statut, 'lue', r.conditions.detention.raison);
-  assert.equal(r.conditions.ca.statut, 'a-prouver'); assert.match(r.conditions.ca.raison, /FG1b-2/);
+  assert.equal(r.conditions.ca.statut, 'a-prouver'); assert.match(r.conditions.ca.raison, /non vérifié pour l'exercice/);
   assert.equal(r.conditions.groupe.statut, 'a-prouver');
   assert.equal(r.statut, 'a-prouver');
   assert.match(r.conditions.detention.source, /BOI-IS-LIQ-20-10/);
