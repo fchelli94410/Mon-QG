@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { TABLES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, ecartsFonctions } from '../api/_schema.js';
+import { TABLES, GARDEES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, ecartsFonctions } from '../api/_schema.js';
 
 function tablesDesFichiersSql() {
   const out = {};
@@ -47,6 +47,18 @@ test('comparaison avec la vraie base : écart trouvé dans les deux sens, rien s
   assert.match(e, /qg_etat : colonnes absentes de la base \(maj\)/);
   assert.match(e, /table qg_inconnue pas décrite/);
   assert.match(e, /fonction qg_chercher absente/);
+});
+
+test('table gardée hors de l\'appli : un seul nom exact excusé, tout autre écart reste dit', () => {
+  const base = () => ({ tables: Object.fromEntries(Object.entries(TABLES).map(([t, c]) => [t, [...c]])), fonctions: Object.fromEntries(Object.entries(FONCTIONS).map(([f, p]) => [f, [...p]])) });
+  const avec = () => { const b = base(); b.tables.qg_serrer_avant = ['id', 'x']; return b; };
+  assert.deepEqual(Object.keys(GARDEES), ['qg_serrer_avant']);
+  for (const t of Object.keys(GARDEES)) assert.equal(TABLES[t], undefined, 'jamais une table de l\'appli');
+  assert.deepEqual(ecartsSchema(avec()), []);
+  assert.deepEqual(ecartsSchema(base()), [], 'effacée un jour : pas un écart');
+  for (const t of ['qg_serrer_avant2', 'qg_serrer', 'compta_inconnue']) { const b = avec(); b.tables[t] = ['id']; assert.deepEqual(ecartsSchema(b), [`table ${t} pas décrite dans le dépôt`]); }
+  const b = avec(); b.tables.qg_etat.push('neuve'); b.tables.qg_taches.pop(); b.fonctions.qg_neuve = [];
+  assert.equal(ecartsSchema(b).length, 3);
 });
 
 test('texte complet des fonctions de recherche (docs/fonctions-memoire.sql) : même signature que le schéma', () => {
