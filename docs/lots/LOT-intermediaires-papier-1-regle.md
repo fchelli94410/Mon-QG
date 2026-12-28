@@ -1,5 +1,5 @@
 # Règle lmnp-gerant-solde-papier : rapport de l'expert-comptable
-
+Choix lmnp-gerant-solde-papier : pro (expert-comptable, agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1))
 Verdict : pro
 Choix lmnp-gerant-solde-papier : pro (expert-comptable, agent a3c2d9a9521107d49)
 
