@@ -1,0 +1,136 @@
+{
+ "lot": "cases-locations-1",
+ "code": "8b4105f1c2ee09996737c2f5cbe6b03e79217041",
+ "cas": [
+  {
+   "cas": "Location meublée, année avec journal, cases et liasse du même calcul, compte d'attente non soldé (lu en base le 28/12 pour 2025)",
+   "conforme": true,
+   "resultat": "Essai « année calculée » : montants, lignes et total de la base, nombre sans preuve = grand livre, phrase du compte d'attente, date de Paris (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Année dont la liasse n'est pas rangée (lu en base le 28/12 pour 2026) : aucune ligne base-liasse, cases rangées avec une date de liasse vide",
+   "conforme": true,
+   "resultat": "Essai « liasse absente des deux côtés » : montrée ; d'un seul côté : à refaire (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Case dont toutes les lignes sont prouvées au journal : liste « a_prouver » vide et lignes > 0 (jamais « prouvé = total » : des lignes à prouver peuvent se compenser)",
+   "conforme": true,
+   "resultat": "Essai « case prouvée au journal » : raison dite ; deux restes qui se compensent restent à prouver (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Case des dotations entièrement prouvée, sans manque ni écart ; la famille « dotations » peut être « incomplete » sans que la case rangée le dise",
+   "conforme": true,
+   "resultat": "Même essai : phrase de la fin d'année, état à prouver (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Grand livre refusé : journal illisible ou sans écriture, ou différent de la balance",
+   "conforme": true,
+   "resultat": "Essai « refus » : trois refus, 409, phrase existante, aucun nombre (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Ordre des contrôles, pour chaque année lue",
+   "conforme": true,
+   "resultat": "Essais « repli », « année validée » et « refus » : fiche de gel d'abord, aucun repli après elle ni après un refus, aucun appel sans journal (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Refus et erreurs lus par l'écran",
+   "conforme": true,
+   "resultat": "Essais « refus », « repli » et « branchement » : phrase dans « erreur », année lue dans le titre (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Case avec des manques, un écart au tableau ou un total inconnu : dotations écartées, prêt dont les intérêts ne sont pas partagés",
+   "conforme": true,
+   "resultat": "Essai « case prouvée au journal » : incomplet, à contrôler, non calculé ; jamais 0,00 € (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Montants d'un journal dont la fin d'année n'est pas finie",
+   "conforme": true,
+   "resultat": "Essai « année calculée » : phrase présente (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Cases qui ont des écritures mais ne sont pas parmi les cases rendues (non_rendues)",
+   "conforme": true,
+   "resultat": "Essai « cases non rendues » : 2 autres cases dites (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Année validée : fiche de gel présente",
+   "conforme": true,
+   "resultat": "Essai « année validée » : vraie validation sur données inventées ; date, lien, aucune case ; journal différent et fiche illisible refusés (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Case sans aucune ligne au journal",
+   "conforme": true,
+   "resultat": "Essai « case prouvée au journal » : « aucune écriture au journal, à contrôler », montant tu (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Compte d'attente non soldé, écritures refusées, ou compte sans case : des totaux ne sont pas définitifs",
+   "conforme": true,
+   "resultat": "Essais « année calculée » et « cases non rendues » : une fois sur la carte, compte à solde nul pas compté, aucun numéro (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Plusieurs raisons sur une case",
+   "conforme": true,
+   "resultat": "Essais « case prouvée au journal » et « cases non rendues » : première raison, nombre des autres, sans empreinte (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Nombre de lignes à prouver d'une case",
+   "conforme": true,
+   "resultat": "Essais « case prouvée au journal » et « forme inconnue » : somme faite par la route, incohérence = 500 (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Case en erreur au calcul (somme différente, ligne illisible)",
+   "conforme": true,
+   "resultat": "Essai « case prouvée au journal » : « montant non calculé », les autres cases restent (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Classement, verdicts, libellés, relevés, liasse, choix, réglages ou version du code changés depuis le calcul, ou réécriture en cours",
+   "conforme": true,
+   "resultat": "Essai « calcul à refaire » : onze changements, aucun nombre, aucun robot nommé (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Source que recalculer ne compare pas (pièces, plateformes, prêts, à-nouveaux, règles compte vers case) changée depuis",
+   "conforme": true,
+   "resultat": "Essai « année calculée » : phrase et date présentes (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Journal rangé en erreur",
+   "conforme": true,
+   "resultat": "Essai « refus » : 409, sans repli (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Année en cours sans cases rangées",
+   "conforme": true,
+   "resultat": "Essai « repli » : cinq situations (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Libellé d'une case",
+   "conforme": true,
+   "resultat": "Essai « écran » : libellé de la liste commune, numéro seul sinon (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Ligne « Bilan » de la maquette",
+   "conforme": true,
+   "resultat": "Essai « écran » : à venir, hors du compte (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Ligne « Valider l'année »",
+   "conforme": true,
+   "resultat": "Essais « écran », « calcul à refaire », « repli » : lien et nombre ; lien HTML ordinaire, donc au clavier (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Perso et sociétés",
+   "conforme": true,
+   "resultat": "Essai « branchement », et les 20 essais existants de la carte des sociétés, seuls les numéros de version des fichiers changés (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Nom, libellé ou raison lus avec du code HTML",
+   "conforme": true,
+   "resultat": "Essai « écran » : balise affichée en texte (tests/cases-locations-1.test.js)"
+  },
+  {
+   "cas": "Changement d'entité pendant la lecture",
+   "conforme": true,
+   "resultat": "Essai « branchement » : réponse rangée sous son entité et son année (mécanisme existant) (tests/cases-locations-1.test.js)"
+  }
+ ]
+}
