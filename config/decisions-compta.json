@@ -950,6 +950,32 @@
       "relecteur": "expert-comptable indépendant expert grand livre 28/12",
       "rapport": "docs/lots/LOT-grand-livre-entite-1-regle.md",
       "auteur": "agent codeur du lot grand-livre-entite-1"
+    },
+    {
+      "id": "lmnp-gerant-solde-papier",
+      "date": "2026-12-28",
+      "choix": "Location meublée, juge du journal (compta/preuves/journal-validable.js). Un compte de gérant (467 de la famille gérant du journal des gérants ; un seul intermédiaire réglé sur ce compte ; compte présent dans la balance) est « comparé au papier de l'intermédiaire » seulement si toutes ces conditions sont vraies : (1) les 12 comptes rendus de l'exercice sont lus et leurs soldes imprimés se suivent (mois = 12, contrôle « egal ») ; (2) le solde imprimé de fin est lu (nombre entier de centimes) ; (3) l'ouverture est reprise au 467 (à-nouveaux lus du compte à débit différent du crédit, ou écriture d'ouverture du gérant passée), ou le solde imprimé de début vaut 0 ; jamais vrai quand les à-nouveaux ne sont pas lus ; (4) chaque virement imprimé est rapproché un pour un d'une ligne de banque et inversement (gérant sans récapitulatif : aucun virement imprimé absent de la banque, aucun virement de banque non imprimé ; gérant à autres lots : solde attendu calculé, ce qui exige les 12 mois rapprochés de ses récapitulatifs) ; (5) le solde attendu est calculé et le 467 au 31/12 lui est égal au centime. Conditions 1 à 4 vraies sans l'égalité : raison « écart entre le solde du compte et le papier du gérant », bloquante, non permanente. Sinon : raison « solde pas comparé au papier de l'intermédiaire », bloquante, permanente, et le solde imprimé rempli reste « à trancher » comme avant. Conciergerie : inchangée (aucun relevé ni confirmation de solde de l'intermédiaire n'est lu). Les réserves d'ouverture, de nature des lignes et de rattachement à l'exercice continuent de bloquer à part (familles « incomplete », lignes au compte d'attente). Rien n'est validé ; aucun montant n'est changé. Limites : un virement de fin d'année encore en route manque la condition 4 (permanente) ; le solde attendu garde son test d'à-nouveaux existant (une ligne d'à-nouveaux suffit), seul le fait rangé est strict.",
+      "source": "Code civil, art. 1993 (version en vigueur depuis le 21/03/1804) : le mandataire rend compte de sa gestion ; le compte rendu du gérant est ce compte. Rapprochement d'un compte de tiers avec le relevé du tiers : pratique de révision (bonne pratique, pas une norme obligatoire pour cette mission).",
+      "date_texte": "1804-03-21",
+      "passage": "« Tout mandataire est tenu de rendre compte de sa gestion »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a3c2d9a9521107d49 (après l'avis « non » de l'agent a3279c4fc514e6dee sur la v1)",
+      "rapport": "docs/lots/LOT-intermediaires-papier-1-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "fci-prevoyance-gerant",
+      "date": "2026-12-28",
+      "choix": "Cotisation de prévoyance du gérant majoritaire payée par la société à l’impôt sur les sociétés : compte de charges sociales de l’exploitant (646, sous-compte de prévoyance du plan de la société), que l’adhérent imprimé du contrat soit la société ou le gérant lui-même (prise en charge d’une dépense personnelle du dirigeant = rémunération en espèces) ; le compte courant 455 est aussi défendable, ce n’est pas une contradiction avec le cabinet. La nature (prévoyance ou retraite) est lue sur le document de l’assureur, jamais déduite du libellé de banque ; une ligne sans contrat lu reste au compte d’attente. Déduction chez la société à deux conditions : montant déclaré dans la rémunération du gérant (CGI art. 62) et rémunération non excessive (CGI art. 39-1-1°) ; tant que la décision de rémunération de l’exercice de l’associé unique et la déclaration 2042 de l’exercice du gérant ne sont pas lues, les cases du résultat fiscal et de l’impôt (2033-B 316, 352, 354, 370, 372, 306 ; 2065 bénéfice imposable et déficit) restent à prouver avec ces pièces nommées. Limite : l’assuré imprimé n’est pas vérifié (une prévoyance d’un salarié irait aussi à ce compte).",
+      "source": "BOI-RSA-GER-10-20 (version du 02/03/2016) § 10 ; CGI art. 62, 154 bis et 39-1-1° (non relus : page Légifrance refusée) ; PCG 2025 comptes 646 et 455.",
+      "date_texte": "2016-03-02",
+      "passage": "« telles que, notamment, impôts, cotisations sociales obligatoires ou facultatives, primes d'assurances »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (agent a00c4e54ff01d9003)",
+      "rapport": "docs/lots/LOT-FCI-34-471-2-regle.md",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-471-2)"
     }
   ]
 }

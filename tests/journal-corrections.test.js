@@ -240,6 +240,15 @@ test('remplacée par : les deux ensemble, suivie sous son nouveau nom ; redonné
   for (const x of [[...rp, { ancienne: 'b', nouvelle: 'a9' }], [...rp, ...rp], [{ ancienne: 'a', nouvelle: 'a' }], [{ ancienne: 'a' }], 'x']) erreur(P(BASE, R, { remplacements: x }), 'raisons-illisibles');
 });
 
+test('lot attente-raisons-1 : le blocage « recalcul-non-validable » porte aussi en_attente et pret du jugement', () => {
+  const R = [OUV, e('a', CH2, BQ, 1000), B], at = { nombre: 2, montant: 7, par_raison: [{ vu: 'papier attendu', nombre: 2, montant: 7 }] }; // inventé
+  const b = (p) => p.blocages.find((x) => x.code === 'recalcul-non-validable');
+  const p = proposerCorrections(demande(BASE, R), { juger: () => ({ validable: false, raisons: [], en_attente: at, pret: true }) });
+  assert.deepEqual([b(p).raisons, b(p).en_attente, b(p).pret], [[], at, true]);
+  const q = proposerCorrections(demande(BASE, R), { juger: () => ({ validable: false, raisons: [] }) });
+  assert.deepEqual([b(q).en_attente, b(q).pret], [{ nombre: 0, montant: 0, par_raison: [] }, false], 'jugement sans ces champs : rien en attente, pas prêt');
+});
+
 test('recalcul non validable ou pas dit à jour : bloqué avec les raisons ; le vrai jugement est appelé', () => {
   const R = [OUV, e('a', CH2, BQ, 1000), B], ra = [{ ou: 'journal', champ: 'x', exige: 'y', vu: 'z', nombre: 1 }]; // inventé
   let recu; const p = proposerCorrections(demande(BASE, R), { juger: (x) => { recu = x; return { validable: false, raisons: ra }; } });

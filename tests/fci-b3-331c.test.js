@@ -29,7 +29,7 @@ test('331c-1 : lecteur : type du contrat lu ; les deux types ou aucun = inconnu 
   assert.equal(new Set(f.faits.map(([k]) => k)).size, f.faits.length, 'aucune clé de fait en double (position du type ≠ 0)');
   assert.equal(lectureAssureur(f.faits).nature, 'retraite');
   assert.equal(lectureAssureur(f.faits).contrat, 'RA000000000011');
-  assert.equal(VERSION_ASSUREUR, 'releve-assureur-v3');
+  assert.equal(VERSION_ASSUREUR, 'releve-assureur-v4');
 });
 
 // journal

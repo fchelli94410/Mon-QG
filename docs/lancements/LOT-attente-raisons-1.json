@@ -1,0 +1,137 @@
+{
+  "lot": "attente-raisons-1",
+  "demande": [
+    "Étape 77, point 1 (ordre du fil « Planifier la livraison », 28/12 6 h 17 et 6 h 22 UTC) : la raison permanente unique « compte d'attente, référence de la ligne en face non rangée » (lignes 471 à 475 non lettrées en paire, location meublée) est coupée selon la cause rangée de chaque ligne : « papier attendu », « choix à faire », « code », plus « recherche à faire ».",
+    "Seuls « choix à faire », « code » et « recherche à faire » restent bloquants (réponse du fil Planifier, 06:51 UTC : « recherche à faire » est bloquante).",
+    "« papier attendu » seulement si la recherche de la pièce a vraiment été faite et rangée en base (clé recherche-papier:<an>) ; sinon « recherche à faire ».",
+    "Les lignes au montant non vérifié sur la pièce (cause montant-incertain : lu par OCR ou non lu) vont en « papier attendu » avec la mention « montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer » (avis avant code n° 1 : « lu par OCR » seul serait déduit, le champ pouvant manquer), sous leur propre condition de recherche faite.",
+    "Les lignes en attente restent au 471, listées à part avec leur nombre et leur montant ; jamais comptées prouvées, ni dans un total « juste ». Le juge dit « prêt, avec N lignes en attente » et ne valide rien seul : validable reste faux tant qu'une ligne est en attente.",
+    "Un test par raison. Hors de ce lot (lots suivants) : lettrer les lignes « Opération annulée » non lettrées ; trancher les choix en expert-comptable."
+  ],
+  "existant": "compta/preuves/journal-validable.js › lignesEtDates compte toute ligne d'un compte d'attente non lettrée en paire (enFaceRangee, lot lmnp-attente-en-face-1) dans une seule raison permanente. Chaque ligne du journal LMNP porte causes[{code, ref}] (compta/preuves/causes-pieces.js, liste fermée config/causes.json) et un statut. La recherche des papiers est rangée par le Classement sous recherche-papier:<an> (compta/preuves/recherche-papier.js, schéma fermé controlerRecherche : dossiers, pages_blanches, lignes {id, ligne, etat, complet, close, avec}). jugerJournal n'est branché sur aucune route (appelé par compta/preuves/journal-corrections.js, qui ne lit que validable et raisons). Une société garde la raison permanente telle quelle.",
+  "plan": [
+    "jugerJournal reçoit un champ optionnel recherche (valeur rangée de recherche-papier:<an>, que l'appelant prend pour l'année du journal), lu seulement pour la location meublée et seulement si controlerRecherche(recherche, config/pieces-juge.json) est vrai ; sinon il compte comme absent. Une recherche périmée ne peut que faire passer une ligne entre bloquante et en attente, jamais en prouvée.",
+    "Lignes de recherche d'une écriture : celles dont l'id est égal à la source de l'écriture ou commence par « <source>#» (une part de carte porte déjà « #k » dans sa source, journal-lmnp.js:266).",
+    "Pour chaque ligne d'attente non lettrée en paire, une seule raison, dans cet ordre : 1) « code » (raison permanente d'avant, même texte) si le statut n'est pas « a-prouver », si causes est vide ou illisible, si un code est hors de config/causes.json, si un code est controle-non-fait, cause-inconnue, reprise-cabinet, date-ou-duree-sans-source, piece-seule ou accepte-sans-piece (piece-seule correspondra plus tard à « papier attendu », aucun code ne le produit aujourd'hui : prudence), si le montant n'est pas lisible (debit et credit entiers ≥ 0, un seul des deux non nul), si la source n'a pas la forme d'une ligne de banque « compte|relevé|rang » (avec ou sans « #k ») : gérant et autres journaux, que le robot ne cherche jamais (il manque une lecture, pas une recherche), ou si montant-incertain est présent et une ligne de recherche de la source a l'état « aucune-piece » ou si nature-non-lue est présente et une ligne de recherche de la source a un état pris dans les regles de config/pieces-juge.json (pièce reliée par l'autre juge), ou si nature-non-lue et montant-incertain sont tous deux présents (les deux juges se contredisent) ; 2) « choix à faire » (bloquant, non permanent) si un code est compte-a-confirmer, charge-ou-immobilisation, detail-a-sortir, periode-a-prouver, double-possible, remboursement-possible, bien-non-lu, part-privee, autre-regime, paiement-non-trouve ou ouverture-non-soldee (rapprochement ou lettrage à trancher) ; 3) listes fermées : CODE, CHOIX et PAPIER (nature-non-lue, montant-incertain) ; tout code de config/causes.json absent des trois listes va en « code » (un test échoue si l'union des trois listes n'égale pas les clés de config/causes.json) ; sinon (codes seulement de PAPIER) : « recherche à faire » (bloquant, non permanent) sauf si la recherche est faite ; 4) recherche faite : « papier attendu » (en attente), ou sa variante « montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer » si montant-incertain est présent.",
+    "Recherche faite : recherche valide, recherche.dossiers === true, au moins une ligne de recherche pour la source, et pour toutes : avec === 0 ; si nature-non-lue est présente, en plus etat === « aucune-piece », complet === true et close === true ; si seulement montant-incertain, etat pris dans les regles de config/pieces-juge.json (piece-nom-mot, facture-datee-mot, somme-factures-mot), sans exiger complet ni close (les mails ne sont pas fouillés pour une ligne à pièce trouvée, pieces-classement.mjs:184) ; tout autre état : « recherche à faire ».",
+    "Sortie : en plus de validable et raisons, en_attente = { nombre, montant, par_raison: [{ vu, nombre, montant }] } (montant = somme débit + crédit, centimes entiers) et pret = vrai seulement si raisons est vide et en_attente.nombre > 0 ; validable = raisons vide ET aucune ligne en attente. Pour une société : en_attente { nombre: 0, montant: 0, par_raison: [] }, pret faux. Ce montant demandé par l'ordre change la garantie « jamais un montant dans la réponse » : l'en-tête de journal-validable.js et ses tests (journal-validable.test.js, garantie du montant et validable === raisons vide) sont changés dans ce lot, montant permis seulement dans en_attente.",
+    "compta/preuves/journal-corrections.js : le blocage « recalcul-non-validable » porte aussi en_attente et pret, pour que l'écran ne montre pas « non validable » sans raison ; il ne passe pas de recherche (non branché), donc ses lignes papier restent « recherche à faire ».",
+    "Aucun statut, montant, cause ni écriture n'est changé ; aucune valeur réelle dans le dépôt (essais inventés).",
+    "Limites écrites dans la fin : la recherche ne porte pas son année (l'appelant passe celle de l'an du journal) et son empreinte de ligne n'est pas comparée (une ligne d'attente garde un libellé générique) : cela ne touche que pret, jamais validable ; jugerJournal n'est branché sur aucune route : le propriétaire ne verra « prêt, avec N lignes en attente » qu'après un lot de branchement. Ce lot sera fusionné avec intermediaires-papier-1 (même fichier) avant la relecture du code."
+  ],
+  "preuve_de_fin": "Tests du juge sur des journaux inventés, un par raison (code, choix, recherche à faire, papier attendu, variante montant non vérifié) et un par condition de « recherche faite » prise seule (recherche absente, illisible, dossiers faux, ligne de recherche absente, complet faux, close faux, avec > 0, état autre qu'« aucune-piece » pour nature-non-lue, état hors règles pour montant non vérifié, contradiction « aucune-piece » avec montant-incertain), lien par id égal et par « source# », ligne de gérant, montant illisible ; lettrées en paire toujours hors raison ; société inchangée ; pret et validable ; journal-corrections transmet en_attente et pret ; tests voisins (journal-validable, lmnp-attente-en-face-1, journal-corrections, reprise-n1-branche, intermediaires-papier-1) à 0 échec nouveau.",
+  "cas_reels": [
+    {
+      "cas": "Ligne 471 à prouver, cause nature-non-lue, recherche faite (dossiers finis, mails fouillés en entier, fenêtre close, aucun montant trouvé, juge « aucune-piece »)",
+      "attendu": "en_attente « papier attendu », hors raisons ; validable faux ; pret vrai si rien d'autre",
+      "piege": false
+    },
+    {
+      "cas": "Même ligne, mais dossiers non finis (pages blanches) : cas réel de 2025 au 23/12",
+      "attendu": "raison bloquante « recherche à faire »",
+      "piege": false
+    },
+    {
+      "cas": "Ligne à montant non vérifié (montant-incertain), pièce trouvée par une règle du juge (etat piece-nom-mot), dossiers finis, aucun montant dans un mail",
+      "attendu": "en_attente « montant non vérifié sur la pièce (lu par OCR ou non lu), à confirmer »",
+      "piege": false
+    },
+    {
+      "cas": "Piège : montant-incertain mais la recherche dit « aucune-piece »",
+      "attendu": "raison « code » (juges contradictoires)",
+      "piege": true
+    },
+    {
+      "cas": "montant-incertain avec etat « plusieurs-pieces »",
+      "attendu": "« recherche à faire »",
+      "piege": false
+    },
+    {
+      "cas": "Ligne avec charge-ou-immobilisation et controle-non-fait",
+      "attendu": "raison « code » (priorité au code)",
+      "piege": false
+    },
+    {
+      "cas": "Ligne avec bien-non-lu seul, ou paiement-non-trouve seul",
+      "attendu": "raison « choix à faire »",
+      "piege": false
+    },
+    {
+      "cas": "Ligne « Opération annulée » au statut reliee non lettrée (piège : aucune cause)",
+      "attendu": "raison « code » permanente d'avant",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de gérant (source sans ligne de recherche) à nature-non-lue",
+      "attendu": "raison « code » (lecture du compte rendu à faire)",
+      "piege": true
+    },
+    {
+      "cas": "Piège : recherche où un montant a été trouvé dans un mail (avec > 0)",
+      "attendu": "« recherche à faire », jamais « papier attendu »",
+      "piege": true
+    },
+    {
+      "cas": "Piège : deux lignes de recherche pour la même source, l'une non close",
+      "attendu": "« recherche à faire »",
+      "piege": true
+    },
+    {
+      "cas": "Paire lettrée du même compte (lot lmnp-attente-en-face-1)",
+      "attendu": "aucune raison, rien en attente (inchangé)",
+      "piege": false
+    },
+    {
+      "cas": "Société (FCI, Chelsy) avec une ligne 471",
+      "attendu": "raison permanente d'avant, en_attente vide, recherche ignorée",
+      "piege": true
+    },
+    {
+      "cas": "Part de carte dont la source porte déjà « #k », ligne de recherche à id égal",
+      "attendu": "lien trouvé, même jugement qu'une ligne simple",
+      "piege": true
+    },
+    {
+      "cas": "Piège : nature-non-lue alors que la recherche dit une pièce reliée par une règle (piece-nom-mot)",
+      "attendu": "raison « code » (juges contradictoires)",
+      "piege": true
+    },
+    {
+      "cas": "Piège : nature-non-lue et montant-incertain sur la même ligne",
+      "attendu": "raison « code »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Recherche de forme fausse (controlerRecherche faux) : comptée absente, toute ligne papier devient « recherche à faire » ; causes ou montant illisibles : « code » ; jugerJournal ne lève jamais pour une valeur rangée.",
+    "service_sature": "sans objet : fonction pure, aucun appel réseau ; la recherche est lue par l'appelant.",
+    "donnee_absente": "Recherche non fournie : rien ne passe en attente (« recherche à faire ») ; ligne sans causes : « code » ; source sans ligne de recherche : « recherche à faire »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent aabe332a47068c0db",
+    "verdict": "pro",
+    "avis": "v2 (après le « non » de l'agent af0733f2d0c9f9dd0, 2 GRAVE levés et vérifiés) : 0 GRAVE ; répartition complète des 19 codes ; recherche faite stricte et cohérente avec le robot ; lien « source » / « source#k » juste ; validable reste faux dès qu'une ligne est en attente. MOYEN repris dans la fiche avant le code : cas pièges marqués, listes fermées avec test d'égalité à config/causes.json, source hors banque en « code », contradiction nature-non-lue / pièce reliée en « code », limites (année, empreinte, non branché) écrites pour la fin, fusion avec intermediaires-papier-1 avant la relecture."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots g4-verdicts-1 (causes des lignes) et lmnp-attente-en-face-1 sur main ; recherche-papier:2025 rangée le 23/12 (mesure SQL, lecture seule)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-validable.js n'est changé que par ce fil (lot intermediaires-papier-1, PR 255, prêt) ; ce lot part de la recette et sera fusionné avec lui avant l'envoi groupé."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture SQL seule pour la mesure ; aucun accès nouveau ; aucune valeur réelle dans le dépôt."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une ligne en attente ne compte jamais prouvée et laisse validable faux ; « papier attendu » exige cinq conditions, chacune testée seule ; tout doute retombe sur « recherche à faire » ou « code », bloquants."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : retour à la raison permanente unique ; aucune donnée rangée n'est changée."
+    }
+  }
+}

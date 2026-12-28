@@ -1,0 +1,111 @@
+{
+  "lot": "imprimes-81-8",
+  "demande": [
+    "api/_avant_depot.js lit statuts_81 et millesime2027 (config/imprimes-2026.json) et montre, sur l'écran perso, seulement les imprimés du foyer : 2042, 2042 C, 2042 C PRO, 2042 RICI, 2044, 2086, 3916, 3916-bis, DRI.",
+    "Deux textes distincts : « <nom> : liste 2026 non écrite, <statut> : <raison> (contrôlé le <date>) » pour statuts_81 ; « <nom> : parution 2027 : <statut lu> : <raison> (contrôlé le <date>) » pour millesime2027. Statut « pas encore paru » ou « paru, accès refusé » seulement si la source lue le dit ; sinon « parution inconnue (accès refusé) », jamais deviné.",
+    "Les imprimés de société et LMNP (2065, 2033-A à G, 2031, 2572, 3310-CA3, 2777, DAS2, 2561) ne vont pas sur l'écran perso : ils bloquent la feuille de dépôt de leur entité (onglet « Déclaration » existant, écran LMNP existant), par texte ajouté seulement.",
+    "Condition du fil de répartition : « l'écran « avant dépôt » existe déjà et tu n'y ajoutes que du texte (un nouvel écran demanderait l'accord de Franck) ; et aucun dépôt ne doit être possible sur une case dont l'imprimé 2027 n'est pas relu : l'appli doit le bloquer, pas seulement l'afficher. »",
+    "Un test échoue si un imprimé du foyer non « paru, relu » manque à l'écran perso, ou si une feuille de dépôt de l'année déclarée sur le millésime 2027 reste signable alors qu'un de ses formulaires n'est pas « paru, relu »."
+  ],
+  "existant": "Cherché le 28/12 (grep statuts_81, millesime2027, avantDepot, construireFeuille, signable, deposer). config/imprimes-2026.json : statuts_81 (2065 « impossible » ; 2086, 3916, 3916-bis, DRI « en attente : PDF non téléchargé ») et millesime2027 (29 imprimés : 5 « paru, relu », 24 « en attente : parution non vérifiable » dont la raison lue dit « accès refusé … (proxy 403) » ; aucune raison ne dit « pas encore paru » ni « paru »). Lus seulement par tests/imprimes-81.test.js et tests/mesures-2026.test.js:129. Écran perso existant « Avant dépôt des revenus » : public/perso.js › vueAvantDepot (l. 201-215), données api/_avant_depot.js › avantDepot (feu rouge = « à corriger avant de déposer »), appelé par api/_perso.js:201. Ce qui permet de déposer : la feuille de contrôle api/_feuille.js › construireFeuille (l. 44-66) ; son champ signable (FCR2) est faux dès qu'un contrôle est rouge, et signer() refuse alors la signature. Elle est construite pour le perso (api/_signature.js:30 et :50, config/efi.json › perso : 2042, 2042 C PRO, 2042 RICI, DRI), le LMNP (api/_lmnp.js:884, efi › lmnp : 2031, 2033-A à D, 2042 C PRO) et l'IS (api/_liasse_is.js:350, efi › is : 2033-A à D, 2065, 2572). Les noms d'efi.json ne sont pas tous ceux de millesime2027 (« 2572 » contre « 2572-SD ») : la correspondance se lit dans une table de config, jamais par ressemblance ; un nom sans correspondance bloque. Entités des déclarations : config/mesures-2026.json › declarations[].entite et cases.formulaires (perso : 2042, 2042 C, 2042 C PRO, 2042 RICI). Millésime : config/imprimes-2026.json › millesime (2026) ; année des revenus déposés sur le millésime 2027 = 2026. Chargement des configs : api/_config.js:10 arrête tout sur une config fausse ; liste FICHIERS (l. 16-25) à chemins écrits en entier pour que Vercel embarque le fichier ; imprimes-2026.json (environ 228 Ko) n'y est pas. Liste fermée des statuts 2027 : tests/imprimes-81.test.js:80 (STATUTS_2027).",
+  "preuve_de_fin": "1) node --test tests/avant-depot.test.js tests/imprimes-81.test.js tests/feuille*.test.js : vert. 2) Test IMP81-8 (écran perso) : avec la vraie config, chaque imprimé du foyer non « paru, relu » apparaît dans le bloc « Imprimés officiels pas encore relus » avec le bon texte (liste 2026 ou parution 2027), statut, raison, date ; aucun imprimé de société ou LMNP n'y apparaît ; panne : retirer un nom de la lecture, ou laisser passer un 2065, fait échouer le test. 3) Test IMP81-9 (blocage) : pour l'année 2026, une feuille perso, LMNP et IS construite avec un formulaire non « paru, relu » a signable = false et une raison « imprimé 2027 non relu : <nom> » ; signer() lève une erreur ; jumeau : la même feuille pour l'année 2025 (millésime déjà déposé) ou avec tous ses formulaires « paru, relu » reste signable ; panne : retirer le contrôle de construireFeuille fait échouer le test. 4) Un test par piège (cas réels marqués piege), chacun avec une panne qui le fait échouer ; un test dans les deux sens pour « accès refusé » (raison qui le dit → libellé changé ; raison qui ne le dit pas → libellé inchangé). 5) Lecture protégée : imprimes-2026.json ajouté à FICHIERS de api/_config.js avec chemin écrit en entier ; JSON illisible → pas d'arrêt de l'appli, un point rouge « liste des imprimés illisible » et toutes les feuilles non signables ; test avec un fichier illisible injecté. 6) npm test complet à 0 échec, controle-lot 0 erreur. 7) Après mise en ligne : écran « Avant dépôt » 2026 en lecture seule : bloc avec les imprimés du foyer non relus, feu rouge ; feuille FCI 2025 inchangée (année hors millésime 2027).",
+  "cas_reels": [
+    {
+      "cas": "2086, 3916, 3916-bis et DRI : statuts_81 « en attente : PDF non téléchargé », raison « accès … refusé … proxy 403 », contrôlé le 28/12/2026 ; aussi dans millesime2027.",
+      "attendu": "Écran perso : deux points par imprimé, « <nom> : liste 2026 non écrite, en attente : PDF non téléchargé : <raison> (contrôlé le 28/12/2026) » et « <nom> : parution 2027 : parution inconnue (accès refusé) : <raison> (contrôlé le 28/12/2026) » ; aucun n'efface l'autre.",
+      "piege": false
+    },
+    {
+      "cas": "2042, 2042 C, 2042 C PRO, 2042 RICI, 2044 : millesime2027 « en attente : parution non vérifiable », raison lue « accès refusé … (proxy 403) ».",
+      "attendu": "Statut réécrit en config « en attente : parution inconnue (accès refusé) » ; un point rouge chacun sur l'écran perso de l'année 2026 ; la feuille perso 2026 n'est pas signable.",
+      "piege": false
+    },
+    {
+      "cas": "2065 : statuts_81 « impossible » (page 1 hors cadre C) et millesime2027 « parution non vérifiable ».",
+      "attendu": "Rien sur l'écran perso ; la feuille IS 2026 de FCI et de Chelsy porte « imprimé 2027 non relu : 2065 » et n'est pas signable ; la raison est recopiée entière.",
+      "piege": false
+    },
+    {
+      "cas": "2031, 2033-A à E, 3310-CA3-SD, 2572-SD, 2777-SD, 2033-F, 2033-G, 2065-bis : parution 2027 non vérifiée (accès refusé).",
+      "attendu": "Jamais sur l'écran perso ; ceux qui sont des formulaires d'une feuille (2031, 2033-A à D, 2572) bloquent la feuille LMNP ou IS 2026 ; les autres sont nommés dans la raison de la feuille de leur entité s'ils y figurent, sinon restent nommés en config (lot suivant nommé : imprimes-81-9, écran de l'entité pour CA3, 2777, DAS2).",
+      "piege": false
+    },
+    {
+      "cas": "5 imprimés « paru, relu » (DAS2-I, DAS2-T-SD, 2561, 2561 bis, 2561 ter).",
+      "attendu": "Aucun point, aucun blocage pour eux.",
+      "piege": false
+    },
+    {
+      "cas": "Nom de formulaire de la feuille différent du nom de millesime2027 (« 2572 » dans efi.json, « 2572-SD » dans la liste).",
+      "attendu": "Correspondance lue dans une table de config ; un nom sans correspondance bloque la feuille avec « imprimé 2027 non trouvé dans la liste : <nom> », jamais rapproché par ressemblance ; jumeau : avec la table, le blocage porte le bon nom.",
+      "piege": true
+    },
+    {
+      "cas": "Imprimé au statut « paru, comparaison à refaire ».",
+      "attendu": "Point rouge et feuille non signable : seul « paru, relu » débloque ; jumeau : « paru, relu » débloque.",
+      "piege": true
+    },
+    {
+      "cas": "Statut vide ou absent.",
+      "attendu": "Point « statut non écrit : <raison ou raison non écrite> », feuille non signable ; jamais ignoré ; jumeau : statut écrit.",
+      "piege": true
+    },
+    {
+      "cas": "Date absente (controle_le ou date).",
+      "attendu": "« (date du contrôle non écrite) », jamais une date inventée ; jumeau : date écrite recopiée.",
+      "piege": true
+    },
+    {
+      "cas": "Raison « non vérifiable » sans « accès refusé » ni « 403 ».",
+      "attendu": "Libellé inchangé (« parution inconnue ») sans la mention accès refusé ; test dans les deux sens.",
+      "piege": true
+    },
+    {
+      "cas": "Raison qui dirait « pas encore paru » ou « paru » (aucune aujourd'hui).",
+      "attendu": "Statut « pas encore paru » ou « paru, accès refusé » seulement si la raison lue le dit en toutes lettres ; test avec une raison inventée.",
+      "piege": true
+    },
+    {
+      "cas": "Feuille ou écran de l'année 2025 (déposée sur le millésime 2026) et de l'année 2026.",
+      "attendu": "Blocage et points seulement pour l'année des revenus déposés sur le millésime 2027 (millésime lu − 1 + 1 = année 2026) ; la feuille 2025 reste comme avant ; jumeau dans le même test.",
+      "piege": true
+    },
+    {
+      "cas": "Feu de l'écran perso : tout le reste vert mais un imprimé du foyer non relu.",
+      "attendu": "Feu rouge (« à corriger avant de déposer »), jamais vert ; les tests existants « tout contrôlé : feu vert » portent sur un état sans bloc d'imprimés et restent verts.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "config/imprimes-2026.json mal formée : lecture protégée (pas l'arrêt de api/_config.js:10 pour ce fichier) ; écran perso : un point rouge « liste des imprimés illisible : statuts non lus » ; toutes les feuilles de l'année 2026 non signables avec la même raison ; test avec fichier illisible.",
+    "service_sature": "sans objet : fichier de config embarqué (chemin écrit en entier dans FICHIERS), aucun appel réseau.",
+    "donnee_absente": "config absente, statuts_81 ou millesime2027 absent : point rouge « statuts des imprimés absents de la config », feuilles 2026 non signables ; statut vide ou date absente : voir cas réels ; test par cas."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant, neuf sur imprimes-81-8 (2e avis)",
+    "verdict": "pro",
+    "avis": "Les cinq points du premier avis sont réglés (textes distincts, aucun imprimé de société sur l'écran perso, lecture protégée, un test par piège, accès refusé testé dans les deux sens, STATUTS_2027). Le blocage par construireFeuille (signable faux, signer refuse) remplit la condition du fil : bloquer, pas seulement afficher. Aucun écran nouveau, rien de réel. Le report de CA3, 2777 et DAS2 à imprimes-81-9 est accepté : ils n'ont pas de feuille à signer. À respecter dans le code et à prouver dans les essais : 1) le contrôle lit la config dans construireFeuille, et IMP81-9 passe par les 4 appelants (signature perso déposée et préparée, LMNP, IS) ; 2) la liste du foyer est lue dans mesures-2026.json (declarations perso : formulaires + listes_etape_81), avec chemin écrit en entier et lecture protégée ; 3) un état non fourni et une config absente ou illisible sont deux cas distincts : jamais de feu vert par oubli sur la vraie route ; 4) la table de correspondance est nommée (fichier et clé), une année au-delà de 2026 bloque, et les raisons en double sur la feuille perso sont acceptées ou fusionnées."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots imprimes-81-4 et imprimes-81-7 sur main (c7ddfa07, 25a28e21) : statuts_81 et millesime2027 existent avec raison et date."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers touchés : api/_avant_depot.js, api/_feuille.js, api/_config.js (FICHIERS), config/imprimes-2026.json (libellés), table de correspondance en config, tests. origin/recette ne les change pas au 28/12 (à revérifier avant le code). public/perso.js, public/liasse-is.js et l'écran LMNP ne sont pas modifiés : ils affichent déjà points, raisons et signable."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Toutes les données sont dans config/imprimes-2026.json du dépôt ; aucun accès réseau ni base."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Voulu : toutes les feuilles de l'année 2026 deviennent non signables tant que leurs imprimés 2027 ne sont pas relus (condition du fil de répartition). Aucun nouvel écran : texte ajouté aux blocs et raisons existants. Liste fermée STATUTS_2027 (tests/imprimes-81.test.js:80) changée dans le même commit, 2777-SD compris. Aucune valeur privée."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche à part) : l'écran redevient comme avant, la config reprend l'ancien libellé."
+    }
+  }
+}

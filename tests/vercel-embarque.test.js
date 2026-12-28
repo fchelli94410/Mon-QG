@@ -30,10 +30,22 @@ test('Vercel : chaque config/*.json lu par le serveur l’est sous la forme req(
       if (/createRequire\([^)]*\)\s*\(/.test(l)) fautes.push(`${rel}:${i + 1} createRequire(…)(…) en une ligne`);
       const m = l.match(/(\w+)\(\s*['"](\.\.\/)+config\/[^'"]+\.json['"]\s*\)/);
       if (m && m[1] !== 'req' && m[1] !== 'import') fautes.push(`${rel}:${i + 1} lu par ${m[1]}(…) au lieu de req(…)`);
-      if (/readFileSync\([^)]*config\/[^)]*\.json/.test(l)) fautes.push(`${rel}:${i + 1} readFileSync d'un config/*.json`);
+      // Lot imprimes-81-8 : seule forme admise hors req(), pour un fichier par millésime (le millésime n'est jamais écrit dans le code, T13 et
+      // IND1) : readFileSync(new URL(`../config/<nom>-${m}.json`, import.meta.url), …), un seul gabarit en fin de nom. Vérifié le 28/12/2026
+      // avec @vercel/nft 1.11.23 sur api/home.js, api/mcp.js, api/compta.js : config/imprimes-2026.json et mesures-2026.json embarqués (motif).
+      const gabarit = /readFileSync\(new URL\(`\.\.\/config\/[a-z]+-\$\{\w+\}\.json`, import\.meta\.url\)/;
+      if (/readFileSync\([^)]*config\/[^)]*\.json/.test(l) && !gabarit.test(l)) fautes.push(`${rel}:${i + 1} readFileSync d'un config/*.json`);
     });
   }
   assert.deepEqual(fautes, []);
+});
+
+test('Vercel : le gabarit admis (lot imprimes-81-8) est le seul : chemin entier, autre dossier ou deux gabarits restent refusés', () => {
+  const g = /readFileSync\(new URL\(`\.\.\/config\/[a-z]+-\$\{\w+\}\.json`, import\.meta\.url\)/;
+  assert.ok(g.test("JSON.parse(readFileSync(new URL(`../config/imprimes-${m}.json`, import.meta.url), 'utf8'))"));
+  assert.ok(!g.test("readFileSync(new URL('../config/lmnp.json', import.meta.url))"), 'chemin entier : req() exigé');
+  assert.ok(!g.test('readFileSync(new URL(`../config/${nom}.json`, import.meta.url))'), 'nom entier en gabarit : refusé');
+  assert.ok(!g.test("readFileSync(path.join(dir, '../config/x.json'))"));
 });
 
 test('Vercel : le garde-fou voit bien la forme qui a cassé la production', () => {

@@ -1,0 +1,91 @@
+{
+  "lot": "FCI-34-causes-1",
+  "code": "06c1f1bcd1de17c5e93c3c0e2bcbfbc0d887dbaa",
+  "cas": [
+    {
+      "cas": "Relevé BRED n°7 de 2024 et relevé n°1 de 2025 trouvés dans un dossier d'impôts personnel (nom de fichier « Perso » faux : titulaire imprimé = la société).",
+      "conforme": false,
+      "resultat": "Non essayé par le code : point fait hors code avant la fiche (note hors dépôt) ; l'auteur du code n'a pas rouvert les dossiers de la société. Vérifié seulement : aucun montant de relevé dans le dépôt (le lot n'ajoute aucun montant réel ; données des tests inventées)."
+    },
+    {
+      "cas": "Statut « banque reprise du cabinet » du journal, sans compte cité, compte BRED sans relevé après le 10/01/2025.",
+      "conforme": true,
+      "resultat": "Essai sur les vrais jeux FCI 2025 (copie hors dépôt, lecture seule) : cause globale « banque reprise du cabinet … (aucun compte cité) ; pièce qui la lève : relevés BRED de février à avril 2025 (jusqu'au relevé de clôture) et lettre de clôture du compte », texte lu dans config/journal-entites.json (texteLeve) ; 360 cases « a-prouver » sur 360 ; étape 38 : papier P-RELEVES-BANQUE cité sur 286 cases, toutes bloquantes (autres morceaux du texte). Tests causes-1, causes-8, causes-9, causes-10."
+    },
+    {
+      "cas": "Tous les mouvements BRED connus (repris du grand livre du cabinet) touchent seulement la banque, le virement interne, les frais, les agios et un client.",
+      "conforme": true,
+      "resultat": "Aucune limite de la banque reprise : la cause reste un statut sans compte, donc globale (test causes-1 : aucune case juste, collectif, totaux, résultat et cases sans lien compris) ; le code ne lit pas la liste des comptes des mouvements connus pour la borner."
+    },
+    {
+      "cas": "Capture du solde BRED du 14/04/2025 trouvée dans le dossier banque (image non rangée en base).",
+      "conforme": true,
+      "resultat": "Capture ni lue ni citée comme preuve : le morceau « solde lu en cours d'exercice non vérifié (capture non rangée en base) » reste dans la cause et est rangé bloquant au compteur (test causes-8, morceau par morceau)."
+    },
+    {
+      "cas": "Pièce DK hors rubrique : deux lignes, débit d'un auxiliaire client et crédit d'un autre auxiliaire client, même montant, les deux auxiliaires rattachés au même collectif 411 dans les lignes d'ouverture du journal.",
+      "conforme": true,
+      "resultat": "Essai réel : la pièce DK hors rubrique (deux lignes, débit et crédit égaux, deux auxiliaires sur le collectif « 411 » lu à l'ouverture) n'est plus une cause globale ; sa cause « … : écriture entre deux auxiliaires du même collectif 411, effet net nul sur le collectif ; acte de TUP ou annonce légale à fournir » est posée sur 2033-A 068 et 175 (et, par M3, sur les cases de la pièce de créance douteuse du même client : 070, 2033-B 256, 2033-D 650 à 656, 2033-E 135) ; les totaux 096, 110, 176, 180 en dépendent (test causes-3)."
+    },
+    {
+      "cas": "Pièce DK dont le débit et le crédit diffèrent, ou qui n'est pas équilibrée.",
+      "conforme": true,
+      "resultat": "Tests causes-4 « montants inégaux » et « pièce non équilibrée » : cause globale « … (comptes cités sans case : montants inégaux) » ou « … : pièce non équilibrée », aucune case juste ; jumeau conforme limité dans le même test. Relecture MOYEN 2 (commit 06c1f1bc) : pièges « lignes illisibles » [A débit 100 ; B débit 50 et crédit 100] et [A débit et crédit 100 ; B crédit 100] : globale, aucune case juste ; panne vérifiée sur une copie : sans la garde « un seul sens par ligne » (liasse-entite.js:141), la première pièce est limitée au collectif et le test échoue."
+    },
+    {
+      "cas": "Pièce DK dont les deux auxiliaires sont rattachés à des collectifs différents (un client 411, un fournisseur 401 ou un associé 467).",
+      "conforme": true,
+      "resultat": "Test causes-4 « collectifs différents » (un client sur 411000, l'autre sur 401000 à l'ouverture) : reste globale, aucune case juste ; jumeau conforme limité."
+    },
+    {
+      "cas": "Pièce DK dont un auxiliaire n'apparaît dans aucune ligne d'ouverture du journal (collectif non lu), même s'il est dans la table d'alias ou la liste des produits de la config.",
+      "conforme": true,
+      "resultat": "Test causes-4 « collectif de l'auxiliaire non lu » : auxiliaire absent des lignes d'ouverture, ou à-nouveaux absents : reste globale ; le collectif n'est lu que dans les lignes d'ouverture du journal (texte exact de l'auxiliaire), jamais dans la table d'alias, la liste des produits ni le nom."
+    },
+    {
+      "cas": "Pièce DK avec plus de deux lignes, ou avec une ligne sur un compte général (classe 6, 7, 44…) en plus des auxiliaires.",
+      "conforme": true,
+      "resultat": "Test causes-4 « plus de deux lignes » : globale ; test causes-5 : pièce mêlant un compte général et un auxiliaire : le compte général va à ses cases, l'auxiliaire à son collectif lu ; auxiliaire sans collectif lu : cause globale « (compte … sans case : collectif de l'auxiliaire non lu) » ; aucun effet net nul supposé. Relecture MOYEN 1 (commit 06c1f1bc) : pièges « ligne hors auxiliaire » : code tout en chiffres sans case (000017), même lu en auxiliaire du collectif à l'ouverture : globale, aucune case juste ; panne vérifiée sur une copie : sans la garde (liasse-entite.js:150), la pièce est limitée au collectif et les deux tests échouent. Un compte du plan qui a une case (411000…) passe par le chemin mixte (causes-5)."
+    },
+    {
+      "cas": "Compte d'attente 471000 : treize débits depuis le compte courant (prévoyance Madelin du gérant sur deux contrats, un virement à l'assureur sans contrat, un virement « solde dette » vers une ancienne société en redressement).",
+      "conforme": true,
+      "resultat": "Essai réel : cause globale « compte d'attente 471000 : nature inconnue ; pièce qui la lève : décision de prise en charge de la prévoyance du gérant (charges sociales 646 ou compte courant 455 : règle à valider), attestations et avis d'échéance des contrats, contrat du virement à l'assureur, courrier du mandataire ou reconnaissance de dette pour le virement de solde de dette », lue en config (leve_attente) ; au compteur : bloquante (test causes-8)."
+    },
+    {
+      "cas": "Virement « solde dette » de 471000 égal au centime au solde créditeur d'ouverture d'un compte 467 repris.",
+      "conforme": true,
+      "resultat": "Test causes-2 : un 467 du même montant que le débit en attente ne change rien : la cause reste globale, aucune case juste ; le code ne compare aucun montant pour trouver une contrepartie."
+    },
+    {
+      "cas": "Nature d'une partie de 471000 prouvée par une attestation lue (prévoyance Madelin), mais compte de destination non décidé (646 change le résultat, 455 non).",
+      "conforme": true,
+      "resultat": "Cause globale tant que le compte 47 a un solde ou une ligne à prouver, quelle que soit la nature lue ; aucun code ne limite le 471000 au bilan (tests causes-2 et causes-7)."
+    },
+    {
+      "cas": "Une seule cause globale restante (n'importe laquelle des trois), toutes les autres entrées prouvées.",
+      "conforme": true,
+      "resultat": "Test causes-7 : banque reprise seule, compte d'attente seul, pièce non limitable seule : compteur 0 juste et étape 38 0 juste ; tests causes-1 et causes-2 : aucune case juste, totaux et résultat compris."
+    },
+    {
+      "cas": "Doute limité à une case de bilan (collectif 411) : le total de l'actif et le contrôle actif = passif qui la somment.",
+      "conforme": true,
+      "resultat": "Test causes-3 : 068 et 175 à prouver, 096 « dépend de 2033-A|068 à prouver », 176 « dépend de 2033-A|175 à prouver », 110 et 180 par 096 et 176 ; 084, 218, 242 restent justes et aucune case juste ne porte la cause."
+    },
+    {
+      "cas": "Autre société (Chelsy, LMNP) sans pièce DK hors rubrique ni banque reprise ni compte 47.",
+      "conforme": true,
+      "resultat": "npm test complet : 11292 essais, 0 échec (tests Chelsy, LMNP et liasse existants verts) ; seules les versions attendues ont changé dans les tests (liasse-entite-32, liste des papiers avec P-RELEVES-BANQUE). Base : seuls les jeux FCI ont une pièce avec un auxiliaire (SELECT sur le dernier jeu journal de chaque société)."
+    },
+    {
+      "cas": "Jeu de liasse d'une version précédente en base (liasse-entite-23 pour FCI 2025) ou jeu d'attente d'une autre version.",
+      "conforme": true,
+      "resultat": "VERSION_LIASSE_ENTITE = liasse-entite-32 (reçue 31), liasse-attente-3 (reçue 2) : test causes-11. Journal d'avant le lot (sans lignes ni leve sur les statuts) : la pièce DK reste globale (« lignes illisibles ») et la banque sans morceau de pièce (tests causes-1 et causes-4) ; la lecture « calcul d'une autre version » d'un jeu de liasse est celle du code existant, non changée et non essayée à part ici."
+    },
+    {
+      "cas": "FCI 2025 après le lot, sur les vrais jeux.",
+      "conforme": true,
+      "resultat": "Essai sur les vrais jeux FCI 2025 (journal e828d447…, inventaire 2aeaed8d…, copiés hors dépôt) : avant (code de la base 217a9680) 360 « à prouver » sur 360, 3 causes globales ; après : 360 sur 360, 2 causes globales (banque reprise et 471000), chacune avec sa pièce nommée, la DK hors des causes globales. Compte rendu de 17 h : à faire par le coordinateur, pas par ce code."
+    }
+  ]
+}

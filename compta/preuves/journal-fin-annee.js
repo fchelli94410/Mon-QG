@@ -16,12 +16,15 @@ import { CAUSES_418 } from './sejours-a-recevoir.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-7'; // lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-8'; // lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
-const NON_CALCULEES = [
-  'part privée des amortissements et des prêts des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance des gérants (487)', 'extourne des produits constatés d\'avance d\'ouverture (487)',
-  'avances reçues sur locations directes (4191/487)', 'créances sur les gérants',
-  'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'partage des échéances de prêt (intérêts, assurance)'];
+// lot listes-fixes-1 : plus aucun sujet non dit. Ceux de l'ancienne liste sont dits par leur famille ou une raison qui bloque (part-privee,
+// gérants 411/487, dettes-ou-creances-ouvertes, echeances-de-pret-incompletes, produits-constates-avance) ou sont de l'exercice suivant ;
+// les deux restants deviennent des raisons toujours posées (TOUJOURS), quel que soit l'état de la famille.
+const NON_CALCULEES = /** @type {string[]} */ ([]);
+/** famille → raison toujours posée, jamais levée par ce code : avances des locations directes (déclaration des séjours de l'année suivante
+ *  payés avant la clôture, ou attestation de néant) ; factures non parvenues (date d'arrêté à choisir) */
+const TOUJOURS = Object.freeze({ 'produits-constates-avance': 'avances-locations-directes-non-controlees', 'dettes-fournisseurs': 'factures-non-parvenues-408-non-calculees' });
 const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 const SANS_COMPTE = 'compte de loyer du logement non trouvé : compte général gardé';
 const TOTAL = 'total différent', DOUBLE = 'source en double';
@@ -343,6 +346,7 @@ function assembler(e) {
   if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
   const { an } = e;
   const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an, e.biensConnus), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e), ...controlesPlateformes(e.sejours, an)];
+  for (const f of fs) if (Object.hasOwn(TOUJOURS, f.famille)) { const r = TOUJOURS[/** @type {keyof typeof TOUJOURS} */ (f.famille)]; if (f.etat === 'complete') incomplet(f, r); else if (!f.raisons.includes(r)) f.raisons.push(r); }
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
   /** @type {any[]} */ const od = [], extournes = [];

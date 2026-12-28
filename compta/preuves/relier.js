@@ -239,24 +239,30 @@ const lettresDe = (/** @type {string} */ t) => (String(t || '').match(/[A-Za-zÀ
  * dans `vierges` (rien à lire), une page courte dont toute l'encre est dans des mots lus est « relue » ; un simple texte est jugé comme avant.
  * @param {string} texte texte du PDF, pages séparées par '\f' @param {number|null} nPages nombre de pages (pdfinfo)
  * @param {(i: number) => string | { texte: string, vierge?: boolean, complete?: boolean }} ocr texte OCR de la page i (0 = 1re) @param {number} [max]
- * @returns {{ texte: string, relues: number, nonLues: number, vierges: number }}
+ * Lot constat-pages-1 : rend aussi pagesVierges et pagesNonLues, numéros (à partir de 1, croissants) des pages comptées dans vierges
+ * et nonLues ; le nonLues ajouté quand le nombre de pages est inconnu et que rien n'est lu n'a pas de numéro (liste plus courte).
+ * @returns {{ texte: string, relues: number, nonLues: number, vierges: number, pagesVierges: number[], pagesNonLues: number[] }}
  */
 export function relireParOcr(texte, nPages, ocr, max = 3) {
   const pages = String(texte || '').split('\f');
   if (pages.length > 1 && !pages[pages.length - 1].trim()) pages.pop(); // '\f' final de pdftotext
   if (Number.isInteger(nPages) && /** @type {number} */ (nPages) > pages.length) while (pages.length < /** @type {number} */ (nPages)) pages.push('');
   let relues = 0, nonLues = 0, essais = 0, vierges = 0;
+  const pagesVierges = /** @type {number[]} */ ([]), pagesNonLues = /** @type {number[]} */ ([]);
   for (let i = 0; i < pages.length; i++) {
     if (lettresDe(pages[i]) >= 40) continue;
-    if (essais >= max) { nonLues++; continue; }
+    if (essais >= max) { nonLues++; pagesNonLues.push(i + 1); continue; }
     essais++;
     const o = ocr(i);
     const r = o && typeof o === 'object' ? o : { texte: String(o || '') };
     const t = String(r.texte || '');
-    if (lettresDe(t) >= 40 || (r.complete === true && lettresDe(t) > 0)) { pages[i] = t; relues++; } else if (r.vierge === true) { pages[i] = ''; vierges++; } else nonLues++;
+    if (lettresDe(t) >= 40 || (r.complete === true && lettresDe(t) > 0)) { pages[i] = t; relues++; } else if (r.vierge === true) { pages[i] = ''; vierges++; pagesVierges.push(i + 1); } else { nonLues++; pagesNonLues.push(i + 1); }
   }
   if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu
-  return { texte: pages.join('\f'), relues, nonLues, vierges };
+  // lot constat-pages-1 (refus 1) : nombre de pages inconnu = pages d'après le texte seulement, d'autres peuvent manquer : aucun numéro
+  // rendu, donc jamais une pièce couverte par un constat (longueurs ≠ compteurs)
+  if (!Number.isInteger(nPages) && vierges + nonLues > 0) return { texte: pages.join('\f'), relues, nonLues, vierges, pagesVierges: [], pagesNonLues: [] };
+  return { texte: pages.join('\f'), relues, nonLues, vierges, pagesVierges, pagesNonLues };
 }
 
 /**

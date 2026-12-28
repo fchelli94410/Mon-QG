@@ -223,7 +223,7 @@ jobs:
     needs: [fiches, lent]
     if: always() && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
-    timeout-minutes: 17 # 4 outils, 170 s au plus chacun
+    timeout-minutes: 20 # 4 outils, 170 s au plus chacun ; au moins le maximum de config/tableau-pro.json (tests/durees-nuit.test.js)
     env:
       QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:

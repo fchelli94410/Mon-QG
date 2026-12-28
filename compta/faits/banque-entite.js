@@ -22,7 +22,7 @@ const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const REGLES = req('../../config/classement-entites.json');
 
-export const VERSION_BANQUE_ENTITE = 'banque-entite-12'; // lot FCI-32-achats-2 : familles de l'entrée « achats » (débits ↔ factures d'achat lues) ; lot frais-motif-1 : motif d'un virement au gérant lu sur la ligne d'en face ; lot FCI-B3-78a5a : famille 4, n° d'adhésion en chiffres seuls après « CONTRAT » ; lot C2-2c7 : famille 6 (loyer mensuel imprimé d'une convention contrôlée) ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12 (encaissements ↔ factures émises) ; lot FCI-31e-1 : famille 4 (contrats d'assurance, total annuel) ; lot FCI-31e-2 : raisons finales (pièce à fournir, recherche en config)
+export const VERSION_BANQUE_ENTITE = 'banque-entite-13'; // lot FCI-34-471-2 : famille 4, attestation (forme lue) appariée échéance par échéance, document porté par la preuve d'une ligne à prouver d'un contrat lu ; lot FCI-32-achats-2 : familles de l'entrée « achats » (débits ↔ factures d'achat lues) ; lot frais-motif-1 : motif d'un virement au gérant lu sur la ligne d'en face ; lot FCI-B3-78a5a : famille 4, n° d'adhésion en chiffres seuls après « CONTRAT » ; lot C2-2c7 : famille 6 (loyer mensuel imprimé d'une convention contrôlée) ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12 (encaissements ↔ factures émises) ; lot FCI-31e-1 : famille 4 (contrats d'assurance, total annuel) ; lot FCI-31e-2 : raisons finales (pièce à fournir, recherche en config)
 // banque-entite-4 : // lot FCI-31b-2 : familles 13 (total annuel imprimé) et 14 (historique des titres) ; lot FCI-31c-1 : famille 1 (tableau d'amortissement)
 export const STATUTS = ['reliee', 'annulee', 'a-prouver'];
 export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
@@ -67,6 +67,17 @@ export const PAR_TOTAL = 'reliée par total annuel imprimé (versement non impri
 export const PAR_CONVENTION = 'reliée par le loyer mensuel imprimé de la convention (une ligne par mois, prêteur imprimé sur la ligne)';
 /** lot FCI-31e-1 : raison écrite d'une ligne de la famille 4 reliée par le total annuel imprimé du contrat (versements listés par l'assureur) */
 export const PAR_TOTAL_CONTRAT = 'reliée par total annuel imprimé du contrat (versements listés par l\'assureur)';
+/** lot FCI-34-471-2 : raison écrite d'une ligne de la famille 4 reliée à l'échéance du mois d'une attestation (forme « attestation ») */
+export const PAR_ECHEANCE = 'reliée à l\'échéance du mois imprimée sur l\'attestation du contrat (mois lu dans le libellé, montant au centime)';
+/** lot FCI-34-471-2 : raisons (liste fermée) d'une ligne d'un contrat dont l'attestation est appariée échéance par échéance */
+export const RAISONS_ECHEANCE = Object.freeze({
+  ambigu: 'prévoyance ou retraite : mois de l\'échéance ambigu dans le libellé (pièce à fournir : avis d\'échéance du prélèvement)',
+  sansMois: 'prévoyance ou retraite : mois de l\'échéance non imprimé dans le libellé (pièce à fournir : avis d\'échéance du prélèvement)',
+  aucune: 'prévoyance ou retraite : aucune échéance du mois sur le document (pièce à fournir : avis d\'échéance du mois, avis de résiliation ou relevé de compte de l\'assureur)',
+  montant: 'prévoyance ou retraite : montant différent de l\'échéance du mois (pièce à fournir : avis d\'échéance du prélèvement ou relevé de compte de l\'assureur)',
+  deux: 'prévoyance ou retraite : plus de lignes que d\'échéances du même mois et du même montant (aucune reliée ; pièce à fournir : relevé de compte de l\'assureur)',
+  remboursement: 'prévoyance ou retraite : remboursement non imprimé sur l\'attestation (pièce à fournir : lettre ou décompte de remboursement de l\'assureur)'
+});
 /** lot frais-motif-1 : fin de la raison d'une ligne dont la règle vient du motif imprimé sur la ligne d'en face */
 export const MOTIF_EN_FACE = ' ; motif lu sur la ligne d\'en face';
 /** mots génériques : un objet fait seulement de ces mots ne nomme aucun destinataire */
@@ -255,6 +266,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
       if (x.famille === 8 && x.montant > 0) raison += ' (seuls les débits de l\'exercice cherchent leur jambe : un débit hors exercice reste à prouver)';
       if ([6, 10, 11].includes(/** @type {number} */ (x.famille))) raison += enFace.has(i) ? ` ; ligne de montant opposé trouvée (${enFace.get(i)}), candidate non prouvée` : ' ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
     } else if (a.parTotal.has(i)) raison = x.famille === 4 ? PAR_TOTAL_CONTRAT : PAR_TOTAL;
+    else if (a.parEcheance.has(i)) raison = PAR_ECHEANCE; // lot FCI-34-471-2
     else if (f6.reliees.has(i)) raison = PAR_CONVENTION;
     if (motifs.has(i)) raison += `${MOTIF_EN_FACE} (${enFace.get(i)})`;
     out.push({ id: x.id, compte: x.compte, date: x.date, montant: x.montant, libelle: String(x.libelle).slice(0, 200), regle: x.regle, type: x.type, famille: x.famille, statut: s, raison, en_face: enFace.get(i) || null, preuve: f2.get(i)?.preuve || a.preuves.get(i) || f6.preuves.get(i) || f7.preuves.get(i) || f12.preuves.get(i) || fA.preuves.get(i) || null });
@@ -277,7 +289,7 @@ export function jeuBanqueEntite(entite, an, e, maintenant) {
   const j = jugerBanqueEntite({ an, lignes: e.lignes, autres: e.autres || [], cfg, factures: e.factures || [], couverture: e.couverture || [], annuels: e.annuels || [], frais: e.frais || [], ventes: e.ventes || [], achats: e.achats || null });
   const nom = nomJeuClassement(entite);
   const contenu = {
-    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; famille 2 : n° de facture imprimé = n° d'un relevé de factures contrôlé, même sens, montant au centime, date à 5 jours au plus, une facture = une ligne ; famille 13 : groupe de lignes par entrée de relevé annuel contrôlé (DAT : désignation du contrat imprimée en mots entiers ; épargne : compte de l'entrée), Σ des lignes = total annuel imprimé au centime et, jours de souscription distincts, Σ des lignes du jour = intérêts du contrat, sinon tout le groupe à prouver ; reliée par total annuel (raison écrite, compteur à part) ; famille 14 : une opération de l'historique contrôlé = une ligne (même compte, même jour, même sens, montant au centime, une seule candidate des deux côtés) ; famille 1 : composante imprimée (capital, intérêts, commission) de la ligne = celle de l'échéance du tableau d'amortissement contrôlé datée du jour imprimé, au centime, n° imprimé finissant par les 4 chiffres du tableau, ligne de 0 à 5 jours après, une composante = une ligne ; famille 7 : mois imprimé sur le virement après « frais », « km » ou « kilometrique », forme (km ou note), document contrôlé du même mois et de la même forme au total imprimé au centime, candidat unique des deux côtés, ligne toujours à prouver (justificatifs, carte grise, compteur) avec la clé du document ; virement d'une règle à réglage motif_en_face : motif lu sur la ligne d'en face (même jour, montant opposé, émetteur = la société, unique des deux côtés), règle visée appliquée, jamais une preuve ; famille 12 : étape A, n° imprimé sur la ligne (motif fermé) = n° d'une seule facture émise lue et contrôlée, datée au plus tard le jour de la ligne, client imprimé en mots entiers, Σ des lignes d'une facture ≤ TTC ; étape B, ligne sans n° = reste dû exact de la seule facture du client déjà reliée par A, une seule ligne candidate ; jamais par le montant seul ; facture de l'exercice non soldée par une ligne reliée = reste dû listé (créance au 31/12 ou encaissement non relié) ; famille 6 : convention de loyer contrôlée de l'exercice sur le compte de la ligne (un seul avenant), montant = −loyer mensuel imprimé au centime, date ≥ date d'effet imprimée, prêteur imprimé (mots entiers) dans le libellé, une seule ligne de la famille 6 du compte dans le mois, sinon à prouver avec la raison ; famille 4 : n° de contrat imprimé dans le libellé (2 lettres + 12 chiffres, suivi d'un non-chiffre ou de l'année de l'exercice + mois) ou « CONTRAT » (non précédé d'une lettre) immédiatement suivi du n° d'adhésion (12 à 20 chiffres, sans borne de fin : la référence de mandat est collée) d'une attestation de paiement contrôlée = n° d'un relevé ou d'une attestation contrôlé de l'exercice (un document par contrat), −Σ des lignes du contrat = total annuel imprimé au centime, sinon tout le groupe à prouver ; reliée par total annuel du contrat (raison écrite, compteur par total) ; familles de l'entrée « achats » (lot FCI-32-achats-2) : débit d'un fournisseur reconnu par le motif du libellé (empreinte de son n° de TVA en config) relié à une facture d'achat lue et contrôlée de l'exercice, ou à un sous-ensemble de somme TTC exacte, seulement si l'affectation est la même dans toutes les solutions du fournisseur ; jeu des achats incomplet ou nom à voir, facture ou avoir du fournisseur à prouver, n° cité différent, facture qu'un débit à prouver aurait pu payer, bornes de calcul : à prouver ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
+    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; famille 2 : n° de facture imprimé = n° d'un relevé de factures contrôlé, même sens, montant au centime, date à 5 jours au plus, une facture = une ligne ; famille 13 : groupe de lignes par entrée de relevé annuel contrôlé (DAT : désignation du contrat imprimée en mots entiers ; épargne : compte de l'entrée), Σ des lignes = total annuel imprimé au centime et, jours de souscription distincts, Σ des lignes du jour = intérêts du contrat, sinon tout le groupe à prouver ; reliée par total annuel (raison écrite, compteur à part) ; famille 14 : une opération de l'historique contrôlé = une ligne (même compte, même jour, même sens, montant au centime, une seule candidate des deux côtés) ; famille 1 : composante imprimée (capital, intérêts, commission) de la ligne = celle de l'échéance du tableau d'amortissement contrôlé datée du jour imprimé, au centime, n° imprimé finissant par les 4 chiffres du tableau, ligne de 0 à 5 jours après, une composante = une ligne ; famille 7 : mois imprimé sur le virement après « frais », « km » ou « kilometrique », forme (km ou note), document contrôlé du même mois et de la même forme au total imprimé au centime, candidat unique des deux côtés, ligne toujours à prouver (justificatifs, carte grise, compteur) avec la clé du document ; virement d'une règle à réglage motif_en_face : motif lu sur la ligne d'en face (même jour, montant opposé, émetteur = la société, unique des deux côtés), règle visée appliquée, jamais une preuve ; famille 12 : étape A, n° imprimé sur la ligne (motif fermé) = n° d'une seule facture émise lue et contrôlée, datée au plus tard le jour de la ligne, client imprimé en mots entiers, Σ des lignes d'une facture ≤ TTC ; étape B, ligne sans n° = reste dû exact de la seule facture du client déjà reliée par A, une seule ligne candidate ; jamais par le montant seul ; facture de l'exercice non soldée par une ligne reliée = reste dû listé (créance au 31/12 ou encaissement non relié) ; famille 6 : convention de loyer contrôlée de l'exercice sur le compte de la ligne (un seul avenant), montant = −loyer mensuel imprimé au centime, date ≥ date d'effet imprimée, prêteur imprimé (mots entiers) dans le libellé, une seule ligne de la famille 6 du compte dans le mois, sinon à prouver avec la raison ; famille 4 : n° de contrat imprimé dans le libellé (2 lettres + 12 chiffres, suivi d'un non-chiffre ou de l'année de l'exercice + mois) ou « CONTRAT » (non précédé d'une lettre) immédiatement suivi du n° d'adhésion (12 à 20 chiffres, sans borne de fin : la référence de mandat est collée) d'une attestation de paiement contrôlée = n° d'un relevé ou d'une attestation contrôlé de l'exercice (un document par contrat) ; document de forme lue « attestation » (lot FCI-34-471-2) : chaque débit relié à l'échéance imprimée du mois lu sur toutes les occurrences n° + année de l'exercice + mois du libellé (une seule valeur), même montant au centime, autant de lignes que d'échéances du même mois et du même montant ou moins, sinon à prouver avec sa raison (crédit jamais apparié) ; autre forme ou forme non lue : −Σ des lignes du contrat = total annuel imprimé au centime, sinon tout le groupe à prouver ; reliée par total annuel du contrat (raison écrite, compteur par total) ; ligne d'un contrat lu restée à prouver : document dans la preuve (« contrat-lu ») ; familles de l'entrée « achats » (lot FCI-32-achats-2) : débit d'un fournisseur reconnu par le motif du libellé (empreinte de son n° de TVA en config) relié à une facture d'achat lue et contrôlée de l'exercice, ou à un sous-ensemble de somme TTC exacte, seulement si l'affectation est la même dans toutes les solutions du fournisseur ; jeu des achats incomplet ou nom à voir, facture ou avoir du fournisseur à prouver, n° cité différent, facture qu'un débit à prouver aurait pu payer, bornes de calcul : à prouver ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
     version_code: VERSION_BANQUE_ENTITE,
     entite, config_sha: empreinteConfig(cfg), releves: e.releves, documents: e.documents ?? null,
     colonnes: COLONNES, lignes: j.lignes.map((l) => COLONNES.map((c) => /** @type {any} */ (l)[c] ?? null)),
@@ -296,6 +308,50 @@ export const nette = (/** @type {string} */ l) => sansPied(String(l)).toLowerCas
 const motsEntiers = (/** @type {string} */ texte, /** @type {string} */ m) => new RegExp(`(^|[^a-z0-9])${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(texte);
 /** sens imprimé d'une ligne du compte espèces titres → type d'opération de l'historique */
 const typeTitres = (/** @type {string} */ l) => { const n = nette(l); return /^achat\b/.test(n) ? 'ACHAT COMPTANT' : /^vente\b/.test(n) ? 'VENTE COMPTANT' : /^coupons?\b/.test(n) ? 'PAIEMENT DE COUPON' : null; };
+
+/**
+ * Lot FCI-34-471-2 (fiche docs/lancements/LOT-FCI-34-471-2.json, (b) et M1) : lignes d'un contrat dont le document contrôlé est de
+ * forme « attestation » (échéances datées) jugées une à une. Mois de la ligne = mois lu sur TOUTES les occurrences, dans le libellé, du
+ * n° du contrat lu en base suivi immédiatement de l'année de l'exercice et d'un mois 01-12 (une occurrence suivie d'une autre suite ne
+ * compte pas) : aucune → « mois non imprimé », mois différents → « ambigu ». Crédit : jamais apparié. Échéance candidate = échéance
+ * imprimée datée du même mois et de même montant au centime ; par (mois, montant) : autant de lignes que d'échéances ou moins → reliées
+ * une à une dans l'ordre des dates (échéances identiques), plus de lignes → toutes à prouver. Échéance sans ligne : listée (sansLigne).
+ * @param {{ an: number, it: any[], lignes: number[], lecture: any, doc: string }} e
+ * @returns {{ reliees: Map<number, string>, raisons: Map<number, string>, sansLigne: { cle: string, doc: string, raison: string }[] }}
+ */
+function apparierEcheances({ an, it, lignes, lecture, doc }) {
+  /** @type {Map<number, string>} */ const reliees = new Map(), raisons = new Map();
+  const n = String(lecture.contrat || ''), versements = /** @type {any[]} */ (lecture.versements || []);
+  /** @type {Map<string, number[]>} */ const parCle = new Map();
+  for (const i of lignes) {
+    const x = it[i], lib = String(x.libelle);
+    if (x.montant >= 0) { raisons.set(i, RAISONS_ECHEANCE.remboursement); continue; }
+    const mois = new Set();
+    for (const m of lib.matchAll(new RegExp(MOTIF_CONTRAT_LIBELLE, 'g'))) {
+      if (m[1] + m[2] !== n) continue;
+      const s = new RegExp(`^${an}(0[1-9]|1[0-2])`).exec(lib.slice(/** @type {number} */ (m.index) + m[0].length));
+      if (s) mois.add(s[1]);
+    }
+    if (!mois.size) { raisons.set(i, RAISONS_ECHEANCE.sansMois); continue; }
+    if (mois.size > 1) { // ambigu ; « montant différent » ajouté si aucune échéance des mois lus n'a ce montant
+      const dif = !versements.some((v) => mois.has(String(v.date).slice(5, 7)) && String(v.date).startsWith(`${an}-`) && v.montant === -x.montant);
+      raisons.set(i, dif ? `${RAISONS_ECHEANCE.ambigu} ; ${RAISONS_ECHEANCE.montant}` : RAISONS_ECHEANCE.ambigu); continue;
+    }
+    const mm = `${an}-${[...mois][0]}`, duMois = versements.filter((v) => String(v.date).slice(0, 7) === mm);
+    if (!duMois.length) { raisons.set(i, RAISONS_ECHEANCE.aucune); continue; }
+    if (!duMois.some((v) => v.montant === -x.montant)) { raisons.set(i, RAISONS_ECHEANCE.montant); continue; }
+    const k = `${mm}|${-x.montant}`;
+    parCle.set(k, [...(parCle.get(k) || []), i]);
+  }
+  /** @type {Set<string>} */ const prises = new Set();
+  for (const [k, ls] of parCle) {
+    const [mm, m] = k.split('|'), es = versements.filter((v) => String(v.date).slice(0, 7) === mm && v.montant === Number(m)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.cle).localeCompare(String(b.cle)));
+    if (ls.length > es.length) { for (const i of ls) raisons.set(i, RAISONS_ECHEANCE.deux); continue; }
+    [...ls].sort((a, b) => String(it[a].date).localeCompare(String(it[b].date)) || String(it[a].id).localeCompare(String(it[b].id))).forEach((i, j) => { reliees.set(i, es[j].cle); prises.add(es[j].cle); });
+  }
+  const sansLigne = versements.filter((v) => !prises.has(v.cle)).map((v) => ({ cle: String(v.cle), doc, raison: 'échéance imprimée sans ligne de banque reliée (payée hors des comptes suivis de l\'entité, ou non payée)' }));
+  return { reliees, raisons, sansLigne };
+}
 
 /**
  * Lot C2-2c7 : famille 6 (loyer du bureau) : ligne de l'exercice reliée par l'avenant de convention de loyer CONTRÔLÉ de l'exercice
@@ -337,7 +393,7 @@ function jugerLoyers({ an, it, statut, annuels, exclus }) {
  */
 function jugerAnnuels({ an, it, pris, statut, annuels }) {
   /** @type {Map<number, string>} */ const raisons = new Map(), preuves = new Map();
-  const parTotal = new Set(), notes = /** @type {string[]} */ ([]), sansLigne = /** @type {{ cle: string, doc: string, raison: string }[]} */ ([]);
+  const parTotal = new Set(), parEcheance = new Set(), notes = /** @type {string[]} */ ([]), sansLigne = /** @type {{ cle: string, doc: string, raison: string }[]} */ ([]);
   const entrees = (/** @type {number} */ f, /** @type {string} */ compte) => annuels.filter((e) => e.familles.includes(f) && e.compte === compte);
   // famille 13 : groupes { entrée, clé, lignes }
   /** @type {Map<string, { e: any, designation: string | null, lignes: number[] }>} */ const groupes = new Map();
@@ -405,10 +461,22 @@ function jugerAnnuels({ an, it, pris, statut, annuels }) {
     if (!g4.has(k)) g4.set(k, { d: ds[0], lignes: [] });
     /** @type {any} */ (g4.get(k)).lignes.push(i);
   }
+  // lot FCI-34-471-2 (M1, M2) : document de forme « attestation » (forme LUE) : échéance par échéance ; autre forme ou forme non lue :
+  // ancienne règle par total. Une ligne d'un contrat lu restée à prouver porte le document : preuve « contrat-lu <entrée>|<doc> <doc> ».
   for (const [k, g] of g4) {
+    if (g.d.lecture.forme === 'attestation') {
+      const r = apparierEcheances({ an, it, lignes: g.lignes, lecture: g.d.lecture, doc: g.d.doc });
+      for (const i of g.lignes) {
+        const c = r.reliees.get(i);
+        if (c) { statut.set(i, 'reliee'); pris.add(i); parEcheance.add(i); preuves.set(i, `echeance ${c} ${g.d.doc}`); }
+        else { raisons.set(i, /** @type {string} */ (r.raisons.get(i))); preuves.set(i, `contrat-lu ${k} ${g.d.doc}`); }
+      }
+      sansLigne.push(...r.sansLigne);
+      continue;
+    }
     const total = g.d.lecture.total ? g.d.lecture.total.montant : null, somme = -g.lignes.reduce((t, i) => t + it[i].montant, 0);
     for (const i of g.lignes) {
-      if (total === null || somme !== total) { raisons.set(i, 'prévoyance ou retraite : somme des lignes du contrat différente du total imprimé (pièce à fournir : avis d\'échéance de chaque prélèvement)'); continue; }
+      if (total === null || somme !== total) { raisons.set(i, 'prévoyance ou retraite : somme des lignes du contrat différente du total imprimé (pièce à fournir : avis d\'échéance de chaque prélèvement)'); preuves.set(i, `contrat-lu ${k} ${g.d.doc}`); continue; }
       statut.set(i, 'reliee'); pris.add(i); parTotal.add(i); preuves.set(i, `total-annuel ${k} ${g.d.doc}`);
     }
   }
@@ -471,7 +539,7 @@ function jugerAnnuels({ an, it, pris, statut, annuels }) {
     if (!String(ech.date).startsWith(`${an}-`)) continue;
     for (const comp of ['capital', 'interets', 'commission']) if (ech[comp] > 0 && !utilisees.has(`${ech.cle}:${comp}`)) sansLigne.push({ cle: `${ech.cle}:${comp}`, doc: /** @type {string} */ (e.doc), raison: 'échéance du tableau sans ligne de banque reliée' });
   }
-  return { raisons, preuves, parTotal, notes, sansLigne };
+  return { raisons, preuves, parTotal, parEcheance, notes, sansLigne };
 }
 
 /** Lot 2026-prov-2 : jeu à part du classement d'une année dont il ne manque que la fin (aucun lecteur du jeu « classement-<e> » ne le trouve) @param {string} entite */

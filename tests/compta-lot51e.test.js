@@ -1051,7 +1051,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'chaque reste est affiché pour son compte, avec son sens',
       'le reste d\'une plateforme est montré avec ses causes possibles',
       'un même compte pour deux biens est dit',
-      'la TVA des commissions est dite non calculée'
+      'la TVA des commissions n\'est pas un sujet non calculé des plateformes : elle est jugée par sa famille (tva_commissions)'
     ],
     sans_code: [
       'La taxe de séjour n\'est jamais un loyer.',

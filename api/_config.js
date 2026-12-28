@@ -9,6 +9,7 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
+import { readFileSync, readdirSync } from 'node:fs'; // lot imprimes-81-8 : statuts des imprimés, lecture protégée
 import { poser, garder, PRIVES, siLu } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
 export { siLu } from './_prive.js';
 const req = createRequire(import.meta.url);
@@ -24,6 +25,49 @@ const FICHIERS = {
   'tri.json': () => req('../config/tri.json')
 };
 const lire = (f) => poser(f, FICHIERS[f]());
+
+// Lot imprimes-81-8 : statuts des imprimés officiels, un fichier par millésime : config/imprimes-<millésime>.json (millesime, statuts_81,
+// millesime<millésime + 1>, correspondance_feuilles.noms) et liste du foyer config/mesures-<millésime>.json (declarations perso :
+// formulaires + listes_etape_81). Le millésime n'est jamais écrit dans le code (T13, IND1) : chemin à gabarit sur un seul nom de
+// fichier (l'outil de mise en ligne Vercel l'embarque par motif : vérifié avec @vercel/nft), liste lue dans le dossier config/.
+// Lecture protégée : un fichier absent ou illisible ne stoppe jamais l'appli (point rouge et feuilles bloquées).
+const TEXTE_IMPRIMES = { illisible: 'liste des imprimés illisible : statuts non lus', absente: 'statuts des imprimés absents de la config' };
+/** Lecteurs réels (remplacés par les essais) : millésimes listés dans config/, puis les deux fichiers d'un millésime. */
+export const LECTEURS_IMPRIMES = {
+  liste: () => readdirSync(new URL('../config/', import.meta.url)),
+  imprimes: (/** @type {number} */ m) => JSON.parse(readFileSync(new URL(`../config/imprimes-${m}.json`, import.meta.url), 'utf8')),
+  mesures: (/** @type {number} */ m) => JSON.parse(readFileSync(new URL(`../config/mesures-${m}.json`, import.meta.url), 'utf8'))
+};
+/** { v } si lu, { erreur: 'absente' | 'illisible' } sinon. @param {() => any} lecteur */
+export function lireProtege(lecteur) {
+  try { const v = lecteur(); return v && typeof v === 'object' ? { v } : { erreur: 'absente' }; } catch (e) { return { erreur: /** @type {any} */ (e) && /** @type {any} */ (e).code === 'ENOENT' ? 'absente' : 'illisible' }; }
+}
+/** État d'un millésime m, ou { erreur, texte } (illisible passe avant absente). @param {number} m @param {{ v?: any, erreur?: string }} i @param {{ v?: any, erreur?: string }} me */
+export function etatImprimes(m, i, me) {
+  const ko = (/** @type {'illisible'|'absente'} */ e, /** @type {string} */ ou) => ({ erreur: e, texte: `${TEXTE_IMPRIMES[e]} (${ou})` });
+  const fi = `config/imprimes-${m}.json`, fm = `config/mesures-${m}.json`, cle = `millesime${m + 1}`;
+  if (i.erreur === 'illisible') return ko('illisible', fi);
+  if (me.erreur === 'illisible') return ko('illisible', fm);
+  const s = i.v, ob = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!s || s.millesime !== m || !ob(s.statuts_81) || !ob(s[cle])) return ko('absente', `${fi} › millesime, statuts_81, ${cle}`);
+  const decl = me.v && Array.isArray(me.v.declarations) ? me.v.declarations.filter((/** @type {any} */ d) => d && d.entite === 'perso') : [];
+  const foyer = [...new Set(decl.flatMap((/** @type {any} */ d) => [...((d.cases && d.cases.formulaires) || []), ...((d.cases && d.cases.listes_etape_81) || [])]))];
+  if (!foyer.length) return ko('absente', `${fm} › declarations perso`);
+  const t = s.correspondance_feuilles && s.correspondance_feuilles.noms;
+  return { millesime: m, statuts_81: s.statuts_81, parution: s[cle], correspondance: ob(t) ? t : {}, foyer };
+}
+/** État des imprimés pour les revenus de l'année an (déclarés sur le millésime an + 1, listés dans config/imprimes-<an>.json) :
+ * { avant: true, premier } (année avant le premier millésime listé : rien à contrôler), { hors: true, texte } (millésime non listé : bloque),
+ * { erreur, texte } (absente ou illisible : bloque), ou l'état lu. @param {number} an @param {Partial<typeof LECTEURS_IMPRIMES>} [lecteurs] */
+export function imprimesLus(an, lecteurs = {}) {
+  const L = { ...LECTEURS_IMPRIMES, ...lecteurs };
+  const noms = lireProtege(() => ({ l: L.liste() }));
+  const listes = noms.v ? noms.v.l.map((/** @type {string} */ f) => /^imprimes-(\d{4})\.json$/.exec(f)).filter(Boolean).map((/** @type {any} */ x) => Number(x[1])).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b) : [];
+  if (!listes.length) return { erreur: 'absente', texte: `${TEXTE_IMPRIMES.absente} (config/imprimes-<millésime>.json)` };
+  if (an < listes[0]) return { avant: true, premier: listes[0] };
+  if (!listes.includes(an)) return { hors: true, texte: `imprimés du millésime ${an + 1} non listés : la config porte le millésime ${listes[listes.length - 1] + 1}` };
+  return etatImprimes(an, lireProtege(() => L.imprimes(an)), lireProtege(() => L.mesures(an)));
+}
 
 const ANNEE = /\{(an|an\+1|an-1|aa)\}/;
 /** @returns {any} sortie de forme libre ; les fichiers de chiffres reçoivent leur type JSON plus bas (contrôle des types, 3.8) */

@@ -176,7 +176,8 @@ test('résultat d\'un autre exercice : famille refusée en entier', () => {
 });
 
 test('ce que ce lot ne calcule pas est toujours dit, limite 39 C comprise ; la dotation entière est écrite', () => {
-  for (const r of [F(), F({ dotations: dot([D()]) })]) for (const re of [/part privée/, /408/, /401/, /487/, /gérants/, /extournes/, /échéances de prêt/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re));
+  // lot listes-fixes-1 : liste vide ; chaque sujet dit par sa famille ou sa raison (tests/listes-fixes-1.test.js : part privée, gérants 411/487, 487 d'ouverture, échéances de prêt)
+  for (const r of [F(), F({ dotations: dot([D()]) })]) { assert.deepEqual(r.non_calculees, []); assert.ok(r.familles.find((f) => f.famille === 'dettes-fournisseurs').raisons.includes('factures-non-parvenues-408-non-calculees'), '408'); assert.ok(r.familles.find((f) => f.famille === 'produits-constates-avance').raisons.includes('avances-locations-directes-non-controlees'), '487 des locations directes'); }
   for (const r of [F(), F({ dotations: dot([D()]) })]) for (const f of ['produits-constates-avance', 'versements-en-transit']) assert.notEqual(fam(r, f).etat, 'complete', `lot b9-transit-avance-1 : ${f} dit par sa famille`);
   for (const r of [F(), F({ dotations: dot([D()]) })]) { assert.ok(!r.non_calculees.some((x) => /sorties de biens/.test(x)), 'lot A77-b12 : sorties dites par leur famille'); assert.notEqual(r.familles.find((f) => f.famille === 'sorties').etat, 'complete'); }
   assert.ok(!('complet' in F()), 'jamais dit complet');

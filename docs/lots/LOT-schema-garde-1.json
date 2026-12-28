@@ -1,0 +1,60 @@
+{
+ "lot": "schema-garde-1",
+ "objet": "Contrôle du schéma : une table gardée exprès hors de l'appli",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a63617f5ebbb2e52b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+ "relu": "08bdcc3a8e772bf4c6353b46a21c19ca5dc7243a",
+ "rapport": "docs/lots/LOT-schema-garde-1-relecture.md",
+ "rapport_sha256": "de8928a40c55e573a9ccaad715a21df26bbe7dcdae68285e28f7016ef6483a83",
+ "refus": [],
+ "regles_comptables": [
+  "aucune : contrôle technique de la base, aucun chiffre comptable"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Le contrôle « schéma de la base » ne passe plus en rouge pour la seule table qg_serrer_avant, gardée exprès ; tout autre écart reste rouge",
+    "fait": true,
+    "preuve": "api/_schema.js (GARDEES) ; tests/schema.test.js, « table gardée hors de l'appli », vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Base identique au dépôt, plus la table qg_serrer_avant",
+    "fait": true,
+    "preuve": "tests/schema.test.js, « table gardée hors de l'appli » : aucun écart, vert"
+   },
+   {
+    "cas": "Une autre table inconnue, ou un nom voisin (qg_serrer_avant2)",
+    "fait": true,
+    "preuve": "tests/schema.test.js, « table gardée hors de l'appli » : trois autres noms (qg_serrer_avant2, qg_serrer, compta_inconnue) : un écart chacun, vert"
+   },
+   {
+    "cas": "Table gardée un jour effacée",
+    "fait": true,
+    "preuve": "tests/schema.test.js, « table gardée hors de l'appli » : base identique au dépôt sans la table : aucun écart, vert"
+   },
+   {
+    "cas": "Une colonne en trop ou en moins dans une table de l'appli, ou une fonction inconnue, avec la table gardée présente",
+    "fait": true,
+    "preuve": "tests/schema.test.js, « table gardée hors de l'appli » : colonne en trop, colonne en moins, fonction inconnue : trois écarts, vert"
+   },
+   {
+    "cas": "Une table de l'appli elle-même dans la liste des tables gardées",
+    "fait": true,
+    "preuve": "tests/schema.test.js, « table gardée hors de l'appli » : chaque nom gardé cherché dans les tables de l'appli : absent, vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Chemin inchangé : contrôle raté comme avant ; tests/schema.test.js, vert.",
+   "service_sature": "Chemin inchangé : contrôle raté comme avant.",
+   "donnee_absente": "tests/schema.test.js : table gardée absente, aucun écart ; table de l'appli absente, écart, vert."
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; aucune donnée touchée",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : « schéma de la base : ok » au contrôle qui suit."
+ }
+}

@@ -28,7 +28,7 @@ const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../confi
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 // lot d6-gerant-havre-1 : compte d'attente, une seule source (le réglage) ; l'appelant le passe pour l'activer
 const ATTENTE = req('../../config/journal-entites.json').lmnp.attente;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-13'; // lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-14'; // lot intermediaires-papier-1 : fait « ouverture_reprise » ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -185,7 +185,7 @@ function compteCourant({ aStatuer, jeu, parMois, soldes, bq, e, id, partPrivee, 
 function famille(id, e) {
   const { an } = e, g = CFG.gerants[id], source = SOURCES.find((/** @type {any} */ s) => s.id === id), jeu = (e.jeux || {})[id];
   /** @type {any} */ const f = { famille: id, gerant: true, etat: 'complete', raisons: [], lignes: 0, net: 0, ecrites: 0, partagees: 0, compensees: 0, deja_au_467: 0, ecartees: 0, en_attente: 0, net_ecrit: 0, net_deja: 0, net_ecarte: 0, net_attente: 0,
-    lectures: 0, soldes: null, attendu: null, causes: [], biens: [String((source && source.faits.bien) || id)] };
+    lectures: 0, soldes: null, attendu: null, ouverture_reprise: false, causes: [], biens: [String((source && source.faits.bien) || id)] };
   /** @type {any[]} */ const od = [], ecartees = [], aStatuer = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['comptes rendus du gérant non écrits'] }, od: [], ecartees: [], attente: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
@@ -322,6 +322,10 @@ function famille(id, e) {
   f.soldes = { debut: s.debut, fin: s.fin, mois: s.mois, controle: !s.mois ? 'non-controle' : s.ecarts.length ? 'ecart' : 'egal', ecarts: s.ecarts };
   if (s.mois !== 12) incomplet(`mois sans compte rendu : ${12 - s.mois}`);
   if (s.ecarts.length) incomplet(`soldes imprimés qui ne se suivent pas : ${s.ecarts.length}`);
+  // lot intermediaires-papier-1 (règle lmnp-gerant-solde-papier) : ouverture reprise au 467, au sens strict : à-nouveaux lus du compte à débit
+  // différent du crédit, écriture d'ouverture du gérant passée, ou début imprimé à 0 ; jamais vrai quand les à-nouveaux ne sont pas lus
+  const anouveauxNonNuls = Array.isArray(e.ouvertures) && e.ouvertures.some((/** @type {any} */ o) => o && String(o.compte) === e.comptes[id] && (o.debit || 0) !== (o.credit || 0));
+  f.ouverture_reprise = s.debut === 0 || anouveauxNonNuls;
   if (g.autres_lots !== false) {
     // part des autres lots (lot A77k) : écrite mois par mois ; solde attendu seulement si les 12 mois sont rapprochés et si le lot n'a rien d'ouvert au 1er janvier
     const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: PG.code, journalLib: PG.lib, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), douteux: bq.douteux, fins: s.fins, imprimes: s.virements, bien: nomDuBien(biens, f.biens[0]), textes: e.textes }) : null;
@@ -353,6 +357,7 @@ function famille(id, e) {
       piece: (ref) => pieceDite(ref, 'Compte rendu du gérant', `${an}-01`, nomDuBien(biens, f.biens[0])), journal: PG.code, journalLib: PG.lib }) : null;
     if (ouv && ouv.od) od.push(ouv.od);
     const repris = anouveaux || !!(ouv && ouv.od); // ouverture reprise : par les à-nouveaux, ou par l'écriture d'ouverture
+    if (ouv && ouv.od) f.ouverture_reprise = true; // lot intermediaires-papier-1 : l'attendu garde son test d'à-nouveaux (une ligne suffit), le fait rangé est strict
     f.attendu = /** @type {number} */ (s.fin) - (repris ? 0 : /** @type {number} */ (s.debut)) - f.net_ecarte - somme(s.virements, signe) - somme(bq.gerant, (u) => u.montant) - f.net_deja;
     f.virements = rapprocher(s.virements, bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)));
     if (f.virements.absents_de_la_banque || f.virements.non_imprimes) incomplet(`virements imprimés et lus en banque différents : ${f.virements.absents_de_la_banque + f.virements.non_imprimes}`);

@@ -56,6 +56,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   sci?: { sci: any[], a_prouver: string[] } | null,
  *   jur?: { pv_affectation: any, a_prouver?: string[] } | null,
  *   assureurs?: Record<string, string> | null,
+ *   remuneration?: { decision: string | null, declaration: string | null } | null,
  *   ecrituresGl?: { compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
  *   inventaire?: { version_code: string, pieces: any[] } | null,
@@ -126,7 +127,7 @@ export function journalEntite(e) {
 /** journal d'une passe (voir journalEntite) @param {Parameters<typeof journalEntite>[0]} e */
 function journalCalcule(e) {
   const { an, cfg } = e;
-  /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[] }[]} */ const statuts = [];
+  /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[], cases?: string[], lignes?: { compte: string, debit: number, credit: number }[], leve?: string | null }[]} */ const statuts = [];
   // lignes de banque
   const lignes = e.classement ? e.classement.lignes.map((l) => Object.fromEntries(e.classement ? e.classement.colonnes.map((c, i) => [c, l[i]]) : [])) : [];
   // lot chelsy-regl : raison du classement de chaque ligne, avant toute raison posée par le journal (seules ces lignes sont candidates)
@@ -155,23 +156,39 @@ function journalCalcule(e) {
   // Lot FCI-B3-78a-1a : objet ou tableau d'objets (une règle dans un seul objet) ; verifier_gl = le libellé du compte choisi au grand
   // livre du cabinet doit contenir le nom trouvé, sinon « à prouver »
   const Ts = cfg.compte_libelle ? (Array.isArray(cfg.compte_libelle) ? cfg.compte_libelle : [cfg.compte_libelle]) : [];
+  /** @type {Set<string>} */ const naturesPrises = new Set(); // lot FCI-34-471-2 (M3) : natures dont le compte a été pris par une ligne
   for (const T of Ts) for (const l of libres) if ((T.regles || []).includes(l.regle)) {
     // nom entier : bord du libellé ou caractère ni lettre ni chiffre avant et après (« LES 3 MOULINS » ne vaut pas « LES 3 M »)
     // lot FCI-B3-78a-1b : libellé en majuscules SANS accents (les clés de config n'en ont pas : « INTERETS » lit « Intérêts »)
     const u = majuscules(l.libelle), ks = Object.keys(T.noms).filter((x) => motEntier(x).test(u));
     // lot FCI-B3-33-1c : ligne reliée à UN seul document d'assureur de la version en vigueur (jetons exacts de la preuve) dont le type
     // de contrat imprimé est lu (e.assureurs : doc → type) → compte de ce type (option natures) ; réuni aux comptes trouvés par nom
-    const docs = T.natures && l.statut === 'reliee' ? [...new Set(String(l.preuve || '').split(/[\s|]+/).filter((x) => DOC_ASSUREUR.test(x)))] : [];
+    // lot FCI-34-471-2 (M2) : ligne d'un contrat lu restée à prouver (preuve « contrat-lu <entrée>|<doc> <doc> » du classement) : même
+    // choix du compte par la nature lue, la ligne reste « à prouver » ; un statut par ligne cite aussi les comptes d'autres créances (creances)
+    const contratLu = !!T.natures && l.statut === 'a-prouver' && /^contrat-lu /.test(String(l.preuve || ''));
+    const docs = T.natures && (l.statut === 'reliee' || contratLu) ? [...new Set(String(l.preuve || '').split(/[\s|]+/).filter((x) => DOC_ASSUREUR.test(x)))] : [];
     const nat = docs.length === 1 && e.assureurs ? e.assureurs[docs[0]] : undefined;
     const parNature = nat && T.natures && T.natures[nat] ? [String(T.natures[nat])] : [];
     const cs = [...new Set([...ks.map((x) => T.noms[x]), ...parNature])];
     if (cs.length === 1) {
       l.contre = cs[0];
+      if (parNature.length && cs[0] === parNature[0]) {
+        naturesPrises.add(/** @type {string} */ (nat));
+        if (contratLu && Array.isArray(T.creances) && T.creances.length) statuts.push({ quoi: `ligne de banque ${l.id} d'un contrat lu, à prouver`, statut: 'a-prouver', raison: `${l.raison || 'à prouver'} ; trop-perçu possible chez l'assureur (autres créances)`, comptes: [cs[0], ...T.creances.map(String)] });
+      }
       if (T.verifier_gl === true && ks.length) { // lot FCI-B3-33-1c : un compte trouvé par le type seul n'a pas de nom à vérifier
         const lib = e.gl && e.gl.totaux && e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]] ? majuscules(/** @type {any} */ (e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]]).lib) : '';
         if (!ks.some((x) => T.noms[x] === cs[0] && motEntier(x).test(lib))) aProuverLigne(l, 'nom du tiers absent du libellé du compte au grand livre du cabinet');
       }
-    } else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
+    } else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : docs.length === 1 ? 'nature du contrat non lue (type de contrat imprimé absent ou hors liste) : compte d\'attente' : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
+  }
+  // lot FCI-34-471-2 (M3, choix comptable de config/decisions-compta.json sur la prévoyance du gérant) : cotisation au compte d'une nature réglée (prévoyance du gérant) : conditions des
+  // art. 62 et 39-1-1° du CGI non prouvées tant que la décision de rémunération ET la 2042 ne sont pas deux FAITS lus (clés « fait:… »
+  // données par l'appelant, jamais un réglage) : statut sur les cases nommées en config (champ « cases »), jamais global
+  const RG = cfg.remuneration_gerant;
+  const faitLu = (/** @type {any} */ k) => typeof k === 'string' && /^fait:\S+$/.test(k);
+  if (RG && Array.isArray(RG.natures) && RG.natures.some((/** @type {string} */ n) => naturesPrises.has(n)) && !(e.remuneration && faitLu(e.remuneration.decision) && faitLu(e.remuneration.declaration))) {
+    statuts.push({ quoi: 'conditions de déduction de la prévoyance du gérant (CGI art. 62 et 39-1-1°)', statut: 'a-prouver', raison: String(RG.raison), cases: RG.cases.map(String) });
   }
   // lot FCI-B3-78a-1a (option plan_comptes) : contrepartie (après correspondance) absente du FEC de N-1 ET du grand livre de N
   // (plan de comptes de la société) = ligne « à prouver »
@@ -417,7 +434,9 @@ function journalCalcule(e) {
       if (T && x.couverte && x.statut === 'prouvee' && ecrites.has(String(x.couverte))) continue;
       if (T && T.plusValue && pva && pva.lu && pva.paires.length && x.couverte === 'plus-value') continue; // lot 78a-2b-2 : constatation de la plus-value par le cabinet = comparaison seulement (Σ = Σ paires, inventaire-entite.js)
       if (x.appli && x.statut === 'prouvee') od.push({ journal: C.inventaire.journal, date: x.appli.date, piece: `INV-${x.journal}-${x.piece}`, lib: 'Écriture d\'inventaire (valeurs imprimées lues)', source: `inv-${x.journal}-${x.piece}-${x.date}`, statut: 'prouve', lignes: x.appli.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit, statut: 'prouve', preuve: x.appli.preuves.join(' ; ') })) });
-      else statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: x.statut === 'prouvee' ? 'écriture de l\'appli non construite pour cette rubrique (lot suivant)' : (x.raisons || []).join(' ; ') || 'pièce à prouver', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
+      // lot FCI-34-causes-1 : lignes lues de la pièce (compte, débit, crédit) recopiées telles quelles : la liasse juge seule si la pièce est limitable
+      else statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: x.statut === 'prouvee' ? 'écriture de l\'appli non construite pour cette rubrique (lot suivant)' : (x.raisons || []).join(' ; ') || 'pièce à prouver', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))],
+        lignes: (x.lignes || []).map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit })) });
     }
     }
   }
@@ -586,7 +605,7 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
   const repris = j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith('banque-cabinet-'));
   const banque = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque');
   const jambesVi = repris.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => String(y.compte) === vi).map((/** @type {any} */ y) => ({ date: x.date, m: y.debit - y.credit })));
-  if (!repris.length) { statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `aucun mouvement repris du grand livre du cabinet (${bc.refus.join(', ') || 'aucune ligne du journal de banque du cabinet'}) : compte de banque sans relevé, mouvements inconnus` }); return; }
+  if (!repris.length) { statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `aucun mouvement repris du grand livre du cabinet (${bc.refus.join(', ') || 'aucune ligne du journal de banque du cabinet'}) : compte de banque sans relevé, mouvements inconnus`, leve: texteLeve(B) }); return; }
   const prises = new Set(); // une ligne de banque reçue ne valide qu'une jambe
   const recue = jambesVi.every((v) => { const x = banque.find((/** @type {any} */ x) => !prises.has(x) && x.date >= v.date && x.date <= plusJours(v.date, delai)
     && x.lignes.some((/** @type {any} */ y) => String(y.compte) === vi && y.debit - y.credit === -v.m)); if (x) prises.add(x); return !!x; });
@@ -600,7 +619,18 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
     `compte de banque ${soldeBanque === 0 ? 'soldé au 31/12' : 'non soldé au 31/12'}`,
     'solde lu en cours d\'exercice non vérifié (capture non rangée en base)'
   ];
-  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.join(' ; ')}` });
+  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.join(' ; ')}`, leve: texteLeve(B) });
+}
+
+/**
+ * Lot FCI-34-causes-1 : pièce qui lève la cause « banque reprise du cabinet », lue en config (banque_cabinet.leve, « {banque} » remplacé par
+ * banque_cabinet.banque) ; jamais en dur. Texte absent, vide, nom de banque absent ou accolade restante : null (la liasse dit « non nommée
+ * en config », la cause reste globale). @param {any} B @returns {string | null}
+ */
+export function texteLeve(B) {
+  if (!B || typeof B.leve !== 'string' || !B.leve.trim() || typeof B.banque !== 'string' || !B.banque.trim()) return null;
+  const t = B.leve.replaceAll('{banque}', B.banque.trim()).trim();
+  return /[{};]/.test(t) ? null : t;
 }
 
 /**

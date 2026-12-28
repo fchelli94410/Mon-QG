@@ -1,0 +1,84 @@
+{
+ "lot": "liasse-attente-cases-1",
+ "objet": "Étape 34 : le compteur de l'étape 38 connaît les papiers nommés par les cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D",
+ "auteur": "session_01Veurioioo6HnbMKp4TJQF2",
+ "relecteur": "aa0298d7e7fa99407",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "217a96800f43ccd88eca2c0b0199b7b2195dd545",
+ "relu": "88a0ea1bbee71fab7acef339eb75e227c3768c67",
+ "rapport": "docs/lots/LOT-liasse-attente-cases-1-relecture.md",
+ "rapport_sha256": "fb0b33d1417af68af622e59dbc4c7937de7364ae81dd24a31507dda31adaa4d0",
+ "refus": [],
+ "regles_comptables": "aucune : compteur d'avancement seulement (liste des papiers), aucun statut ni montant changé, aucune règle de config/decisions-compta.json touchée",
+ "regles_en_attente": [],
+ "sans_test": [],
+ "tests_retires": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Le compteur de l'étape 38 (« en attente d'un papier nommé ») connaît les papiers nommés par les cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D",
+    "fait": true,
+    "preuve": "config/liasse-attente.json (liasse-attente-3) : P-TVA-DECL, P-AIDES-238BIS, P-PRELEVEMENTS, P-OPTION-IS, P-PROVISIONS-ND, P-SOUSCRIPTION ; tests la-0 à la-4"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société à l'IS : cases 374, 378, 398, 399, 690 à 693 et 780 à prouver avec la seule raison du réglage",
+    "fait": true,
+    "preuve": "tests/liasse-attente-cases.test.js la-1 : les 9 raisons du réglage, seules, sont en attente de leur papier (P-TVA-DECL, P-AIDES-238BIS, P-PRELEVEMENTS, P-OPTION-IS, P-PROVISIONS-ND) ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Case 397 à prouver parce que le capital a été crédité dans l'exercice (un ou plusieurs comptes nommés)",
+    "fait": true,
+    "preuve": "la-2 : raison rendue par raisonsCredits (un ou deux comptes crédités) : en attente de P-SOUSCRIPTION ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Case 397 à prouver parce que le journal n'a aucune écriture de l'exercice ou une ligne illisible",
+    "fait": true,
+    "preuve": "la-3 : aucune écriture de l'exercice ou ligne illisible : bloquante ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Raison de la case modifiée plus tard (un mot changé dans le réglage)",
+    "fait": true,
+    "preuve": "la-4 : un mot changé (« collectée » en « perçue ») : bloquante ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Case avec la raison du réglage plus une cause générale du journal (banque reprise)",
+    "fait": true,
+    "preuve": "la-4 : cause générale « banque reprise » ajoutée avant la raison : bloquante ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Textes avec tiret, apostrophe, guillemets français et degré (2033-NOT-SD, 206-3, « … », 39-1-5°)",
+    "fait": true,
+    "preuve": "la-0 : la vraie liste se charge avec verifierAttente (drapeau u) ; la-1 : les raisons à tiret, apostrophe, guillemets français et degré (690, 780) sont reconnues ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "397 dont le compte est seulement cité par un statut du journal (en écart) ou un réglage, sans crédit de l'exercice",
+    "fait": true,
+    "preuve": "la-2 : compte seulement cité (4561) : en attente de P-SOUSCRIPTION, choix assumé ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   },
+   {
+    "cas": "Forme des raisons : chaque raison du réglage a exactement deux segments, le second commence par « à lire : »",
+    "fait": true,
+    "preuve": "la-1 : chaque raison a deux segments, le second commence par « à lire : » ; tests/chelsy-c2-compteur.test.js et ce fichier : 27/27"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "raison illisible ou vide : bloquante (decouperRaison), inchangé ; la-3 : ligne illisible pour 397 : bloquante",
+   "service_sature": "sans objet : réglage seulement, aucun réseau",
+   "donnee_absente": "liste absente ou motif mal formé : erreur au chargement (verifierAttente), testé par tests/chelsy-c2-compteur.test.js ; la-0 : la vraie liste se charge"
+  },
+  "preuve_de_fin": [
+   {
+    "point": "Tests sur la vraie raison de chaque case (lue dans le réglage, jamais recopiée) : case « a-prouver » avec cette seule raison = en attente, papier nommé ; raison changée d'un mot, raison 397 sans crédit lisible (journal sans écriture de l'année, ligne illisible) ou cause générale ajoutée = bloquante. Tests voisins de l'étape 38 à 0 échec ; en ligne, après le Classement 2025 de chaque société : étape 38 affiche ces cases « en attente » avec leur papier.",
+    "fait": false,
+    "raison": "en ligne : à voir après le Classement 2025 qui suit la mise en ligne (controle_en_ligne) ; tests faits"
+   }
+  ],
+  "tests": "tests/liasse-attente-cases.test.js 5/5 (3 échouaient sans le réglage), tests/chelsy-c2-compteur.test.js 22/22 ; tsc et eslint sans erreur (relecteur) ; npm test complet non relancé (plus de 10 min) : la recette le relance et bloque sinon",
+  "fusion": "aucune : branche partie de la recette 217a9680",
+  "retour_arriere": "git revert du lot : ces cases redeviennent bloquantes au compteur ; aucune donnée changée.",
+  "controle_en_ligne": "après le prochain Classement 2025 de FCI et de Chelsy : etape38 du jeu liasse-appli, liste liasse-attente-3 ; les cases 374, 378, 398, 399, 690 à 693, 780 (et 397 si à prouver par crédit) comptées en attente avec leur papier, sauf cause générale ; lecture seule, rien envoyé"
+ }
+}
