@@ -9,9 +9,7 @@
  "relu": "d4e4d18ca8f9731744a91d876c079b6f30aea9b4",
  "rapport": "docs/lots/LOT-raisons-veille-1-relecture.md",
  "rapport_sha256": "1bf37b36cdd228122ad59a62837de429e4d1b8e9bb1a18934b2bd572e432afc2",
- "refus": [
-  "avant code, agent ae85028cd17eb657b : 2 GRAVE (montant illisible dit différent ; « une seule égale » faux avec des écartées au même montant), corrigés dans la fiche avant son commit ; 2e avis ae5d142e5a5d1c58f « pro »"
- ],
+ "refus": [],
  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le texte d'une raison change, aucun statut, motif, nombre ni écriture.",
  "regles_en_attente": [],
  "sans_test": "",

@@ -3,7 +3,7 @@
  "code": "469f8b33ac364d414cd5b84679dbdf82a540d8da",
  "cas": [
   {
-   "cas": "Débit de carte de décembre, plusieurs pièces du même vendeur dans la fenêtre, une seule retenue égale au centime",
+   "cas": "Débit de carte de décembre, plusieurs pièces du même vendeur dans la fenêtre, une seule retenue égale au centime (forme vue 4 fois sur le vrai LMNP 2025)",
    "conforme": true,
    "resultat": "tests/raisons-veille-1.test.js « cas 1 » : « plusieurs pièces du même vendeur : une seule retenue égale au centime » ; avec deux écartées au même chiffre : « ; dont 2 au même chiffre écartées : type hors facture et ticket, montant non vérifié » ; statut a-prouver, motif achat-date, pièces citées."
   },
@@ -13,7 +13,7 @@
    "resultat": "tests/raisons-veille-1.test.js « cas 2 » : facture + ticket retenus ; avec une pièce en USD au même chiffre : suffixe « dont 1 au même chiffre écartée : devise autre que EUR »."
   },
   {
-   "cas": "Plusieurs pièces, aucune retenue",
+   "cas": "Plusieurs pièces du même vendeur, aucune retenue égale au centime, dont une ou plusieurs au même chiffre écartées pour des causes différentes (facture non vérifiée, ticket en autre devise)",
    "conforme": true,
    "resultat": "tests/raisons-veille-1.test.js « cas 3 » : sans pièce au même chiffre : pas de suffixe ; deux écartées aux causes différentes : les deux causes, sans doublon, ordre fixe ; pièce au montant en texte jamais comptée au même chiffre."
   },
