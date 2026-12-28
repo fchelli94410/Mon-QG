@@ -17,12 +17,12 @@ Version d'avant : main aa8f2368. Les sections citées sont celles du nouveau `CL
 | 11 | 18 | Compte rendu au coordinateur du projet, qui parle à Franck. Bloqué après avoir cherché par… | gardée : « Méthode et skills », dernier point ; blocage = règle 5 ; écart avec l'expert-comptable = règle 2 |
 | 12 | 21 | Tout travail de code : d'abord le skill fabrication-appli de Franck, puis les skills Super… | fusionnée : « Méthode et skills », points 1 et 2 |
 | 13 | 22 | En cas de conflit : fabrication-appli gagne sur quoi construire, budget, validations ; Sup… | gardée : « Méthode et skills », point 2, sous les 8 règles |
-| 14 | 23 | Lot 15a (20/12/2026, bloqué par la recette, `scripts/controle-lot.mjs`, version prise sur … | gardée, raccourcie : « Un lot », points 4 et 5, dernier point ; le détail reste dans MODELE.json et dans le programme |
+| 14 | 23 | Lot 15a (20/12/2026, bloqué par la recette, `scripts/controle-lot.mjs`, version prise sur … | gardée, raccourcie : « Un lot », points 4 et 5, dernier point ; `base` et `relu` définis au point 5 |
 | 15 | 26 | Messages à Franck : 60 mots maximum, sauf s'il dit « détail » ; la réponse dans la premièr… | remplacée par la règle 1 |
 | 16 | 27 | LISTE-100 n'est plus mise à jour ni figée (Franck 22/12/2026).… | remplacée par la règle 8 et « Compta », point 3 (LISTE-100 abandonnée) |
 | 17 | 28 | Tout ce qui est indépendant avance en parallèle, dans la limite de ce qu'on peut relire ; … | remplacée par la règle 6 |
 | 18 | 29 | Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture)… | gardée : « Code », dernier point |
-| 19 | 32 | Vercel est GRATUIT (Hobby) depuis le 22/12/2026, décision de Franck : 0 €. Limites par 30 … | gardée : « Mise en ligne », point 4 |
+| 19 | 32 | Vercel est GRATUIT (Hobby) depuis le 22/12/2026, décision de Franck : 0 €. Limites par 30 … | gardée : « Mise en ligne », point 4 ; formule payante = règle 5 |
 | 20 | 33 | Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h (22/12/2026, … | gardée : « Mise en ligne », point 3 ; le détail du 402 reste dans `scripts/cadence.mjs` |
 | 21 | 34 | Panne en ligne : écrire la ligne « Urgence: <raison> » dans un commit du correctif, il par… | gardée : « Mise en ligne », point 3 |
 | 22 | 35 | Documents, tests, fiches, scripts seulement : Vercel ne construit rien (réglage « Ignored … | gardée : « Mise en ligne », point 5 |

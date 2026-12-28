@@ -4,9 +4,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
 const lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const JOUR = /^\s*- (.*\b\d{1,2}\/\d{1,2}\/\d{4}\b|(\*\*)?(Lots?|Étape|Action|Fait)\b)/i; // puce datée ou qui raconte un lot = un travail fait, pas une règle
 const mots = (t) => t.split(/\s+/).filter(Boolean).length;
 const JOURNAL = 'docs/PLAN-RECONSTRUCTION-AVANCEMENT.md';
 const TITRE = '## Les 8 règles de Franck (28/12/2026)';
+
+const PRIORITE = 'Elles gagnent sur tout le reste : la suite de ce fichier, le plan, les documents, fabrication-appli et Superpowers.';
 
 // Texte validé par Franck le 28/12/2026. Il change seulement avec son oui (règle 8), ici et dans CLAUDE.md.
 const REGLES = [
@@ -26,7 +29,7 @@ test('huit-regles : CLAUDE.md commence par les 8 règles, mot pour mot, dans l�
   assert.equal(titres[0], TITRE, 'première section de CLAUDE.md');
   const debut = lignes.indexOf(TITRE);
   const fin = lignes.findIndex((l, i) => i > debut && l.startsWith('## '));
-  assert.deepEqual(lignes.slice(debut + 1, fin).filter((l) => /^\d+\. /.test(l)), REGLES);
+  assert.deepEqual(lignes.slice(debut + 1, fin).filter((l) => l.trim()), [PRIORITE, ...REGLES]);
 });
 
 test('huit-regles : CLAUDE.md et le plan compta restent courts (lus à chaque chantier)', () => {
@@ -38,11 +41,11 @@ test('huit-regles : CLAUDE.md et le plan compta restent courts (lus à chaque ch
 
 test('huit-regles : le journal des travaux est dans son fichier, jamais dans le plan', () => {
   const plan = lire('docs/PLAN-RECONSTRUCTION.md');
-  const egarees = plan.split('\n').filter((l) => /^\s*- (\*\*)?(Lot|Étape)\b/i.test(l)).map((l) => l.slice(0, 80));
+  const egarees = plan.split('\n').filter((l) => JOUR.test(l)).map((l) => l.slice(0, 80));
   assert.deepEqual(egarees, [], `lignes de journal à déplacer à la fin de ${JOURNAL}`);
   assert.ok(existsSync(new URL('../' + JOURNAL, import.meta.url)), JOURNAL + ' manque');
   for (const f of ['CLAUDE.md', 'docs/PLAN-RECONSTRUCTION.md']) {
     assert.ok(lire(f).includes(JOURNAL.split('/')[1]), `${f} doit dire où est le journal`);
   }
-  assert.ok(lire(JOURNAL).split('\n').filter((l) => l.startsWith('- ')).length >= 200, 'journal tronqué');
+  assert.ok(lire(JOURNAL).split('\n').filter((l) => l.startsWith('- ')).length >= 304, 'journal tronqué : 304 lignes à sa création, il ne fait que grandir');
 });
