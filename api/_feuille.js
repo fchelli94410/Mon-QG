@@ -32,13 +32,15 @@ function texteParution(nom, x, m) {
 }
 const LUE_SANS_PDF = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : statut fermé de statuts_81
 const RECOMPTEE = 'liste recomptée sur le PDF de la notice'; // lot imprimes-81-12 : statut fermé de statuts_81
-/** Liste recomptée bien formée : empreinte, nombre = cases aux codes tous différents, rien à relire, codes hors notice expliqués et jamais
+/** Liste recomptée bien formée : source, raison, date et empreinte écrites, chaque case avec son libellé et sa partie, nombre = cases aux codes tous différents, rien à relire, codes hors notice expliqués et jamais
  * aussi dans les cases. @param {any} x */
 function recompteeJuste(x) {
   const ob = (/** @type {any} */ o) => !!o && typeof o === 'object' && !Array.isArray(o);
   if (!Array.isArray(x.cases) || !x.cases.length || !Array.isArray(x.a_relire) || x.a_relire.length || !ob(x.ecarts) || Object.keys(x.ecarts).length || !ob(x.hors_notice)) return false;
-  const codes = new Set(x.cases.map((/** @type {any} */ c) => c && c.code));
-  return /^[a-p]{64}$/.test(x.empreintePdf || '') && x.nombre === x.cases.length && codes.size === x.nombre && ![...codes].some((c) => typeof c !== 'string' || !c)
+  const dit = (/** @type {any} */ t) => typeof t === 'string' && !!t.trim();
+  if (![x.source, x.raison, x.controle_le].every(dit) || !x.cases.every((/** @type {any} */ c) => c && dit(c.code) && dit(c.libelle) && dit(c.partie))) return false;
+  const codes = new Set(x.cases.map((/** @type {any} */ c) => c.code));
+  return /^[a-p]{64}$/.test(x.empreintePdf || '') && x.nombre === x.cases.length && codes.size === x.nombre
     && Object.entries(x.hors_notice).every(([c, r]) => !codes.has(c) && typeof r === 'string' && r.trim().length > 20);
 }
 /** « <nom> : liste <millésime> non écrite, <statut> : <raison> (contrôlé le <date>) » pour une entrée de statuts_81 ; « liste <millésime>

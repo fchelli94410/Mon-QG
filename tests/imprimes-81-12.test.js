@@ -16,6 +16,11 @@ test('IMP81-12 : la liste DRI est celle du PDF, dans les deux sens : 78 codes, a
   assert.deepEqual(D.cases.map((/** @type {any} */ c) => c.code).sort(), codesPdf.sort());
   assert.equal(D.nombre, 78); assert.deepEqual([D.a_relire, D.ecarts], [[], {}]);
   assert.match(D.empreintePdf, /^[a-p]{64}$/); assert.match(D.pdf.lu_le, /^\d\d\/\d\d\/\d{4}$/); assert.match(D.pdf.origine, /static\.impots\.gouv\.fr/);
+  // mêmes contrôles que les listes lues sans PDF (erreursLue) : source officielle, date de la copie, millésime imprimé, chacun avec sa panne
+  const erreurs = (/** @type {any} */ x) => [/^https:\/\/(www|static)\.impots\.gouv\.fr\//.test(x.source || '') ? '' : 'source', /^\d\d\/\d\d\/\d{4}$/.test(x.copie_du || '') ? '' : 'copie', /(en|revenus) 2025|Mars 2026/.test(x.millesime_imprime || '') ? '' : 'millésime'].filter(Boolean);
+  assert.deepEqual(erreurs(D), []);
+  for (const [k, v, dit] of [['source', undefined, 'source'], ['source', 'https://exemple.fr/x.pdf', 'source'], ['copie_du', undefined, 'copie'], ['millesime_imprime', 'campagne de déclaration des revenus 2024', 'millésime']]) assert.deepEqual(erreurs({ ...D, [String(k)]: v }), [dit]);
+  for (const c of D.cases) assert.ok(c.libelle && c.partie && !c.raison && c.colonnes !== null && !/brouillé|à relire/.test(JSON.stringify(c)), `${c.code} : case sûre douteuse`);
   assert.match(D.declarant_source, /déclarant non dit par la notice/);
   assert.doesNotMatch(JSON.stringify(D), /PDF non rangé|à relire|peut être incomplète/, 'texte périmé');
 });
@@ -30,7 +35,7 @@ test('IMP81-12 : DSGA à DSHB : activité conventionnée, bénéfice puis défic
 test('IMP81-12 : DSCA et DSEA : la notice cite des rubriques supprimées, pas les codes ; ce qu’elle ne dit pas est écrit', () => {
   assert.deepEqual(Object.keys(D.hors_notice), ['DSAE', 'DSCA', 'DSEA']);
   for (const c of ['DSCA', 'DSEA']) { assert.match(D.hors_notice[c], /Rubriques supprimées/); assert.match(D.hors_notice[c], /sans écrire le code/); }
-  assert.match(D.hors_notice.DSEA, /ne dit rien des versements d'épargne retraite/); assert.doesNotMatch(D.hors_notice.DSAE, /supprimées/);
+  assert.match(D.hors_notice.DSEA, /ne cite pas, parmi les rubriques supprimées, les versements d'épargne retraite/); assert.doesNotMatch(D.hors_notice.DSAE, /supprimées/);
 });
 
 test('IMP81-12, écran : recomptée et bien formée = aucun point « liste », la parution reste et bloque ; mal formée = point rouge « non écrite »', () => {
@@ -45,7 +50,8 @@ test('IMP81-12, écran : recomptée et bien formée = aucun point « liste », l
     ['empreinte absente', (d) => { delete d.empreintePdf; }], ['empreinte mal formée', (d) => { d.empreintePdf = 'z'.repeat(64); }],
     ['case à relire', (d) => { d.a_relire.push({ code: 'DSZZ' }); }], ['écart restant', (d) => { d.ecarts.DSZZ = 'écart ajouté pour l’essai'; }],
     ['raison vide', (d) => { d.hors_notice.DSAE = ' '; }], ['code dans la liste et hors notice', (d) => { d.hors_notice.DSAA = d.hors_notice.DSAE; }],
-    ...['cases', 'a_relire', 'ecarts', 'hors_notice'].map((k) => /** @type {[string, (d: any) => void]} */ ([`${k} absent`, (d) => { delete d[k]; }])),
+    ...['cases', 'a_relire', 'ecarts', 'hors_notice', 'source', 'raison', 'controle_le'].map((k) => /** @type {[string, (d: any) => void]} */ ([`${k} absent`, (d) => { delete d[k]; }])),
+    ['libellé absent', (d) => { delete d.cases[3].libelle; }], ['partie vide', (d) => { d.cases[3].partie = ' '; }], ['code en espace', (d) => { d.cases[3].code = ' '; }],
     ['cases vides', (d) => { d.cases = []; d.nombre = 0; }],
   ];
   for (const [nom, f] of fautes) { const x = p(f); assert.equal(x.length, 2, nom); assert.match(x[0], /^DRI : liste 2026 non écrite, recomptage incomplet/, nom); }
