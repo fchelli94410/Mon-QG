@@ -906,7 +906,7 @@
       "paiement-gerant-non-lu": "faits du gérant reliés dont le montant n'est pas lu (absent, illisible ou en double avec deux montants) : rien n'est déduit",
       "paiement-gerant-different": "faits du gérant partagés par plusieurs pièces (ou payés en partie) : la somme des pièces qui les partagent diffère de la somme des faits au centime",
       "terrain-paiement-absent": "terrain sans lignes de paiement déclarées dans son acte (acquisitions.terrain_paiement)",
-      "banque-non-reliee": "ligne de banque de l'exercice classée en immobilisation reliée à aucune acquisition prouvée ni payant au centime un achat du même compte : rien n'est déduit (achat absent du FEC, lien pas encore fait ou paiement différent)",
+      "banque-non-reliee": "ligne de banque de l'exercice classée en immobilisation reliée à aucune acquisition prouvée ni ligne de paiement, au même compte et sans réutilisation, d'un achat au verdict « prouve-banque » : rien n'est déduit (achat absent du FEC, lien pas encore fait ou paiement différent)",
       "banque-credit-immobilisation": "ligne de banque au crédit classée en immobilisation (remboursement, avoir) : jamais comptée comme un achat",
       "ligne-hors-exercice": "ligne lisible du FEC datée hors de l'exercice : jamais filtrée en silence (même règle que compta/preuves/cessions.js) ; aucun compte égal",
       "montant-hors-bornes": "débit ou crédit négatif au FEC, ou somme d'un compte hors des entiers sûrs de centimes : ligne non prise, total null, aucun compte égal",

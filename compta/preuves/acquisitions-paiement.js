@@ -166,6 +166,6 @@ export function lignePrise(achats, b) {
     if (!ids.includes(b.id)) return false;
     if (a.statut === 'prouvee') return true;
     const v = a.verdict_paiement;
-    return !!v && typeof v === 'object' && v.statut === 'prouve-banque' && Array.isArray(a.raisons) && !a.raisons.includes('paiement-ligne-reutilisee') && typeof a.compte === 'string' && a.compte === b.pcg;
+    return !!v && typeof v === 'object' && v.statut === 'prouve-banque' && Array.isArray(a.raisons) && !a.raisons.includes(R('paiement-ligne-reutilisee')) && typeof a.compte === 'string' && a.compte === b.pcg;
   });
 }
