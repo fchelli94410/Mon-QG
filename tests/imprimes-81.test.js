@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { libelleParution as libelle2027 } from '../api/_feuille.js';
 
 const racine = new URL('..', import.meta.url).pathname;
 const S = JSON.parse(readFileSync(join(racine, 'config/imprimes-2026.json'), 'utf8'));
@@ -77,7 +78,8 @@ test('IMP81-6 : les déclarations renvoient aux listes ou statuts de l\'étape 8
 });
 
 // Lot imprimes-81-7 : bloc millesime2027 (statuts fermés), lié à la ligne de contrôle recopiée de controle-cases.py.
-const STATUTS_2027 = ['paru, relu', 'paru, comparaison à refaire', 'en attente : parution non vérifiable'];
+// Lot imprimes-81-8 : « parution non vérifiable » remplacé par le libellé lu dans la raison (api/_feuille.js › libelle2027), 2777-SD compris.
+const STATUTS_2027 = ['paru, relu', 'paru, comparaison à refaire', 'en attente : parution inconnue (accès refusé)', 'en attente : parution inconnue', 'en attente : pas encore paru', 'en attente : paru, accès refusé'];
 
 /** Liste réunie lue en config, jamais en dur. @param {any} s @param {any} m @returns {string[]} */
 const listeLue = (s, m) => [...new Set([
@@ -102,6 +104,7 @@ function erreurs2027(s, m) {
     if (!STATUTS_2027.includes(x.statut)) e.push(`${n} : statut ${x.statut}`);
     if (!(typeof x.raison === 'string' && x.raison.length > 20)) e.push(`${n} : raison`);
     if (!/^\d\d\/\d\d\/\d{4}$/.test(x.date || '')) e.push(`${n} : date`);
+    if (typeof x.statut === 'string' && x.statut.startsWith('en attente') && x.statut !== `en attente : ${libelle2027(x)}`) e.push(`${n} : statut ${x.statut} ≠ raison lue`);
     const i = (s.imprimes || {})[n];
     if (i && /2027/.test(String(i.edition || ''))) {
       if (x.statut.startsWith('en attente')) e.push(`${n} : édition ${i.edition} lue, jamais en attente`);
@@ -136,11 +139,13 @@ test('IMP81-7 essais sur copies : chaque faute connue est vue', () => {
     ['imprimé manquant', (c) => { delete c.millesime2027[autre]; }],
     ['clé inventée', (c) => { c.millesime2027.ZZZZ = { ...c.millesime2027[autre] }; }],
     ['statut hors liste', (c) => { c.millesime2027[autre].statut = 'paru'; }],
-    ['édition 2027 mise en attente', (c) => { c.millesime2027[das2].statut = 'en attente : parution non vérifiable'; }],
+    ['édition 2027 mise en attente', (c) => { c.millesime2027[das2].statut = 'en attente : parution inconnue (accès refusé)'; }],
     ['nombre différent', (c) => { c.millesime2027[das2].nombre += 1; }],
     ['empreinte différente', (c) => { c.millesime2027[das2].empreinte = 'a'.repeat(64); }],
     ['ligne en écarts, différences vides', (c) => { c.millesime2027[das2].ligne_controle = 'bloc 1 : lus 28 liste 29 manquent {\'x\'} en trop {}'; c.millesime2027[das2].differences = []; }],
     ['ligne ÉGAL avec différences', (c) => { c.millesime2027[das2].differences = ['x']; }],
+    ['statut en attente qui ne suit pas la raison', (c) => { c.millesime2027[autre].statut = 'en attente : parution inconnue'; }],
+    ['ancien statut laissé', (c) => { c.millesime2027[autre].statut = 'en attente : parution non vérifiable'; }],
     ['bloc absent', (c) => { delete c.millesime2027; }],
   ];
   for (const [nom, f] of fautes) { const c = copie(); f(c); assert.ok(erreurs2027(c, M).length > 0, `faute non vue : ${nom}`); }

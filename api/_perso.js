@@ -4,7 +4,7 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT, PRENOM } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT, PRENOM, imprimesLus } from './_config.js';
 import { casesDeficitsLMNP } from './_declaration_controles.js';
 import { echeances } from './_calendrier.js';
 import { avantDepot } from './_avant_depot.js';
@@ -198,7 +198,7 @@ export function etatPerso(base = BASE_COMMUNE) {
   };
   // 05/12 (faille A15) : contrôle avant dépôt, année à déclarer puis année déposée (ce que le contrôle y aurait trouvé)
   const jour = new Date().toISOString().slice(0, 10);
-  return { ...e, avantDepot: [ANNEE_ESTIMEE, ANNEE_CLOSE].map((an) => avantDepot({ ...e, regles: reglesAVerifier(FISCALITE, an, jour), loiFinances: an === ANNEE_ESTIMEE ? e.loiFinances : null }, an)) };
+  return { ...e, avantDepot: [ANNEE_ESTIMEE, ANNEE_CLOSE].map((an) => avantDepot({ ...e, regles: reglesAVerifier(FISCALITE, an, jour), loiFinances: an === ANNEE_ESTIMEE ? e.loiFinances : null, imprimes: imprimesLus(an) /* lot imprimes-81-8 : toujours fourni, jamais « non fourni » */ }, an)) };
 }
 
 // Déclaration des revenus de l'année en cours, préparée AVANT le dépôt (08/12/2026, n° 6 de Franck : « déclaration 2026 »).
