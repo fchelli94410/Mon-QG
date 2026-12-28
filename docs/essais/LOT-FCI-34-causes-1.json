@@ -1,6 +1,6 @@
 {
   "lot": "FCI-34-causes-1",
-  "code": "28940f4ce6aab5ecab38a737aa25308faee7d0d2",
+  "code": "06c1f1bcd1de17c5e93c3c0e2bcbfbc0d887dbaa",
   "cas": [
     {
       "cas": "Relevé BRED n°7 de 2024 et relevé n°1 de 2025 trouvés dans un dossier d'impôts personnel (nom de fichier « Perso » faux : titulaire imprimé = la société).",
@@ -30,7 +30,7 @@
     {
       "cas": "Pièce DK dont le débit et le crédit diffèrent, ou qui n'est pas équilibrée.",
       "conforme": true,
-      "resultat": "Tests causes-4 « montants inégaux » et « pièce non équilibrée » : cause globale « … (comptes cités sans case : montants inégaux) » ou « … : pièce non équilibrée », aucune case juste ; jumeau conforme limité dans le même test."
+      "resultat": "Tests causes-4 « montants inégaux » et « pièce non équilibrée » : cause globale « … (comptes cités sans case : montants inégaux) » ou « … : pièce non équilibrée », aucune case juste ; jumeau conforme limité dans le même test. Relecture MOYEN 2 (commit 06c1f1bc) : pièges « lignes illisibles » [A débit 100 ; B débit 50 et crédit 100] et [A débit et crédit 100 ; B crédit 100] : globale, aucune case juste ; panne vérifiée sur une copie : sans la garde « un seul sens par ligne » (liasse-entite.js:141), la première pièce est limitée au collectif et le test échoue."
     },
     {
       "cas": "Pièce DK dont les deux auxiliaires sont rattachés à des collectifs différents (un client 411, un fournisseur 401 ou un associé 467).",
@@ -45,7 +45,7 @@
     {
       "cas": "Pièce DK avec plus de deux lignes, ou avec une ligne sur un compte général (classe 6, 7, 44…) en plus des auxiliaires.",
       "conforme": true,
-      "resultat": "Test causes-4 « plus de deux lignes » : globale ; test causes-5 : pièce mêlant un compte général et un auxiliaire : le compte général va à ses cases, l'auxiliaire à son collectif lu ; auxiliaire sans collectif lu : cause globale « (compte … sans case : collectif de l'auxiliaire non lu) » ; aucun effet net nul supposé."
+      "resultat": "Test causes-4 « plus de deux lignes » : globale ; test causes-5 : pièce mêlant un compte général et un auxiliaire : le compte général va à ses cases, l'auxiliaire à son collectif lu ; auxiliaire sans collectif lu : cause globale « (compte … sans case : collectif de l'auxiliaire non lu) » ; aucun effet net nul supposé. Relecture MOYEN 1 (commit 06c1f1bc) : pièges « ligne hors auxiliaire » : code tout en chiffres sans case (000017), même lu en auxiliaire du collectif à l'ouverture : globale, aucune case juste ; panne vérifiée sur une copie : sans la garde (liasse-entite.js:150), la pièce est limitée au collectif et les deux tests échouent. Un compte du plan qui a une case (411000…) passe par le chemin mixte (causes-5)."
     },
     {
       "cas": "Compte d'attente 471000 : treize débits depuis le compte courant (prévoyance Madelin du gérant sur deux contrats, un virement à l'assureur sans contrat, un virement « solde dette » vers une ancienne société en redressement).",
