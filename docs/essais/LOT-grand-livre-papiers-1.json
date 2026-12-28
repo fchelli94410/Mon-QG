@@ -1,0 +1,81 @@
+{
+ "lot": "grand-livre-papiers-1",
+ "code": "4b913f49e2ad9bd42f814c494ca1c32d789b092a",
+ "cas": [
+  {
+   "cas": "Ligne d'une écriture dont le verdict est « reliee » et le fichier suivi",
+   "conforme": true,
+   "resultat": "GPA-1 et GPA-E1 : deux fichiers montrés, même papier sous la charge et sous la banque, page ouverte dans un autre onglet"
+  },
+  {
+   "cas": "Même écriture vue dans le grand livre et dans la case de la liasse",
+   "conforme": true,
+   "resultat": "GPA-3 : les deux routes sur le même journal, réponses égales pour chaque écriture des cases"
+  },
+  {
+   "cas": "Verdict « a-prouver », « perso » ou « annule » avec pièces candidates, sur un relevé ou un achat par carte ; verdict inconnu ou en double",
+   "conforme": true,
+   "resultat": "GPA-1 : aucun papier relié pour les trois premiers, « à revoir » pour inconnu et double ; aucun nom ni identifiant de candidat dans « papiers »"
+  },
+  {
+   "cas": "Papier de locataire ou en quarantaine",
+   "conforme": true,
+   "resultat": "GPA-1 : deux papiers protégés, dit une fois ; ni nom ni identifiant dans « papiers »"
+  },
+  {
+   "cas": "Pièce reliée sans fiche suivie, ou clé d'un contrat (« doc:… »)",
+   "conforme": true,
+   "resultat": "GPA-1 : « relié, pas ouvrable ici » pour la fiche absente et pour le contrat"
+  },
+  {
+   "cas": "Écriture sans verdict : achat par carte, gérant, conciergerie, plateforme, prêt, fin d'année, solde repris au 1er janvier",
+   "conforme": true,
+   "resultat": "GPA-2 : relevé et carte « aucun papier relié » ; référence de la liste fermée montrée ; plateforme, intérêts et solde repris « non contrôlé ici »"
+  },
+  {
+   "cas": "Écriture de relevé ou de carte sans papier et sans aucun compte de charge ni de produit : prélèvement de la carte (ses achats ont leurs papiers ailleurs), virement interne, échéance de prêt",
+   "conforme": true,
+   "resultat": "GPA-2 : virement dit « ne touche ni charge ni produit » ; compte d'attente reste « aucun papier relié »"
+  },
+  {
+   "cas": "Fichier disparu de OneDrive alors que sa fiche existe",
+   "conforme": true,
+   "resultat": "Lien montré dès que la fiche existe (GPA-1) ; la route d'ouverture n'est pas touchée, son refus reste celui d'aujourd'hui"
+  },
+  {
+   "cas": "Papier relié sur une ligne « sans preuve »",
+   "conforme": true,
+   "resultat": "GPA-4 : réponse égale au grand livre d'avant, hors « papiers »"
+  },
+  {
+   "cas": "Fichier csv « Télécharger »",
+   "conforme": true,
+   "resultat": "GPA-4 : csv égal au caractère près, aucune fiche lue"
+  },
+  {
+   "cas": "Société, dont le grand livre vient d’une autre route",
+   "conforme": true,
+   "resultat": "GPA-6 et GLP-E3 : société sans « papiers » : « pas encore montré ici » ; sa route n'est pas touchée"
+  },
+  {
+   "cas": "Nombre de lectures",
+   "conforme": true,
+   "resultat": "GPA-1 et GPA-E1 : un appel des fiches, une seule réponse du grand livre par visite, aucun appel au clic"
+  },
+  {
+   "cas": "Nom de papier contenant du code de page, vide, ou très long",
+   "conforme": true,
+   "resultat": "GPA-E1 390 et 1440 : code de page échappé, nom très long sans déborder, liens d'au moins 44 px ; GPA-6 : nom vide = « ouvrir le document »"
+  },
+  {
+   "cas": "Identifiant ou clé dans le champ « papiers »",
+   "conforme": true,
+   "resultat": "GPA-1 et GPA-6 : ni clé ni empreinte dans « papiers » ; identifiant de forme refusée = réponse illisible"
+  },
+  {
+   "cas": "Règles sorties de la route des cases pour servir aux deux écrans",
+   "conforme": true,
+   "resultat": "Tests cases-locations-1 et ouverture-locations-1 verts, attentes inchangées (données inventées sorties dans un fichier commun)"
+  }
+ ]
+}
