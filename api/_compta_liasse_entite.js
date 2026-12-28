@@ -114,7 +114,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undef
   if ('liasse_n1' in src && src.liasse_n1 !== (l1 ? l1.cle : null)) perimes.push('plaquette de l\'exercice précédent rangée à nouveau depuis le calcul'); // lot deficits-is-1
   if ('sci' in src && src.sci !== (sc ? sc.cle : null)) perimes.push('comptes des SCI rangés à nouveau depuis le calcul');
   if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
-  if (JSON.stringify(src.pieces_loyer || []) !== JSON.stringify((await piecesLoyer(an, String(entite).toUpperCase(), faits)).cles)) perimes.push('pièces du loyer rangées à nouveau depuis le calcul'); // lot liasse-chelsy-ameliorations-1
+  if ('pieces_loyer' in src && JSON.stringify(src.pieces_loyer) !== JSON.stringify((await piecesLoyer(an, String(entite).toUpperCase(), faits)).cles)) perimes.push('pièces du loyer rangées à nouveau depuis le calcul'); // lot liasse-chelsy-ameliorations-1
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);
   const aJour = !perimes.length;
   const cfgR = cfgE === undefined ? journalDe(String(entite).toUpperCase()) : cfgE;
