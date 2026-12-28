@@ -7,12 +7,14 @@
 //    mois de son nom ; deux versions différentes d'un mois = à vérifier ; ligne sans n° de facture = mois pas encore arrêté ;
 //  - sourceMois : pour un bien, les mois prouvés sont ceux dont le relevé porte au moins une ligne de ce bien. Un relevé sans ligne du
 //    bien ne prouve pas 0 nuit : c'est dit.
-// Limite dite : un séjour plus long que tous ceux déjà lus et pas encore parti ne se voit pas dans ces relevés.
+// Limites dites : un séjour de plus de 30 nuits et plus long que tous ceux déjà lus ne se voit pas tant que le relevé de son mois de départ
+// n'est pas là ; un relevé manquant au milieu des autres rend donc incomplets tous les mois d'avant. Un séjour de plus de 90 nuits demande
+// un relevé que le dossier de l'année suivante ne donne pas (mois_suivants) : les derniers mois restent incomplets.
 // Fonctions pures.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait } from '../../api/_faits.js';
-import { ecartJours, finDuMois, moisBesoin, MOYENNE_DUREE } from '../../api/_lmnp_nuits.js';
+import { ecartJours, moisBesoin, MOYENNE_DUREE } from '../../api/_lmnp_nuits.js';
 import { texteTableur } from './texte-office.js';
 
 const req = createRequire(import.meta.url);
@@ -72,7 +74,7 @@ export function faitsBookingMois(f) {
     const arrivee = jour(lire('arrivee'), d1904), depart = jour(lire('depart'), d1904);
     if (ecartJours(arrivee, depart) <= 0) throw refus('départ avant l\'arrivée');
     return /** @type {[string, any]} */ ([cleFait({ type: TYPE_BOOKING_MOIS, sha: s, position: i + 1, version: VERSION_BOOKING_MOIS }),
-      { reference: numero(lire('numero')), texte_sha: texteSha, champs: { etablissement: numero(lire('etablissement')), statut, arrivee, depart, nuits: Number(nuits), facture: lire('facture') ? 1 : 0 } }]);
+      { reference: numero(lire('numero')), texte_sha: texteSha, champs: { etablissement: numero(lire('etablissement')), statut, arrivee, depart, nuits: Number(nuits), facture: /\d/.test(lire('facture')) ? 1 : 0 } }]);
   });
   return { doc: /** @type {[string, any]} */ ([cleDoc(s, VERSION_BOOKING_MOIS), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: null, origine: 'tableur', version_code: VERSION_BOOKING_MOIS, texte_sha: texteSha }]), faits };
 }
@@ -104,22 +106,31 @@ export function etatMois(an, pieces, statuts) {
     if (versions.size > 1) dit('versions', 'en deux versions différentes : une seule à garder');
     else mois[p] = { etat: tous[0].every((/** @type {[string, any]} */ [, v]) => v.champs.facture) ? 'ok' : 'non-facture', etablissements: [] };
     mois[p].etablissements = [...new Set(tous.flat().map(([, v]) => v.champs.etablissement))].sort();
-    for (const [cle, v] of tous.flat()) lignes.push([cle, partout(v) ? v : { ...v, champs: { ...v.champs, statut: `${v.champs.statut} (absent d'une autre version du relevé)` } }]);
+    for (const [cle, v] of tous.flat()) {
+      // statut hors de la liste fermée = nuits à vérifier ; 0 nuit écrite pour un séjour maintenu : dates et nuits ne se confirment pas
+      const doute = !partout(v) ? 'absent d\'une autre version du relevé' : statuts[v.champs.statut] !== 'annulee' && v.champs.nuits === 0 ? '0 nuit écrite' : null;
+      lignes.push([cle, doute ? { ...v, champs: { ...v.champs, statut: `${v.champs.statut} (${doute})` } } : v]);
+    }
   }
   const durees = lignes.filter(([, v]) => statuts[v.champs.statut] !== 'annulee').map(([, v]) => ecartJours(v.champs.arrivee, v.champs.depart));
   const plusLong = Math.max(MOYENNE_DUREE, ...durees);
-  const dernier = /** @type {string} */ (moisBesoin(an, 12, plusLong).at(-1));
+  const dernier = /** @type {string} */ (moisBesoin(an, 12, plusLong).at(-1)), ok = (/** @type {string} */ p) => !!mois[p] && mois[p].etat === 'ok';
+  // relevés à lire pour toute l'année : ses douze mois et ceux qui portent encore un séjour de décembre
+  const utiles = [...new Set(Array.from({ length: 12 }, (_, i) => moisBesoin(an, i + 1, plusLong)).flat())].sort();
   return { mois, lignes, plusLong, raisons: raisons.filter((r) => r.mois === null || r.mois <= dernier).map((r) => r.raison),
-    // les douze relevés de l'année lus et arrêtés : leurs séjours peuvent être comparés au relevé fiscal annuel, qui dit les mois à 0
-    annee: Array.from({ length: 12 }, (_, i) => finDuMois(an, i + 1).slice(0, 7)).every((p) => mois[p] && mois[p].etat === 'ok') };
+    // tous lus et arrêtés (attendus = []) : leurs séjours peuvent être comparés au relevé fiscal annuel, qui dit les mois à 0 ; il compte par
+    // date de départ : sans le relevé de janvier suivant, un séjour du Nouvel An manquerait sans être vu
+    attendus: utiles.filter((p) => !ok(p)), trous: Object.keys(mois).length ? utiles.filter((p) => !ok(p) && Object.keys(mois).some((q) => q > p)) : [] };
 }
 
+/** relevés attendus, en clair @param {ReturnType<typeof etatMois>} e */
+export const direAttendus = (e) => (e.attendus.length ? ` ; relevés Booking des réservations à lire en entier : ${e.attendus.map(dire).join(', ')}` : '');
 const DIRE = /** @type {Record<string, string>} */ ({ illisible: 'illisible, à redéposer', refuse: 'à redéposer (un départ n\'est pas dans ce mois)', versions: 'une seule version à garder', 'non-facture': 'à reprendre une fois le mois facturé (ligne sans n° de facture)' });
 /** source « booking-mois » d'un bien pour api/_lmnp_nuits.js › moisCouvert @param {ReturnType<typeof etatMois>} e @param {string[]} etablissements @param {number} an */
 export function sourceMois(e, etablissements, an) {
   const duBien = (/** @type {string} */ p) => e.mois[p].etablissements.some((x) => etablissements.includes(x));
   const prouves = Object.keys(e.mois).filter((p) => e.mois[p].etat === 'ok' && duBien(p));
   const manque = (/** @type {string} */ p) => `relevé Booking des réservations de ${dire(p)}${!e.mois[p] ? '' : e.mois[p].etat !== 'ok' ? ` : ${DIRE[e.mois[p].etat]}` : ` : aucune ligne de ce bien, ce qui ne prouve pas 0 nuit ; relevé fiscal annuel Booking ${p.slice(0, 4)}`}`;
-  return { type: 'booking-mois', nom: 'Booking', prouves, plusLong: e.plusLong,
-    aFournir: (/** @type {number} */ m) => moisBesoin(an, m, e.plusLong).filter((p) => !prouves.includes(p)).map(manque).join(' ; ') };
+  return { type: 'booking-mois', nom: 'Booking', prouves, plusLong: e.plusLong, trous: e.trous,
+    aFournir: (/** @type {number} */ m) => [...new Set([...moisBesoin(an, m, e.plusLong).filter((p) => !prouves.includes(p)), ...e.trous.filter((p) => p >= `${an}-${String(m).padStart(2, '0')}`)])].sort().map(manque).join(' ; ') };
 }

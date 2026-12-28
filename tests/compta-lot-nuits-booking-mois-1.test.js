@@ -111,6 +111,14 @@ test('calcul : un séjour long lu allonge les relevés demandés', () => {
   assert.deepEqual(incomplets(bien(calcul(annee({ '2026-06': mois('2026-06', [resa('43', '2026-04-15', '2026-06-05', 0, 'CANCELLED')]) })))), [], 'annulé : ne compte pas');
 });
 
+test('calcul : relevé manquant au milieu = tous les mois d\'avant incomplets (un séjour long peut y être écrit)', () => {
+  const b = bien(calcul(annee({ '2026-06': null }))); assert.deepEqual(incomplets(b), [1, 2, 3, 4, 5, 6]); assert.match(b.mois[0].aFournir[0], /juin 2026/);
+});
+
+test('calcul : séjour maintenu avec 0 nuit écrite = à vérifier', () => {
+  const b = bien(calcul(annee({ '2026-05': mois('2026-05', [resa('33', '2026-05-01', '2026-05-04', 0)]) }))); assert.equal(b.mois[4].nuits, 1); assert.equal(b.mois[4].aVerifier, 3);
+});
+
 test('calcul : relevé mal nommé refusé à chaque calcul, ses séjours pas comptés', () => {
   const p = annee(); const mars = /** @type {any} */ (p.find((x) => x.mois === '2026-03')); mars.mois = '2026-04'; p.splice(3, 1);
   const c = calcul(p), b = bien(c);
@@ -119,7 +127,8 @@ test('calcul : relevé mal nommé refusé à chaque calcul, ses séjours pas com
 
 test('calcul : ligne sans n° de facture = mois lu mais pas prouvé', () => {
   const b = bien(calcul(annee({ '2026-12': mois('2026-12', [resa('51', '2026-12-27', '2026-12-28', 1, 'OK', '700001', '')]) })));
-  assert.equal(b.mois[11].nuits, 2); assert.deepEqual(incomplets(b), [11, 12]); assert.match(b.mois[11].aFournir[0], /facture/);
+  assert.equal(b.mois[11].nuits, 2); assert.equal(incomplets(b).length, 12, 'janvier suivant est lu : décembre est un trou'); assert.match(b.mois[11].aFournir[0], /facture/);
+  assert.deepEqual(incomplets(bien(calcul(annee({ '2026-12': mois('2026-12', [resa('51', '2026-12-27', '2026-12-28', 1, 'OK', '700001', '')]), '2027-01': null })))), [11, 12], 'dernier relevé lu');
 });
 
 test('calcul : relevé attendu nommé ; copie comptée une fois ; deux versions différentes = à vérifier', () => {
@@ -133,7 +142,7 @@ test('calcul : relevé attendu nommé ; copie comptée une fois ; deux versions 
 
 test('calcul : relevé illisible, nom sans mois, établissement inconnu : dits ; un mois inutile à l\'année ne gêne pas', () => {
   const b = bien(calcul(annee({ '2026-04': 'abîmé' })));
-  assert.deepEqual(incomplets(b), [3, 4]); assert.ok(b.aVerifier.some((/** @type {string} */ r) => /avril 2026 illisible/.test(r)));
+  assert.deepEqual(incomplets(b), [1, 2, 3, 4]); assert.ok(b.aVerifier.some((/** @type {string} */ r) => /avril 2026 illisible/.test(r)));
   assert.ok(bien(calcul([...annee(), piece(null, mois('2026-04'), 'N')])).aVerifier.some((/** @type {string} */ r) => /sans mois lisible/.test(r)));
   assert.ok(bien(calcul(annee({ '2026-04': mois('2026-04', [resa('71', '2026-04-01', '2026-04-02', 1, 'OK', '799999')]) }))).aVerifier.some((/** @type {string} */ r) => /établissement inconnu/.test(r)));
   assert.deepEqual(bien(calcul([...annee(), piece('2027-03', 'abîmé')])).aVerifier, []);
@@ -146,7 +155,10 @@ test('calcul : relevé fiscal annuel présent = lui seul juge ; égal aux relev�
   assert.equal(b.complet, true); assert.equal(b.preuves_annuelles[0].prouvee, true); assert.equal(b.total, 11);
   const ecart = bien(calcul(annee(), [annuel(13, [3, 3, 3, 3])])); assert.equal(ecart.complet, false); assert.ok(ecart.aVerifier.some((/** @type {string} */ r) => /relevé fiscal annuel/.test(r)));
   assert.equal(bien(calcul(annee(), [annuel(12, [3, 3, 3, 3], false)])).complet, false, 'illisible');
-  assert.equal(bien(calcul(annee({ '2026-07': null }), [annuel(11, [3, 3, 2, 3])])).complet, false, 'un relevé mensuel absent : rien à comparer');
+  const trou = bien(calcul(annee({ '2026-07': null }), [annuel(11, [3, 3, 2, 3])])); assert.equal(trou.complet, false, 'un relevé mensuel absent : rien à comparer'); assert.match(trou.aFournir[0], /juillet 2026/);
+  // le relevé fiscal compte par date de départ : un séjour du Nouvel An n'est vu que dans le relevé de janvier suivant
+  const sans = bien(calcul(annee({ '2027-01': null }), [annuel(12, [3, 3, 3, 3])])); assert.equal(sans.complet, false); assert.match(sans.aFournir[0], /janvier 2027/);
+  assert.equal(bien(calcul(annee({ '2027-01': mois('2027-01', [resa('81', '2027-01-20', '2027-01-21', 1, 'OK', '700001', '-')]) }), [annuel(12, [3, 3, 3, 3])])).complet, false, 'janvier pas facturé');
 });
 
 test('calcul : même séjour dans le CSV annuel et le relevé mensuel compté une fois ; différent = à vérifier', () => {

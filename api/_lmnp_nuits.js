@@ -159,7 +159,7 @@ export function moisCouvert(source, an, mois) {
     }
     return true;
   }
-  if (source.type === 'booking-mois') return moisBesoin(an, mois, source.plusLong).every((p) => source.prouves.includes(p));
+  if (source.type === 'booking-mois') return moisBesoin(an, mois, source.plusLong).every((p) => source.prouves.includes(p)) && !source.trous.some((p) => p >= finDuMois(an, mois).slice(0, 7));
   if (source.type === 'conciergerie') {
     const besoin = periodesEntre(fin.slice(0, 7), T.slice(0, 7));
     return source.annonces.length > 0 && source.annonces.every((a) => besoin.every((p) => { const r = (source.rapports[a] || {})[p]; return r && !r.erreur && r.genereLe > finDuMois(+p.slice(0, 4), +p.slice(5, 7)); }));

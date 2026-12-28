@@ -21,7 +21,7 @@ import { valeurFiscale } from '../../api/_fiscalite.js';
 import { dateLongue } from '../preuves/pieces.js';
 import { lignesUniques } from './abritel.js';
 import { bienDeAnnonce, PAYOUT } from './airbnb.js';
-import { etatMois, sourceMois } from './booking-mois.js';
+import { direAttendus, etatMois, sourceMois } from './booking-mois.js';
 import { preuveAnnuelle, nuitsDirectes, piecesDe } from './preuve-nuits.js';
 
 const req = createRequire(import.meta.url);
@@ -148,7 +148,7 @@ export function sejoursBookingFaits(an, pieces, regles, biens, releves) {
       const g = groupes.get(v.reference) || []; g.push({ cle, bien: b.id, arrivee: c.arrivee, depart: c.depart, statut: c.statut, nuitees: c.nuits }); groupes.set(v.reference, g);
     }
   }
-  return { sejours: sejoursDe(groupes, 'booking', statuts, an), aProuver, lus: (lues.length > 0 || !!(mens && mens.annee)) && !lues.some((p) => p.illisible), mens };
+  return { sejours: sejoursDe(groupes, 'booking', statuts, an), aProuver, lus: (lues.length > 0 || !!(mens && !mens.attendus.length)) && !lues.some((p) => p.illisible), mens };
 }
 const plateformeDe = (/** @type {string} */ raison) => (raison.startsWith('Abritel') ? 'abritel' : raison.startsWith('Booking') ? 'booking' : 'airbnb');
 
@@ -221,7 +221,7 @@ export function jeuNuits(an, entrees, config, maintenant) {
       const s = prouver({ type: 'sans-fait', nom: 'Booking', aFournir: 'relevé Booking des réservations : pas rangé en faits' }, 'booking', 'Booking', bkS, !!bk && bk.lus, (r) => n.booking.map(String).includes(r));
       // relevé fiscal annuel présent = lui seul juge l'année ; sinon les relevés mensuels, s'il y en a
       const mens = bk && bk.mens && !piecesDe(pieces, 'annuel', 'booking').length ? bk.mens : null;
-      sources.push(mens ? sourceMois(mens, n.booking.map(String), an) : { ...s, aFournir: s.aFournirAnnuel || s.aFournir });
+      sources.push(mens ? sourceMois(mens, n.booking.map(String), an) : { ...s, aFournir: (s.aFournirAnnuel || s.aFournir) + (bk && bk.mens ? direAttendus(bk.mens) : '') });
     }
     if (plateformes.includes('conciergerie')) sources.push({ type: 'sans-fait', nom: 'conciergerie', aFournir: 'rapports de gestion de la conciergerie : séjours pas encore rangés en faits' });
     for (const x of Array.isArray(n.manque) ? n.manque : []) sources.push({ type: 'sans-fait', nom: String(x), aFournir: `${x} : aucune source rangée en faits` });
