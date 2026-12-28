@@ -1,0 +1,141 @@
+{
+ "lot": "chelsy-c2-zero",
+ "code": "049d70282cc2d9c71d521b96ea2d4b934ebf7f2f",
+ "cas": [
+  {
+   "cas": "Chelsy 2025, case 2033-B 259 : aucun compte 14, 687 ni 787 dans le journal complet (à-nouveaux, mouvements, statuts, réglages à prouver, alternatives), aucune cause globale",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.40 Z-259 ok (journal sans 14, 687, 787 : juste à 0 ; 145000, 687250, 787250 : à prouver) et l.51 Z-VIDE ok (case vide : « plaquette : case vide, non comparée », imprime null, jamais 0 lu). Joué le 28/12 dans un worktree de 049d7028 : 33 tests sur 33 verts."
+  },
+  {
+   "cas": "Case de zéro prouvé dont le compte n'apparaît que dans les alternatives de config ou dans un statut à prouver (pas dans la balance)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.46 Z-PIEGE-ALT ok : 687250 seulement en alternative de config, 445660 seulement dans un statut à prouver : 259, 374, 378 restent à prouver."
+  },
+  {
+   "cas": "Case dont la plaquette est vide (ex. 2033-E 020, 023, 024, 160, 186, effectifs)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.51 Z-VIDE ok (259, 374, effectifs vides : juste par le journal, raison exacte, imprime null) ; 020, 023, 024, 160, 186 : sous la règle non à fournir, appli null (l.137 Z-NAF-1, l.256 Z-NAF-TOUT), jamais 0 lu."
+  },
+  {
+   "cas": "Effectifs 2033-E 376 : aucun compte 64, 621, 631, 633, 641, 645, 647, 648, 42, 43 au journal complet, case de la plaquette vide",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.57 Z-EFF ok (aucun compte de la liste : 376, 651, 657, 861 justes ; 621000, 631000, 633000, 644000, 641000, 421000, 431000 : à prouver) et l.51 Z-VIDE (raison « plaquette : case vide, non comparée »)."
+  },
+  {
+   "cas": "2033-B 260 : aucun 6281, mais un compte 658, ou une ligne 622600 dont la pièce reliée est un appel de cotisation professionnelle",
+   "conforme": false,
+   "resultat": "tests/chelsy-c2-zero.test.js l.62 Z-260 et l.242 Z-260-BAL ok : 658, 618, 628 et une ligne 61/62 au LIBELLÉ d'appel de cotisation donnent à prouver. Mais la règle (config/liasse_is.json l.1197, compta/faits/liasse-entite.js l.353-365) lit le libellé de la ligne ou de la balance, jamais la pièce reliée : une ligne 622600 au libellé neutre dont la pièce est un appel de cotisation reste « juste à 0 » (cas de la fiche non tenu)."
+  },
+  {
+   "cas": "2033-D 399 : un compte 607, 70 ou 108 au journal complet (société à l'IS)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.68 Z-399 ok : 607000, 706000, 108000, 310000 au journal : à prouver ; journal vide : juste ; aucune raison « sans objet »."
+  },
+  {
+   "cas": "2033-D 780 : un compte 408 ou 4686 au journal complet, aucun compte de provision",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.73 Z-780 ok : 408000, 468600 (et 681100, 151000) : à prouver ; aucun compte : juste."
+  },
+  {
+   "cas": "2033-D 374 / 378 : un sous-compte 4455 ou 44583 seulement (hors liste de la v1)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.78 Z-TVA ok : 445500 ou 445830 seul : 374 et 378 à prouver ; aucun 445 : justes."
+  },
+  {
+   "cas": "2033-A 131 : compte 1064 (réserves réglementées) au journal, sans 14",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.83 Z-131 ok : 106400, 106200, 145000 : à prouver ; 106100, 106300, 106800 : juste."
+  },
+  {
+   "cas": "2033-C cadre III : compte courant 455001 (alternative 267000) crédité dans l'année, chaque crédit contre une banque de l'entité, aucun compte des préfixes du cadre III",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.101 Z-C3-1 ok : 455001 à alternative 267000 crédité contre la banque seule : 17 cases du cadre III justes à 0 (raison « remboursement »), 2033-A 184 juste par dépend de 584."
+  },
+  {
+   "cas": "2033-C cadre III : crédit d'un compte 2x (ou à alternative 2x) dont la contrepartie est 462, 775, 7671 ou un compte non bancaire (OD)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.109 Z-C3-2 ok : contrepartie 462000, 757000, 767100, 467000 (OD) : 17 cases et 184 à prouver, raison de 584 nommant le compte ; titre 261/271 ou immobilisation 211 contre la banque, remboursement au-delà du solde : à prouver."
+  },
+  {
+   "cas": "FCI 2025 : crédits de 28x contre 681 (dotations) et comptes 21x",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.119 Z-FCI ok : 281800 crédité contre 681100 et 218000 contre la banque (entité FCI) : cadre III à prouver (« cession »), 780 à prouver, aucune raison « non à fournir »."
+  },
+  {
+   "cas": "2033-A 195 / 197 : à la clôture, seulement des comptes courants et avances sans terme écrit, règle chelsy-c2z-cc-echeance « pro »",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.126 Z-195-197-RBS ok : aucun choix chelsy-c2z-cc-echeance dans config/decisions-compta.json (seuls zero-prefixes, remboursement, non-a-fournir, loyer) : 195 et 197 inchangées, à prouver, « aucune règle de compte ». Le passage en regles_en_attente reste à écrire dans la fiche de fin (docs/lots/LOT-chelsy-c2-zero.json pas encore écrite)."
+  },
+  {
+   "cas": "2033-A 195 / 197 : un compte 16, 17, 27 ou un compte de dette hors liste au solde non nul",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.126 Z-195-197-RBS ok ; essai en plus (test jetable dans le worktree) : 164000, 168000, 274000, 401000 au solde non nul : 195 et 197 à prouver, raison « aucune règle de compte pour cette case », aucune échéance supposée. La raison ne nomme pas le compte (règle en attente)."
+  },
+  {
+   "cas": "2033-A 193 : compte de SCI classé R-HISTO par compte-sci",
+   "conforme": false,
+   "resultat": "Aucun test du lot. Essai (test jetable dans le worktree, journal à l'ouverture seule) : 2033-A 193 à prouver, raison « aucune règle de compte pour cette case (config/liasse_is.json) : valeur non calculée » (compta/faits/liasse-entite.js l.155). Cette raison est dans les bloquants de config/liasse-attente.json (_exclues), pas P-FEC-HISTO : 193 n'est pas en attente du papier, ni reliée au classement de compte-sci."
+  },
+  {
+   "cas": "2033-D 690-693 : règle chelsy-c2z-rbs sans passage du CSS art. L131-6 recopié ou sans verdict « pro », ou forme juridique non lue",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.126 Z-195-197-RBS ok : aucun choix chelsy-c2z-rbs dans config/decisions-compta.json : 690 à 693 à prouver inchangées, raison « lot suivant », jamais « sans objet ». regles_en_attente à écrire dans la fiche de fin."
+  },
+  {
+   "cas": "2033-E non à fournir : borne sous le seuil, garde commission sur 6222 (622600 d'honoraires présent), compte 467 du notaire débité par la banque et crédité contre 622x / 635800 / 678000",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.137 Z-NAF-1 ok : borne sous le seuil, 622600 d'honoraires, 467 du notaire débité par la banque et crédité contre 622700, 635800, 678000 : 11 cases (dont les 7) juste, appli null, raison « non à fournir… » ; l.256 Z-NAF-TOUT : tout le 2033-E null."
+  },
+  {
+   "cas": "Test « crédit sans contrepartie » : crédit d'un 411, 419, 487 ou 4687 contre une banque, non couvert par un débit du même compte contre une banque ou un compte 7 ; ou crédit d'un 467 contre un 455 (OD)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.147 Z-NAF-2 ok : 411000 encaissé non couvert, ou 467000 crédité contre 455000 : règle refusée, raison « crédit sans contrepartie » ; 411 couvert par un débit contre la banque : appliquée. 419, 487, 4687 surveillés (config/liasse_is.json l.1132) mais pas essayés un à un."
+  },
+  {
+   "cas": "Statut non prouvé sur un compte 6 ou 7 sans montant (quote-part de SCI 655 / 755 sans PV, don à prouver)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.156 Z-NAF-3 ok : statut à prouver sur 755000 sans borne : refusée (« sans borne lue ») ; borne haute lue sous le seuil : appliquée ; borne au-dessus du seuil : refusée."
+  },
+  {
+   "cas": "Débit d'un compte 6222 (commission sur vente) au journal complet",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.165 Z-NAF-4 ok : débit 622200 : règle refusée, raison nommant 6222."
+  },
+  {
+   "cas": "Plaquette qui imprime un chiffre d'affaires ou un montant en 022 ou 026 au-dessus du seuil ou de la borne",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.170 Z-NAF-5 ok : 022 imprimé ou chiffre d'affaires 2033-B 218 au-dessus de la borne : cases inchangées, raison « plaquette contredit la borne »."
+  },
+  {
+   "cas": "FCI absente de config/liasse_is.json › valeur_ajoutee.non_a_fournir.entites",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.177 Z-NAF-6 ok : FCI absente de non_a_fournir.entites, cases identiques avec ou sans entité, aucune raison « non à fournir » ; l.226 Z-BRANCHE : robot FCI sans clé non_a_fournir."
+  },
+  {
+   "cas": "Exercice de l'entité différent de 12 mois ou premier exercice",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.183 Z-NAF-7 ok : sans à-nouveau (premier exercice) : refusée, raison « 12 mois » ; ouverture au 1er avril : refusée."
+  },
+  {
+   "cas": "Loyer 613200 : convention de 2013 et avenants lus (plus de 6 mois, aucune sous-location), deux exemplaires 2021 différents sur le montant",
+   "conforme": false,
+   "resultat": "tests/chelsy-c2-zero.test.js l.198 Z-LOYER, l.270 Z-LOYER-PIECE, l.284 Z-BRANCHE-LOYER ok SANS la règle non à fournir : 146 classée (montant du journal), 125 sans la raison des loyers, convention exigée parmi les pièces lues. Mais essai (test jetable dans le worktree, entité de la liste, convention lue, 125 imprimée non nulle sur la plaquette) : la règle non à fournir (MOYEN 2) met tout le 2033-E à null : 125 « juste », appli null, raison « plaquette : montant imprimé, non comparé (tableau non dû) » ; 146 aussi null. Le choix chelsy-c2z-loyer (config/decisions-compta.json l.879) dit « 125 imprimée par le cabinet reste comparée » : faux dès que la règle s'applique (cas de Chelsy). Les deux exemplaires 2021 différents ne sont pas essayés (une seule pièce dans les tests)."
+  },
+  {
+   "cas": "2033-E 133 sans la règle non à fournir : lignes 635800 (motif CSI) dont la pièce est le relevé du notaire, 635400 du cabinet absent du journal de l'appli",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.210 Z-133 ok : sans la règle, 635800 : 133 à prouver, appli null, raison nommant le relevé du notaire, aucune part déduite. Le nom du lot chelsy-notaire-v5 dans la raison n'est pas vérifié par ce test."
+  },
+  {
+   "cas": "Journal 2025 avec une cause globale (contrôles faux, solde de banque différent du relevé)",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.191 Z-NAF-8 ok : contrôles faux : aucune des cases non à fournir, ni 259, ni les effectifs n'est juste ; l.226 Z-BRANCHE : journal sans écritures, raison « source illisible » ou « cause globale »."
+  },
+  {
+   "cas": "2033-A 172 et 2033-B 306",
+   "conforme": true,
+   "resultat": "tests/chelsy-c2-zero.test.js l.126 Z-195-197-RBS ok : 2033-A 172 et 2033-B 306 à prouver, raison « écriture d'IS »."
+  }
+ ]
+}
