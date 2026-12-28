@@ -116,7 +116,8 @@ const chaine = (/** @type {any[]} */ lignes, /** @type {any} */ o = {}) => {
   const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes, cfgClassement: cfg, cfg: LMNP, verdicts: verdictsDuJeu('journal' in o ? o.journal : bv, 'b', 'l'), od: [], ouvertures: [], biensConnus: [{ id: 'b1', nom: 'Bien Un', type: 'bien' }], pieces: o.pieces || [] }));
   assert.equal(j.erreur, undefined);
   const face = (/** @type {any} */ l) => { const e = j.ecritures.find((/** @type {any} */ y) => `${y.source}#0` === l.id).lignes.find((/** @type {any} */ y) => !String(y.compte).startsWith('512')); return [e.compte, e.statut, e.raison ?? null]; };
-  return { v, jeu, j, face, verdict: (/** @type {any} */ l) => v.verdicts.find((x) => x.ligne === l.id), statut: (/** @type {any} */ l) => jeu.lignes.find((/** @type {any} */ x) => x.id === l.id).statut };
+  const codes = (/** @type {any} */ l) => { const e = j.ecritures.find((/** @type {any} */ y) => `${y.source}#0` === l.id).lignes.find((/** @type {any} */ y) => !String(y.compte).startsWith('512')); return (e.causes || []).map((/** @type {any} */ c) => c.code); };
+  return { v, jeu, j, face, codes, verdict: (/** @type {any} */ l) => v.verdicts.find((x) => x.ligne === l.id), statut: (/** @type {any} */ l) => jeu.lignes.find((/** @type {any} */ x) => x.id === l.id).statut };
 };
 const ABSENT = 'virement interne : compte en face absent';
 
@@ -142,6 +143,14 @@ test('au journal : débit déjà relié à sa pièce : jamais rendu, le crédit 
   assert.equal(r.verdict(d).verdict, 'reliee'); assert.deepEqual(r.face(c), [LMNP.exploitant, 'a-prouver', ABSENT]);
   const l = [L('SG', '03-07', -500, 'virement fictif'), L('CA', '03-07', 500, 'virement fictif'), L('LCL', '03-07', 500, 'virement fictif')], q = chaine(l);
   for (const x of l) assert.deepEqual(q.face(x), [LMNP.exploitant, 'a-prouver', PLUSIEURS]);
+});
+
+test('causes : virement rendu sans cause ; égalité et compte en face absent : contrôle non fait', () => {
+  const d = L('CA', '05-26', -900, INST, PIECE), c = L('CA', '05-26', 900, ANNUL), r = chaine([d, c]);
+  for (const x of [d, c]) assert.deepEqual(r.codes(x), []);
+  const s = chaine([d, c], { journal: null }); assert.deepEqual(s.codes(c), ['controle-non-fait']);
+  const l = [L('SG', '03-07', -500, 'virement fictif'), L('CA', '03-07', 500, 'virement fictif'), L('LCL', '03-07', 500, 'virement fictif')], q = chaine(l);
+  for (const x of l) assert.deepEqual(q.codes(x), ['controle-non-fait']);
 });
 
 // ---------- factures de l'année d'avant payées dans l'année ----------
@@ -249,12 +258,12 @@ test('au journal, règle à compte fixe : facture de l\'année d\'avant absente,
     const banque = [{ compte: 'CA', releve: l.id.split('|')[1], rang: Number(l.id.split('|')[2].replace('#0', '')), date: l.date, montant: l.montant, libelle: l.libelle }];
     const jeu = jeuClassement(AN, { journal: banque, cfg, sources: SOURCES, lignes: [l], verdicts: bv, banqueMaj: 'b', liensMaj: 'l' }, new Date(`${AN}-12-20T10:00:00.000Z`)).jeu[1];
     const j = journalLmnp(/** @type {any} */ ({ an: AN, banque, classement: jeu.lignes, cfgClassement: cfg, cfg: LMNP, verdicts: verdictsDuJeu(bv, 'b', 'l'), od: [], ouvertures: [{ compte: LMNP.exploitant, debit: 0, credit: 0, montant: 0, lib: 'x' }], biensQuotePart: [], biensConnus: [{ id: bien, nom: 'Bien Un', type: 'bien' }], pieces: rendues(p) }));
-    const e = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ x) => !String(x.compte).startsWith('512') && x.debit === 700); assert.equal(e.length, 1); return [e[0].compte, e[0].statut, String(e[0].raison ?? '')];
+    const e = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ x) => !String(x.compte).startsWith('512') && x.debit === 700); assert.equal(e.length, 1); return [e[0].compte, e[0].statut, String(e[0].raison ?? ''), (e[0].causes || []).map((/** @type {any} */ c) => c.code)];
   };
-  for (const [date, rendues, raison] of /** @type {[string, (p: any) => any[], RegExp][]} */ ([[`${AN - 1}-12-20`, (p) => [p], /autre exercice/], [`${AN}-01-02`, () => [], /introuvable/], [`${AN}-01-02`, (p) => [p, p], /en double/]])) {
-    const x = await f(date, rendues); assert.deepEqual(x.slice(0, 2), [LMNP.attente, 'a-prouver']); assert.match(x[2], raison);
+  for (const [date, rendues, raison, code] of /** @type {[string, (p: any) => any[], RegExp, string][]} */ ([[`${AN - 1}-12-20`, (p) => [p], /autre exercice/, 'periode-a-prouver'], [`${AN}-01-02`, () => [], /introuvable/, 'controle-non-fait'], [`${AN}-01-02`, (p) => [p, p], /en double/, 'controle-non-fait']])) {
+    const x = await f(date, rendues); assert.deepEqual(x.slice(0, 2), [LMNP.attente, 'a-prouver']); assert.match(String(x[2]), raison); assert.deepEqual(x[3], [code]);
   }
-  assert.deepEqual(await f(`${AN}-01-02`, (p) => [p]), ['218420', 'reliee', '']);
+  assert.deepEqual(await f(`${AN}-01-02`, (p) => [p]), ['218420', 'reliee', '', []]);
 });
 
 test('en base : virement rendu par la banque : le débit est jugé annulé, avec sa contrepartie', async () => {

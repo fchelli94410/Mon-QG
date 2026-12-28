@@ -1,0 +1,91 @@
+{
+ "lot": "factures-etat-2",
+ "code": "cbd74c0302281b06a4174342fc48df520725c9d7",
+ "cas": [
+  {
+   "cas": "Facture non reliée (montant lu par reconnaissance de caractères, ou vendeur absent du libellé pour le lien) ; un seul débit au même montant ET au nom du vendeur dans TOUTES les lignes lues des années chargées, daté du jour de la facture à la fin du délai",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « un seul débit au montant et au nom entier du vendeur », vert ; vraies lignes : deux factures d'énergie et de ménage payées en janvier vues"
+  },
+  {
+   "cas": "Même cas, mais un autre débit égal au nom du vendeur à n'importe quelle date (abonnement, autre échéance), débit déjà pris par une autre pièce, débit seul mais daté avant la facture ou après le délai, ou autre pièce au même montant dont le vendeur partage un mot, de toute nature : ticket, privée, autre année ; ou deux factures non reliées qui visent le même débit (vendeurs écrits autrement, par alias)",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « débit seul refusé » et « deux pièces pour un débit », verts"
+  },
+  {
+   "cas": "Nom du vendeur en partie seulement dans le libellé : un seul mot sur deux (même métier, autre nom), mot au début d'un mot plus long, sigle ou nom abrégé",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « nom du vendeur : tous ses mots » et « relecture : nom court retiré », verts"
+  },
+  {
+   "cas": "Débit au même montant sans le nom du vendeur : retrait d'espèces, autre commerçant, cotisation",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « débit au montant sans le nom : cité, jamais pris », vert"
+  },
+  {
+   "cas": "Chèque au même montant",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « chèque : copie du chèque demandée avec sa date », vert"
+  },
+  {
+   "cas": "Lien refusé pour ambiguïté ou référence de paiement (commande en ligne)",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « lien refusé pour ambiguïté ou référence de paiement », vert"
+  },
+  {
+   "cas": "Date de prélèvement imprimée à plus de quatre jours du seul débit possible",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « date de prélèvement imprimée : quatre jours d'écart acceptés, pas cinq », vert"
+  },
+  {
+   "cas": "Débit relié seul à une facture (hors prélèvement), puis un seul crédit entier, au même montant, sur le même compte, dans le délai, chez le même commerçant que le débit (même libellé, hors dates, carte et mot de remboursement), dont le libellé dit un remboursement et non relié à une autre pièce ; aucun autre débit égal de ce commerçant dans toutes les lignes lues",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « payée puis remboursée en entier chez le même commerçant », vert ; vraies lignes : quatre achats en ligne remboursés vus"
+  },
+  {
+   "cas": "Débit par prélèvement, ou crédit qui dit rejet, retour, impayé, annulation, ou ne dit rien ; sans le nom ; deux crédits ; deux débits égaux ; plusieurs factures ; une partie seulement",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « remboursement douteux », vert"
+  },
+  {
+   "cas": "Payée l'année suivante puis remboursée",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « remboursement douteux », payée l'année suivante, vert"
+  },
+  {
+   "cas": "Facture de commission d'une plateforme, avec ou sans débit à son nom",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « commission de plateforme : à prouver avec son papier », vert"
+  },
+  {
+   "cas": "Toute ligne « à prouver »",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « chaque ligne à prouver nomme son papier », vert ; vraies lignes : 65 lignes à prouver, 65 papiers nommés"
+  },
+  {
+   "cas": "Facture non tranchée dont les 60 jours d'avant touchent l'année d'avant, relevés de cette année-là pas lus",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « relevés de l'année d'avant pas lus », vert"
+  },
+  {
+   "cas": "Appel de fonds, part du gérant, échéancier, facture dite réglée, date non lue",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « chaque ligne à prouver nomme son papier », vert ; motifs gardés du lot d'avant, tests/factures-etat-1.test.js vert"
+  },
+  {
+   "cas": "Facture de décembre payée en janvier, débit seul au nom et au montant",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « un seul débit au montant et au nom entier du vendeur », payée l'année suivante, vert ; vraies lignes : trois factures de décembre payées en janvier"
+  },
+  {
+   "cas": "Somme des états",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « somme des états = factures listées », vert ; vraies lignes : 192 = 124 + 3 + 0 + 65"
+  },
+  {
+   "cas": "Débit seul au nom et au montant, mais relevés d'un compte pas lus jusqu'à la fin du délai, ou troués",
+   "conforme": true,
+   "resultat": "tests/factures-etat-2.test.js : « débit seul mais relevés trop courts, troués ou arrêtés », vert"
+  }
+ ]
+}

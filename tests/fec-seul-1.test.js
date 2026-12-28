@@ -271,7 +271,7 @@ test('CR11 CR12 appel par appli() de charger.mjs (garde-fou, octets comptés, re
 });
 
 // ---------- workflow : .github/workflows/compta-journal.yml ----------
-const Y = lire('.github/workflows/compta-journal.yml');
+const Y = lire('.github/workflows/compta-journal.yml').split('\n  # lot nuit-legere-1')[0]; // la tâche de nuit : tests/nuit-legere-1.test.js
 const ETAPES = Y.slice(Y.indexOf('    steps:')).split(/\n {6}- /).slice(1);
 const nom = (/** @type {string} */ e) => (/^name: (.*)$/m.exec(e) || /^uses: (.*)$/m.exec(e) || [])[1] || e.slice(0, 40);
 const si = (/** @type {string} */ e) => (/(?:^|\n {8})if: (.*)/.exec(e) || [])[1] || null;

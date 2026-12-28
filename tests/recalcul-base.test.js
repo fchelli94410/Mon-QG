@@ -219,7 +219,7 @@ test('accès et réglage du robot : robot « Classement » seul, avant la demand
   for (const [wf, bon] of /** @type {[string, boolean][]} */ ([['classement', true], ['journal', false], ['intermediaires', false], ['garde', false]])) assert.equal(opAutorisee('recalculbase', `x/y/.github/workflows/compta-${wf}.yml@refs/heads/main`), bon, wf);
   const route = lire('api/compta.js'), jeton = route.indexOf('jetonServeur(');
   for (const op of ["op === 'recalculbase'", "u.get('base') === '1'", "op === 'journallmnp'"]) { const i = route.indexOf(op); assert.ok(i > 0 && i < jeton, op); }
-  const y = lire('.github/workflows/compta-classement.yml');
+  const y = lire('.github/workflows/compta-classement.yml').split('\n  # lot nuit-legere-1')[0]; // la tâche de nuit : tests/nuit-legere-1.test.js
   assert.match(y, /depuis_la_base:[\s\S]*?type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/);
   assert.match(y, /cancel-in-progress: .*inputs\.depuis_la_base != 'oui'/);
   assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m); // l'adresse du secours, sur la seule étape « depuis la base »

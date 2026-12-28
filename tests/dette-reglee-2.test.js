@@ -222,6 +222,16 @@ test('garde-fous : le 408 au montant exact va à sa dette ; le paiement d\'une d
   const r = monde({ dettes: [dette(), F2(M, { paiement: null })], lignes: [['SG', JAN, -M, 'charge']] }); assert.deepEqual(SORTS(r), ['reglee', 'non-reglee']); assert.equal(r.contre(0).compte, FRS); assert.equal(r.r.attente.size, 0);
 });
 
+test('causes rangées : chaque ligne à prouver par une dette d\'avant porte sa cause, sans perdre celles d\'avant', () => {
+  const codes = (m, i = 0) => { const c = m.contre(i); assert.equal(c.statut, 'a-prouver'); return (c.causes || []).map((x) => x.code); }, POSSIBLE = 'double-possible';
+  assert.deepEqual(codes(monde()), ['ouverture-non-soldee']); assert.deepEqual(codes(monde({ a408: [[HON, M]] })), [POSSIBLE]); // réglée ; à départager
+  const seule = [['CA', `${AN}-02-10`, -M, 'charge']], inter = [['CA', `${AN}-02-10`, -M, 'inter']];
+  assert.deepEqual(codes(monde({ lignes: seule })), [POSSIBLE]); // non réglée : compte d'attente
+  assert.deepEqual(codes(monde({ a408: [[HON, M]], lignes: inter })), ['controle-non-fait', POSSIBLE]); // garde son sort et sa cause
+  for (const lignes of [seule, [['SG', JAN, -M, 'inter']]]) assert.deepEqual(codes(monde({ a408: [[HON, M]], lignes, odExtournes: [{ date: 'x', source: 'y', lignes: [] }] })), [POSSIBLE]); // extournes refusées
+  assert.ok(codes(monde({ avant: listeDAvant({ calcul: 'x' }, true), lignes: seule })).includes('controle-non-fait')); // dettes non lues
+});
+
 test('pannes : liste illisible, « à recalculer » ou d\'avant ce lot : rien au 401, charges payées avant le 31 mars à prouver, comptées', () => {
   assert.equal(listeDAvant(null, true).etat, 'non-lue'); assert.equal(listeDAvant(undefined).etat, 'aucune'); assert.equal(listeDAvant({ calcul: 'x' }).etat, 'aucune'); // calcul absent : panne si l'année est tenue par l'appli
   for (const cases of [{ calcul: null }, { calcul: 'x' }, { calcul: 'x', dettes_fin: 'x' }, { calcul: 'x', dettes_fin: [{ ...dette(), montant: 1.5 }] }, { calcul: 'x', dettes_fin: [dette(), dette()] }, { calcul: null, dettes_fin: [dette()] }]) {

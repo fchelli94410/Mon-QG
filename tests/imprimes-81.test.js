@@ -14,7 +14,7 @@ const M = JSON.parse(readFileSync(join(racine, 'config/mesures-2026.json'), 'utf
 const NEUF = ['2044', '2086', '3916', '3916-bis', 'DRI', '2065', '2065-bis', '2033-F', '2033-G'];
 const LISTES = ['2044', '2033-F', '2033-G', '2065-bis'];
 const LU = 'liste lue deux fois, non recomptée sur le PDF'; // lot imprimes-81-10 : lue par un outil web, PDF non rangé
-const STATUTS = ['impossible', 'en attente : PDF non téléchargé', LU];
+const STATUTS = ['impossible', 'en attente : PDF non téléchargé', LU, 'liste recomptée sur le PDF de la notice'];
 
 test('IMP81-1 : chacun des neuf imprimés est une liste ou un statut, jamais les deux', () => {
   const st = S.statuts_81 || {};
@@ -62,10 +62,10 @@ function erreursLue(st, n) {
 
 test('IMP81-10 : listes lues sans PDF : source, copie, millésime, cases sûres et à relire séparées, chaque faute vue', () => {
   const st = S.statuts_81;
-  assert.deepEqual(Object.keys(st).filter((n) => st[n].statut === LU).sort(), ['2086', '3916', '3916-bis', 'DRI']);
-  for (const n of ['2086', '3916', '3916-bis', 'DRI']) assert.deepEqual(erreursLue(st, n), [], n);
+  assert.deepEqual(Object.keys(st).filter((n) => st[n].statut === LU).sort(), ['2086', '3916', '3916-bis']); // DRI recomptée : tests/imprimes-81-12.test.js
+  for (const n of ['2086', '3916', '3916-bis']) assert.deepEqual(erreursLue(st, n), [], n);
   const total = (/** @type {string} */ n) => [st[n].cases.length, st[n].a_relire.length + Object.keys(st[n].ecarts || {}).length];
-  assert.deepEqual([total('2086'), total('3916'), total('DRI')], [[27, 39], [51, 21], [74, 7]]);
+  assert.deepEqual([total('2086'), total('3916'), total('DRI')], [[27, 39], [51, 21], [78, 0]]);
   /** @type {[string, string, (c: any) => void][]} */
   const fautes = [
     ['copie d\'une autre année', '2086', (c) => { c['2086'].millesime_imprime = 'réalisées en 2024'; }],
@@ -73,9 +73,9 @@ test('IMP81-10 : listes lues sans PDF : source, copie, millésime, cases sûres 
     ['case brouillée dite sûre', '3916', (c) => { c['3916'].cases.push(c['3916'].a_relire.pop()); }],
     ['colonnes supposées', '2086', (c) => { c['2086'].a_relire.at(-1).colonnes = 1; }],
     ['à relire sans raison', '2086', (c) => { delete c['2086'].a_relire[0].raison; }],
-    ['case en double', 'DRI', (c) => { c.DRI.cases.push({ ...c.DRI.cases[0] }); }],
-    ['code sûr et en écart', 'DRI', (c) => { c.DRI.ecarts.DSAA = 'écart ajouté pour l\'essai seulement'; }],
-    ['empreinte inventée', 'DRI', (c) => { c.DRI.empreintePdf = 'a'.repeat(64); }],
+    ['case en double', '2086', (c) => { c['2086'].cases.push({ ...c['2086'].cases[0] }); }],
+    ['code sûr et en écart', '3916', (c) => { c['3916'].cases[0].code = 'ZZ'; c['3916'].ecarts = { ZZ: 'écart ajouté pour l\'essai seulement' }; }],
+    ['empreinte inventée', '2086', (c) => { c['2086'].empreintePdf = 'a'.repeat(64); }],
     ['renvoi vers une liste vide', '3916-bis', (c) => { c['3916'].cases = []; }],
     ['renvoi vers une liste absente', '3916-bis', (c) => { delete c['3916']; }],
   ];
@@ -90,17 +90,17 @@ test('IMP81-10 : lignes et codes précis (erreurs qui se compenseraient)', () =>
   assert.deepEqual(l.a_relire.map((/** @type {any} */ c) => c.ligne).sort(), [null, ...n(2101, 2103), ...n(2501, 2503), ...n(3101, 3103), ...n(220, 224), ...n(260, 264), ...n(320, 324), ...n(412, 415), ...n(422, 425), ...n(432, 435), '51', '52'].sort());
   const codes = st.DRI.cases.map((/** @type {any} */ c) => c.code);
   for (const c of ['DSAA', 'DSEC', 'DSFC', 'DSFD']) assert.ok(codes.includes(c), c);
-  assert.deepEqual(Object.keys(st.DRI.ecarts).sort(), ['DSAE', 'DSCA', 'DSEA', 'DSGA', 'DSGB', 'DSHA', 'DSHB']);
+  assert.deepEqual([Object.keys(st.DRI.ecarts), Object.keys(st.DRI.hors_notice).sort()], [[], ['DSAE', 'DSCA', 'DSEA']]);
   // DSTA… : doutes de la seconde lecture dits et levés par la brochure ; chaque code au libellé de groupe le dit
   for (const c of ['5-3-2', '5-3-3', 'DSTA', 'DSFC', 'brochure']) assert.ok(st.DRI.doutes_leves.includes(c), `doute levé : ${c}`);
   for (const c of st.DRI.cases) if (['5-3-2', '5-3-3'].includes(c.partie)) assert.match(c.libelle, /libellé du groupe/, c.code);
   // empreinte des listes lues (chiffres écrits en lettres) : un libellé, un type ou un code changé sans relire le document se voit
   const lettres = (/** @type {any} */ x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 24).replace(/\d/g, (/** @type {string} */ k) => 'ghijklmnop'[Number(k)]);
   const vraies = Object.fromEntries(['2086', '3916', 'DRI'].map((x) => [x, lettres([st[x].cases, st[x].a_relire])]));
-  assert.deepEqual(vraies, { 2086: 'lloedcpbnpiefjlhgjcfbjba', 3916: 'mehadacmgbdobbagompgojjn', DRI: 'ieioppfkoifnlfmgaeaepcml' });
+  assert.deepEqual(vraies, { 2086: 'lloedcpbnpiefjlhgjcfbjba', 3916: 'mehadacmgbdobbagompgojjn', DRI: 'abnoonkkccniaohacpiioiln' });
   const change = JSON.parse(JSON.stringify([st.DRI.cases, st.DRI.a_relire])); change[0][60].code = 'DSIZ';
   assert.notEqual(lettres(change), vraies.DRI, 'panne vue : code changé');
-  for (const c of ['DSAE', 'DSCA', 'DSEA']) assert.match(st.DRI.ecarts[c], /non vu dans la notice/);
+  for (const c of ['DSAE', 'DSCA', 'DSEA']) assert.match(st.DRI.hors_notice[c], /non vu dans la notice/);
 });
 
 test('IMP81-10 : « pas encore paru » : adresse officielle dans la raison, date affichée = date de la copie lue ; liste exacte par statut', () => {
@@ -151,9 +151,10 @@ test('IMP81-5 : chaque code DRI utilisé par l\'appli est sur la liste lue, dans
   for (const d of ['api', 'compta', 'config', 'public']) for (const f of fichiers(join(racine, d))) for (const m of readFileSync(f, 'utf8').matchAll(/\bDS[A-Z]{2}\b/g)) codes.add(m[0]);
   assert.ok(codes.size >= 5, 'recherche des codes DRI');
   const dri = S.imprimes.DRI || S.statuts_81.DRI;
-  assert.ok(!dri.ecarts || Object.values(dri.ecarts).every((r) => !/non téléchargée/.test(String(r))), 'raison périmée');
+  assert.ok(!dri.ecarts || Object.values({ ...dri.ecarts, ...dri.hors_notice }).every((r) => !/non téléchargée/.test(String(r))), 'raison périmée');
   const lus = new Set([...(dri.cases || []), ...(dri.cases_sures || [])].map((/** @type {any} */ c) => c.code));
-  for (const c of codes) assert.ok(lus.has(c) || (dri.ecarts && typeof dri.ecarts[c] === 'string' && dri.ecarts[c].length > 20), `${c} : ni lu ni en écart`);
+  const dit = { ...dri.ecarts, ...dri.hors_notice };
+  for (const c of codes) assert.ok(lus.has(c) || (typeof dit[c] === 'string' && dit[c].length > 20), `${c} : ni lu ni en écart`);
 });
 
 test('IMP81-6 : les déclarations renvoient aux listes ou statuts de l\'étape 81', () => {

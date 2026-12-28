@@ -1493,14 +1493,18 @@
       "controle_le": "28/12/2026"
     },
     "DRI": {
-      "statut": "liste lue deux fois, non recomptée sur le PDF",
-      "raison": "codes de la notice officielle 2041 DRI, lue deux fois par l'outil de lecture du web (deux lecteurs séparés, même copie du document officiel), PDF non rangé : ni empreinte ni recomptage des cases dessinées, la liste peut être incomplète ; un numéro, un libellé ou un nombre de colonnes qui n'est pas vu pareil deux fois est « à relire » ; mêmes codes dans la brochure pratique 2026 de l'administration (copie du 23/12/2026) ; sept codes à relire (ecarts), dont trois utilisés par l'appli et non vus",
+      "statut": "liste recomptée sur le PDF de la notice",
+      "raison": "codes de la notice officielle 2041 DRI des revenus 2025, recomptés sur son PDF rangé : 78 codes imprimés, 78 dans la liste, aucun en moins, aucun en trop, chacun dans sa partie ; c'est la liste de la notice, pas celle de la déclaration en ligne : les codes de l'appli que la notice n'imprime pas sont dans hors_notice, avec leur source",
       "millesime_imprime": "campagne de déclaration des revenus 2025",
       "source": "https://static.impots.gouv.fr/tdir/static/2026-03-30T16:36:08Z/aide/notices/notices2025/2042DRI_TI/notice2042DRI_TI.pdf",
+      "empreintePdf": "hfjeiifefpdcbcnaffgfhgdehnblbhkkendlmehhehlklohcgmhjaoolagaocmae",
+      "nombre": 78,
+      "pdf": {"lu_le": "28/12/2026", "origine": "static.impots.gouv.fr, téléchargé le 28/12/2026, 22 pages ; source et copie_du sont ceux de la copie web lue avant, non comparée octet par octet"},
+      "declarant_source": "ordre de la paire imprimée, déclarant non dit par la notice",
       "seconde_source": "https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/11-bis_decla_fusion_fisc_183a196.pdf",
       "copie_du": "27/12/2026",
       "controle_le": "28/12/2026",
-      "doutes_leves": "parties 5-3-2 et 5-3-3 : la seconde lecture doutait du libellé, pas du code ; ces codes sont imprimés dans la notice et dans la brochure pratique 2026, seul le libellé du groupe est retenu et chaque libellé le dit ; DSTA à DSTD, DSUA, DSUB, DSVA et DSVB : non vus dans le tableau de la partie 4 de la notice, vus dans la partie 5-3-2 et dans la brochure ; DSFC et DSFD : titre de la partie 5-4 contradictoire, code confirmé par le tableau, le corps du texte et la brochure",
+      "doutes_leves": "relu sur le PDF : parties 5-3-2 et 5-3-3, seul le libellé du groupe est imprimé et chaque libellé le dit ; DSTA à DSTD, DSUA, DSUB, DSVA et DSVB : absents du tableau de la partie 4, imprimés dans la partie 5-3-2 (et dans la brochure) ; DSFC et DSFD : titre de la partie 5-4 contradictoire (DSDC/DSFD, au sommaire aussi), code confirmé par le tableau de la partie 4, celui de la partie 5-4, le corps du texte et la brochure",
       "exclus": "numéros de partie écrits ici avec un tiret à la place du point imprimé ; partie 5-4 : le titre imprime une paire mélangée pour les prestations micro-BIC professionnelles ; le tableau, le corps du texte et la brochure impriment DSFC et DSFD, retenus",
       "cases": [
         {"code": "DSYA", "declarant": 1, "partie": "5-1", "libelle": "Case : revenus soumis aux cotisations des indépendants (LMNP)"},
@@ -1557,8 +1561,8 @@
         {"code": "DSDJ", "declarant": 2, "partie": "6-2", "libelle": "Revenu brut social positif, gérant ou associé de société à l'IR"},
         {"code": "DSDK", "declarant": 1, "partie": "6-2", "libelle": "Revenu brut social négatif, gérant ou associé de société à l'IR"},
         {"code": "DSDL", "declarant": 2, "partie": "6-2", "libelle": "Revenu brut social négatif, gérant ou associé de société à l'IR"},
-        {"code": "DSEC", "declarant": 1, "partie": "6-3", "libelle": "Rémunérations brutes (société à l'IS)"},
-        {"code": "DSED", "declarant": 2, "partie": "6-3", "libelle": "Rémunérations brutes (société à l'IS)"},
+        {"code": "DSEC", "declarant": 1, "partie": "6-3", "libelle": "Rémunérations brutes (entreprise individuelle ou société à l'IS, régime des salaires)"},
+        {"code": "DSED", "declarant": 2, "partie": "6-3", "libelle": "Rémunérations brutes (entreprise individuelle ou société à l'IS, régime des salaires)"},
         {"code": "DSSC", "declarant": 1, "partie": "6-3", "libelle": "Frais réels"},
         {"code": "DSSD", "declarant": 2, "partie": "6-3", "libelle": "Frais réels"},
         {"code": "DSEM", "declarant": 1, "partie": "6-3", "libelle": "Intéressement, participation et abondement"},
@@ -1573,20 +1577,21 @@
         {"code": "DSGF", "declarant": 2, "partie": "6-6", "libelle": "Activité hors de France, déficit"},
         {"code": "DSBA", "declarant": 1, "partie": "6-7", "libelle": "Avocats : revenus à exclure de la contribution CNBF"},
         {"code": "DSBB", "declarant": 2, "partie": "6-7", "libelle": "Avocats : revenus à exclure de la contribution CNBF"},
+        {"code": "DSGA", "declarant": 1, "partie": "6-8", "libelle": "Praticiens et auxiliaires médicaux hors régime des PAM conventionnés : activité conventionnée, bénéfice"},
+        {"code": "DSGB", "declarant": 2, "partie": "6-8", "libelle": "Praticiens et auxiliaires médicaux hors régime des PAM conventionnés : activité conventionnée, bénéfice"},
+        {"code": "DSHA", "declarant": 1, "partie": "6-8", "libelle": "Praticiens et auxiliaires médicaux hors régime des PAM conventionnés : activité conventionnée, déficit"},
+        {"code": "DSHB", "declarant": 2, "partie": "6-8", "libelle": "Praticiens et auxiliaires médicaux hors régime des PAM conventionnés : activité conventionnée, déficit"},
         {"code": "DSIA", "declarant": 1, "partie": "6-9", "libelle": "Remises nettes pour débit de tabac"},
         {"code": "DSIB", "declarant": 2, "partie": "6-9", "libelle": "Remises nettes pour débit de tabac"},
         {"code": "DSCN", "declarant": 1, "partie": "6-10", "libelle": "Chèques-vacances"},
         {"code": "DSDN", "declarant": 2, "partie": "6-10", "libelle": "Chèques-vacances"}
       ],
       "a_relire": [],
-      "ecarts": {
-        "DSGA": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
-        "DSGB": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
-        "DSHA": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
-        "DSHB": "praticiens et auxiliaires médicaux, partie 6-8 : code vu deux fois, libellé contradictoire (activité « conventionnée » dans des lectures, « non conventionnés » dans une autre) ; à relire",
-        "DSAE": "code imprimé sur les déclarations déposées en ligne des revenus 2024 et 2025 (relues le 28/12/2026) : « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » : c'est la source de la case ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; à relire sur le PDF",
-        "DSCA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations sociales obligatoires à réintégrer »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; cité seulement par le tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) : « cotisations sociales obligatoires déduites du résultat imposable » ; à relire",
-        "DSEA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations facultatives »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; non vu dans la notice des revenus 2025 ni dans la brochure pratique 2026 (deux lectures) ; cité seulement par le tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) : « cotisations facultatives Madelin, versements sur les plans d'épargne retraite » ; à relire"
+      "ecarts": {},
+      "hors_notice": {
+        "DSAE": "code imprimé sur les déclarations déposées en ligne des revenus 2024 et 2025 (relues le 28/12/2026) : « Vous êtes affilié pour la sécurité sociale, au régime général des travailleurs indépendants » : c'est la source de la case ; non vu dans la notice des revenus 2025 (PDF recompté le 28/12/2026) ni dans la brochure pratique 2026",
+        "DSCA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations sociales obligatoires à réintégrer »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; code non vu dans la notice des revenus 2025 (PDF recompté le 28/12/2026) ; la notice, partie 3, met « Les cotisations sociales obligatoires » dans les « Rubriques supprimées » (« Ces montants ne sont plus à déclarer »), sans écrire le code",
+        "DSEA": "code imprimé sur la déclaration déposée en ligne des revenus 2024 (« Cotisations facultatives »), non vu sur celle des revenus 2025 ; refusé après les revenus 2024 (config/efi.json) ; code non vu dans la notice des revenus 2025 (PDF recompté le 28/12/2026) ; la notice, partie 3, met « Les cotisations facultatives Madelin » dans les « Rubriques supprimées » (« Ces montants ne sont plus à déclarer »), sans écrire le code ; cette partie 3 ne cite pas, parmi les rubriques supprimées, les versements d'épargne retraite que le tableau de correspondance des revenus 2024 met aussi sous ce code"
       }
     }
   },

@@ -15,7 +15,7 @@
 // de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
 // (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
 // suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
-export const VERSION_CA3 = 'ca3-entite-6'; // lot FCI-32-hc-3 (ca3-entite-5 : lot FCI-32-od-3 ; ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
+export const VERSION_CA3 = 'ca3-entite-7'; // lot FCI-32-5 : totaux comparés aux cases 374 et 378 de la liasse lue (écart, causes possibles sans montant), raison « OD du cabinet » sans cause retirée (ca3-entite-6 : lot FCI-32-hc-3 ; ca3-entite-5 : lot FCI-32-od-3 ; ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2)
 // Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles de l'entrée « achats » (e.achats.familles)
 // reliées à une ou plusieurs factures d'achat (preuve « clé1 clé2 … », clés de faits sans doublon) : TVA imprimée de CHAQUE facture
 // additionnée, chacune une fois, à la date du débit seulement si la mention « encaissements » est lue ET la nature « services » prouvée
@@ -103,13 +103,23 @@ export const RAISONS_CA3 = {
   achatMention: 'facture d\'achat sans mention « encaissements » lue (TVA des débits, ou mention absente) : date de déduction non prouvée',
   achatBiens: 'nature biens lue sur la facture : TVA déduite à la livraison, pas au paiement',
   achatNature: 'nature « services » du fournisseur non prouvée en config (source doc:…) : date de déduction non prouvée',
-  achatDouble: 'facture d\'achat déjà comptée sur une autre ligne'
+  achatDouble: 'facture d\'achat déjà comptée sur une autre ligne',
+  // lot FCI-32-5 : causes possibles d'un écart avec la liasse, sans montant
+  baseCollectee: 'base différente : la case 374 porte la TVA collectée comptabilisée sur l\'exercice (d\'après les factures) ; l\'appli compte la TVA exigible à l\'encaissement (CGI art. 269-2-c)',
+  baseDeductible: 'base différente : la case 378 porte la TVA déductible comptabilisée sur biens et services, immobilisations exclues (2033-D, cadre III ; notice 2033-NOT-SD) ; l\'appli la compte à la date du débit relié',
+  causeManque: 'lignes « manque » des trimestres (encaissements ou débits non reliés, TVA non lue)',
+  causeOdLiasse: 'OD de TVA du cabinet hors liquidation (comparaison_cabinet)',
+  causeGlNonLu: 'grand livre du cabinet non lu : OD de TVA hors liquidation possibles, non vues', // relecture 2 du 28/12/2026 (FAIBLE 1)
+  deductibleNonComparee: 'déductible jamais comparée à la CA3 déposée (CA3 introuvable) : au plus « à comparer »', // relecture 2 du 28/12/2026 (GRAVE 2)
+  causeArrondi: 'arrondi à l\'euro des cases de la liasse (0,50 € au plus)' // relecture du 28/12/2026 (FAIBLE 2)
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
 const pire = (/** @type {string[]} */ ss) => ss.reduce((a, b) => (rang(b) > rang(a) ? b : a), 'prouvee');
 /** @typedef {{ id: string, date: string, montant: number, raison: string }} Manque */
 /** @typedef {{ valeur: number | null, statut: string, raisons: string[], preuves: string[], manque?: Manque[] }} Case */
+/** lot FCI-32-5 : case de la liasse lue (api/_compta_faits_tva.js liasseTva) : valeur en centimes, ou raison ; jamais 0 créé
+ * @typedef {{ valeur?: number, raison?: string, source: string | null, case: string, info?: string }} LiasseCase */
 const aProuver = (/** @type {string[]} */ raisons, /** @type {number | null} */ valeur = null, /** @type {Manque[]} */ manque = []) =>
   /** @type {Case} */ ({ valeur, statut: 'a-prouver', raisons: [...new Set(raisons)], preuves: [], manque });
 
@@ -127,7 +137,7 @@ const MOIS_TRIM = new Set(['01', '04', '07', '10']);
  * @param {{ an: number, lignes: any[], ventes: { cle: string, ht: number | null, tva: number | null, ttc: number | null }[],
  *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
  *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
- *   creditInitial?: Case | null, deposee?: string | null, liasse?: { collectee: number, deductible: number } | null,
+ *   creditInitial?: Case | null, deposee?: string | null, liasse?: Record<'collectee' | 'deductible', LiasseCase> | null,
  *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null,
  *   cabinet?: { etat: string, ecritures?: any[], egaux?: string[], source?: string | null } | null,
  *   achats?: { familles: number[], factures: { cle: string, tva: number | null, mention: string | null, fournisseurTva: string | null, nature?: string | null }[], fournisseurs: { tva_sha256: string, nature?: string, nature_source?: string }[] } | null }} e
@@ -269,7 +279,9 @@ export function calculerCa3(e) {
       }
     }
     rd.push(...texteOd(q.t));
-    const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : ok(td, pd);
+    // relecture 2 du 28/12/2026 (GRAVE 2) : comme la collectée, la déductible est au plus « a-comparer » (CA3 introuvable), quelle que soit la périodicité lue
+    const okD = (/** @type {number} */ v) => { const c = ok(v, pd); return c.statut !== 'prouvee' ? c : { ...c, statut: 'a-comparer', raisons: [...c.raisons, RAISONS_CA3.deductibleNonComparee] }; };
+    const deductible = rd.length ? { ...aProuver(rd, td, md), preuves: pd } : okD(td);
     // crédit reporté, nette due, crédit à reporter : même calcul sur les parts lues, « a-prouver » si une composante l'est
     const credit_reporte = precedent;
     const comp = [collectee, deductible, credit_reporte];
@@ -292,10 +304,18 @@ export function calculerCa3(e) {
       ecart_paiement: paiement.valeur === null ? null : paiement.valeur - /** @type {number} */ (nette_due.valeur), cases,
       comparaison_ca3: TEXTES_HC.ca3, ...(horsChamp.size ? { hors_champ: hc } : {}) });
   }
+  // relecture du 28/12/2026 (MOYEN 3) : cause dite seulement si vraie : au moins une OD hors liquidation lue, ou grand livre non lu
+  // relecture 2 du 28/12/2026 (FAIBLE 1) : grand livre non lu = sa propre cause, jamais « OD hors liquidation »
+  const glNonLu = odActif && cab.etat !== 'lu';
+  const odLiasse = odActif && !glNonLu && [1, 2, 3, 4].some((t) => ((cab.regs || {})[t] || []).length > 0);
   const total = (/** @type {'collectee' | 'deductible'} */ c) => {
     const cs = out.map((q) => q.cases[c]);
-    const comparaison = e.liasse ? `liasse : ${e.liasse[c]}` : RAISONS_CA3.liasse;
     const valeur = cs.reduce((s, x) => s + Number(x.valeur || 0), 0);
+    // lot FCI-32-5 : comparaison seulement (jamais reprise, jamais un statut relevé) ; case non lue = sa raison, aucun écart
+    const x = e.liasse ? e.liasse[c] : null, info = x && x.info ? { info: x.info } : {};
+    const comparaison = !x ? RAISONS_CA3.liasse : !Number.isInteger(x.valeur) ? { source: x.source ?? null, case: x.case, raison: x.raison || RAISONS_CA3.liasse, ...info }
+      : { source: x.source ?? null, case: x.case, liasse: x.valeur, ecart: valeur - /** @type {number} */ (x.valeur), ...info,
+        causes_possibles: [c === 'collectee' ? RAISONS_CA3.baseCollectee : RAISONS_CA3.baseDeductible, ...(cs.some((y) => (y.manque || []).length) ? [RAISONS_CA3.causeManque] : []), ...(odLiasse ? [RAISONS_CA3.causeOdLiasse] : []), ...(glNonLu ? [RAISONS_CA3.causeGlNonLu] : []), ...(valeur % 100 !== 0 ? [RAISONS_CA3.causeArrondi] : [])] };
     if (cs.some((x) => x.statut === 'a-prouver')) return { ...aProuver([RAISONS_CA3.composante, ...(c === 'deductible' ? [1, 2, 3, 4].flatMap((t) => texteOd(t).map((x) => `T${t} : ${x}`)) : [])], valeur), comparaison };
     return { valeur, statut: pire(cs.map((x) => x.statut)), raisons: [...new Set(cs.flatMap((x) => x.raisons))], preuves: [], comparaison };
   };
@@ -333,8 +353,8 @@ export function calculerCa3(e) {
 // Source : écritures du jeu gl-<entité> (api/_compta_faits_tva.js). Liquidation = SEULE pièce OD dont un segment du n° est le code
 // tva.pieceLiquidation ; AN et DK exclus AVANT la recherche ; sommes directes, jamais par différence ; montants « lu-cabinet », jamais
 // repris dans une case ni un total (CGI art. 287, 271, 269-2-c ; BOI-TVA-DECLA-20-20 ; PCG art. 944-44).
-export const TEXTES_OD_DEFAUT = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece}, facture non rapprochée (lot suivant)',
-  sansRegul: 'grand livre lu : aucune OD de TVA hors liquidation ce trimestre ; raison gardée jusqu\'à décision du propriétaire (lot suivant)' };
+// Lot FCI-32-5 : grand livre lu sans OD hors liquidation = aucune raison (ce n'était pas une cause) ; « lot suivant » retiré.
+export const TEXTES_OD_DEFAUT = { nonLu: 'en attente : grand livre du cabinet non lu', regul: 'OD de TVA du cabinet du {date}, pièce {piece} : correction du cabinet hors liquidation, sans pièce lue par l\'appli qui l\'explique' };
 const JOURNAUX_TVA = new Set(['AC', 'AN', 'CA', 'DK', 'OD', 'VE']);
 const RAISON_DOUTE = 'en attente : plusieurs grands livres, aucun ne fait foi';
 const RAISON_LIQ = 'à prouver : liquidation du cabinet non trouvée ou en double';
@@ -369,12 +389,12 @@ export function preparerCabinet(cabinet, tvaCfg, an) {
   return { etat: 'lu', source: cabinet.source || null, code, ecr, tva, horsAnDk, liqPieces, regs, egaux: new Set((cabinet.egaux || []).map(String)) };
 }
 
-/** texte de la raison « OD du cabinet » d'un trimestre : a (non lu ou en doute), b (une par OD hors liquidation), c (lu, aucune) */
+/** texte de la raison « OD du cabinet » d'un trimestre : a (non lu ou en doute), b (une par OD hors liquidation) ; lu sans OD : aucune (lot FCI-32-5) */
 export function textesOdTrimestre(/** @type {any} */ cab, /** @type {any} */ tvaCfg, /** @type {number} */ t) {
   const tx = textesDe(tvaCfg);
   if (cab.etat !== 'lu') return [tvaCfg.odCabinetTextes ? tx.nonLu : String(tvaCfg.odCabinet)];
   const regs = cab.regs[t] || [];
-  return regs.length ? regs.map((/** @type {any} */ r) => tx.regul.replace('{date}', String(r.date)).replace('{piece}', String(r.piece))) : [tx.sansRegul];
+  return regs.map((/** @type {any} */ r) => tx.regul.replace('{date}', String(r.date)).replace('{piece}', String(r.piece)));
 }
 
 const somme = (/** @type {any[]} */ ls, /** @type {(x: any) => boolean} */ f, /** @type {'debit' | 'credit'} */ sens) => { const l = ls.filter(f); return l.length ? l.reduce((s, x) => s + Number(x[sens]), 0) : null; };

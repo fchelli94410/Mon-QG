@@ -1,0 +1,115 @@
+{
+  "lot": "imprimes-81-12",
+  "auteur": "Claude, auteur du lot imprimes-81-12 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+  "relecteur": "agent relecteur indépendant neuf (seconde relecture du 28/12/2026, lot 81-12)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6c0f165d44562830c6349f88cb4434e12f06e3e4",
+  "relu": "7b28cfff0863381e10e161b2a39df8640572542f",
+  "rapport": "docs/lots/LOT-imprimes-81-12-relecture.md",
+  "rapport_sha256": "63b2ab8268a37e7305ad8c51a86caa612213091ba392541b3e08d0281a3dff73",
+  "refus": [
+    {
+      "raison": "première relecture du 28/12/2026 : contrôles de source, de copie et de millésime de la DRI perdus dans les tests ; corrigés"
+    }
+  ],
+  "regles_comptables": "aucune : aucun montant ni aucune case calculée ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "DRI : la notice officielle 2041-DRI des revenus 2025 est rangée en PDF ; recompter ses codes dans les deux sens et lever les sept codes « à relire ». C'est la liste de la notice, pas celle de la déclaration en ligne : le statut et la raison le disent.",
+        "fait": true,
+        "preuve": "config/imprimes-2026.json › statuts_81.DRI, statut « liste recomptée sur le PDF de la notice » ; 78 codes lus et 78 écrits, égaux dans les deux sens (IMP81-12)"
+      },
+      {
+        "demande": "Quatre codes ajoutés aux cases sûres avec le libellé de la partie 6-8 : DSGA et DSGB (activité conventionnée, bénéfice), DSHA et DSHB (activité conventionnée, déficit). Total : 78 codes, les mêmes que dans la notice. DSEC et DSED : libellé élargi au titre de la partie 6-3 (entreprises individuelles et sociétés à l'IS, régime des salaires).",
+        "fait": true,
+        "preuve": "DSGA, DSGB, DSHA, DSHB en partie 6-8, bénéfice puis déficit ; DSEC et DSED au libellé élargi (IMP81-12, empreinte des libellés dans IMP81-10)"
+      },
+      {
+        "demande": "Colonne « declarant » : la notice imprime des paires (« DSGA/DSGB ») sans dire quel déclarant. Un champ declarant_source l'écrit : « ordre de la paire imprimée, déclarant non dit par la notice ». Rien d'autre n'en est tiré.",
+        "fait": true,
+        "preuve": "declarant_source écrit et contrôlé par IMP81-12"
+      },
+      {
+        "demande": "Nouveau champ hors_notice pour DSAE, DSCA et DSEA (raison obligatoire), distinct de ecarts, qui devient vide. DSAE : source = déclarations déposées des revenus 2024 et 2025. DSCA : la notice, partie 3, range « les cotisations sociales obligatoires » dans les rubriques supprimées, « ces montants ne sont plus à déclarer », sans écrire le code ; lien avec le code lu sur la déclaration déposée des revenus 2024. DSEA : la notice supprime « les cotisations facultatives Madelin » ; le sort des versements d'épargne retraite, que le tableau 2024 y ajoute, n'est pas dit, et c'est écrit.",
+        "fait": true,
+        "preuve": "hors_notice : DSAE, DSCA, DSEA avec leur source ; ecarts vide ; IMP81-12 et IMP81-11"
+      },
+      {
+        "demande": "Nouveau statut fermé « liste recomptée sur le PDF de la notice », avec empreintePdf (64 lettres a à p, comme la 2044) et nombre. À l'écran perso, un imprimé à ce statut, bien formé, n'a plus de point « liste » (comme la 2044, déjà recomptée) ; son point « parution 2027 » reste. Mal formé : point rouge « non écrite ». raison et doutes_leves réécrits (plus de « PDF non rangé », « sept codes à relire », « peut être incomplète »).",
+        "fait": true,
+        "preuve": "api/_feuille.js › recompteeJuste et texte81 ; IMP81-12, écran : aucun point « liste » si bien formée, point rouge sinon, parution toujours là"
+      },
+      {
+        "demande": "Provenance du PDF écrite : pdf.lu_le et pdf.origine (static.impots.gouv.fr, téléchargé le 28/12/2026). source et copie_du restent ceux de la copie web lue le 27/12 : on ne dit pas que c'est le même fichier.",
+        "fait": true,
+        "preuve": "pdf.lu_le et pdf.origine écrits, copie web dite non comparée octet par octet"
+      },
+      {
+        "demande": "Tests changés, contrôles remplacés et jamais retirés : imprimes-81 (statuts fermés, 74 et 7 → 78 et 0, écarts → hors_notice, empreinte des cases, IMP81-5 qui lit aussi hors_notice), imprimes-81-8 (erreursEcran, cas 1, date absente : la 3916 prend la place de la DRI), imprimes-81-11 (raisons lues dans hors_notice). Les 78 codes et leurs libellés sont figés par un essai, le nombre seul ne prouve rien. Fautes d'essai : « case en double » et « code sûr et en écart » restent sur la DRI recomptée (la seconde vise hors_notice) ; « empreinte inventée » passe sur la 2086.",
+        "fait": true,
+        "preuve": "tests/imprimes-81, 81-8, 81-11 changés, contrôles repris dans tests/imprimes-81-12.test.js (source, copie, millésime compris) ; 43 essais verts"
+      },
+      {
+        "demande": "2086, 3916 et 3916-bis ne changent pas : leurs PDF ne sont pas arrivés. config/efi.json et le refus de signer après 2024 ne changent pas. Pas de nouvel écran, rien d'autre.",
+        "fait": true,
+        "preuve": "textes 2086, 3916 et 3916-bis inchangés mot pour mot (IMP81-8 cas 1) ; config/efi.json non touché"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Notice des revenus 2025, 22 pages : codes DS à quatre lettres distincts.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : texte du PDF extrait (22 pages) : 78 codes distincts ; liste : 78 ; aucun manque, aucun en trop, chaque code présent dans la partie écrite ; codes figés dans tests/imprimes-81-12.test.js sans passer par la config"
+      },
+      {
+        "cas": "DSGA, DSGB, DSHA, DSHB, partie 6-8, titre et corps du texte.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : sommaire, titre et corps de la partie 6-8 lus : bénéfice en DSGA et DSGB, déficit en DSHA et DSHB ; mêmes mots dans les libellés"
+      },
+      {
+        "cas": "Titre de la partie 5-4 (sommaire et corps) : paire imprimée « DSDC/DSFD », faute de la notice.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : DSDC/DSFD lu au sommaire et au titre 5-4 ; DSFC/DSFD lu au tableau de la partie 4, à celui de la partie 5-4 et dans le corps ; doute écrit dans doutes_leves"
+      },
+      {
+        "cas": "DSCA et DSEA : la notice dit les rubriques supprimées sans écrire les codes.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : hors_notice cite « Rubriques supprimées » et « Ces montants ne sont plus à déclarer », dit « sans écrire le code » et, pour DSEA, que la partie 3 ne cite pas l'épargne retraite parmi les rubriques supprimées ; essais IMP81-11 du refus après 2024 verts sans changement de config/efi.json"
+      },
+      {
+        "cas": "DSAE : absente de la notice, mais imprimée sur la déclaration déposée des revenus 2025.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : absente des 78 codes, source « déclarations déposées des revenus 2024 et 2025 » ; feuille 2025 avec DSAE : même empreinte et mêmes raisons (IMP81-11)"
+      },
+      {
+        "cas": "Écran perso : DRI recomptée, parution 2027 inconnue.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : vraie config : un seul point DRI, « parution 2027 : parution inconnue » ; raisonsImprimes non vide, feuille non signable ; chaque recomptage mal formé essayé (nombre, double, empreinte, source, date, libellé, partie, écart…) = point rouge « recomptage incomplet »"
+      },
+      {
+        "cas": "2086, 3916 et 3916-bis sans PDF.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : mêmes textes, mot pour mot : 27 et 39 pour la 2086, 51 et 21 pour la 3916 et la 3916-bis (essais IMP81-8 cas 1 et 81-10 écran)"
+      },
+      {
+        "cas": "Colonne déclarant des 78 codes.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-imprimes-81-12.json : declarant_source : « ordre de la paire imprimée, déclarant non dit par la notice », contrôlé par un essai ; aucun code de l'appli ne lit declarant"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "IMP81-12, écran : nombre, double, empreinte, case à relire, écart, raison vide, code en double emploi : point rouge « recomptage incomplet » à chaque fois",
+      "service_sature": "sans objet : aucun appel réseau, réglages embarqués",
+      "donnee_absente": "IMP81-12, écran : cases, a_relire, ecarts, hors_notice, source, raison ou date absents : point rouge"
+    },
+    "tests": "npm test du 28/12/2026 sur 7b28cfff : 11 475 tests, 11 222 réussis, 0 échec, 253 sautés, code de sortie 0",
+    "retour_arriere": "git revert des deux commits de code du lot : liste, règle d'écran et essais reviennent ; aucune donnée en base n'est écrite",
+    "controle_en_ligne": "Lecture seule : écran perso : un seul point DRI (parution 2027), plus de point « liste » ; 2086 et 3916 inchangés ; feuille perso 2025 : mêmes lignes et même état de signature qu'avant",
+    "reste": [
+      "2086, 3916 et 3916-bis à recompter quand leurs PDF seront rangés",
+      "FAIBLES du rapport : origine du tableau de correspondance 2024 à réécrire dans hors_notice"
+    ]
+  }
+}

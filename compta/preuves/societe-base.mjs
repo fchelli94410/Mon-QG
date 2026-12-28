@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Robot « Journal de banque », passage « depuis la base » d'une société (lot societes-base, 24/12/2026), lancé à la main seulement :
+// Robot « Journal de banque », passage « depuis la base » d'une société (lot societes-base, 24/12/2026), lancé à la main, ou la nuit (lot nuit-legere-1) :
 //   node compta/preuves/societe-base.mjs --an=2025 --entite=E
 // Quand OneDrive n'est pas joignable (appli de secours) : jeux contrôlés, inventaire et classement refaits (op societebase), puis ouverture, journal,
 // forme du FEC et liasse, comme au passage complet. N'est PAS un passage complet : ni relevé, ni papier, ni FEC, ni avis relus ; il le dit
@@ -74,8 +74,40 @@ export async function passageSociete(an, entite, d = {}) {
   return c;
 }
 
+/** Sociétés qui ont un journal réglé. @param {any} [J] config/journal-entites.json @returns {string[]} */
+export const societesReglees = (J = req('../../config/journal-entites.json')) => Object.keys((J && J.fec) || {}).filter((e) => J.fec[e] && J.fec[e].journal !== false);
+
+/** La nuit (lot nuit-legere-1) : chaque société l'une après l'autre ; un écart ou une panne n'empêche pas la suivante, mais rend le passage rouge.
+ * Sans société = rouge : jamais un vert sans calcul. « restantes » dit ce qui n'est pas fait quand le programme est arrêté faute de place.
+ * @param {number} an @param {{ journal?: any, annees?: any, jour?: string, dire?: (t: string) => void, passer?: (an: number, entite: string, d: { juger: boolean }) => Promise<number>, restantes?: string[] }} [d] @returns {Promise<number>} */
+export async function toutesLesSocietes(an, d = {}) {
+  const dire = d.dire || console.log, jour = d.jour || jourDuPassage(''), passer = d.passer || passageSociete, reste = d.restantes || [];
+  const J = d.journal || req('../../config/journal-entites.json'), liste = societesReglees(J);
+  if (!liste.length) { dire('::error::aucune société avec un journal réglé (config/journal-entites.json) : rien calculé'); return 1; }
+  reste.splice(0, reste.length, ...liste);
+  dire('passage de NUIT depuis la base : location meublée (robot « Classement »), relevés, papiers et avis d’impôt non jugés ici');
+  let c = 0;
+  for (const entite of liste) {
+    const non = refusDeLancer({ an, entite }, { journal: J, jour });
+    if (non) { dire(`::error::${entite} ${an} : passage depuis la base refusé : ${non}`); c = 1; } else {
+      const juger = aJuger(an, jour, d.annees || req('../../config/annees-jugees.json'));
+      const n = await passer(an, entite, { juger }).catch((/** @type {any} */ e) => { dire(`::error::${entite} ${an} : ${sansChiffre(e.message)}`); return 1; });
+      if (n) c = 1;
+      dire(phraseDeFin(an, entite, n, juger));
+    }
+    reste.shift();
+  }
+  return c;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = (/** @type {string} */ n) => (process.argv.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
+  if (process.argv.includes('--toutes')) {
+    /** @type {string[]} */ const restantes = [];
+    // plus de place gratuite = arrêt immédiat du programme (plafond.js) : dire ce qui n'est pas fait
+    process.on('exit', (c) => { if (restantes.length) { console.log(`::error::pas fini : ${restantes.join(', ')}`); process.exitCode = c || 1; } });
+    process.exit(await toutesLesSocietes(Number(arg('an') || NaN), { restantes }));
+  }
   const an = Number(arg('an') || NaN), entite = arg('entite').toUpperCase(), non = refusDeLancer({ an, entite, charger: arg('charger'), date: arg('date') });
   if (non) { console.log(`::error::passage depuis la base refusé : ${non}`); process.exit(1); }
   const juger = aJuger(an, jourDuPassage(''), req('../../config/annees-jugees.json'));

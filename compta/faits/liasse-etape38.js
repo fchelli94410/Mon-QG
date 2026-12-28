@@ -2,12 +2,17 @@
 // « N sur N » de liasse-cases.js est inchangé ; ce module ajoute à côté le champ etape38. Fonctions pures, aucune valeur propre à une société.
 import { createRequire } from 'node:module';
 import { LIASSE_CASES, idCase } from './liasse-cases.js';
+import { lirePreuvePv } from './od-fin.js';
 const req = createRequire(import.meta.url);
 
 // Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json, avis avant code M1 à M6) : étape 38 =
 // justes / en attente d'un papier NOMMÉ / bloquantes. Règle 2 des 8 règles (28/12) : un papier manquant ne bloque la fin d'aucune
 // étape, il est mis en attente. Papier nommé = liste FERMÉE config/liasse-attente.json, COMMUNE à toutes les sociétés.
 const CLES_ATTENTE = ['version', 'papiers', 'contextes'];
+/** lot chelsy-qp-preuve-pv-1 (avis M1) : reconnaisseurs NOMMÉS, connus du code, d'un segment variable rendu par une fonction du code ; la
+ * config cite un nom (inconnu = erreur), jamais une regex. Chaque reconnaisseur reconstruit le texte par la fonction qui le fabrique. */
+export const RECONNAISSEURS = Object.freeze({ 'preuve-pv-sci': (/** @type {string} */ s) => lirePreuvePv(s) !== null });
+const CLES_RECONNU = ['id', 'reconnaisseur', 'papiers', 'source'];
 /**
  * Contrôle la liste des papiers (erreur claire au chargement : le robot échoue sans écrire de jeu, jamais une liste fausse en silence).
  * @param {any} d @returns {{ version: string, papiers: { id: string, papier: string, source: string, motifs: string[], cas_piece_manque?: string[], re: RegExp[] }[], contextes: any[] }}
@@ -35,11 +40,22 @@ export function verifierAttente(d) {
   });
   // lot liasse-attente-cases-2 : contexte lié = textes exacts + papiers permis ; il ne compte jamais comme papier et ne vaut que si un de
   // ses papiers est sur la même case ; textes vides, papier permis inconnu, texte en double ou texte qui serait un papier = erreur
-  const vusTextes = new Set(), idsCtx = new Set();
+  const vusTextes = new Set(), idsCtx = new Set(), vusReco = new Set();
   const contextes = d.contextes.map((/** @type {any} */ c) => {
     if (!c || typeof c.id !== 'string' || !/^C-[A-Z0-9-]+$/.test(c.id)) throw new Error(`liasse-attente : contexte illisible (${c && c.id})`);
     if (idsCtx.has(c.id)) throw new Error(`liasse-attente : contexte en double (${c.id})`);
     idsCtx.add(c.id);
+    // lot chelsy-qp-preuve-pv-1 : contexte lié reconnu par un reconnaisseur nommé : clés fermées, nom connu, papiers permis connus, une fois
+    if (c.reconnaisseur !== undefined) {
+      for (const k of Object.keys(c)) if (!CLES_RECONNU.includes(k)) throw new Error(`liasse-attente : clé inconnue dans un contexte reconnu (${c.id} : ${k})`);
+      if (typeof c.reconnaisseur !== 'string' || !Object.hasOwn(RECONNAISSEURS, c.reconnaisseur)) throw new Error(`liasse-attente : reconnaisseur inconnu du code (${c.id})`);
+      if (vusReco.has(c.reconnaisseur)) throw new Error(`liasse-attente : reconnaisseur en double (${c.id})`);
+      vusReco.add(c.reconnaisseur);
+      if (typeof c.source !== 'string' || !c.source.trim()) throw new Error(`liasse-attente : source vide (${c.id})`);
+      if (!Array.isArray(c.papiers) || !c.papiers.length) throw new Error(`liasse-attente : contexte lié sans papier permis (${c.id})`);
+      for (const x of c.papiers) if (!vus.has(x)) throw new Error(`liasse-attente : papier permis inconnu (${c.id} : ${x})`);
+      return { ...c, reconnait: RECONNAISSEURS[/** @type {keyof typeof RECONNAISSEURS} */ (c.reconnaisseur)] };
+    }
     if (c.textes === undefined && c.papiers === undefined) {
       if (typeof c.forme !== 'string' || !c.forme.trim()) throw new Error(`liasse-attente : contexte sans forme ni textes (${c.id})`);
       return c;
@@ -91,7 +107,7 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
   statuts = statuts || {};
   const ids = liste.cases.map((c) => idCase(c.formulaire, c.case)), idsListe = new Set(ids);
   const papierDe = (/** @type {string} */ s) => attente.papiers.find((p) => p.re.some((r) => r.test(s))) || null;
-  const liesDe = (/** @type {string} */ s) => attente.contextes.find((c) => Array.isArray(c.textes) && c.textes.includes(s)) || null;
+  const liesDe = (/** @type {string} */ s) => attente.contextes.find((c) => (Array.isArray(c.textes) && c.textes.includes(s)) || (typeof c.reconnait === 'function' && c.reconnait(s))) || null;
   // contexte C-ALTERNATIVE : parties du réglage comptes_a_prouver qui ne sont pas un papier, sous la forme « compte <n> : <partie> »
   const ctx = new Set();
   for (const [n, r] of Object.entries(comptes_a_prouver || {})) {
@@ -111,7 +127,8 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
       const p = papierDe(s);
       if (p) { papiers.add(p.id); directs.add(p.id); continue; }
       const lie = liesDe(s);
-      if (lie) { lies.push(lie); continue; }
+      // lot chelsy-qp-preuve-pv-1 : un contexte reconnu vaut au plus une fois par raison ; le second segment n'est jamais classé
+      if (lie && !(lie.reconnait && lies.includes(lie))) { lies.push(lie); continue; }
       if (ctx.has(s) || (n !== null && ctx.has(`compte ${n} : ${s}`))) continue;
       const r = refs ? refs(s) : null;
       if (r) { if (r.bloque) bloque = true; for (const x of r.papiers) papiers.add(x); continue; }

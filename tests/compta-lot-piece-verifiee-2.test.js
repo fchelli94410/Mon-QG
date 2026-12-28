@@ -83,7 +83,7 @@ const EXCEPTIONS = {
   'compta/preuves/a-valider.js': [["montant_ocr: true, ocr_par: 'utilisateur'", 1, 'écriture : réponse de l\'utilisateur']],
   'compta/preuves/contrat-loyer.js': [["montant_ocr: !(l.origine === 'texte' || vu)", 1, 'écriture : le contrat calcule le sien'], ['montant_ocr: k.montant_ocr', 1, 'verdict tiré du contrat, pas d\'une pièce notée']],
   'compta/preuves/verdicts.js': [['montant_ocr: ps.some((p) => !pieceVerifiee(p))', 1, 'écriture du champ du verdict']],
-  'compta/preuves/journal-lmnp.js': [["else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement')", 1, 'À BRANCHER : fichier tenu par d\'autres lots le 24/12, sur verdictVerifie(v)']],
+  'compta/preuves/journal-lmnp.js': [["else if (v.montant_ocr !== false) ajoute('pièce au montant lu par OCR seulement', 'controle-non-fait')", 1, 'À BRANCHER : fichier tenu par d\'autres lots le 24/12, sur verdictVerifie(v)']],
   'compta/preuves/liasse.js': [['else if (!vo || vo.montant_ocr !== false) ajout(', 1, 'À BRANCHER au prochain changement de la liasse, sur verdictVerifie(vo) : toucher ce fichier change la version du juge et fait relire les liasses pour rien']],
   'compta/preuves/journal-conciergerie.js': [["'montant_verifie'", 1, 'nom de champ : empreinte des pièces lues']],
   'compta/faits/classement-verdicts.js': [["typeof v.montant_ocr !== 'boolean'", 1, 'verdict sans contrôle : raison à part']],

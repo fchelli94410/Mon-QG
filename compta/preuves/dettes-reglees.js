@@ -19,6 +19,9 @@ const req = createRequire(import.meta.url);
 const CFG_RECUL = /** @type {number} */ (req('../../config/fin-lmnp.json').dettes_cloture.recul);
 export const VERSION_DETTES_REGLEES = 'dettes-reglees-1';
 export const CONFIG_DETTES_REGLEES = [R, CFG_RECUL];
+/** causes rangées (config/causes.json) : la facture peut déjà être ailleurs ; la dette reste à lettrer avec l'ouverture ; les dettes n'ont pas été lues */
+export const CAUSE_POSSIBLE = 'double-possible';
+const CAUSE_OUVERTURE = 'ouverture-non-soldee', CAUSE_NON_LUE = 'controle-non-fait';
 const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const centimes = (/** @type {any} */ m) => Number.isSafeInteger(m) && m > 0;
 const compte = (/** @type {any} */ c) => typeof c === 'string' && /^\d{3,}$/.test(c);
@@ -53,7 +56,7 @@ const total401 = (/** @type {any[]} */ ouv) => nette(ouv, (l) => /^401/.test(Str
  *   an : exercice du paiement ; verdicts : jeu lu (parLigne) ; extournes : résultat de extournes-ouverture.js ;
  *   regles : règles du classement, pour ne croire une ligne « classée en charge » que si le journal l'y écrira
  * @returns {{ etat: string, lignes: Map<string, any>, attente: Map<string, string>, doutes: Map<string, string>, montants: number[], dettes: any[], jusquau: string }}
- *   lignes : id d'unité → { compte, raison, sort } ; attente : unités qui ne peuvent pas devenir une charge ; doutes : unités qui gardent leur sort, à prouver
+ *   lignes : id d'unité → { compte, raison, sort, cause } ; attente : unités qui ne peuvent pas devenir une charge ; doutes : unités qui gardent leur sort, à prouver
  */
 export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertures, extournes, regles }) {
   const debut = `${an}-01-01`, fin = `${an}-${R.fenetre}`, ouv = ouvertures || [], ls = [...new Map((banque || []).filter(Boolean).map((l) => [JSON.stringify([cleDe(l), l.date, l.montant, l.libelle]), l])).values()], us = (classement || []).filter((u) => u && u.id && Number.isInteger(u.montant) && dateOk(u.date));
@@ -103,13 +106,13 @@ export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertu
     if (extournees && contenus - pris >= d.montant) {
       pris += d.montant;
       const raison = [R.departager, total401(ouv) >= d.montant ? R.aussi_au_401 : null].filter(Boolean).join(' ; ');
-      if (id && !refus) lignes.set(id, { compte: d.charge, raison, sort: 'a-departager' }); else for (const u of candidates(fin)) doutes.set(String(u.id), raison);
+      if (id && !refus) lignes.set(id, { compte: d.charge, raison, sort: 'a-departager', cause: CAUSE_POSSIBLE }); else for (const u of candidates(fin)) doutes.set(String(u.id), raison);
       return noter('a-departager', [raison, refus].filter(Boolean).join(' ; '));
     }
     if (id && !refus && (du408 < d.montant || extournees)) {
       const estime = inconnues.some((o) => o.charges.some((/** @type {string} */ c) => c.slice(0, 3) === d.charge.slice(0, 3)));
       const raison = [R.reglee, contenus >= d.montant ? R.departager : estime ? R.estime : !ouvertures ? R.ouverture_non_lue : total401(ouv) < avant.dettes.reduce((s, x) => s + x.montant, 0) ? R.ouverture_sans : R.ouverture_a_lettrer, ecarte].filter(Boolean).join(' ; ');
-      lignes.set(id, { compte: d.compte, raison, sort: 'reglee' });
+      lignes.set(id, { compte: d.compte, raison, sort: 'reglee', cause: CAUSE_OUVERTURE });
       return noter('reglee', raison);
     }
     const raison = `${R.non_reglee} : ${refus || R.ouvert_408}`, bout = rejet && plus(rejet.date, R.apres_rejet) > fin ? plus(rejet.date, R.apres_rejet) : fin;
@@ -131,8 +134,8 @@ export function dettesReglees({ an, avant, banque, classement, verdicts, ouvertu
  * @param {boolean} [extournees] le journal écrit les extournes reçues ; sinon aucune charge ne répond à une extourne */
 export function apresDettes(c, u, date, r, compteAttente, extournees = true) {
   if (!r || r.etat === 'aucune') return c;
-  const id = String(u.id), doute = (/** @type {string} */ raison) => ({ ...c, prouve: false, raison: [c.raison, raison].filter(Boolean).join(' ; ') });
-  if (r.attente.has(id) && enCharge(c.contre)) return { contre: compteAttente, prouve: false, raison: r.attente.get(id), lib: null };
-  if (r.doutes.has(id)) return !extournees && enCharge(c.contre) ? { contre: compteAttente, prouve: false, raison: r.doutes.get(id), lib: null } : doute(r.doutes.get(id));
-  return r.etat === 'non-lue' && u.montant < 0 && enCharge(c.contre) && date <= r.jusquau ? doute(R.non_lues) : c;
+  const id = String(u.id), doute = (/** @type {string} */ raison, /** @type {string} */ cause) => ({ ...c, prouve: false, raison: [c.raison, raison].filter(Boolean).join(' ; '), codes: [...new Set([...(c.codes || (c.prouve ? [] : ['cause-inconnue'])), cause])] });
+  if (r.attente.has(id) && enCharge(c.contre)) return { contre: compteAttente, prouve: false, raison: r.attente.get(id), lib: null, codes: [CAUSE_POSSIBLE] };
+  if (r.doutes.has(id)) return !extournees && enCharge(c.contre) ? { contre: compteAttente, prouve: false, raison: r.doutes.get(id), lib: null, codes: [CAUSE_POSSIBLE] } : doute(r.doutes.get(id), CAUSE_POSSIBLE);
+  return r.etat === 'non-lue' && u.montant < 0 && enCharge(c.contre) && date <= r.jusquau ? doute(R.non_lues, CAUSE_NON_LUE) : c;
 }
