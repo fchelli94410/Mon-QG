@@ -1,6 +1,6 @@
 {
  "lot": "liasse-chelsy-ameliorations-1",
- "code": "ba3358f9ff64ec74eba098630e821c9000b23e82",
+ "code": "61824c86f3c634ab8e9f4152a7c4ad1724ce859d",
  "donnees": "Inventées seulement (tests/liasse-ameliorations.test.js, lignes marquées « inventé ») ; aucune vraie donnée lue ni modifiée.",
  "cas": [
   {
