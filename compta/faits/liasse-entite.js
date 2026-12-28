@@ -270,7 +270,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot cases-sans-regle-1 : à prouver sans montant dès qu'un compte peut nourrir la case (centimes de la case d'origine, avant arrondi)
   /** @type {Set<string>} */ const sansMontant = new Set();
   for (const x of raisonsSansRegle({ connus, ouvertures: ouvertures.length > 0, montant: (id) => ann.C[id.split('|')[1]] || 0,
-    debits: ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => (e.lignes || []).filter((/** @type {any} */ l) => l.debit !== 0).map((/** @type {any} */ l) => String(l.compte))) })) { marquer(x.id, x.raison); sansMontant.add(x.id); }
+    debits: ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => (e.lignes || []).filter((/** @type {any} */ l) => l.debit !== 0 || l.credit < 0).map((/** @type {any} */ l) => String(l.compte))) })) { marquer(x.id, x.raison); sansMontant.add(x.id); }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
   const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
   for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));

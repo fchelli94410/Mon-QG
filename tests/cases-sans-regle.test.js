@@ -84,7 +84,7 @@ test('csr-7 : 182 à 0 seulement sans aucun débit de l\'année sur les immobili
   const achat = od(L('218300', 1000, 0), L('404000', 0, 1000)); // inventé
   const cas = {
     achat: [achat], acompte: [paye('238000', 300)], livraison: [paye('238000', 300), achat, od(L('404000', 300, 0), L('238000', 0, 300))], // inventé
-    avoir: [achat, od(L('404000', 200, 0), L('218300', 0, 200))], pret: [paye('274000')], depot: [paye('275000')], reevaluation: [od(L('213000', 500, 0), L('105000', 0, 500))], centimes: [paye('218300', 40)], negatif: [achat, od(L('218300', -1000, 0), L('404000', 0, -1000))], // inventé
+    avoir: [achat, od(L('404000', 200, 0), L('218300', 0, 200))], pret: [paye('274000')], depot: [paye('275000')], reevaluation: [od(L('213000', 500, 0), L('105000', 0, 500))], centimes: [paye('218300', 40)], negatif: [achat, od(L('218300', -1000, 0), L('404000', 0, -1000))], credit_negatif: [od(L('218300', 0, -1000), L('404000', 0, 1000))], // inventé
   };
   for (const [k, l] of Object.entries(cas)) { const x = run(journal([OUV, ...l]))[A('182')]; assert.deepEqual(vu(x), [AP, null], k); assert.match(x.raison, /à lire : factures ou actes d'acquisition/, k); }
 });
