@@ -27,6 +27,7 @@ import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLec
 import { creerCache } from './cache-robot.js';
 import { memoireSurPlace } from './memoire-fichier.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
+import { etapeRechercheImmo } from './recherche-immo.js';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 import { ligneCompteur } from './raisons.js';
 import { messageCompteurLignes } from './compteur-lignes.js';
@@ -195,6 +196,9 @@ async function main() {
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
   const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
   try { if (surPlace?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : fichier non écrit, le passage suivant relira la base'); }
+  // lot recherche-immo-2 : papiers d'achat par bien, d'après la liste de l'étape (chemin et nom, fichiers jamais ouverts) ; un échec
+  // ou une erreur de lecture de la configuration est écrit au journal et ne change aucun jugement
+  try { await etapeRechercheImmo({ an: AN, lp: ep.lp, appel: appli }); } catch { console.log('recherche des papiers d\'achat non rangée en base (configuration illisible)'); }
   if (ep.recherche && !ep.recherche.ok) { bloquants++; console.log(`ÉCART recherche des papiers non rangée en base (${ep.recherche.code})`); } // lot SJ-2b
   // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant ;
   // liste des pièces indisponible = bloquant aussi (relecture, MOYEN 1)
