@@ -134,15 +134,6 @@ const finMois = (/** @type {string} */ aaaa, /** @type {string} */ mm) => new Da
 const MOIS_TRIM = new Set(['01', '04', '07', '10']);
 
 /**
- * @param {{ an: number, lignes: any[], ventes: { cle: string, ht: number | null, tva: number | null, ttc: number | null }[],
- *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
- *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
- *   creditInitial?: Case | null, deposee?: string | null, liasse?: Record<'collectee' | 'deductible', LiasseCase> | null,
- *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null,
- *   cabinet?: { etat: string, ecritures?: any[], egaux?: string[], source?: string | null } | null,
- *   achats?: { familles: number[], factures: { cle: string, tva: number | null, mention: string | null, fournisseurTva: string | null, nature?: string | null }[], fournisseurs: { tva_sha256: string, nature?: string, nature_source?: string }[] } | null }} e
- */
-/**
  * Lot FCI-78-achats-1 (avis avant code, M2) : règle de déduction de la TVA d'un débit relié à une ou plusieurs factures d'achat, sortie
  * sans changement de la fermeture de calculerCa3 (lot FCI-32-achats-2) en fonction pure : null = TVA déductible à la date du débit, sinon
  * la raison. « comptees » est lu, jamais modifié (l'appelant ajoute les clés). Seul calcul de cette règle : réutilisé par
@@ -161,6 +152,15 @@ export function achatRefus(fs, cles, { fournisseurs, comptees }) {
 }
 const refusAchat = achatRefus;
 
+/**
+ * @param {{ an: number, lignes: any[], ventes: { cle: string, ht: number | null, tva: number | null, ttc: number | null }[],
+ *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
+ *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
+ *   creditInitial?: Case | null, deposee?: string | null, liasse?: Record<'collectee' | 'deductible', LiasseCase> | null,
+ *   suivant?: { cle: string, lignes: any[], couvertJusqu: string | null } | null,
+ *   cabinet?: { etat: string, ecritures?: any[], egaux?: string[], source?: string | null } | null,
+ *   achats?: { familles: number[], factures: { cle: string, tva: number | null, mention: string | null, fournisseurTva: string | null, nature?: string | null }[], fournisseurs: { tva_sha256: string, nature?: string, nature_source?: string }[] } | null }} e
+ */
 export function calculerCa3(e) {
   const { an, lignes, ventes, factures, societe, tvaCfg } = e;
   const premier = societe && societe.fec && Number(societe.fec.premierExercice);

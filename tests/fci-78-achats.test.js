@@ -38,6 +38,9 @@ const ligne = (/** @type {string} */ id, /** @type {any[]} */ fs, o = {}) => ({ 
 const garde = (/** @type {any[]} */ ls) => new Map(ls.filter((l) => l.raison === JE.RAISON_ACHAT_SANS_AC).map((l) => [String(l.id), { statut: 'reliee', raison: 'raison du classement inventée' }])); // inventé
 const run = (/** @type {any} */ o) => fn(M, 'ecrituresAchats')({ an: AN, A, alias: ALIAS, choix: PRO, od: [], aDeduire: CA3.achatRefus, gardees: garde(o.lignes || []), lignes: [], raisonGarde: JE.RAISON_ACHAT_SANS_AC,
   contre: (/** @type {any} */ l) => (l.regle === 'r-fourn' ? '401000' : '471000'), ...o });
+/** écriture du chemin fnp-tva (forme de compta/faits/fnp-tva.js) : 408 soldé, TVA au compte d'attente du 408, 401 du fournisseur au TTC */
+const fnp = (/** @type {any} */ f, o = {}) => ({ journal: 'AC', date: f.date, piece: f.numero, source: `fnp-tva-${f.numero}`, statut: 'a-prouver', // inventé
+  lignes: [{ compte: '408100', debit: f.ttc - 1500, credit: 0 }, { compte: '445860', debit: 1500, credit: 0 }, { compte: '401000', aux: 'FALPHA', debit: 0, credit: f.ttc, lettrage: f.numero }], ...o }); // inventé
 const ac = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'AC');
 const tv = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'OD');
 const eq = (/** @type {any} */ x) => { const d = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.debit || 0), 0), c = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.credit || 0), 0); return d === c; };
@@ -101,7 +104,7 @@ test('78A-4 facture d\'une facture à recevoir de l\'ouverture extournée : écr
   const ch = ac(r)[0].lignes.find((/** @type {any} */ y) => y.compte === '622600');
   assert.equal(ch.statut, 'a-prouver'); assert.ok(ch.raison.includes(M.RAISONS_AC.avant), ch.raison);
   const l = ligne('b4', [f]);
-  const r2 = run({ achats: jeu([f]), lignes: [l], od: [{ journal: 'AC', source: `fnp-tva-${f.numero}`, lignes: [] }] });
+  const r2 = run({ achats: jeu([f]), lignes: [l], od: [fnp(f)] });
   assert.equal(ac(r2).length, 0, 'jamais deux écritures'); assert.ok(r2.levees.has('b4'), 'facture écrite par le chemin fnp-tva : ligne levée');
 });
 
@@ -263,8 +266,30 @@ test('78A-branchement M1 : ligne reliée non levée (auxiliaire différent, ou f
 });
 
 test('78A-branchement facture déjà écrite par fnp-tva (source fnp-tva-<n°>) : sautée par le module', () => {
-  const od = [{ journal: 'AC', source: 'fnp-tva-X1', lignes: [] }], f = fac({ numero: 'X1' }); // inventé
-  assert.equal(ac(run({ achats: jeu([f]), od })).length, 0);
+  const f = fac({ numero: 'X1' }); // inventé
+  assert.equal(ac(run({ achats: jeu([f]), od: [fnp(f)] })).length, 0);
+});
+
+test('78A-G1 facture écrite par fnp-tva puis payée : aucune TVA virée depuis l\'attente des achats (sa TVA est au compte d\'attente du 408), jamais deux fois, attente des achats jamais créditrice', () => {
+  const f = fac(), g = fac(), l = ligne('b40', [f]), m = ligne('b41', [g]); // inventé
+  const r = run({ achats: jeu([f, g]), lignes: [l, m], od: [fnp(f)] });
+  assert.equal(ac(r).length, 1, 'seule g est écrite ici'); assert.ok(r.levees.has('b40')); assert.ok(r.levees.has('b41'));
+  assert.ok(!tv(r).some((/** @type {any} */ x) => x.piece === f.numero), 'aucune OD de TVA pour la facture écrite par fnp-tva');
+  assert.equal(tv(r).length, 1); assert.equal(r.controle.tva_viree, 1);
+  const solde = r.od.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => y.compte === '445880').reduce((s, /** @type {any} */ y) => s + (y.debit || 0) - (y.credit || 0), 0);
+  assert.equal(solde, 0, 'attente des achats : débit de g viré, rien d\'autre');
+  const s = r.statuts.find((/** @type {any} */ x) => x.raison === M.RAISONS_AC.fnp);
+  assert.ok(s, 'statut qui dit où est restée la TVA'); assert.equal(s.statut, 'a-prouver'); assert.ok(s.quoi.includes(f.numero));
+});
+
+test('78A-G1b lien avec fnp-tva par n° ET fournisseur : même n° chez un autre fournisseur = facture écrite ici, ligne levée seulement par son écriture', () => {
+  const f = fac({ numero: 'X7', fournisseurTva: TVA2, lignes: [{ libelle: 'Portage du mois', ht: 10000, au: null }] }); // inventé
+  const l = ligne('b42', [f], { aux: 'FBETA' });
+  const r = run({ achats: jeu([f]), lignes: [l], od: [fnp(fac({ numero: 'X7' }))] }); // fnp-tva : même n°, fournisseur FALPHA
+  assert.equal(ac(r).length, 1, 'écrite ici : l\'écriture fnp-tva est celle d\'un autre fournisseur');
+  assert.ok(r.levees.has('b42')); assert.equal(tv(r).length, 1);
+  const r2 = run({ achats: jeu([fac({ numero: 'X8' })]), od: [fnp(fac({ numero: 'X8' }), { lignes: [{ compte: '401000', aux: 'FALPHA', debit: 0, credit: 999 }] })] }); // inventé : TTC différent
+  assert.equal(ac(r2).length, 1, 'même n° et fournisseur, autre TTC : pas la même facture');
 });
 
 // ---------- réglage réel (config) ----------

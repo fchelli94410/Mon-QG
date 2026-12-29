@@ -10,6 +10,8 @@
 //     n° lu deux fois, montant ou ligne non lus, sommes fausses, fournisseur ou motif de ligne sans réglage ; copie : comptée une fois ;
 //   - lignes de banque gardées par journal-entite.js (débit relié pour la TVA seulement) : levées seulement si toutes leurs factures
 //     sont écrites (ici ou par le chemin fnp-tva, M4), au même auxiliaire, et si la ligne est encore dans l'état de la garde (M1) ;
+//     écriture fnp-tva reconnue par son n° ET son fournisseur (auxiliaire et TTC de sa jambe 401) ; sa TVA n'est jamais virée d'ici :
+//     elle est au compte d'attente du chemin fnp-tva, pas à celui des achats (relecture « non », GRAVE 1) ;
 //   - TVA virée de l'attente vers le déductible à la date de la ligne levée, si la règle de déduction de la case de TVA l'accepte
 //     (ca3-entite.js › achatRefus, seul calcul, M2) ; toujours « à prouver » tant que CGI 269-2-c et 271-I-2 ne sont pas recopiés ;
 //   - aucun règlement écrit ici : la ligne de banque débite déjà le 401 du fournisseur (règle de classement de l'entité).
@@ -34,7 +36,8 @@ export const RAISONS_AC = {
   avoirTouche: 'avoir du même fournisseur et du même total rangé : la facture peut être annulée',
   double: 'n° de facture lu deux fois chez ce fournisseur : aucune écriture',
   dette: 'dette au 31/12 à prouver : un débit du même fournisseur reste à prouver dans l\'exercice',
-  tvaAttente: 'TVA de facture(s) non payée(s) gardée au compte d\'attente au 31/12 ; le cabinet la déduit à la facture : écart avec son grand livre, à comparer'
+  tvaAttente: 'TVA de facture(s) non payée(s) gardée au compte d\'attente au 31/12 ; le cabinet la déduit à la facture : écart avec son grand livre, à comparer',
+  fnp: 'facture écrite par le chemin des factures à recevoir : sa TVA est restée au compte d\'attente de ce chemin, rien n\'est viré depuis l\'attente des achats'
 };
 const regleEnAttente = (/** @type {string} */ id) => `règle ${id} en attente (verdict d'un expert-comptable)`;
 const num = (/** @type {any} */ x) => typeof x === 'string' && /^\d{6,}$/.test(x);
@@ -95,7 +98,11 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
   }
   const pro = (choix || []).some((c) => c && c.id === A.regle && c.verdict === 'pro');
   const parTva = new Map(/** @type {any[]} */ (achats.fournisseurs || []).map((f) => [f.tva_sha256, f.id]));
-  const deja = new Set(od.map((x) => String(x.source || '')).filter((s) => s.startsWith('fnp-tva-')).map((s) => s.slice('fnp-tva-'.length)));
+  // écritures du chemin fnp-tva : n° de la source ET fournisseur (auxiliaire et TTC de la jambe 401 au crédit), jamais le n° seul
+  const deja = od.filter((x) => String(x.source || '').startsWith('fnp-tva-')).map((x) => ({ numero: String(x.source).slice('fnp-tva-'.length),
+    tiers: /** @type {any[]} */ (x.lignes || []).filter((y) => String(y.compte) === String(A.fournisseur) && entier(y.credit) && y.credit > 0).map((y) => ({ aux: String(y.aux ?? ''), ttc: y.credit })) }));
+  const parFnp = (/** @type {any} */ f, /** @type {string} */ aux) => deja.some((x) => x.numero === String(f.numero) && x.tiers.some((y) => y.aux === aux && y.ttc === f.ttc));
+  /** @type {Set<string>} */ const fnpCles = new Set();
   const estAvoir = (/** @type {any} */ f) => /avoir/i.test(String(f.etiquette || '')) || (f.raisons || []).some((/** @type {string} */ r) => /\bavoir\b/.test(r)) || [f.ht, f.tva, f.ttc].some((x) => entier(x) && x < 0);
   const avoirs = factures.filter(estAvoir);
   const touchee = (/** @type {any} */ f) => avoirs.some((a) => a !== f && a.fournisseurTva === f.fournisseurTva && entier(a.ttc) && Math.abs(a.ttc) === f.ttc);
@@ -120,7 +127,7 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
     if (!alias || !Object.hasOwn(alias, t.alias)) { pasEcrite(f, RAISONS_AC.alias, t); continue; }
     if (/** @type {number} */ (numeros.get(`${f.fournisseurTva}|${f.numero}`)) > 1) { pasEcrite(f, RAISONS_AC.double, t); continue; }
     const aux = String(alias[t.alias]);
-    if (deja.has(String(f.numero))) { ecrites.set(f.cle, aux); continue; } // écrite par le chemin fnp-tva : jamais deux écritures (M4)
+    if (parFnp(f, aux)) { ecrites.set(f.cle, aux); fnpCles.add(f.cle); continue; } // écrite par le chemin fnp-tva : jamais deux écritures (M4)
     const motifs = Object.entries(/** @type {Record<string, string>} */ (t.charges || {}));
     const comptes = f.lignes.map((/** @type {any} */ l) => { const ms = motifs.filter(([m]) => new RegExp(m, 'iu').test(sansAccents(l.libelle))); return ms.length === 1 ? String(ms[0][1]) : null; });
     if (comptes.some((/** @type {any} */ c) => c === null)) { pasEcrite(f, RAISONS_AC.motif, t); continue; }
@@ -155,7 +162,10 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
     const r = aDeduire(fs, cles, { fournisseurs: achats.fournisseurs || [], comptees });
     if (r) { statuts.push({ quoi: `TVA déductible de la ligne de banque ${id}`, statut: 'a-prouver', raison: `TVA déductible : ${r}`, comptes: [String(A.tva_attente), String(A.tva_deductible)] }); continue; }
     for (const k of cles) comptees.add(k);
-    for (const f of fs) if (f.tva) {
+    for (const f of fs) if (f.tva && fnpCles.has(f.cle)) {
+      // TVA portée par l'écriture fnp-tva à son propre compte d'attente (montant éventuellement réduit de la part du 408) : jamais virée d'ici
+      statuts.push({ quoi: `TVA de la facture d'achat ${f.numero} (ligne de banque ${id})`, statut: 'a-prouver', raison: RAISONS_AC.fnp, comptes: [String(A.tva_attente), String(A.tva_deductible)] });
+    } else if (f.tva) {
       sortie.push({ journal: String(A.journal_tva), date: l.date, pieceDate: l.date, piece: String(f.numero), lib: 'TVA déductible au paiement (facture d\'achat)', source: `achat-tva-${f.numero}`, statut: 'a-prouver',
         lignes: [{ compte: String(A.tva_deductible), debit: f.tva, credit: 0, statut: 'a-prouver', raison: RAISONS_AC.cgi, preuve: `${f.cle} ${id}` },
           { compte: String(A.tva_attente), debit: 0, credit: f.tva, statut: 'a-prouver', raison: RAISONS_AC.cgi, preuve: `${f.cle} ${id}` }] });
