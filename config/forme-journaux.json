@@ -761,6 +761,7 @@
     ".gerants.familles[].net_ecarte",
     ".gerants.familles[].net_attente",
     ".gerants.familles[].ouverture_reprise",
+    ".gerants.familles[].ouverture_reglee_avant",
     ".gerants.familles[].net_ecrit",
     ".gerants.familles[].partagees",
     ".gerants.familles[].raisons",

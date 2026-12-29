@@ -38,7 +38,8 @@ const LIB_DU = /** @type {Record<string, string>} */ ({ 'tirage-non-imprime': 'd
 const LIB_ECART = /** @type {Record<string, string>} */ ({ 'nuits-avant': 'part des nuits de l\'année d\'avant', 'commission-facture': 'arrondi des commissions facturées', 'credits-sans-versement': 'crédits sans versement imprimé' });
 const DU = (/** @type {string} */ c) => `somme due par la plateforme, papier manquant : ${LIB_DU[c]}`, ECART = (/** @type {string} */ c) => `écart du compte de la plateforme, expliqué, à prouver : ${LIB_ECART[c]}`;
 const CONCIERGERIE = 'compte de la conciergerie refait depuis ses factures : relevé ou confirmation à fournir', ANNUELLE = 'compte de la conciergerie, facture annuelle seule : relevé des loyers encaissés et du net reversé à fournir';
-const NON_MESURES = [...CODES_PAPIER.map(DU), ...CAUSES_ECART.map(ECART), CONCIERGERIE, ANNUELLE, HORS, FACTURES, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
+const REGLE_AVANT = 'compte du gérant égal au calcul, solde du 1er janvier réglé l\'année d\'avant selon son compte rendu : relevé de banque de ce virement à fournir';
+const NON_MESURES = [...CODES_PAPIER.map(DU), ...CAUSES_ECART.map(ECART), CONCIERGERIE, ANNUELLE, REGLE_AVANT, HORS, FACTURES, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
 const CODES_ACHATS = ['achats-de-decembre-non-lus', 'achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus'];
 /** état des factures de l'exercice : un seul, cohérent, nombres égaux à la liste rangée ; un journal d'avant (ancien code des achats) bloque déjà */
 function limitesFactures(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
@@ -240,6 +241,12 @@ function gerantCompare(r, v, parCompte) {
   return rapproches && ent(f.attendu) && r.attendu === f.attendu && ent(r.solde) && typeof r.egal === 'boolean';
 }
 
+/** lot soldes-tiers-1 : mêmes conditions, l'ouverture étant réglée l'année d'avant selon le compte rendu (rien à reprendre) @param {any} r @param {any} v @param {any[]} parCompte */
+function gerantRegleAvant(r, v, parCompte) {
+  const fs = liste(champDe(v.gerants, 'familles')).filter((f) => objet(f) && f.famille === champDe(r, 'famille')), f = fs[0];
+  if (fs.length !== 1 || f.ouverture_reglee_avant !== true || f.ouverture_reprise !== false || !objet(f.autres_lots)) return false;
+  return gerantCompare(r, { ...v, gerants: { familles: [{ ...f, ouverture_reprise: true }] } }, parCompte);
+}
 /** lot restes-plateformes-1 : réserves d'une somme due « à prouver » qui ne sont que des papiers manquants, ou null @param {any} r @returns {string[] | null} */
 function reservesPapier(r) {
   const c = champDe(r, 'du_codes');
@@ -298,11 +305,12 @@ function locationMeublee(v, cfg, R, an, comptes, non, ajouter) {
   const autres = restes.filter((r) => !estPlateforme(r)), parCompte = Object.values(inter);
   let pasCompare = 0;
   // solde imprimé rempli hors d'un gérant comparé : à trancher, comme la liste des champs le dit (config/forme-journaux.json)
-  non('.plateformes.restes[].imprime', 'à trancher : bloque dès qu\'il est rempli, s\'il est présent', 'à trancher', restes.filter((r) => champDe(r, 'imprime') !== undefined && champDe(r, 'imprime') !== null && !(autres.includes(r) && gerantCompare(r, v, parCompte))).length);
+  non('.plateformes.restes[].imprime', 'à trancher : bloque dès qu\'il est rempli, s\'il est présent', 'à trancher', restes.filter((r) => champDe(r, 'imprime') !== undefined && champDe(r, 'imprime') !== null && !(autres.includes(r) && (gerantCompare(r, v, parCompte) || gerantRegleAvant(r, v, parCompte)))).length);
   for (const r of autres) {
-    const c = gerantCompare(r, v, parCompte), k = c ? null : conciergerieRefaite(r, v, parCompte);
+    const avant = gerantRegleAvant(r, v, parCompte), c = avant || gerantCompare(r, v, parCompte), k = c ? null : conciergerieRefaite(r, v, parCompte);
     if (k) { if (k.vu) ajouter(k.vu, 0); else non('.plateformes.restes[].egal', 'solde égal aux factures de la conciergerie', 'écart entre le solde du compte et les factures de la conciergerie', 1); } else if (!c) pasCompare++;
     else if (r.egal !== true || r.solde !== r.attendu) non('.plateformes.restes[].egal', 'solde égal au papier du gérant', 'écart entre le solde du compte et le papier du gérant', 1);
+    else if (avant) ajouter(REGLE_AVANT, 0);
   }
   non('.plateformes.restes[].egal', 'solde comparé au papier de l\'intermédiaire', 'solde pas comparé au papier de l\'intermédiaire', pasCompare, true);
 
