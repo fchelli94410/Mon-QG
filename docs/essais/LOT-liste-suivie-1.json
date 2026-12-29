@@ -1,0 +1,46 @@
+{
+ "lot": "liste-suivie-1",
+ "code": "cce7908d97785f85925c3220fef0c21ebc3e70a1",
+ "cas": [
+  {
+   "cas": "Un papier rangé dans OneDrive depuis la dernière liste",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « papier rangé depuis la dernière liste », vert : ajouté avec son bien, vu par la liste suivie"
+  },
+  {
+   "cas": "Un fichier déjà suivi, modifié, renommé ou rangé sous un autre bien",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « fichier modifié, renommé ou rangé sous un autre bien », vert : trois mis à jour, aucun doublon, ordre des clés sans effet"
+  },
+  {
+   "cas": "Un fichier de l'ancienne liste qui n'est plus vu dans OneDrive (supprimé, archivé ou dossier déplacé)",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « fichier ou dossier entier plus vu dans OneDrive », vert : gardé, compté, fiche intacte"
+  },
+  {
+   "cas": "Un dossier entier introuvable (404) alors que ses fichiers étaient dans l'ancienne liste",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : même essai, vert : deux fichiers d'un dossier non rendu gardés et comptés"
+  },
+  {
+   "cas": "Rien n'a changé depuis la dernière liste",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « rien de changé », vert : aucune écriture ; document attendu ou bien changé seul écrit"
+  },
+  {
+   "cas": "La liste change en base pendant que OneDrive est lu",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « liste changée en base pendant la lecture », vert : écriture refusée, liste en base intacte"
+  },
+  {
+   "cas": "Aucune liste encore faite pour l'année du passage",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : « aucune liste pour l'année », vert : créée, tout est ajouté"
+  },
+  {
+   "cas": "Un bien de l'ancienne liste qui n'est plus au catalogue de l'année",
+   "conforme": true,
+   "resultat": "tests/liste-suivie-1.test.js : même essai, vert : documents et nom du bien sorti du catalogue gardés"
+  }
+ ]
+}
