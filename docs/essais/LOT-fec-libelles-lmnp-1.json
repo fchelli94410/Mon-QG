@@ -50,7 +50,7 @@
   {
    "cas": "Compte non_rattache (sous-compte du 108 créé par la config)",
    "conforme": true,
-   "resultat": "108900 (non_rattache de la vraie config) absent des libellés propres"
+   "resultat": "compte non_rattache de la vraie config absent des libellés propres"
   }
  ]
 }
