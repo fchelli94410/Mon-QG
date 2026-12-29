@@ -233,3 +233,22 @@ test('panne : OneDrive saturé au téléchargement des libellés = erreur au rob
   await assert.rejects(nu.ranger({ telecharger: async () => { throw new Error('OneDrive 503'); } }), /503/);
   assert.equal(await nu.faits.jeuActif('fec-libelles', AN - 1), null);
 });
+
+test('relecture 1 (FAIBLE) : « FEC seul » sans entité = aucun jeu fec-libelles ; jeu fec-libelles introuvable derrière sa fin = refait, jamais un blocage', async () => {
+  const b = robot(); const r = await b.ranger({ seul: true });
+  assert.equal(r.ok, true); assert.equal(r.libelles, undefined); assert.equal(await b.faits.jeuActif('fec-libelles', AN - 1), null);
+  const c = robot(); await c.ranger(); c.etat.telecharges = 0;
+  const j = c.faits.jeuActif.bind(c.faits);
+  c.faits.jeuActif = async (mot, an) => { if (mot === 'fec-libelles') throw new Error(`fin : jeu jeu:${mot}:${an}:x introuvable`); return j(mot, an); };
+  const r2 = await c.ranger({ maintenant: new Date('2026-02-05T00:00:00Z') });
+  assert.equal(r2.ok, true); assert.equal(r2.libelles, 'range'); assert.equal(c.etat.telecharges, 1);
+});
+
+test('relecture 1 (FAIBLE) : autre version du lecteur du jeu fec = jeux fec et fec-libelles refaits depuis un seul téléchargement', async () => {
+  const b = robot(); await b.ranger(); b.etat.telecharges = 0;
+  const a = await b.faits.jeuActif('fec', AN - 1), autre = { ...a.valeur, version_code: 'fec-v0' };
+  await b.faits.ajouter([[cleJeu('fec', AN - 1, autre), autre], [cleFin('fec', AN - 1, new Date('2026-02-06T00:00:00Z')), { jeu: cleJeu('fec', AN - 1, autre), version_code: 'fec-v0' }]]);
+  const r = await b.ranger({ maintenant: new Date('2026-02-07T00:00:00Z') });
+  assert.equal(b.etat.telecharges, 1); assert.equal(r.deja, false); assert.equal(r.libelles, 'range');
+  assert.equal((await b.faits.jeuActif('fec', AN - 1)).valeur.version_code, VERSION_FEC);
+});

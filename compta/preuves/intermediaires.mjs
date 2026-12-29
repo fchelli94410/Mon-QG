@@ -25,13 +25,13 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 
-/** texte en UTF-8, sinon Windows-1252 (FEC du cabinet : export Windows, « à » sur un octet) ; jamais de caractère perdu en silence */
 /** message du rangement du FEC : déjà rangé, libellés rangés (lot fec-libelles-lmnp-4) @param {any} f */
 export function dejaOuLibelles(f) {
   const lib = f.libelles === 'range' ? ', libellés rangés' : f.libelles === 'contenu-different' ? ', libellés non rangés (contenu différent)' : '';
   return (f.deja ? (f.telecharge ? 'déjà rangé' : 'déjà rangé, rien relu') : 'rangé') + lib;
 }
 
+/** texte en UTF-8, sinon Windows-1252 (FEC du cabinet : export Windows, « à » sur un octet) ; jamais de caractère perdu en silence */
 export function texteBrut(/** @type {Buffer} */ octets) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(octets); } catch { return new TextDecoder('windows-1252').decode(octets); }
 }

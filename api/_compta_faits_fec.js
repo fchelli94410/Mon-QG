@@ -106,10 +106,14 @@ export async function rangerFec(at, an, d = {}) {
   if (!f) return { ok: false, absent: true, ...(actif ? {} : { jamais_range: true }), erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
   const v = actif && actif.valeur;
   // lot fec-libelles-lmnp-4 : location meublée seule : CompteLib dans un jeu à part, lié au doc fec-v1 du même contenu
-  const libActif = ent ? null : await faits.jeuActif(MOT_FEC_LIBELLES, an), lv = libActif && libActif.valeur;
+  // « FEC seul » ou entité : jamais de jeu fec-libelles ; jeu introuvable derrière sa fin = comme absent (refait), jamais un blocage du FEC
+  const sansLib = !!ent || !!d.seul;
+  /** @type {any} */ let libActif = null;
+  if (!sansLib) { try { libActif = await faits.jeuActif(MOT_FEC_LIBELLES, an); } catch (e) { if (!/: jeu .* introuvable$/.test(String(e && /** @type {any} */ (e).message))) throw e; } }
+  const lv = libActif && libActif.valeur;
   const memeFichier = (/** @type {any} */ x) => !!x && !!x.fichier && x.fichier.id === f.id && !!f.modifie && x.fichier.modifie === f.modifie;
   if (v && v.version_code === version && memeFichier(v)) {
-    if (ent || (lv && lv.version_code === VERSION_FEC_LIBELLES && lv.doc === v.doc && memeFichier(lv))) return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0, ...(ent ? {} : { libelles: 'deja' }) };
+    if (sansLib || (lv && lv.version_code === VERSION_FEC_LIBELLES && lv.doc === v.doc && memeFichier(lv))) return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0, ...(sansLib ? {} : { libelles: 'deja' }) };
     // jeu fec déjà rangé, libellés absents : un téléchargement, le doc recalculé doit être celui du jeu fec, sinon rien rangé (non bloquant)
     const oct = f.octets || await (d.telecharger || telechargerItem)(at, f.id);
     const docLu = cleDoc(createHash('sha256').update(oct).digest('hex'), VERSION_FEC);
@@ -143,7 +147,7 @@ export async function rangerFec(at, an, d = {}) {
   // même contenu déjà rangé sous un autre nom ou une autre date : le doc d'origine reste (ajout seul), le fichier lu est dans le jeu
   const docDeja = (await faits.lire([doc[0]])).has(doc[0]);
   // lot fec-libelles-lmnp-4 : libellés du même contenu dans le même envoi (fins en dernier : rien d'actif à moitié)
-  const lib = ent ? null : jeuLibellesFec(an, doc[0], libellesDuFec(octets), f, d.maintenant || new Date());
+  const lib = sansLib ? null : jeuLibellesFec(an, doc[0], libellesDuFec(octets), f, d.maintenant || new Date());
   const libPaires = lib ? [lib.jeu, ...(libActif && libActif.cle === lib.jeu[0] ? [] : [lib.fin])] : [];
   const paires = [...(docDeja ? [] : [doc]), ...lignes, jeu, ...libPaires.slice(0, 1), ...(actif && actif.cle === jeu[0] ? [] : [fin]), ...libPaires.slice(1)];
   const r = await faits.ajouter(paires);
