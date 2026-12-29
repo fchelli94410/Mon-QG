@@ -1,0 +1,106 @@
+{
+  "lot": "FCI-164-controle-1",
+  "code": "090297a81ba1719665584a45b131e8a1c2591a09",
+  "cas": [
+    {
+      "cas": "Société avec un prêt, un compte 164, tableau lu et contrôlé pour l'exercice, restant dû au 31/12 égal au solde du 164",
+      "conforme": true,
+      "resultat": "164-1 (tests/fci-164-controle.test.js) : entrée { compte 164100, solde, restant_du égaux, ecart 0, statut egal, raison null, prets [{ pret, entree, doc du tableau, date de l'échéance retenue, restant_du }] }, statut global egal, refus []. Essai réel en lecture seule (SELECT du 29/12/2026 sur le jeu actif journal-fci:2025, jeu journal-3, et les faits du tableau rangé du jeu documents-fci-pret-pge:2025, calcul hors dépôt par controleEmprunts) : compte 164100 statut egal, écart 0, échéance retenue de décembre de l’exercice (date exacte hors dépôt), document = le tableau rangé, statut global egal, aucun refus ; montants gardés hors dépôt."
+    },
+    {
+      "cas": "Même société, restant dû lu différent du solde d'un centime",
+      "conforme": true,
+      "resultat": "164-2 : solde d'un centime de plus ou de moins que le restant lu : statut ecart, écart 1 ou −1, statut global non-egal."
+    },
+    {
+      "cas": "Prêt remboursé dans l'année : restant 0 sur une échéance avant le 31/12, aucune après, 164 à zéro",
+      "conforme": true,
+      "resultat": "164-3 : restant 0 sur la dernière échéance avant le 31/12, aucune après, 164 à zéro : statut egal, restant_du 0, statut global egal."
+    },
+    {
+      "cas": "Prêt remboursé par anticipation : le tableau dit un restant positif au 31/12, le 164 est à zéro",
+      "conforme": true,
+      "resultat": "164-4 : restant lu positif au 31/12, 164 à zéro : statut ecart (écart négatif), statut global non-egal."
+    },
+    {
+      "cas": "Deux prêts sur deux comptes 164 différents",
+      "conforme": true,
+      "resultat": "164-5 : 164100 et 164200 réglés chacun sur son prêt : deux entrées triées, 164100 egal et 164200 ecart, statut global non-egal."
+    },
+    {
+      "cas": "Deux prêts sur le même compte 164, un seul tableau lu",
+      "conforme": true,
+      "resultat": "164-6 : deux prêts lus sur le même compte : somme des deux restants, egal, deux prêts cités ; un des deux tableaux non lu : compte tableau-non-lu, restant_du et écart null, raison « non rangé ou non contrôlé »."
+    },
+    {
+      "cas": "Tableau d'un autre exercice seulement (aucune échéance dans l'année)",
+      "conforme": true,
+      "resultat": "164-7 : document absent (annuelsControles rend doc null pour un autre exercice) : tableau-non-lu « tableau de l'exercice non rangé ou non contrôlé » ; lecture dont toutes les échéances sont après le 31/12 : tableau-non-lu « aucune échéance de l’exercice ou d’avant sur le tableau »."
+    },
+    {
+      "cas": "Tableau arrêté avant le 31/12 avec un restant non nul",
+      "conforme": true,
+      "resultat": "164-8 : dernière échéance en octobre avec restant non nul, aucune après : tableau-non-lu « tableau arrêté avant la fin de l’exercice »."
+    },
+    {
+      "cas": "Tableau dont la seule échéance ≤ 31/12 est la première",
+      "conforme": true,
+      "resultat": "164-9 : seule échéance ≤ 31/12 = la première : tableau-non-lu « aucune échéance avant celle retenue : restant non contrôlable » (même texte que lireCapitalRestant, 164-M1)."
+    },
+    {
+      "cas": "Compte 165 (dépôts reçus) dans la balance",
+      "conforme": true,
+      "resultat": "164-10 : 165000 dans la balance avec un 164 : une seule entrée (164100) ; 165 seul sans réglage : contrôle null (champ absent)."
+    },
+    {
+      "cas": "Compte 1688 (intérêts courus) dans la balance",
+      "conforme": true,
+      "resultat": "164-11 : 168800 dans la balance : entrée tableau-non-lu « intérêts courus : pas un capital restant dû », 164 egal, statut global non-egal ; 1688 au réglage : refusé (164-17)."
+    },
+    {
+      "cas": "Compte 16 autre que 164 et 165 dans la balance (166, 167, 168x hors 1688) sans réglage",
+      "conforme": true,
+      "resultat": "164-12 : 166000, 167000, 168100 sans réglage : chacun tableau-non-lu « aucun prêt déclaré pour ce compte », statut global non-egal."
+    },
+    {
+      "cas": "Compte 164 du réglage absent de la balance (164 nul)",
+      "conforme": true,
+      "resultat": "164-13 : compte du réglage absent de la balance : solde 0 (jamais −0) ; restant lu 0 : egal ; restant lu positif : ecart."
+    },
+    {
+      "cas": "Compte 164 dans la balance sans prêt au réglage",
+      "conforme": true,
+      "resultat": "164-14 : réglage absent, réglage vide, ou autre compte 164 de la balance sans prêt : tableau-non-lu « aucun prêt déclaré pour ce compte », statut global non-egal."
+    },
+    {
+      "cas": "Solde débiteur du compte 164",
+      "conforme": true,
+      "resultat": "164-15 : solde débiteur : solde négatif comparé tel quel, statut ecart."
+    },
+    {
+      "cas": "Ligne de banque du compte 164 reliée à un autre tableau que celui du réglage",
+      "conforme": true,
+      "resultat": "164-16 : ligne de banque du 164 dont la preuve cite un autre document de tableau : tableau-non-lu « ligne du compte reliée à un autre tableau que celui du réglage » ; preuve du bon tableau et à-nouveau sans preuve : egal."
+    },
+    {
+      "cas": "Réglage emprunts illisible (prêt inconnu du classement, entrée qui n'est pas un tableau à couverture contrat, compte 165 ou 1688, prêt en double)",
+      "conforme": true,
+      "resultat": "164-17 : prêt inconnu, entrée à couverture annuelle, compte 165, compte 1688, prêt en double, entrée incomplète, réglage qui n'est pas une liste : refus écrit dans refus[], compte jamais egal, statut global non-egal, aucune exception."
+    },
+    {
+      "cas": "Société sans compte 16 ni réglage (Chelsy)",
+      "conforme": true,
+      "resultat": "164-18 et 164-J3 : contrôle null ; journal d'une société sans compte 16 ni réglage : aucun champ controles.emprunts, empreinte du journal (version mise à null) égale à celle calculée sur la base b4e6ac13 avant le code (e8402c324b1048fe) ; 164-R1 : route CHELSY : le calcul ne reçoit pas emprunts."
+    },
+    {
+      "cas": "Montant non entier ou date d'échéance absente dans la lecture du tableau",
+      "conforme": true,
+      "resultat": "164-19 : restant non entier, en texte, négatif, date absente, date en double, échéance null, liste absente, solde non entier : tableau-non-lu, statut global non-egal, aucune exception."
+    },
+    {
+      "cas": "Échéance datée du 31/12 mais prélevée en janvier (F4 de l'avis)",
+      "conforme": true,
+      "resultat": "164-20 : échéance datée du 31/12 prélevée en janvier (solde garde la dette) : statut ecart, écart 100 centimes inventés, jamais egal."
+    }
+  ]
+}
