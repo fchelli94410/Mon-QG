@@ -12,7 +12,7 @@ import { nomRange } from './_nom_range.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const TAILLE_MAX = 20 * 1024 * 1024; // message plus gros : laissé, dit dans le bilan
-const MAX_MAILS = 40; // mails traités par nuit ; le reste attend la nuit suivante
+const MAX_MAILS = 40; // mails traités par passage ; le reste attend le passage suivant
 export const cleImap = (id) => `imap:${id}`;
 export const boitesImap = (conf = BOITES) => (conf.boites || []).filter((b) => b.lecture === 'imap');
 const net = (s) => String(s || '').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim();
@@ -66,7 +66,7 @@ export async function lireBoiteImap(b, o = {}) {
       if (Date.now() > finA) { bilan.reste += lot.length - lot.indexOf(uid); break; }
       const taille = Number(((await cx.commande(`UID FETCH ${uid} (RFC822.SIZE)`)).map((l) => /RFC822\.SIZE (\d+)/i.exec(l.texte)).find(Boolean) || [])[1]);
       if (taille > TAILLE_MAX) { bilan.laisses.push({ uid, raison: `trop gros (${Math.round(taille / 1048576)} Mo) : à ranger à la main` }); dernierUid = uid; await ecrire(cleImap(b.id), { uidvalidity, dernierUid, maj: debut }); continue; }
-      if (Date.now() + (taille > 5e6 ? 20000 : 5000) > finA) { bilan.reste += lot.length - lot.indexOf(uid); break; } // 08/12 : pas le temps de finir ce mail avant la limite : nuit suivante
+      if (Date.now() + (taille > 5e6 ? 20000 : 5000) > finA) { bilan.reste += lot.length - lot.indexOf(uid); break; } // 08/12 : pas le temps de finir ce mail avant la limite : passage suivant
       const r = await cx.commande(`UID FETCH ${uid} (BODY.PEEK[])`);
       const brut = r.flatMap((l) => l.litteraux)[0];
       if (!brut) throw new Error(`mail ${uid} illisible`);

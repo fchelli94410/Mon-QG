@@ -108,6 +108,15 @@ test('lecture : seules des commandes de lecture, mot de passe jamais renvoyé, P
   } finally { srv.close(); }
 });
 
+test('lot boite-lue-1 : 41 mails en attente = 40 lus, 1 en reste, passage pas noté ; au passage suivant, le dernier est lu et le passage noté', async () => {
+  const { srv, port } = await fauxServeur(Object.fromEntries(Array.from({ length: 41 }, (_, i) => [i + 1, mail('x', [])]))), mem = memoire(), notes = [];
+  const lire = () => lireBoiteImap(BOITE, { env: { QG_IMAP_FCI_MDP: 'secret"\\1' }, connecter: (x) => ouvrir({ ...x, hote: '127.0.0.1', port, tls: false }), ...mem, deposer: async () => 'ok', noter: async (b) => { notes.push(b); } });
+  try {
+    const a = await lire(); assert.deepEqual([a.ok, a.mails, a.reste, notes.length, mem.m.get('imap:fci').dernierUid], [true, 40, 1, 0, 40]);
+    const b = await lire(); assert.deepEqual([b.ok, b.mails, b.reste, notes.length, mem.m.get('imap:fci').dernierUid], [true, 1, 0, 1, 41]);
+  } finally { srv.close(); }
+});
+
 test('échec : mauvais mot de passe = erreur sans le mot de passe, passage non noté ; sans variable = attente', async () => {
   const { srv, port } = await fauxServeur({ 1: mail('x', []) });
   const notes = [];
