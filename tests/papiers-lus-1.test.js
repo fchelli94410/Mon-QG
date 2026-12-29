@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_MISES_A_PART, lireMisesAPart } from '../compta/preuves/sans-justificatif.js';
-import { ANNULE, NATURES, VERSION_PAPIERS_LUS, lirePapiersLus } from '../compta/preuves/papiers-lus.js';
+import { ANNULE, NATURES, NON_VERIFIE, VERSION_PAPIERS_LUS, lirePapiersLus } from '../compta/preuves/papiers-lus.js';
 import { depensesATrancher } from '../compta/preuves/sans-justificatif-liste.js';
 import { CLES, CLE_PAPIERS_LUS, rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
 import { RAISONS } from '../compta/preuves/journal-message.js';
@@ -119,8 +119,25 @@ test('une jambe refusée : l\'autre l\'est aussi, dans les deux sens', () => {
 });
 
 test('paire que le juge dit annulée : acceptée si les deux jambes sont listées ; annulée sans sa paire dans la liste : refusée', () => {
-  const l1 = L(1, -3490), l2 = L(2, 3490), v = (l) => ({ verdict: 'annule', contrepartie: U(l).id }), r = paire({ v1: v(l2), v2: v(l1) }); assert.deepEqual([jambe(r.j, r.a).compte, jambe(r.j, r.b).compte], [EXPLOITANT, EXPLOITANT]);
+  const l1 = L(1, -3490), l2 = L(2, 3490), v = (l) => ({ verdict: 'annule', contrepartie: U(l).id }), n = { statut: 'annulee' };
+  for (const u of [{}, n]) { const r = paire({ u1: u, u2: u, v1: v(l2), v2: v(l1) }); assert.deepEqual([jambe(r.j, r.a).compte, jambe(r.j, r.b).compte], [EXPLOITANT, EXPLOITANT]); assert.equal(r.j.balance[ATTENTE], undefined); }
+  const seul = une({ u: n, v: v(l2), avec: [l2] }); assert.deepEqual(seul.s.papiers_lus.refusees, [{ ligne: seul.id, code: 'sans-objet' }]); assert.equal(seul.x.compte, ATTENTE);
   const x = une({ v: v(l2), avec: [L(2, 3490, { date: '2031-03-01' })] }); assert.deepEqual(x.s.papiers_lus.refusees, [{ ligne: x.id, code: 'remboursement-possible' }]);
+});
+
+test('le juge désigne une troisième ligne (remboursement d\'une charge déduite) : la paire de la liste est refusée, le crédit reste au compte d\'attente', () => {
+  const l1 = L(1, -3490), l2 = L(2, 3490, { date: '2031-03-20' }), l3 = L(3, -3490, { date: '2031-03-17' }), ua = U(l1), ub = U(l2), uc = U(l3, { regle: 'charge', type: 'lmnp', pcg: '614000', bien: 'b1', statut: 'a-prouver' }), us = [ua, ub, uc];
+  const lire = (va, vb) => J([l1, l2, l3], us, null, { ...LUS(P(ua), P(ub, { annule: ua.id })), verdicts: parLigne([V(ua, va), V(ub, vb), V(uc)]) }), vers = { verdict: 'annule', contrepartie: uc.id };
+  for (const [j, premier] of [[lire({}, vers), ub.id], [lire(vers, {}), ua.id]]) { assert.deepEqual([jambe(j, l1).compte, jambe(j, l2).compte], [ATTENTE, ATTENTE]); assert.deepEqual(j.sans_justificatif.papiers_lus.refusees.map((x) => x.code).sort(), ['paire-refusee', 'remboursement-possible']); assert.equal(j.sans_justificatif.papiers_lus.refusees.find((x) => x.code === 'remboursement-possible').ligne, premier); }
+});
+
+test('sortie de fin d\'année : crédit du même montant en janvier dans la banque = refusée ; banque de janvier absente = raison « non vérifié »', () => {
+  const l = L(1, -3490, { date: '2031-12-20' }), u = U(l), jan = L(2, 3490, { date: '2032-01-05' }), j = J([l, jan], [u], null, LUS(P(u))); assert.equal(jambe(j, l).compte, ATTENTE); assert.deepEqual(j.sans_justificatif.papiers_lus.refusees, [{ ligne: u.id, code: 'remboursement-possible' }]);
+  const k = J([l], [u], null, LUS(P(u))); assert.equal(jambe(k, l).compte, EXPLOITANT); assert.equal(jambe(k, l).raison, `${HORS} ; ${NON_VERIFIE}`);
+});
+
+test('même ligne de banque imprimée deux fois : refusée, reste au compte d\'attente', () => {
+  const l = L(1, -3490), u = U(l), j = J([l, { ...l }], [u], null, LUS(P(u))); assert.deepEqual(j.sans_justificatif.papiers_lus.refusees, [{ ligne: u.id, code: 'ligne-inconnue' }]); assert.equal(j.balance[ATTENTE].solde, 3490); assert.equal(j.balance[EXPLOITANT]?.solde ?? 0, J([l], [u], null).balance[EXPLOITANT]?.solde ?? 0);
 });
 
 test('crédit du même montant après l\'achat, hors de la liste : refusé ; avant l\'achat ou après le délai : sans effet', () => {
