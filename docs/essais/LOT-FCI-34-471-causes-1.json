@@ -1,0 +1,81 @@
+{
+  "lot": "FCI-34-471-causes-1",
+  "code": "7e450c9228e5497a7c120186f4dcf509662541d1",
+  "cas": [
+    {
+      "cas": "Ligne réelle du solde de dette (famille 10, aucun tiers connu), relevés de l'exercice de tous les autres comptes suivis complets en base, lignes lues issues des mêmes relevés, entrée avec drapeau, recherche notée (candidats_non_lus 0) et décompte trouvé hors base.",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire) : ligne fci-ca-courant|80003796…|21, autres comptes suivis tous complets (8 comptes, 113 relevés à releves-3, 0 ligne hors relevés) ; raison de classement = raisonGenerique(10) (égalité vraie) ; pièce attente-decompte-dette posée, papier « trouvé (mail), à ranger en base », jamais « lu » ; jambe 471 à prouver ; compteur de l'étape 38 mesuré 0/14/346 avant, 0/180/180 après (0 juste de plus). Test 471c-1 et 471c-18 verts."
+    },
+    {
+      "cas": "Ligne réelle de l'assureur (famille 4, aucun n° de contrat), recherche de famille datée et antérieure à la recherche de l'entrée, appel trouvé hors base, décision de rémunération non trouvée.",
+      "conforme": true,
+      "resultat": "Essai réel : ligne fci-ca-courant|80003796…|3 (famille 4) : texte générique admis (recherche de l'entrée du 2026-12-28 plus récente que la recherche de famille du 22/12/2026) ; la jambe ne porte plus la recherche de famille ; pièce attente-appel-assureur posée avec la recherche de l'entrée, appel « trouvé (mail), à ranger en base » ; raison d'origine gardée en texte (raison_origine) ; à prouver, en attente. Tests 471c-14 et 471c-19 verts."
+    },
+    {
+      "cas": "Un seul autre compte suivi dont le jeu de relevés de l'exercice est incomplet, absent, ou a un point à prouver (cas courant pour l'exercice en cours, jeu provisoire compris).",
+      "conforme": true,
+      "resultat": "Tests 471c-3 et 471c-9 verts : jeu absent, non complet, point à prouver du compte ou solde non calculé = « relevés de <id> incomplets », jamais « complets », aucune pièce. Données réelles 2025 : aucun cas (tous complets)."
+    },
+    {
+      "cas": "État des relevés des autres comptes non fourni (ancien appelant, tests existants) ou lignes lues d'une autre version du lecteur, ou d'un relevé absent du jeu complet.",
+      "conforme": true,
+      "resultat": "Test 471c-2 vert : sans état, texte « non jugés ici » gardé octet pour octet et aucun champ autres_releves ; 471c-8 : ligne lue d'un relevé absent du jeu complet = incomplets ; 471c-22 : aucune pièce ; cg-26 inchangé et vert (npm test)."
+    },
+    {
+      "cas": "Ligne de famille 6, 10 ou 11 avec une ligne de montant opposé trouvée dans un autre compte suivi.",
+      "conforme": true,
+      "resultat": "Test 471c-4 vert : ligne de montant opposé trouvée = segment « candidate non prouvée » inchangé, même avec les relevés complets."
+    },
+    {
+      "cas": "Entrée sans raison_famille_admise, valeur true seule, objet sans recherche notée, ou entrée d'un autre exercice",
+      "conforme": true,
+      "resultat": "Tests 471c-15 et 471c-20 verts : drapeau absent, true seul, objet sans recherche notée, autres_preuves avec chiffre ou « ; », autre exercice : rien d'admis, raison d'origine remise en tête de la jambe, aucune pièce, bloquante."
+    },
+    {
+      "cas": "Recherche de l'entrée plus ancienne ou du même jour que la plus récente date de la recherche de famille ; aucune date ; ou une suite de chiffres en forme de date hors du gabarit JJ/MM/AAAA (date sans année, date ISO, mois en lettres) dans le texte de famille ; ou recherche de famille « non notée pour l'exercice ».",
+      "conforme": true,
+      "resultat": "Tests 471c-13 et 471c-14 verts : recherche de l'entrée du même jour ou plus ancienne, aucune date, date sans année, ISO ou mois en lettres, recherche de famille non notée : rien d'admis ; plage d'années ignorée."
+    },
+    {
+      "cas": "Raison générique suivie d'un autre segment (montant différent d'une échéance, motif en face, mention provisoire, plusieurs n° de contrat).",
+      "conforme": true,
+      "resultat": "Test 471c-17 vert : texte générique suivi d'un autre segment, ou avec « non jugés ici » ou « incomplets » : égalité exacte refusée, aucune pièce."
+    },
+    {
+      "cas": "Une seule des deux lignes admise (par exemple la dette sans drapeau).",
+      "conforme": true,
+      "resultat": "Test 471c-21 vert : une seule des deux lignes admise : cause « compte d'attente 471000 : nature inconnue », bloquante."
+    },
+    {
+      "cas": "Jambe d'à-nouveau ou jambe prouvée au compte d'attente avec les deux lignes en attente.",
+      "conforme": true,
+      "resultat": "Couvert par les tests cg-27 à cg-30 de tests/fci-34-attente-cg.test.js (code de jambesAttenteNommees inchangé), verts dans npm test : jambe d'à-nouveau ou prouvée au compte d'attente = cause globale bloquante. Données réelles : le journal en ligne n'a que les deux écritures du 471."
+    },
+    {
+      "cas": "Jeu Chelsy (aucune entrée leve_attente ; règles de familles 6 et 10 présentes en config).",
+      "conforme": true,
+      "resultat": "Essai réel CHELSY (jeu classement 176ef2de…, 48 lignes, journal refait avant/après) : 0 pièce posée ; statuts, lettrages et preuves des 96 jambes égaux ; reliées 39 avant et après ; compteurs du classement (reliée 39, à prouver 9) égaux ; 4 raisons changées (0cedf46b…|5, 58b32e38…|4, 6ce002c8…|4, 79702282…|4), seul le segment jugé ; chaque raison seule reste bloquante avant et après. Versions banque-entite-17 et journal-8."
+    },
+    {
+      "cas": "Loyer FCI de famille 6 et autres relevés complets (avenant rangé par le lot 32-9, pas encore dans la base).",
+      "conforme": true,
+      "resultat": "Essai réel : loyers FCI de famille 6 tous avec une ligne en face, raison inchangée ; test 471c-6 vert (seul le segment de fin change, statut et montant inchangés). 32-9 pas dans la base : partieAvenant à revérifier par ses tests à la fusion."
+    },
+    {
+      "cas": "Autre compte suivi dont le jeu des relevés est complet, mais dont un relevé de l'exercice n'a pas ses lignes dans compta_lignes à la version du lecteur (version changée, relevé pas encore relu)",
+      "conforme": true,
+      "resultat": "Test 471c-7 vert : jeu complet de deux relevés, lignes d'un seul relevé au journal de banque à la version du lecteur = incomplets ; les deux = complets. Données réelles : 113 relevés sur 113 à releves-3."
+    },
+    {
+      "cas": "Entrée avec le drapeau sur une ligne de famille 6 ou 11",
+      "conforme": true,
+      "resultat": "Test 471c-16 vert : drapeau sur une ligne de famille 6 ou 11 : rien d'admis, bloquante."
+    },
+    {
+      "cas": "Autre compte suivi servi par deux entités, jeu des relevés d'une seule entité présent et complet",
+      "conforme": true,
+      "resultat": "Test 471c-10 vert : compte servi par deux entités, un seul jeu présent et complet = complets ; l'autre jeu le porte non prouvé = incomplets. Données réelles : releves-perso absent, comptes LMNP jugés sur le jeu releves (complets)."
+    }
+  ]
+}
