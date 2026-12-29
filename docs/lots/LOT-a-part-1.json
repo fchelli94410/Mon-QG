@@ -1,0 +1,133 @@
+{
+ "lot": "a-part-1",
+ "objet": "Dépenses non rattachées mises à part, rien déduit",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a86ac8267e7396689",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "1b1fafff4da3d81bff3a9ab083583a6a363e78e1",
+ "relu": "177a392779240c23c48722581d88159e48b2ba2f",
+ "rapport": "docs/lots/LOT-a-part-1-relecture.md",
+ "rapport_sha256": "1f735bcdde0b3fed738220a4291d72e80dcb44e3967227700ac569602ee8f8b1",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-non-rattache"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 29/12/2026, 8 h 39 (carte « Mettre à part ces 110 dépenses 2025 sans papier ? ») : « Oui, à part, rien déduit » ; la carte précisait : elles vont sur une ligne « non rattaché, à prouver » au 31/12/2025 ; un papier retrouvé plus tard se rattache toujours",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « dépense de la liste : débit du 108900 à la date de la banque, à prouver, jamais une charge », vert ; liste rangée en base sur l'accord écrit"
+   },
+   {
+    "demande": "Fil Planifier, 29/12 : seulement ces lignes, repérées par leur référence de banque et rangées en base, jamais de nom ni de montant dans le dépôt ; chaque ligne garde sa date, son montant et son « à prouver »",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « deux dépenses pareilles le même jour, une seule dans la liste » et « base : liste lue », verts ; aucune référence, nom ni montant réel dans le dépôt"
+   },
+   {
+    "demande": "Fil Planifier, 29/12 : une dépense de la liste qui trouve son papier sort de la ligne ; les liens incertains, les recherches pas finies et les entrées d'argent n'y vont pas",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « papier relié, cité ou rapprochement non fait » et « entrée d'argent, ligne rangée par une règle, ligne absente du relevé », verts"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement à une personne, sans papier, dans la liste acceptée",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « dépense de la liste : débit du 108900 », vert"
+   },
+   {
+    "cas": "Achat payé dans un relevé de carte (part #k) de la liste",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « part de carte : à sa date d'achat », vert"
+   },
+   {
+    "cas": "Une dépense de la liste a trouvé son papier depuis (pièce reliée, ou papier cité par le juge des pièces)",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « papier relié, cité ou rapprochement non fait », vert"
+   },
+   {
+    "cas": "Le libellé, le montant, la date ou le compte de la ligne ne sont plus ceux de l'accord",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « ligne changée depuis l'accord », vert"
+   },
+   {
+    "cas": "Un crédit du même montant existe dans le délai (deux lignes réelles)",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « crédit du même montant après la dépense », vert"
+   },
+   {
+    "cas": "Une entrée d'argent glissée dans la liste",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « entrée d'argent, ligne rangée par une règle », vert"
+   },
+   {
+    "cas": "Deux achats du même jour, même marchand, même montant, un seul dans la liste",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « deux dépenses pareilles le même jour », vert"
+   },
+   {
+    "cas": "Exercice sans liste (2026)",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « sans liste : journal identique au champ près », vert"
+   },
+   {
+    "cas": "Contrôle de validation de l'exercice",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « validation : la ligne mise à part ne compte plus », vert"
+   },
+   {
+    "cas": "Écran des dépenses sans justificatif",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « écran : une dépense mise à part n'est plus posée », vert"
+   },
+   {
+    "cas": "L'utilisateur a choisi lui-même « compter » ou « ne pas compter » pour une ligne de la liste, choix accepté ou refusé",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « choix personnel sur la même ligne », vert"
+   },
+   {
+    "cas": "La ligne règle une facture de l'exercice précédent (dette lue)",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « ligne qui règle une facture de l'exercice précédent », vert"
+   },
+   {
+    "cas": "Achat par carte daté de l'exercice précédent, prélevé dans l'exercice",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « part de carte : achat de l'année d'avant : jamais au 108900 », vert"
+   },
+   {
+    "cas": "Une règle de classement range désormais la ligne (sans objet), ou elle a disparu du relevé",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « entrée d'argent, ligne rangée par une règle, ligne absente du relevé », vert"
+   },
+   {
+    "cas": "Exercice déjà validé et papier retrouvé après",
+    "fait": true,
+    "preuve": "chemin inchangé par le lot : le journal figé est remis tel quel (tests/journal-fige-lmnp.test.js, vert)"
+   },
+   {
+    "cas": "Ouverture de 2026",
+    "fait": true,
+    "preuve": "chemin inchangé par le lot : l'ouverture de 2026 est le bilan 2025 déposé (api/_compta_ouverture_lmnp.js : FEC et 2033-A du cabinet), le journal de l'appli n'y est pas lu (tests/ouverture-source-branche.test.js, vert)"
+   },
+   {
+    "cas": "Comparaison au cabinet, qui n'a pas de 108900",
+    "fait": true,
+    "preuve": "tests/a-part-1.test.js : « comparaison au cabinet : 108900 relu au 108000 », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/a-part-1.test.js : « liste d'une autre forme, en double, nombre ou total différent de l'accord : illisible en entier », vert",
+   "service_sature": "tests/a-part-1.test.js : « changée pendant le calcul ou lecture ratée = rien d'écrit », vert",
+   "donnee_absente": "tests/a-part-1.test.js : « sans liste : journal identique au champ près » et « réglage : … absent = refus dit », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, ou retrait de la clé non-rattache:<an>, puis Classement LMNP : les lignes reviennent au compte d'attente",
+  "controle_en_ligne": "Au Classement LMNP 2025 qui suit la mise en ligne, sans rien modifier : le 108900 porte les lignes acceptées (deux refusées attendues) ; le compte d'attente baisse du même nombre et du même total ; charges, produits et résultat inchangés au centime."
+ }
+}

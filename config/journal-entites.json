@@ -34,6 +34,7 @@
     },
     "contreparties": {},
     "attente": "471000", "virement_interne": "580000", "exploitant": "108000", "carte": "467900",
+    "non_rattache": { "compte": "108900", "lib": "Compte de l'exploitant, dépenses non rattachées, à prouver", "_source": "Lot a-part-1 (29/12/2026), règle config/decisions-compta.json › lmnp-non-rattache : subdivision du 108, jamais une charge, dépenses acceptées par écrit par l'utilisateur (clé non-rattache:<an>)" },
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
     "_journal_intermediaires": "Lot A77n (action 77, 24/12/2026) : journal unique des écritures des intermédiaires (plateformes, autre profil, gérants, conciergerie), seule source de ce code et de ce libellé pour les quatre modules et la liste fermée journauxLmnp (compta/preuves/journal-lmnp.js).",
