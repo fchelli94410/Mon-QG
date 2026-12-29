@@ -158,20 +158,23 @@ test('OD-7 propriété : pour tout journal produit, aucune OD de CA3 ne rend le 
     const r = journal(CFG, ls, lu(jeuTva({ 2: { c: 200000, d } })));
     assert.ok(mvt(r, '445660', 2) >= 0, `déductible ${dj} / case ${d}`);
     assert.equal(!!odCa3De(r, 2), dj === d, `OD seulement à l'égalité (${dj} / ${d})`);
+    // relecture FAIBLE 5 : le statut « OD écrite » va avec une OD présente au journal et jamais refusée
+    assert.ok(!r.journal.controles.refusees.some((/** @type {any} */ x) => String(x.source).startsWith('ca3-')), `aucune OD de CA3 refusée (${dj} / ${d})`);
+    assert.equal(/OD de CA3 écrite/.test(String(statutT(r, 2).raison)), !!odCa3De(r, 2), `statut « écrite » seulement si l'OD est au journal (${dj} / ${d})`);
   }
 });
 
 test('OD-8 trimestre à 0 avec un prélèvement rattaché : aucune écriture, statut « trimestre à 0 », prélèvement relié (raison), statut de la ligne inchangé', () => {
   k = 0;
-  const p = L('04-25', -40000, 'r-impots'); // inventé
-  const r = journal(CFG, [p], lu(jeuTva({ 1: { p: [p.id], ep: 40000 } }))); // inventé
+  const p = L('04-11', -23700, 'r-impots'); // inventé
+  const r = journal(CFG, [p], lu(jeuTva({ 1: { p: [p.id], ep: 23700 } }))); // inventé
   assert.equal(odCa3De(r, 1), null);
   assert.ok(!r.journal.ecritures.some((/** @type {any} */ x) => String(x.source).startsWith('ca3-')), 'jamais une OD à 0');
   assert.equal(statutT(r, 1).statut, 'a-prouver'); assert.match(statutT(r, 1).raison, /trimestre à 0/);
   const y = r.journal.ecritures.find((/** @type {any} */ x) => x.source === p.id).lignes.find((/** @type {any} */ z) => z.compte === '445510');
   assert.equal(y.statut, 'a-prouver', 'statut inchangé');
   assert.match(y.raison, /^raison du classement inventée ; paiement de la CA3 du T1 rattaché par le jeu TVA/);
-  assert.match(y.raison, /écart avec la nette due : 40000 centimes/);
+  assert.match(y.raison, /écart avec la nette due : 23700 centimes/);
   assert.equal(r.journal.controles.tva_ca3.liens_relies, 1); assert.equal(r.journal.controles.tva_ca3.a_zero, 4, 'les 4 trimestres de ce jeu sont à 0');
 });
 
@@ -186,7 +189,7 @@ test('OD-9 crédit de TVA (crédit à reporter ou crédit reporté non nul) : au
 
 test('OD-10 contrôle (d′) : T4 écrit → solde du compte à décaisser au 31/12 comparé à la nette due du T4 du jeu, causes lues dans le jeu ; T4 sans OD → « à prouver : OD du T4 non écrite » avec la cause', () => {
   k = 0;
-  const p = L('07-24', -150000, 'r-impots'); // inventé : paiement du T2 plus grand que la nette due
+  const p = L('07-09', -150000, 'r-impots'); // inventé : paiement du T2 plus grand que la nette due
   const ls = [L('05-10', 100000, 'r-coll'), p, L('11-10', 50000, 'r-coll')]; // inventé
   const r = journal(CFG, ls, lu(jeuTva({ 2: { c: 100000, p: [p.id], ep: 50000 }, 4: { c: 50000 } }))); // inventé
   assert.ok(odCa3De(r, 2)); assert.ok(odCa3De(r, 4));
@@ -202,7 +205,7 @@ test('OD-10 contrôle (d′) : T4 écrit → solde du compte à décaisser au 31
 
 test('OD-11 paiement de la CA3 du T4 de l\'exercice précédent et prélèvement non attribué : reliés par la raison seulement, statut inchangé, aucune OD nouvelle', () => {
   k = 0;
-  const p0 = L('01-23', -70000, 'r-impots'), px = L('09-02', -3000, 'r-impots'); // inventé
+  const p0 = L('01-14', -70000, 'r-impots'), px = L('09-02', -3000, 'r-impots'); // inventé
   const t = lu(jeuTva({}, { paiements_exercice_precedent: [{ id: p0.id, date: p0.date, reference: 'R', montant: p0.montant }], debits_3310ca3_non_attribues: [{ id: px.id, date: px.date, reference: 'R2', montant: px.montant }] })); // inventé
   const r = journal(CFG, [p0, px], t);
   const y0 = r.journal.ecritures.find((/** @type {any} */ x) => x.source === p0.id).lignes.find((/** @type {any} */ z) => z.compte === '445510');
@@ -332,8 +335,8 @@ test('OD-21 chargeur : jeu TVA lu une fois (jeuActif), panne de la base = « ill
 
 test('OD-22 forme des journaux : chaque champ de controles.tva_ca3 est connu de config/forme-journaux.json', () => {
   k = 0;
-  const p = L('04-25', -40000, 'r-impots'); // inventé
-  const r = journal(CFG, [L('05-10', 200000, 'r-coll'), L('05-12', -100, 'r-ded'), p], lu(jeuTva({ 1: { p: [p.id], ep: 40000 }, 2: { c: 200000, d: 100 } }))); // inventé
+  const p = L('04-11', -23700, 'r-impots'); // inventé
+  const r = journal(CFG, [L('05-10', 200000, 'r-coll'), L('05-12', -100, 'r-ded'), p], lu(jeuTva({ 1: { p: [p.id], ep: 23700 }, 2: { c: 200000, d: 100 } }))); // inventé
   const F = req('../config/forme-journaux.json').journaux.societe, connus = new Set([...F.donnees, ...Object.keys(F.exigences)]);
   /** @type {string[]} */ const champs = [];
   const parcourir = (/** @type {any} */ v, /** @type {string} */ c) => { champs.push(c); if (Array.isArray(v)) v.forEach((x) => parcourir(x, `${c}[]`)); else if (v && typeof v === 'object') for (const [kk, x] of Object.entries(v)) parcourir(x, `${c}.${kk}`); };
