@@ -80,12 +80,12 @@
     {
       "cas": "Année sur deux chiffres en lettres (« 1er sept. au 30 sept. 25 ») et jour impossible (« 1er au 31 septembre 2025 »)",
       "conforme": true,
-      "resultat": "même test cas 16 et 17 : [] et raison gardée"
+      "resultat": "même test cas 16 : « 1er sept. au 30 sept. 25 » [] et raison gardée ; test cas 6 : « du 1er au 31 septembre 2025 » null et « période illisible »"
     },
     {
       "cas": "Année écrite au début seulement (« 1er janvier 2025 au 31 mars »)",
       "conforme": true,
-      "resultat": "même test cas 16 et 17 : année au début seulement, [] et raison gardée"
+      "resultat": "même test cas 17 : « 1er janvier 2025 au 31 mars » [] et raison gardée"
     }
   ]
 }
