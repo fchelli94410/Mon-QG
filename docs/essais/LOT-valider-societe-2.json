@@ -1,6 +1,6 @@
 {
  "lot": "valider-societe-2",
- "code": "7512150162e8f9a1842995407f99a9c6824f1a04",
+ "code": "56d76edf9f457c9209f5d3f59d3d28f81e6ddfe9",
  "cas": [
   {
    "cas": "Jambe « à prouver » dont la raison est entièrement dans la liste (au moins un papier nommé, autres segments liés)",
@@ -25,7 +25,7 @@
   {
    "cas": "Compte de la balance « à prouver »",
    "conforme": true,
-   "resultat": "VS2-4 et VS2-7 : une cause bloquante, un point cité sous le numéro du grand livre, ou aucune cause connue : le compte bloque."
+   "resultat": "VS2-4, VS2-7 et VS2-18 : une cause bloquante, un point cité sous le numéro du grand livre ou sous un compte frère, ou aucune cause connue : le compte bloque."
   },
   {
    "cas": "Compte « à prouver » par le seul réglage (convention d'un dépôt à terme non rangée), avec ou sans jambe à prouver, compte de banque suivi compris",
@@ -50,7 +50,7 @@
   {
    "cas": "Statut du résultat avant impôt « à prouver »",
    "conforme": true,
-   "resultat": "VS2-8 : résultat levé seulement avec toutes ses lignes ; aucune ligne 6 ou 7 levée : bloque."
+   "resultat": "VS2-8 et VS2-18 : résultat levé seulement avec toutes ses lignes ; une ligne 6 levée et une bloquante, ou aucune levée : bloque."
   },
   {
    "cas": "Jambe de banque, de carte ou de virement interne « à prouver »",
