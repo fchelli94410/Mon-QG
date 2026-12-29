@@ -1,0 +1,146 @@
+{
+ "lot": "soldes-tiers-1",
+ "code": "7a3f20d8bf7594667a3155a62e519e3951422d82",
+ "cas": [
+  {
+   "cas": "Gérant à autres lots : début imprimé différent de 0, réglé par des virements imprimés en janvier et datés de l'année d'avant, à-nouveaux lus et nuls, 12 virements rapprochés, compte égal au solde attendu",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » et « juge : égal », verts ; vraies lignes de janvier 2025 lues en base : un seul virement, daté de décembre"
+  },
+  {
+   "cas": "PIÈGE : même gérant, compte différent d'un centime du solde attendu",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « juge : égal au solde attendu », vert"
+  },
+  {
+   "cas": "PIÈGE : virements de janvier datés de l'année d'avant d'un autre montant que le solde du 1er janvier, ou sans date lisible",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+  },
+  {
+   "cas": "PIÈGE : à-nouveaux non lus, ou compte ouvert dans les à-nouveaux alors que le solde a été réglé l'année d'avant",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+  },
+  {
+   "cas": "PIÈGE : un mois de récapitulatif manque, ou les soldes imprimés ne se suivent pas",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+  },
+  {
+   "cas": "Gérant à autres lots avec un début imprimé à 0 et gérant sans récapitulatif",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « début imprimé à 0 », vert ; essais du lot intermediaires-papier-1, verts"
+  },
+  {
+   "cas": "PIÈGE : journal rangé avant ce lot, sans le fait nouveau, ou fait qui n'est pas exactement vrai",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « juge : sans le fait nouveau », vert"
+  },
+  {
+   "cas": "Facture annuelle de conciergerie sans bien imprimé, total perçu prouvé égal au centime aux versements du bien, rangée dans le dossier de ce bien",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert ; la vraie facture 2025 rejouée hors ligne avec ce code : écrite, équilibrée, à prouver"
+  },
+  {
+   "cas": "PIÈGE : preuve du total perçu refusée (écart d'un centime, export absent, facture à prouver)",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « total perçu égal aux versements » et « preuve refusée », verts"
+  },
+  {
+   "cas": "PIÈGE : preuve calculée sur une autre clé du jeu de la conciergerie, sur un autre jeu ou pour un autre bien",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « preuve refusée, d'une autre clé », vert"
+  },
+  {
+   "cas": "PIÈGE : pièce rangée dans le dossier d'un autre bien, ou pièce qui porte un autre bien",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « bien prouvé, mais la pièce est jugée en entier », vert"
+  },
+  {
+   "cas": "PIÈGE : facture mensuelle d'une conciergerie sans bien noté",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « facture mensuelle sans bien noté », vert"
+  },
+  {
+   "cas": "PIÈGE : janvier imprime un autre virement daté de l'exercice en plus de celui de l'année d'avant",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+  },
+  {
+   "cas": "PIÈGE : un crédit du montant du solde d'ouverture, ou au nom du gérant, non rapproché d'un récapitulatif, est en banque début janvier, classé sous une autre règle ou non classé",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « crédit de janvier non rapproché », vert"
+  },
+  {
+   "cas": "PIÈGE : solde imprimé du 1er janvier négatif (l'exploitant doit au gérant)",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+  },
+  {
+   "cas": "PIÈGE : aucun virement du gérant rapproché en janvier (relevé de janvier peut-être non lu)",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « sans relevé de janvier », vert"
+  },
+  {
+   "cas": "PIÈGE : libellé du virement de janvier qui ne porte pas une date complète (jour, mois, année)",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+  },
+  {
+   "cas": "PIÈGE : texte imprimé de la facture annuelle absent ou illisible en base",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « texte imprimé qui nomme un autre bien », vert"
+  },
+  {
+   "cas": "Solde d'ouverture réglé par deux virements imprimés, tous deux datés de l'année d'avant",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » et « juge : égal », verts ; vraies lignes de janvier 2025 lues en base : un seul virement, daté de décembre"
+  },
+  {
+   "cas": "PIÈGE : bien prouvé, mais pièce au montant non vérifié ou différent, d'un autre exercice, en autre devise, notée « à vérifier » ou d'une autre entité",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « bien prouvé, mais la pièce est jugée en entier », vert"
+  },
+  {
+   "cas": "PIÈGE : bien prouvé, mais facture déjà au 401, reliée à un débit, ou de même montant ailleurs",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « doubles comptes et copies », vert"
+  },
+  {
+   "cas": "PIÈGE : le texte imprimé de la facture nomme un autre bien",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « texte imprimé qui nomme un autre bien », vert"
+  },
+  {
+   "cas": "PIÈGE : total perçu nul, ou jeu « taxe-tva » ou liasse périmés",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « total perçu égal aux versements » et « preuve refusée », verts"
+  },
+  {
+   "cas": "Bien prouvé à quote-part",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+  },
+  {
+   "cas": "Bien prouvé, dossier de la pièce absent",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+  },
+  {
+   "cas": "Réserve nouvelle sur la ligne",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+  },
+  {
+   "cas": "PIÈGE : deux copies de la facture annuelle notées différemment, l'une avec le bien, l'autre sans",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « doubles comptes et copies », vert"
+  },
+  {
+   "cas": "Facture annuelle dont la pièce porte déjà le bien",
+   "conforme": true,
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+  }
+ ]
+}
