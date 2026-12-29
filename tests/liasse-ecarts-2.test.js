@@ -68,7 +68,7 @@ const docJuste = (/** @type {any} */ r, /** @type {string} */ id) => {
 };
 
 test('ec2-0 : version de la liasse montée à 37', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-43');
   assert.match(RAISON_A_PRESENTER(AN), /présumés erronés/); assert.match(RAISON_A_PRESENTER(AN), /PCG art\. 122-6/); assert.match(RAISON_A_PRESENTER(AN), /CGI art\. 38-4 bis/);
   assert.match(RAISON_A_PRESENTER(AN), new RegExp(`écarts ${AN}`));
 });

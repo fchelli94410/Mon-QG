@@ -140,7 +140,7 @@ test('pv-10 (M1) : liste réelle version 6, contexte C-QP-PREUVE-PV à reconnais
   for (const x of brut.contextes) assert.ok(!('motifs' in x) && !('motif' in x) && !('regex' in x), x.id);
   // preuvePvSci fabrique son segment par segmentPreuvePv (une seule source du texte)
   assert.match(src('compta/faits/od-fin.js'), /raison: `\$\{segmentPreuvePv\(v\.date_decision, c\.source\.trim\(\), st\.source\.trim\(\)\)\}\$\{reserve\}\$\{limite\}`/);
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-43');
 });
 
 test('pv-11 (M1) : verifierAttente : reconnaisseur inconnu, sans papier, papier inconnu, mêlé à textes ou forme, clé en plus = erreur ; C-ALTERNATIVE gardé', () => {

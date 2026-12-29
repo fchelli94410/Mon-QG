@@ -172,7 +172,7 @@ test('cg-5 (piège) : cause globale mêlée à une cause de code : contrôle fau
 });
 
 test('cg-6 (piège) : ancienne liste, ancien réglage : versions montées ; texte unique du compte d\'attente refusé ; statut de banque sans leve : bloquante', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-43');
   assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
   assert.equal(VERSION_JOURNAL, 'journal-7');
   const r = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: 'appel de cotisation … et pour toute autre ligne la pièce nommée dans sa raison' } });
