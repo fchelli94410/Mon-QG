@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
-import { AVANT_NON_VERIFIE, CAUTION_NON_VERIFIEE, CHARGES_A_REVOIR, CONDITIONS_PLACE, CONSTATS, ENTREES, NON_VERIFIE, RENDU_APRES, VERSION_PAPIERS_LUS, lirePapiersLus } from '../compta/preuves/papiers-lus.js';
+import { AVANT_NON_VERIFIE, CAUTION_NON_VERIFIEE, CHARGES_A_REVOIR, CONDITIONS_PLACE, CONSTATS, ENTREES, NON_VERIFIE, RENDU_APRES, VERSION_PAPIERS_LUS, jugerPapiersLus, lirePapiersLus } from '../compta/preuves/papiers-lus.js';
 import { REGLAGES, jugerJournal } from '../compta/preuves/journal-validable.js';
 import { VERSION_PAYPAL_BANQUE } from '../compta/faits/paypal-banque.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
@@ -72,11 +72,16 @@ test('entrée qui rend une dépense déjà mise à part ou chez l\'exploitant : 
   const choix = { [u.id]: { compte: 'A', date: u.date, date_achat: null, montant: -3700, libelle: `L ${u.id}`, choix: 'ne-pas-compter', le: '2032-01-02T10:00:00.000Z' } }; assert.deepEqual(refus(entree({}, { decisions: choix }).j), []);
 });
 
-test('la dépense nommée est en charge, reliée, comptée par l\'utilisateur, ou réglée une dette : entrée refusée et dite', () => {
+test('la dépense nommée est en charge, reliée, ou comptée par l\'utilisateur : entrée refusée et dite', () => {
   const dit = (r, code = 'remboursement-possible') => assert.deepEqual(refus(r.j), [{ ligne: r.ue.id, code }]), u = U(L(1, -3700));
   dit(entree({ statut: 'classee', raison: null, type: 'lmnp', regle: 'charge', pcg: '614000', bien: 'b1' })); dit(entree({ statut: 'piece-reliee' })); dit(entree({ type: 'interne', regle: 'interne', statut: 'classee', raison: null }));
   dit(entree({}, { decisions: { [u.id]: { compte: 'A', date: u.date, date_achat: null, montant: -3700, libelle: `L ${u.id}`, choix: 'compter', le: '2032-01-02T10:00:00.000Z' } } }));
   dit(entree({}, { c: { autre: { ligne: 'A|r1|9#0', date: '2031-06-10', montant: -3700 } } }), 'ligne-inconnue'); dit(entree({}, { c: { autre: { ...vue(u), date: '2031-06-09' } } }), 'ligne-changee');
+});
+
+test('la dépense nommée règle une dette de l\'exercice précédent (compte 401) : refusée ; sans dette : admise', () => {
+  const u = U(L(1, -3700)), e = U(L(2, 3700, { date: '2031-07-10' })), unites = new Map([[u.id, u], [e.id, e]]), juge = (reglees) => jugerPapiersLus({ an: AN, liste: lirePapiersLus(LISTE({ cherchees: [RETOUR(e, vue(u))] }), AN), unites, libelles: { [e.id]: `L ${e.id}` }, verdicts: parLigne([V(u), V(e)]), credits: [], delai: DELAI, doubles: new Set(), choisies: new Set(), reglees });
+  assert.deepEqual(juge(null).refusees, []); assert.deepEqual(juge(new Map([[u.id, {}]])).refusees, [{ ligne: e.id, code: 'remboursement-possible' }]);
 });
 
 test('autre ligne du même montant dans le délai, dépense ou crédit, non nommée : refusée ; nommée telle quelle : admise ; hors du délai : sans effet', () => {
@@ -173,7 +178,7 @@ test('liste d\'avant, sans les ajouts : écritures, soldes et raisons identiques
 
 // ——— juge de fin d'étape, sur un vrai journal ———
 const CALCUL = 'c'.repeat(64), REL = { releve: 'a'.repeat(64) }, LAP = 'lignes-a-prouver', ANS = 'attente-non-soldee'; // inventé
-const juger = (j) => { const m = juste('lmnp', { ...attenduDe('LMNP', AN, REGLAGES.journaux), calcul: CALCUL }), f = juste('fec-lmnp', { an: AN, calcul: CALCUL }); m.calcul = CALCUL; f.calcul = CALCUL; m.journal = j; return sansLimite(jugerJournal({ entite: 'LMNP', an: AN, jour: `${AN + 1}-01-01`, a_jour: true, journal: m, comparaison: f }, REGLAGES)); };
+const juger = (j, comptes = null) => { const m = juste('lmnp', { ...attenduDe('LMNP', AN, REGLAGES.journaux), calcul: CALCUL }), f = juste('fec-lmnp', { an: AN, calcul: CALCUL }); m.calcul = CALCUL; f.calcul = CALCUL; m.journal = j; if (comptes) m.lettrage = { ...m.lettrage, comptes }; return sansLimite(jugerJournal({ entite: 'LMNP', an: AN, jour: `${AN + 1}-01-01`, a_jour: true, journal: m, comparaison: f }, REGLAGES)); };
 const bloque = (r) => [r.raisons.filter((x) => String(x.exige).includes('aucune ligne au compte d\'attente')).reduce((t, x) => t + x.nombre, 0), r.raisons.filter((x) => x.champ === '.journal.raisons[].code').map((x) => x.vu).filter((x) => x === LAP || x === ANS).sort()];
 /** compte d'attente fait de lignes cherchées de tous constats ; entrées lues en plus */
 const vrai = (entrees = false) => {
@@ -184,6 +189,12 @@ const vrai = (entrees = false) => {
 test('juge : compte d\'attente fait de lignes cherchées de tous constats : les deux raisons tombent, chaque total est dit, jamais validable', () => {
   const j = vrai(); assert.deepEqual(refus(j), []); const r = juger(j); assert.deepEqual(bloque(r), [0, []]); assert.equal(r.validable, false);
   assert.deepEqual(r.en_attente.par_raison.filter((x) => /recherche finie/.test(x.vu)).map((x) => [x.vu, x.nombre, x.montant]), [['recherche finie, aucun papier : dépense', 1, 2300], ['recherche finie, un loyer n\'est pas exclu : entrée', 1, 4700], ['recherche finie, papier au même montant, lien ou logement non prouvé : dépense', 1, 1400], ['recherche finie, même montant parti puis revenu : dépense', 1, 3700], ['recherche finie, même montant parti puis revenu : entrée', 1, 3700]]);
+});
+
+test('juge : lignes cherchées de tous constats et paire annulée lettrée : les deux raisons tombent, la paire n\'est pas dite cherchée', () => {
+  const p = L(8, -900, { ...REL, date: '2031-03-01' }), q = L(9, 900, { ...REL, date: '2031-03-04' }), l = L(3, -1400, REL), [up, uq] = [p, q].map((x) => U(x, { statut: 'annulee' })), u = U(l);
+  const j = J([p, q, l], [up, uq, u], { cherchees: [LIEN(u)] }, { vs: [V(up, { verdict: 'annule', contrepartie: uq.id }), V(uq, { verdict: 'annule', contrepartie: up.id }), V(u)] }); assert.deepEqual(refus(j), []);
+  assert.deepEqual(bloque(juger(j, [{ compte: ATTENTE, groupes: [{ sources: [cle(p), cle(q)] }] }])), [0, []]); assert.equal(bloque(juger(j))[0], 2); // sans lettrage rangé, la paire bloque comme avant
 });
 
 test('juge : bilan rangé avant ce lot (deux constats), ou nombre ou total d\'un constat neuf différent : rien n\'est levé, sans panne', () => {
