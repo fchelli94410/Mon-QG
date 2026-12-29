@@ -100,6 +100,19 @@
     "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",
     "17": "Durée des robots mesurée par l'API GitHub seulement quand le tableau est généré avec GH_TOKEN ; le dernier passage réussi du robot Classement mesuré avant le lot « robot incrémental » durait bien plus que 10 min (journal du run 50777849203 : 85 min de travail)."
   },
+  "_nuitsCalcul": "Étape 50 (lot nuits-calcul-1, 29/12/2026) : nuits de calcul réussies de suite, recalculées à chaque bilan de nuit par scripts/nuits-calcul.mjs. depuis = première nuit jugée ; visees = but ; robots = ceux qui ont un passage de nuit ; sauvegarde = robot qui mesure le compteur « justes ».",
+  "nuitsCalcul": {
+    "depuis": "2026-12-29",
+    "visees": 7,
+    "robots": [
+      "compta-journal.yml",
+      "compta-classement.yml"
+    ],
+    "sauvegarde": {
+      "workflow": "sauvegarde.yml",
+      "tache": "sauvegarde"
+    }
+  },
   "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur. Lot 50c (23/12) : cinq robots de nuit ajoutés, plafond au-dessus du plus long de leurs 14 derniers passages réussis ; « tache » = tâche du fichier du robot qui prouve que le passage a fait son vrai travail ; la durée jugée est la plus longue des passages réussis des 24 h avant le dernier.",
   "plafondsRobots": [
     {

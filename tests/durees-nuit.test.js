@@ -82,7 +82,7 @@ test('étape du bilan : après la fermeture de l\'alerte, même si le bilan éch
   const y = readFileSync(`${RACINE}.github/workflows/bilan-nuit.yml`, 'utf8'), [avant, apres] = y.split('      - name: Durée de chaque robot\n'), etape = apres.split('\n      - name:')[0];
   assert.ok(avant.includes('- name: Fermer l\'alerte du bilan') && avant.includes('quoi=bilan-nuit'));
   for (const x of ['if: ${{ !cancelled() }}', 'continue-on-error: true', 'timeout-minutes: 1', 'GH_TOKEN: ${{ github.token }}']) assert.ok(etape.includes(x), x);
-  assert.match(y, /permissions:\n  id-token: write\n  contents: read\n  actions: read/); assert.equal(y.split('GH_TOKEN').length, 2, 'jeton donné à cette seule étape');
+  assert.match(y, /permissions:\n  id-token: write\n  contents: read\n  actions: read/); assert.equal(y.split('GH_TOKEN').length, 3, 'jeton donné à cette étape et à celle des nuits de calcul seulement');
 });
 
 test('chaque robot : la limite de temps de sa tâche est au moins égale à son maximum', () => {

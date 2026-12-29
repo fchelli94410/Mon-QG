@@ -11,6 +11,7 @@ permissions:
   id-token: write
   contents: read
   actions: read # durée des robots, lue seulement
+  checks: read # erreurs écrites aux journaux et compteur « justes », lus seulement
 jobs:
   bilan:
     runs-on: ubuntu-latest
@@ -72,6 +73,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/durees-robots.mjs
+      # lot nuits-calcul-1 (29/12/2026, étape 50) : suite des nuits de calcul réussies, sur 7, relue chez GitHub à chaque fois. Écrit, ne juge pas le bilan.
+      - name: Nuits de calcul réussies de suite
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/nuits-calcul.mjs
       - name: Garder les causes, chiffrées
         if: always()
         continue-on-error: true
