@@ -83,7 +83,7 @@ test('pièce changée depuis la lecture, champ par champ, disparue ou en double 
 
 test('seconde pièce d\'un autre exercice, d\'une autre devise, non vérifiée ou illisible : refusée, même si la première est arrêtée pour sa nature', () => {
   const p = PC(1, 1490, { theme: 'autre' });
-  for (const [o, code] of [[{ date: '2030-12-30' }, 'autre-annee'], [{ date: null }, 'autre-annee'], [{ devise: 'USD' }, 'papier-douteux'], [{ devise: null }, 'papier-douteux'], [{ montant_verifie: false }, 'papier-douteux'], [{ montant_verifie: false, montant_ocr: true }, 'papier-douteux'], [{ remarque: 'total illisible, à vérifier' }, 'papier-douteux'], [{ remarque: 'remboursement partiel' }, 'papier-douteux'], [{ remarque: 'note de crédit' }, 'papier-douteux']]) {
+  for (const [o, code] of [[{ date: '2030-12-30' }, 'autre-annee'], [{ date: null }, 'autre-annee'], [{ devise: 'USD' }, 'papier-douteux'], [{ devise: null }, 'papier-douteux'], [{ montant_verifie: false }, 'papier-douteux'], [{ montant_verifie: false, montant_ocr: true }, 'papier-douteux'], [{ remarque: 'total illisible, à vérifier' }, 'papier-douteux'], [{ remarque: 'articles illisibles, à vérifier' }, 'papier-douteux'], [{ remarque: 'remboursement partiel' }, 'papier-douteux'], [{ remarque: 'note de crédit' }, 'papier-douteux']]) {
     refusee(une({ ps: [p, PC(2, 2000, o)] }), code); refusee(une({ ps: [PC(2, 2000, o), p] }), code);
   }
 });
@@ -174,6 +174,10 @@ test('paire de l\'ancien tableau quand une autre dépense du même montant préc
   const codes = (o, l = d) => ancien(paire, [a, b, l], [ua, ub, U(l, o)]).sans_justificatif.papiers_lus.refusees.length;
   for (const o of [{ type: 'intermediaire' }, { type: 'pret' }, { type: 'perso', statut: 'perso' }, { statut: 'annulee' }, { statut: 'hors-lmnp' }, {}]) assert.equal(codes(o), 2, JSON.stringify(o));
   assert.equal(codes({ type: 'interne' }), 0);
+  // dépense sans classement, ou au classement incohérent : elle compte aussi ; après le crédit ou d'un autre montant : non
+  const nue = (l, us = []) => ancien(paire, [a, b, l], [ua, ub, ...us]).sans_justificatif.papiers_lus.refusees.map((x) => x.code).sort(), non = ['autre-depense-possible', 'paire-refusee'];
+  assert.deepEqual(nue(d), non); assert.deepEqual(nue(d, [U(d, { journal_ok: false })]), non); assert.deepEqual(nue(d, [U(d, { montant: -3489 })]), non);
+  assert.deepEqual(nue({ ...d, date: '2031-03-21' }), []); assert.deepEqual(nue({ ...d, montant: -3489 }), []); assert.deepEqual(nue({ ...d, montant: 3490 }), []);
   const avant = (n) => ({ ...d, date: new Date(Date.parse(b.date) - n * 86400000).toISOString().slice(0, 10) }); // délai : au jour près
   const tot = L(2, 3490, { date: '2031-06-20' }), ut = U(tot), loin = (n) => { const x = { ...d, date: new Date(Date.parse(tot.date) - n * 86400000).toISOString().slice(0, 10) }, m = L(1, -3490, { date: '2031-06-10' }), um = U(m); return ancien([P(um), P(ut, { annule: um.id })], [m, tot, x], [um, ut, U(x)]).sans_justificatif.papiers_lus.refusees.length; };
   assert.equal(codes({}, avant(0)), 2); assert.equal(loin(DELAI), 2); assert.equal(loin(DELAI + 1), 0);
@@ -191,6 +195,10 @@ test('refus en chaîne : une paire refusée fait refuser le crédit d\'une autre
   const ls = [h, s1, k1, s0, k2, s2], [uh, u1, w1, u0, w2, u2] = ls.map((l) => U(l)), q1 = [P(u1), P(w1, { annule: u1.id })], q2 = [P(u0), P(w2, { annule: u0.id })];
   const trois = (l) => Object.fromEntries(ancien(l, ls, [uh, u1, w1, u0, w2, u2]).sans_justificatif.papiers_lus.refusees.map((y) => [y.ligne, y.code])), chaine = { [w1.id]: 'autre-depense-possible', [u1.id]: 'paire-refusee', [w2.id]: 'autre-depense-possible', [u0.id]: 'paire-refusee' };
   assert.deepEqual(trois([...q1, ...q2]), chaine); assert.deepEqual(trois([...q2, ...q1]), chaine);
+  // trois paires : chacune n'est arrêtée que par la sortie de la précédente, une fois refusée ; il faut un tour par paire dans le pire ordre
+  const j = (/** @type {number} */ n) => new Date(Date.parse('2031-02-01') + n * 86400000).toISOString().slice(0, 10), pas = DELAI - 1;
+  const t = [x(30, j(0)), ...[1, 2, 3].flatMap((n) => [x(30 + n, j(n * pas)), x(40 + n, j(n * pas + 1), 3490)])], ut = t.map((l) => U(l)), qs = [1, 3, 5].map((n) => [P(ut[n]), P(ut[n + 1], { annule: ut[n].id })]);
+  for (const o of [[0, 1, 2], [2, 1, 0], [1, 2, 0]]) assert.equal(ancien(o.flatMap((n) => qs[n]), t, ut).sans_justificatif.papiers_lus.refusees.length, 6);
 });
 
 test('mauvais tableau : ligne reliée dans l\'ancien, ligne sans pièce dans le nouveau : refusées ; même ligne dans les deux : liste refusée en entier', () => {

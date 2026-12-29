@@ -98,13 +98,13 @@ function codePieces(l, u, vs, x, usages, deja) {
 /**
  * Juge chaque ligne de la liste contre le classement du jour.
  * @param {{ an: number, liste: ReturnType<typeof lirePapiersLus>, unites: Map<string, any>, libelles: Record<string, any>, verdicts: any,
- *   credits: { date: string, montant: number }[], suivants?: { date: string, montant: number }[], delai: number, doubles: Set<string>, choisies: Set<string>, reglees: Map<string, any> | null, pieces?: any, deja?: Set<number> }} e
- *   credits : crédits de l'exercice qui peuvent rembourser un achat ; suivants : crédits de la banque datés de l'exercice suivant
+ *   credits: { date: string, montant: number }[], suivants?: { date: string, montant: number }[], nonClassees?: any[], delai: number, doubles: Set<string>, choisies: Set<string>, reglees: Map<string, any> | null, pieces?: any, deja?: Set<number> }} e
+ *   credits : crédits de l'exercice qui peuvent rembourser un achat ; suivants : crédits de la banque datés de l'exercice suivant ; nonClassees : dépenses au classement absent ou illisible
  *   unites : unités écrites au journal, par identifiant ; choisies : lignes tranchées par l'utilisateur ; reglees : dettes de l'exercice précédent réglées
  *   pieces : contextePieces ; deja : montants des charges et dettes écrites ailleurs (lignes reliées seulement)
  * @returns {{ admises: Map<string, { raison: string }>, reliees: Set<string>, refusees: { ligne: string, code: string }[] }}
  */
-export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits, suivants = [], delai, doubles, choisies, reglees, pieces = null, deja = new Set() }) {
+export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits, suivants = [], nonClassees = [], delai, doubles, choisies, reglees, pieces = null, deja = new Set() }) {
   /** @type {Map<string, any>} */ const lignes = liste && liste.ok ? liste.lignes : new Map(), codes = new Map(), admises = new Map();
   /** @type {Map<string, any>} */ const reliees = liste && liste.ok ? liste.reliees : new Map(), verdictsDe = (/** @type {string} */ id) => (verdicts && verdicts.ok ? verdicts.parLigne.get(id) || [] : []);
   /** l'autre jambe de la paire listée, ou rien */
@@ -145,7 +145,7 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
   /** @type {[string, string, any][]} sortie, crédit, ligne du crédit : ensemble ou pas du tout */
   const paires = [...[...lignes.values()].filter((l) => l.montant > 0).map((l) => /** @type {[string, string, any]} */ ([l.annule, l.ligne, l])), ...[...reliees.values()].filter((l) => l.remboursement).map((l) => /** @type {[string, string, any]} */ ([l.ligne, l.remboursement.ligne, l.remboursement]))];
   // une dépense hors de la liste, ou refusée, du même montant et avant le crédit : c'est peut-être elle qu'il rembourse
-  const rival = (/** @type {any} */ c) => c.nature !== 'virement-propre' && [...unites.values()].some((y) => y.montant === -c.montant && y.type !== 'interne' && !(codes.has(String(y.id)) && !codes.get(String(y.id)))
+  const rival = (/** @type {any} */ c) => c.nature !== 'virement-propre' && [...unites.values(), ...nonClassees].some((y) => y.montant === -c.montant && y.type !== 'interne' && !(codes.has(String(y.id)) && !codes.get(String(y.id)))
     && jours(achatDe(y), achatDe(c)) >= 0 && jours(achatDe(y), achatDe(c)) <= delai);
   for (let change = true; change;) { // un refus peut en entraîner un autre : jusqu'à ce que rien ne bouge, quel que soit l'ordre
     change = false;
