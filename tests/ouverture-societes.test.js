@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalEntite, RAISON_AC_NON_RELIEE } from '../compta/faits/journal-entite.js';
 import { fusionnerLectures } from '../compta/faits/fait-enregistre.js';
 import { empreinteOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js';
@@ -25,6 +25,8 @@ const lancer = (/** @type {any[] | null} */ lignes, /** @type {any} */ plus = {}
 const od = (/** @type {any} */ r, /** @type {string} */ s) => r.journal.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(s));
 const jambes = (/** @type {any} */ x) => x.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]);
 const statut = (/** @type {any} */ r, /** @type {RegExp} */ re) => r.statuts.filter((/** @type {any} */ s) => re.test(s.quoi));
+/** lot entite-achat-paye-1 : « à prouver » par la seule règle du paiement (aucune ligne de banque dans ces essais) */
+const SP = RAISON_AC_NON_RELIEE;
 const BASE = [O('101300', -90000), O('512001', 70000), O('512200', 30000), O('518800', 500), O('120000', -10500)];
 const facture = (/** @type {any[]} */ lignes, date = `${AN}-03-01`, numero = '0001') => { const ht = lignes.reduce((s, l) => s + l[0], 0); return { factures: [{ numero, date, taux: '20,00', ht, ttc: ht * 1.2, lignes: lignes.map(([h, cloture]) => ({ libelle: 'x', ht: h, cloture })) }], a_prouver: [] }; };
 const N1 = `${AN - 1}-12-31`, N = `${AN}-12-31`;
@@ -77,7 +79,7 @@ test('408 sans fournisseur : facture mêlée pas écrite du tout ; clôture de N
   const mele = lancer(l, { fac: facture([[5000, N1], [2500, null]]) });
   assert.equal(od(mele, 'fac-').length + od(mele, '408-').length, 0); assert.equal(statut(mele, /^facture 0001/).length, 1);
   const clos = od(lancer(l, { fac: facture([[7500, N]]) }), 'fac-');
-  assert.deepEqual(clos.map(jambes), [[['622600', 9000, 0, 'prouve'], ['401000', 0, 9000, 'prouve']]]);
+  assert.deepEqual(clos.map(jambes), [[['622600', 9000, 0, 'a-prouver'], ['401000', 0, 9000, 'a-prouver']]]); assert.ok(clos[0].lignes.every((/** @type {any} */ y) => y.raison.startsWith(SP)));
   const nue = od(lancer(l, { fac: facture([[5000, N], [2500, null]]) }), 'fac-');
   assert.deepEqual(nue.map(jambes), [[['622600', 9000, 0, 'a-prouver'], ['401000', 0, 9000, 'a-prouver']]]);
   // facture de N+1 pour N : hors du 408 d'ouverture, inchangée
@@ -91,7 +93,7 @@ test('aucun 408 à l\'ouverture : charge non provisionnée écrite, « à prouve
   assert.deepEqual(od(r, '408-').map(jambes), [[['622600', 9000, 0, 'a-prouver'], ['401000', 0, 9000, 'a-prouver']]]);
   const s = r.statuts.find((/** @type {any} */ x) => x.cas === '2-sans-408');
   assert.equal(s.statut, 'a-prouver'); assert.ok(s.raison);
-  assert.equal(od(lancer(BASE, { fac: facture([[7500, null]]) }), 'fac-')[0].lignes[0].statut, 'prouve');
+  assert.ok(od(lancer(BASE, { fac: facture([[7500, null]]) }), 'fac-')[0].lignes[0].raison.startsWith(SP));
 });
 
 test('408 reconnu (tiers de l\'ouverture, ou détail du FEC égal au centime) : soldé, écart en charge, « à prouver »', () => {
@@ -105,7 +107,7 @@ test('408 reconnu (tiers de l\'ouverture, ou détail du FEC égal au centime) : 
   // 408 débiteur en partie : c'est le solde qui est comparé au détail
   assert.equal(od(lancer(avec408(O('408100', -9000), O('408100', 1000)), { fac, fec: [F('408100', -8000, 'TRUC')] }), '408-').length, 1);
   // avec le seul FEC : prouvé, comme avant
-  assert.equal(od(lancer(null, { fac, fec: [F('408100', -8000, 'TRUC')] }), '408-')[0].lignes[0].statut, 'prouve');
+  assert.ok(od(lancer(null, { fac, fec: [F('408100', -8000, 'TRUC')] }), '408-')[0].lignes[0].raison.startsWith(SP), 'comme avant, sauf le paiement non relié');
 });
 
 test('affectation : prouvée si le PV imprime tout au centime ; euros entiers ou report à nouveau = « à prouver » ; résultat différent ou PV non lu = rien', () => {

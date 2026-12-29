@@ -427,7 +427,7 @@ test('cas 13 : comparaison au grand livre : compte choisi renvoyé au compte du 
 
 test('cas 16 : borne IS identique au centime avec le point « compte SCI » à prouver (R-HISTO) ou prouvé (467 / 468 / 2674) ; 2674 hors contrôle des titres ; vrai 26 hors liste : borne nulle', () => {
   const B = { od: { is_bornes: CFG0.od.is_bornes, sci: S0 } };
-  const jo = (/** @type {any} */ r, /** @type {any} */ plus = {}) => ({ version_code: 'journal-10', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 0 } }, sources: { sci: 'k' }, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => String(x.quoi).startsWith('compte SCI')), ecritures: [], comptes_sci: r.comptes_sci, ...plus });
+  const jo = (/** @type {any} */ r, /** @type {any} */ plus = {}) => ({ version_code: 'journal-12', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 0 } }, sources: { sci: 'k' }, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => String(x.quoi).startsWith('compte SCI')), ecritures: [], comptes_sci: r.comptes_sci, ...plus });
   const sci = { sci: S0.liste.map((/** @type {any} */ s) => ({ id: s.id, exercice: `${AN}-12-31`, ir: true, rf_associe: -1 })), a_prouver: [] }; // inventé
   const histo = borneIs({ an: AN, cfg: B, journal: jo(run()), sci, sciCle: 'k' });
   /** @type {Record<string, any[]>} */ const lus = {};

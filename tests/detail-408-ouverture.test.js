@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalEntite, RAISON_AC_NON_RELIEE } from '../compta/faits/journal-entite.js';
 import { annuler, detailGrandLivre, rattacher408, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_RESTE_408 } from '../compta/faits/rattacher-408.js';
 import { reglementAmbigu } from '../compta/faits/ouverture-journal.js';
 import { empreinteOuverture } from '../compta/preuves/ouverture-lue.js';
@@ -35,6 +35,8 @@ const S = (r) => ['408100', '622600', '401000'].map((c) => solde(r, c));
 const od = (r, s = '408-') => r.journal.ecritures.filter((x) => String(x.source).startsWith(s));
 const dits = (r, re) => r.statuts.filter((s) => re.test(s.quoi));
 const RIEN = /^408 d'ouverture$/;
+/** lot entite-achat-paye-1 : jambe « à prouver » par la seule règle du paiement (aucune ligne de banque dans ces essais), pas par un doute */
+const sansPaiement = (/** @type {any} */ y) => y.statut === 'a-prouver' && String(y.raison).startsWith(RAISON_AC_NON_RELIEE);
 
 test('grand livre à deux crédits au 31/12 : détail trouvé, plus de « fournisseur non reconnu », aucune écriture sans facture', () => {
   const r = lancer([900, 600], []);
@@ -160,7 +162,7 @@ test('avoir du même montant : facture et avoir pas écrits, la facture refaite 
   const n = av(N); assert.deepEqual(S(n), [-900, 600, -1200]); assert.match(dits(n, /^facture AV$/)[0].raison, /avoir citant une clôture/);
   assert.ok(od(n, 'fac-C')[0].lignes.every((y) => y.statut === 'a-prouver'), 'avoir de N pas écrit : C n\'est plus prouvée');
   const d = av(null); assert.deepEqual(S(d), [-1500, 600, -600]); assert.ok(od(d, 'fac-C')[0].lignes.every((y) => y.statut === 'a-prouver'));
-  assert.ok(od(av(N1), 'fac-C')[0].lignes.every((y) => y.statut === 'prouve'), 'clôture d\'avant imprimée : aucun doute sur C');
+  assert.ok(od(av(N1), 'fac-C')[0].lignes.every(sansPaiement), 'clôture d\'avant imprimée : aucun doute sur C');
 });
 
 test('avoir recopiant à l\'inverse une facture mêlée : il l\'annule ; la facture refaite solde la ligne', () => {
@@ -172,7 +174,7 @@ test('avoir recopiant à l\'inverse une facture mêlée : il l\'annule ; la fact
 
 test('avoir en attente du même montant qu\'une facture de l\'exercice : elle n\'est plus prouvée ; avoir écrit : elle le reste', () => {
   const C = f('C', '02-01', [500, N]), AV = f('AV', '05-01', [-500, null]), st = (r) => new Set(od(r, 'fac-C')[0].lignes.map((y) => y.statut));
-  assert.deepEqual(st(lancer([900, 600], [f('A', '03-01', [1000, N1]), C, AV])), new Set(['a-prouver'])); assert.deepEqual(st(lancer([900], [f('A', '03-01', [750, N1]), C, AV])), new Set(['prouve']));
+  assert.deepEqual(st(lancer([900, 600], [f('A', '03-01', [1000, N1]), C, AV])), new Set(['a-prouver'])); assert.ok(od(lancer([900], [f('A', '03-01', [750, N1]), C, AV]), 'fac-C')[0].lignes.every(sansPaiement));
 });
 
 test('avoirs dans tous les ordres ; plus de 10 lignes ; raison de la part de l\'exercice', () => {

@@ -558,6 +558,8 @@ function journalCalcule(e) {
   if (juge) for (const y of j.ecritures.filter((/** @type {any} */ x) => x.origine === 'ouverture').flatMap((/** @type {any} */ x) => x.lignes)) if (y.statut === 'a-prouver' && (C.extourne || []).includes(y.compte)) marquerAProuver(j, (x) => x.source === `extourne-${y.compte}`, `extourne : ${y.raison}`);
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
   if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement, lue ? (compte, aux, m) => reglementAmbigu(ouv, horsJournal, compte, aux, m, attendues) : undefined);
+  // lot entite-achat-paye-1 : AC « prouve » seulement si son paiement est relié en banque ; sans condition, juste après relierReglements
+  achatsPayes(j, statuts, ((cfg.od || {}).fnp || {}).fournisseur);
   if (donFait) finirDon(j, /** @type {any} */ (donStatut), donFait);
   else if (donEntree && donEntree.ecriture) { const x = j.ecritures.find((/** @type {any} */ y) => y.source === donEntree.ecriture.source); if (x) donEntree.ecriture.num = x.num; }
   // lot FCI-71f : n° de facture sur les encaissements reliés qui la soldent, après tous les marquages (journal.js inchangé)
@@ -1350,6 +1352,52 @@ function finirDon(j, st, d) {
   Object.assign(x, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, pieceManque: { ...manque } });
   Object.assign(st, { statut: 'a-prouver', raison: RAISONS_DON.AUTRE, cas: 'banque-autre-piece', piece_manque: { ...manque } });
   recompter(j);
+}
+
+/** Lot entite-achat-paye-1 : raison d'une écriture AC « prouve » dont le paiement n'est pas relié en banque (faits lus seulement) */
+export const RAISON_AC_NON_RELIEE = 'facture lue, paiement non relié en banque dans l\'exercice';
+/** Lot entite-achat-paye-1 : complément quand le solde LU de l'auxiliaire du fournisseur (j.auxiliaires) est créditeur */
+export const RAISON_SOLDE_CREDITEUR = '; solde fournisseur créditeur au 31/12';
+
+/**
+ * Lot entite-achat-paye-1 (fiche docs/lancements/LOT-entite-achat-paye-1.json, relue « pro » ; règle 2 de Franck du 28/12/2026 : un chiffre
+ * est prouvé par un document ET par le paiement en banque, au centime). SEULE décision « payée ou non » d'une écriture du journal AC ayant
+ * une jambe « prouve » : appelée sans condition APRÈS relierReglements (qui exige un crédit déjà prouvé).
+ * Payée = chaque jambe au crédit du compte fournisseur (cfg.od.fnp.fournisseur) a SA ligne de banque « reliee » dont la preuve vaut
+ * exactement `${num} ${piece}` de l'écriture et dont le débit sur ce compte est égal au centime au crédit ; une ligne ne sert qu'une fois.
+ * Sinon (et toujours pour un avoir ou sans compte fournisseur de config) : jambes « prouve » et écriture « à prouver », raison
+ * RAISON_AC_NON_RELIEE (+ RAISON_SOLDE_CREDITEUR si le solde lu d'un auxiliaire du fournisseur est négatif), papier nommé (pieceManque),
+ * pieceDate gardée ; statut lié « 408 <cle> » (source 408-<cle>) « à prouver » avec la même raison. Aucun montant, date ni compte changé.
+ * @param {any} j journal construit @param {any[]} statuts statuts de journalEntite (modifiés sur place)
+ * @param {string | null | undefined} fournisseur compte fournisseur de config ; absent : aucune AC n'est payée
+ */
+export function achatsPayes(j, statuts, fournisseur) {
+  const f = fournisseur ? String(fournisseur) : null;
+  const banque = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque');
+  let change = false;
+  for (const x of j.ecritures) {
+    if (x.journal !== 'AC' || !x.lignes.some((/** @type {any} */ y) => y.statut === 'prouve')) continue;
+    const jambes = f ? x.lignes.filter((/** @type {any} */ y) => String(y.compte) === f && y.credit > 0) : [];
+    const preuve = `${x.num} ${x.piece}`, prises = new Set();
+    const payee = jambes.length > 0 && jambes.every((/** @type {any} */ y) => {
+      const b = banque.flatMap((/** @type {any} */ e) => e.lignes).find((/** @type {any} */ z) => !prises.has(z) && z.statut === 'reliee' && z.preuve === preuve && String(z.compte) === f && z.debit === y.credit);
+      if (b) prises.add(b);
+      return !!b;
+    });
+    if (payee) continue;
+    const avoir = !jambes.length && !!f && x.lignes.some((/** @type {any} */ y) => String(y.compte) === f && y.debit > 0);
+    const auxs = f ? x.lignes.filter((/** @type {any} */ y) => String(y.compte) === f && y.aux) : [];
+    const crediteur = auxs.some((/** @type {any} */ y) => { const a = (j.auxiliaires || {})[y.compte], s = a && a[y.aux]; return !!s && typeof s.solde === 'number' && s.solde < 0; });
+    const raison = crediteur ? `${RAISON_AC_NON_RELIEE} ${RAISON_SOLDE_CREDITEUR}` : RAISON_AC_NON_RELIEE;
+    for (const y of x.lignes) if (y.statut === 'prouve') { y.statut = 'a-prouver'; y.raison = raison; }
+    Object.assign(x, { statut: 'a-prouver', raison, pieceManque: { cas: 'paiement-non-relie', papier: avoir
+      ? `relevé du remboursement de l'avoir ${x.piece}, ou pièce de son imputation`
+      : `relevé de banque du paiement de la facture ${x.piece}, ou preuve du paiement par un tiers` } });
+    const src = String(x.source || '');
+    if (src.startsWith('408-')) for (const s of statuts) if (s.quoi === `408 ${src.slice(4)}` && s.statut === 'prouve') { s.statut = 'a-prouver'; s.raison = raison; }
+    change = true;
+  }
+  if (change) recompter(j);
 }
 
 /**
