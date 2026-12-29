@@ -1,0 +1,129 @@
+{
+ "lot": "fec-libelles-lmnp-4",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. »",
+  "Fil « Planifier la livraison », 29/12 13 h 56 UTC : « Accord pour le lot limité à la location meublée (1 650 lignes sans libellé), sociétés inchangées et prouvées inchangées par un test. »"
+ ],
+ "existant": "Mesure en base (29/12, base-fec-forme:lmnp:2025, forme-fec-8) : compte-sans-libelle 2007 lignes ; après fec-libelles-lmnp-1 (forme-fec-10, essai sur la config) : libelle-a-verifier 0, compte non_rattache en compte-sans-libelle, 471000 et 580000 en libelle-pcg. Cause (code) : le FEC LMNP du cabinet est rangé en fec-v1 (compta/faits/fec.js:41, complet = faux : CompteLib, CompAuxNum, CompAuxLib non gardés ; jeu:fec:2024 doc …:fec-v1, 466 lignes ; jeu:fec:2025 fec-v1) et son texte n'est pas gardé ; la forme (api/_compta_fec_forme.js › rangerLmnp) cherche le libellé dans ce FEC N-1 (nomsDuFecAvant) : rien. Choix du 24/12 (refaire-zero/preparation/lmnp-fec-libelles-choix.md, relu pro) : « lire le FEC LMNP avec ses libellés = lot à part ». Le robot « Comptes intermédiaires » (compta/preuves/intermediaires.mjs:63 et :71) appelle op=fecfaits pour an et an-1 chaque nuit ; rangerFec (api/_compta_faits_fec.js) répond « deja » sans rien télécharger si le jeu actif vient du même fichier. CE LOT : (1) rangerFec, location meublée seulement : si aucun jeu « fec-libelles » de cette année ne vient du même fichier (id et date de modification OneDrive) et de la même version, le fichier est téléchargé une fois, lu avec CompteLib (faitsDuFec en version complète, lignes jamais rangées une deuxième fois), et un jeu « fec-libelles » est rangé : { version_code fec-libelles-v1, doc (clé du doc du jeu « fec » actif), fichier, libelles { compte: libellé, ou null si deux libellés différents }, sans_libelle (nombre de comptes) } puis sa fin ; le jeu « fec » et ses faits ne changent pas ; (2) rangerLmnp (forme) : lit le jeu fec-libelles de an-1 ; pris seulement s'il vient du même fichier que le jeu fec N-1 lu ; ses libellés s'ajoutent au FEC N-1 (deux libellés = libelle-ambigu, comme pour les sociétés) ; autre fichier : non pris, dit libelles-autre-fichier ; absent : comme avant. Les comptes de Mon QG gardent leur libellé propre (lot fec-libelles-lmnp-1, lu avant). Effet au passage de nuit suivant (téléchargement d'un fichier de quelques centaines de lignes, une fois par fichier). Reprise du lot fec-libelles-lmnp-2 (mis de côté après deux « non », correctifs : lot-fec-libelles-lmnp-2-mis-de-cote.md). Règles fixées : (a) lien par le contenu : cleDoc(empreinte des octets, fec-v1) = doc du jeu fec actif, sinon rien rangé ; la forme prend le jeu seulement si son doc = doc du jeu fec N-1 lu ; (b) lecture des libellés par une fonction à part libellesDuFec(octets) (en-tête normé, CompteNum, CompteLib), sans changer faitsDuFec ni les clés fec-v1 ; (c) format d'un jeu bien formé : { version_code = config/lecteurs.json › « fec-libelles » (fec-libelles-v1), doc, fichier { id, modifie }, libelles { numéro (chiffres, 3 au moins) : texte non vide ou null }, sans_libelle (entier) } ; sinon non pris, dit libelles-illisibles ; (d) deux libellés différents (comparaison stricte après suppression des espaces de bord) = null, posé à null dans avant.comptes : libelle-ambigu ; vide sur des lignes, rempli sur d'autres = libellé lu ; (e) LOCATION MEUBLÉE SEULE : comptes de Mon QG jamais nommés par le cabinet : lmnp.non_rattache.compte ajouté à la reprise de cfgFormeLmnp (objet mal formé ou compte non numérique : rien ajouté, le compte suit la chaîne commune) ; il passe de compte-sans-libelle à libelle-a-verifier, classé « choix » (un CompteLib propre en config est à décider) ; attente et virement interne : cfgFormeLmnp pose pcg_d_abord = vrai ; forme-fec.js, si cfg.pcg_d_abord === true, lit le libellé PCG d'un compte de crees juste après les libellés propres, avant autreNumero, le FEC N-1 et le grand livre, dit libelle-pcg, alerte libelles-differents si le FEC N-1 en lit un autre ; les sociétés n'ont pas pcg_d_abord : leur chaîne est inchangée (comptes du notaire 455100, 622700, 635800, 678000 : libellé du cabinet gardé, permanence du plan, C. com. L123-17), prouvé par tests/fci-71b-libelles.test.js, tests/fci-71h-pcg-notaire.test.js, tests/chelsy-sci-compte-2.test.js et un test du lot qui compare la forme d'une société avant et après ; (f2) doc recalculé différent du doc du jeu fec actif : rien rangé pour les libellés, réponse libelles 'contenu-different' (avertissement au robot, non bloquant : la forme garde compte-sans-libelle) ; le fichier est retéléchargé à chaque passage tant que rien n'est rangé (un fichier de quelques centaines de lignes, dit) ; (f) un seul faits.ajouter (jeux et fins, fins en dernier) ; réponse libelles 'range' ou 'deja', telecharge ; message de compta/preuves/intermediaires.mjs adapté (« libellés rangés ») ; tests/compta-faits-fec.test.js (écritures 7 → 9 au premier passage, un téléchargement) et tests/fec-seul-1.test.js (message) adaptés avec commentaire ; (g) derniersJeux et _compta_archive.js › documentsDesJeux voient le nouveau robot : son doc est celui du jeu fec, déjà fiché ; (h) hors lot : CompAuxNum, CompAuxLib. (i) Versions : VERSION_FORME_FEC forme-fec-11 et VERSION_BRANCHE_LMNP forme-lmnp-2 ; tests à adapter avec commentaire : tests/fec-libelles-lmnp-1.test.js (version exacte), tests/compta-lmnp-fec-controle.test.js, tests/compta-faits-fec.test.js, tests/fec-seul-1.test.js. Précisions de l'avis avant code : (j) fichier re-déposé : le doc des libellés est comparé au doc du jeu fec rangé dans le même envoi ; (k) la forme prend le jeu sur l'égalité des docs (même contenu), pas sur le fichier : le dit s'appelle libelles-autre-contenu ; (l) jeu fec-libelles identique déjà actif : aucune nouvelle fin ; (m) lmnp.non_rattache.lib (« … à prouver ») n'est pas un CompteLib : il n'est pas lu ; le libellé propre du compte non_rattache reste un choix à décider ; (n) les autres numéros que la config de la location meublée cite (charges et produits suivis, 108000…) sont ceux du plan du cabinet, pris tels quels : leur libellé au FEC du cabinet désigne le même compte, il est donc juste ; seuls les comptes que Mon QG crée sont exclus ; (o) test « société avant/après » figé sur la forme calculée à la base 54a8f097 (config inventée de société avec 471000 et les comptes du notaire libellés au FEC N-1 et au grand livre, FCI et Chelsy) ; rangerFec avec seul ou une entité : aucun jeu fec-libelles (test).",
+ "preuve_de_fin": "tests/fec-libelles-lmnp-4.test.js vert (valeurs inventées) ; compta-faits-fec, fec-seul-1, tests de la forme : aucun nouvel échec ; relecture indépendante « pro » ; après le passage de nuit : jeu fec-libelles:2024 en base ; base-fec-forme:lmnp:2025 : compte-sans-libelle = lignes des comptes absents du FEC 2024 ou présents sans CompteLib seulement, libelle-a-verifier = lignes du compte non_rattache, sources.fec_libelles rempli ; FCI et Chelsy : forme inchangée hors version (test).",
+ "cas_reels": [
+  {
+   "cas": "FEC LMNP N-1 déjà rangé en fec-v1, aucun jeu fec-libelles : passage op=fecfaits",
+   "attendu": "fichier téléchargé une fois, jeu fec-libelles rangé avec les libellés par compte, jeu fec et ses faits inchangés, réponse deja vrai pour le jeu fec et libelles rangé",
+   "piege": true
+  },
+  {
+   "cas": "Passage suivant, même fichier",
+   "attendu": "rien téléchargé ni écrit",
+   "piege": false
+  },
+  {
+   "cas": "Fichier re-déposé (autre date de modification) ou autre version du lecteur",
+   "attendu": "jeu fec et jeu fec-libelles refaits depuis le même téléchargement (un seul)",
+   "piege": false
+  },
+  {
+   "cas": "Même compte avec deux CompteLib différents dans le FEC",
+   "attendu": "libellé null pour ce compte ; la forme dit libelle-ambigu, jamais un des deux choisi",
+   "piege": true
+  },
+  {
+   "cas": "Même compte avec un CompteLib vide sur certaines lignes et rempli sur d'autres, ou rempli avec des espaces de bord différents",
+   "attendu": "libellé lu (sans espaces de bord), pas ambigu",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans CompteLib (colonne vide) ou colonne CompteLib absente",
+   "attendu": "compte absent de libelles, compté dans sans_libelle ; la forme dit compte-sans-libelle comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Forme LMNP 2025 avec jeu fec-libelles 2024 du même fichier que le jeu fec 2024",
+   "attendu": "libellés lus pour les comptes du cabinet (pas de compte-sans-libelle pour eux), sources.fec_libelles = clé du jeu",
+   "piege": false
+  },
+  {
+   "cas": "Jeu fec-libelles d'un autre fichier que le jeu fec N-1 lu",
+   "attendu": "non pris, dit libelles-autre-fichier, compte-sans-libelle comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Compte que Mon QG crée (banque de passage, intermédiaire, carte) présent au FEC du cabinet sous le même numéro",
+   "attendu": "libellé propre gardé (lu avant), alerte libelles-differents si le cabinet en lit un autre",
+   "piege": true
+  },
+  {
+   "cas": "FEC d'une société (entite FCI ou CHELSY), et forme d'une société avec 471000 ou un compte du notaire libellé au FEC N-1 ou au grand livre",
+   "attendu": "aucun jeu fec-libelles ; forme inchangée hors version : libellé du cabinet gardé (pas de pcg_d_abord)",
+   "piege": true
+  },
+  {
+   "cas": "Année sans cabinet ou FEC absent, ambigu, déséquilibré, hors exercice",
+   "attendu": "comme avant : rien écrit, aucun jeu fec-libelles",
+   "piege": false
+  },
+  {
+   "cas": "Octets téléchargés dont le doc fec-v1 recalculé diffère du doc du jeu fec actif",
+   "attendu": "rien rangé pour les libellés, erreur dite au robot ; jeu fec inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Compte non_rattache présent au FEC du cabinet avec un libellé",
+   "attendu": "jamais pris : libelle-a-verifier (reprise)",
+   "piege": true
+  },
+  {
+   "cas": "471000 ou 580000 avec un libellé au FEC N-1 du cabinet",
+   "attendu": "libellé du PCG gardé (lu avant le FEC N-1), dit libelle-pcg",
+   "piege": true
+  },
+  {
+   "cas": "Jeu fec-libelles mal formé en base (version autre, numéro non numérique, libellé vide, sans_libelle absent)",
+   "attendu": "non pris, dit libelles-illisibles, comportement d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Config non_rattache mal formée (pas un objet, compte absent ou non numérique)",
+   "attendu": "rien ajouté à la reprise, le compte suit la chaîne commune",
+   "piege": true
+  },
+  {
+   "cas": "Doc fec-v1 recalculé différent : passages suivants",
+   "attendu": "retéléchargé à chaque passage, rien rangé, avertissement non bloquant",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fichier illisible au téléchargement ou en-têtes absents : erreur comme avant, aucun jeu fec-libelles ; jeu fec-libelles mal formé en base : non pris, dit libelles-illisibles.",
+  "service_sature": "OneDrive ou base saturés : erreur rendue au robot, rien d'écrit à moitié (fin écrite en dernier), repris au passage suivant.",
+  "donnee_absente": "Aucun jeu fec-libelles : forme comme avant (compte-sans-libelle) ; aucun FEC N-1 : comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a5983da73831f7fbc (expert neuf)",
+  "verdict": "pro",
+  "avis": "Correctifs des trois avis repris justement : non_rattache en reprise (libelle-a-verifier), PCG d'abord limité à la location meublée (crees = attente et virement interne, aucun compte du notaire), lien par le doc, libellesDuFec à part, format du jeu, contenu-different non bloquant, versions, tests nommés, derniersJeux sans danger. Aucune valeur déduite ou empruntée. Manques non bloquants repris dans la fiche (j à o) : nom du test, test société figé sur la base, re-dépôt, nom du dit, lib de non_rattache, numéros du plan du cabinet, cas seul/entité, compte-sans-libelle attendu, pas de nouvelle fin pour un jeu identique."
+ },
+ "refus_precedents": "Lots fec-libelles-lmnp-2 (deux « non ») et fec-libelles-lmnp-3 (3e « non », coupé) avant code, aucun code ; correctifs : refaire-zero/preparation/lot-fec-libelles-lmnp-2-mis-de-cote.md (toutes les sections). Cause du 3e refus : « PCG avant FEC N-1 » étendu aux sociétés ; ce lot le limite à la location meublée. Accord du fil Planifier (29/12 13 h 56 UTC) pour ce lot limité.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots fec-forme-2025-1 (PR 290) et fec-libelles-lmnp-1 (PR 291) finis ; cette branche part de 54a8f097."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_faits_fec.js, compta/faits/fec.js, api/_compta_fec_forme.js, compta/preuves/forme-fec.js, compta/preuves/intermediaires.mjs (message), config/lecteurs.json (version) ; tests adaptés : fec-libelles-lmnp-1, compta-lmnp-fec-controle, compta-faits-fec, fec-seul-1 ; aucun autre fil ne les tient."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Ajout seul en base : un jeu et une fin par fichier (libellés de comptes du FEC déjà rangé, aucun montant nouveau) ; téléchargement OneDrive par le chemin existant, une fois par fichier."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Libellé lu dans la pièce du cabinet, jamais choisi entre deux ; le jeu fec n'est jamais remplacé ; quota Vercel : un fichier de quelques centaines de lignes une fois."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le jeu fec-libelles n'est plus lu ; il reste en base sans effet."
+  }
+ }
+}

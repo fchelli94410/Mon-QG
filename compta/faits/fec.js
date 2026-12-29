@@ -89,3 +89,69 @@ export function jeuDuFec(an, doc, faits, fichier, maintenant, { mot = 'fec', ver
   const fin = /** @type {[string, any]} */ ([cleFin(mot, an, maintenant), { jeu: jeu[0], version_code: version, lignes: faits.length }]);
   return { jeu, fin };
 }
+
+// Lot fec-libelles-lmnp-4 : CompteLib du FEC de la location meublée, lu une fois par contenu, dans un jeu à part « fec-libelles » (le jeu
+// « fec » fec-v1 et ses faits ne changent pas). Deux libellés différents pour un compte (comparés sans les espaces de bord) = null.
+export const VERSION_FEC_LIBELLES = LECTEURS['fec-libelles'];
+export const MOT_FEC_LIBELLES = 'fec-libelles';
+
+/** libellés par compte, lus dans le texte du FEC @param {Buffer} octets @returns {{ libelles: Record<string, string | null>, sans_libelle: number }} */
+export function libellesDuFec(octets) {
+  const lignes = texteDesOctets(octets).split('\n').map((l) => l.replace(/\r$/, ''));
+  const tete = (lignes.shift() || '').split('\t'), ic = tete.indexOf('CompteNum'), il = tete.indexOf('CompteLib');
+  const manque = ENTETES.filter((n) => !tete.includes(n));
+  if (manque.length) throw new Error(`FEC : en-têtes normés absents (${manque.join(', ')})`);
+  /** @type {Map<string, Set<string>>} */ const m = new Map();
+  for (const l of lignes) {
+    if (!l.trim()) continue;
+    const c = l.split('\t'), n = String(c[ic] || '').trim();
+    if (!/^\d{3,}$/.test(n)) continue; // compte non numérique : jamais un libellé de forme
+    const s = m.get(n) || new Set(), lib = il >= 0 ? String(c[il] || '').trim() : '';
+    if (lib) s.add(lib);
+    m.set(n, s);
+  }
+  /** @type {Record<string, string | null>} */ const libelles = {};
+  let sans = 0;
+  for (const [n, s] of [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) { if (!s.size) sans++; else libelles[n] = s.size === 1 ? [...s][0] : null; }
+  return { libelles, sans_libelle: sans };
+}
+
+/** jeu « fec-libelles » lié au doc fec-v1 du même contenu @param {number} an @param {string} doc @param {{ libelles: Record<string, string | null>, sans_libelle: number }} l @param {{ id: string, modifie?: string | null }} fichier @param {Date} maintenant */
+export function jeuLibellesFec(an, doc, l, fichier, maintenant) {
+  const contenu = { regle: 'CompteLib par compte lu dans le FEC du cabinet ; deux libellés différents = null', version_code: VERSION_FEC_LIBELLES, doc, fichier: { id: fichier.id, modifie: fichier.modifie || null }, libelles: l.libelles, sans_libelle: l.sans_libelle };
+  const jeu = /** @type {[string, any]} */ ([cleJeu(MOT_FEC_LIBELLES, an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin(MOT_FEC_LIBELLES, an, maintenant), { jeu: jeu[0], version_code: VERSION_FEC_LIBELLES, comptes: Object.keys(l.libelles).length }]);
+  return { jeu, fin };
+}
+
+/** jeu « fec-libelles » bien formé, sinon null @param {any} v */
+export function libellesLisibles(v) {
+  if (!v || typeof v !== 'object' || v.version_code !== VERSION_FEC_LIBELLES || typeof v.doc !== 'string' || !v.doc || !Number.isInteger(v.sans_libelle) || v.sans_libelle < 0) return null;
+  const l = v.libelles;
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return null;
+  return Object.entries(l).every(([k, x]) => /^\d{3,}$/.test(k) && (x === null || (typeof x === 'string' && x.trim() !== ''))) ? /** @type {Record<string, string | null>} */ (l) : null;
+}
+
+const NOM_FEC = /(?<!\d)(\d{9})FEC(\d{8})(?!\d)/gi;
+/** clé de contrôle d'un SIREN (Luhn) ; neuf zéros refusés */
+const sirenJuste = (/** @type {string} */ s) => !/^0+$/.test(s) && [...s].reduce((t, c, i) => { const x = Number(c) * (i % 2 ? 2 : 1); return t + (x > 9 ? x - 9 : x); }, 0) % 10 === 0;
+/**
+ * Lot siren-fec-1 : SIREN imprimé dans le nom des FEC rangés, « <SIREN>FEC<clôture AAAAMMJJ> » (LPF, art. A. 47 A-1 ; exercice civil). Tous les
+ * noms lus, et la config si elle le donne, doivent être d'accord ; sinon aucun. Rien n'est ignoré sans le dire (`dits` : codes seulement).
+ * @param {{ an: number, doc?: string, nom?: any, perdu?: boolean }[]} fecs @param {string | null | undefined} config
+ * @returns {{ siren: string | null, docs: string[], dits: string[] }} docs : fiches qui portent le numéro
+ */
+export function sirenDesFec(fecs, config) {
+  const dits = new Set(), lus = /** @type {{ siren: string, doc: string }[]} */ ([]);
+  for (const f of fecs) {
+    if (f.perdu) { dits.add('siren-fec-perdu'); continue; }
+    if (typeof f.nom !== 'string' || !f.nom) { dits.add('siren-fiche-absente'); continue; }
+    const m = [...f.nom.matchAll(NOM_FEC)];
+    if (m.length === 1 && m[0][2] === `${f.an}1231` && sirenJuste(m[0][1])) lus.push({ siren: m[0][1], doc: String(f.doc) });
+    else if (/\dFEC\d/i.test(f.nom)) dits.add('siren-nom-illisible');
+  }
+  const tous = new Set([...lus.map((x) => x.siren), ...(config ? [String(config)] : [])]);
+  if (tous.size > 1) return { siren: null, docs: [], dits: [...dits, 'siren-discordant'] };
+  if (lus.length === 1 && !config) dits.add('siren-un-seul-nom');
+  return { siren: [...tous][0] ?? null, docs: lus.map((x) => x.doc), dits: [...dits] };
+}
