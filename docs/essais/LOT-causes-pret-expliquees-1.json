@@ -1,0 +1,71 @@
+{
+ "lot": "causes-pret-expliquees-1",
+ "code": "20306b5f6b90388e6e46972babe027a384519c6d",
+ "cas": [
+  {
+   "cas": "Prêt dont les échéances de l'appli (toutes reliées à la banque) et celles du cabinet donnent les mêmes soldes, écrites autrement (cause « mêmes montants, écrits autrement »), tableaux du prêt rangés et lus",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 1 » vert : cause calcul|pret|164100 « mêmes montants » cite l'empreinte du tableau, statut « explique », compteur a_prouver 0, raison ecarts-a-prouver absente, version fec-comptes-6."
+  },
+  {
+   "cas": "Même prêt, mais une ligne de l'appli citée encore « à prouver » (1re échéance de l'exercice à cheval sur deux années)",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 2 » vert : une échéance de l'appli « a-prouver » : la cause garde ses pièces mais reste « a-prouver » (a_prouver 2)."
+  },
+  {
+   "cas": "Cause « montants différents » (soldes différents d'un côté à l'autre)",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 3 » vert : échéance différée ajoutée côté appli, motif « montants différents », aucune liste de pièces, « a-prouver »."
+  },
+  {
+   "cas": "Compte qui porte deux prêts",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 4 » vert : deux prêts sur un compte : les deux empreintes citées et « explique » ; un prêt sans tableau ou à liste vide : aucune pièce, « a-prouver »."
+  },
+  {
+   "cas": "Prêt à deux tableaux enchaînés (tableau remplacé dans l'année)",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 5 » vert : deux tableaux enchaînés cités (triés) ; un seul fourni dans les pièces : « a-prouver »."
+  },
+  {
+   "cas": "Tableau d'attestation (lecteur d'attestation) rattaché au prêt",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 6 » vert : tableauxDesPrets écarte le lecteur d'attestation : seule l'empreinte du tableau d'échéances est retenue."
+  },
+  {
+   "cas": "Empreinte du tableau absente (document non lu, texte vide) ou non hexadécimale",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 7 » vert : document absent, texte vide, empreinte absente, non hexadécimale ou en majuscules : liste vide ; entrée nulle : rien ; cause « a-prouver »."
+  },
+  {
+   "cas": "Même empreinte fournie deux fois dans les pièces",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 8 » vert : empreinte fournie deux fois : non fournie, « a-prouver »."
+  },
+  {
+   "cas": "Cause qui porte à la fois une pièce unique et une liste de pièces",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 9 » vert : pièce et liste ensemble : refusée « pièce unique et liste de pièces » ; liste non tableau : « liste de pièces illisible »."
+  },
+  {
+   "cas": "Causes reçues d'ailleurs (non calculées) et autres types calculés (amortissement, intérêts courus, brut ou net, regroupement)",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 10 » vert : cause d'amortissement calculée sans liste de pièces, « a-prouver » ; cause reçue sans pièce « a-prouver », avec pièce unique « explique » (règle d'avant) ; voisins compta-lotA63* verts (seule la version attendue changée)."
+  },
+  {
+   "cas": "Prêt refusé en amont (incomplet, attestation contraire, restant dû différent)",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 11 » vert : prêt incomplet, avec attestation ou restant dû différent : aucune cause de prêt calculée, lignes sans cause."
+  },
+  {
+   "cas": "Compte 108 et 661 touchés par une cause « mêmes montants » expliquée et par une autre cause à prouver",
+   "conforme": true,
+   "resultat": "tests/causes-pret-expliquees-1.test.js « cas 12 » vert : un second prêt sans tableau garde sa cause « a-prouver » sur les comptes communs ; le compte reste compté à prouver."
+  },
+  {
+   "cas": "Effet en 2025 (mesure en base du 29/12 : causes calcul|pret|164120 et 164121 en « mêmes montants », 35/35 et 32/32 lignes de l'appli reliées)",
+   "conforme": true,
+   "resultat": "Mesure en base 29/12 (lecture seule) : base-juge-prets:2025 › docs courbevoie-ca-1 et courbevoie-ca-2 lus (texte non vide, empreinte hexadécimale), seuls tableaux de ces prêts dans la liasse déposée (lecteur « ca ») ; prêts du journal courbevoie-ca-1 → 164120, courbevoie-ca-2 → 164121, complets ; lignes de l'appli citées 35/35 et 32/32 reliées. Arles (164100) garde une ligne « a-prouver » : reste. Compteur 19 → 17 à lire au controle_en_ligne après le passage."
+  }
+ ]
+}
