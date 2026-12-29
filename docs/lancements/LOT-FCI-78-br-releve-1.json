@@ -1,0 +1,140 @@
+{
+  "lot": "FCI-78-br-releve-1",
+  "base": "209eccd993c061a74ce58a2e56baf103dd69311b",
+  "depend_de": "Base = tête de l'envoi du 29/12/2026 (branche claude/project-thread-azga5x) = 209eccd993c061a74ce58a2e56baf103dd69311b, qui contient FCI-34-471-causes-1 (journal-11, tête 3e177926183bf4bc0a976ae96e78ef80322b3a4e ancêtre de la base) et entite-achat-paye-1 (journal-12, VERSION_JOURNAL lue dans la base). Ce lot ne part PAS dans l'envoi du 29/12 : il part en ligne après lui. Version : VERSION_JOURNAL = journal-13 (plus haute vue au lancement : journal-12 ; aucune branche poussée en journal-13). Avant FCI-78-achats-2, qui n'a encore aucune branche ni commit de code : les deux lots changent la ligne VERSION_JOURNAL de compta/faits/journal.js, ils passent donc l'un après l'autre (achats-2 part de main après ce lot, version suivante). Pour recevoir main : fusionner, jamais rebaser. Rend sans objet le lot FCI-78-fec-1 (erreurs de forme du journal repris).",
+  "demande": [
+    "Coordinateur (répartition, 29/12/2026), mot pour mot sauf les valeurs réelles remplacées entre chevrons (dépôt public ; texte entier dans la préparation hors dépôt) : « Cause 3 : applique B, sans question à <l'utilisateur>. Le critère le dit déjà mot à mot (« aucune écriture sans relevé ») et l'expert confirme. Garder A serait changer le critère. Les 5 écritures recopiées du grand livre du cabinet sortent du journal ; leurs lignes sont listées à part, « à prouver : relevé absent », comme le critère le demande. Les deux lignes prouvées par un relevé du <banque des comptes suivis> restent. Le solde du 512 <banque> et l'écart client de <montant> sont « en attente » du même papier nommé : les relevés <banque> de janvier à avril <exercice>. N'écris pas « perdus » : ils sont peut-être sur le site <banque>, avec une validation du téléphone de <l'utilisateur> que le coordinateur garde pour un point. Le jour où ils arrivent, les écritures reviennent, prouvées. Vérifie que rien ne dépend des 5 lignes ailleurs (TVA du T1 et du T2, liasse, étape 32) et donne l'effet sur les 180 cases. Place ce lot après 471, avant achats-2 si journal-entite.js le permet. »",
+    "Critère (a′) de l'étape 78, feuille de route, mot pour mot sauf les valeurs réelles entre chevrons : « compte de banque du grand livre sans relevé lu (512 <banque>, journal <code> janv.-avr.) : AUCUNE écriture sans relevé (solde = à-nouveau du FEC <exercice précédent>), ses lignes du grand livre listées « à prouver : relevé absent » en 33 ; une ligne prouvée par un relevé <banque des comptes suivis> (virement) est passée avec cette seule preuve »"
+  ],
+  "existant": "Plan retenu par la préparation (relu sur une autre tête ; base du lot : 209eccd993c061a74ce58a2e56baf103dd69311b) (/mnt/project-files/refaire-zero/fci/preparation-lot-78-br-releve-1.md § 4), relu sur origin/claude/lot-fci-34-471-causes-1 095f86684166edb2aebee64cc3c85f76d021fff0 (worktree temporaire, retiré). (1) Création : compta/faits/journal-entite.js:513-515 appelle banqueCabinet (:618-644) : chaque jour du journal de banque du cabinet devient une écriture « repris-cabinet » avec pieceManque releve-non-relie ; :534 controlerBanqueCabinet (:659-680) pousse un statut SANS compte, donc une cause globale de la liasse (compta/faits/liasse-entite.js:268, causeBanque :150-163). Réglage : config/journal-entites.json:426 (bloc de la société, banque_cabinet). (2) Lecteurs : FEC de contrôle (compta/faits/journal.js:188, compta/preuves/forme-fec.js:157-174) ; comparaison au cabinet (journal-entite.js:1492-1522, cause « repris-cabinet » ; liste fermée config/forme-journaux.json:1545) ; cadre B (compta/faits/lignes-cadre-b.js:126) ; validation (compta/preuves/journal-validable.js:263, valider-annee.js:18) ; papiers (compta/preuves/papiers-entite.js:16) ; liste d'attente (config/liasse-attente.json, P-RELEVES-BANQUE, C-BANQUE-REPRISE). (3) Ne lisent PAS ces écritures : TVA (compta/faits/ca3-entite.js n'importe pas le journal ; api/_compta_faits_tva.js:35-43 lit le classement, comptesHorsSuivi et la liasse du cabinet) ; classement (compta/faits/banque-entite.js). Jeu TVA de l'exercice lu en base (SELECT) : aucune trace du journal repris. (4) Réutilisé sans changement : texteLeve, texteRecherche, rechercheNotee (journal-entite.js) ; lireReleve et jugerReleve (compta/preuves/releves.js) ; échange en deux temps du robot « Journal de banque » (compta/preuves/charger.mjs, api/_compta_faits_releves.js : texte « -layout » envoyé par le robot, rangé en doc + faits, lu une fois) ; règle fci-virement-580 (réception sens inverse, au plus 5 jours). (5) Texte : PCG art. 1032-1 et 1032-2 recopiés par l'avis de la cause 3 (fci/cause-3-journal-br-avis.md § 4). (6) Le texte de pièce rangé du seul relevé du compte n'est pas en colonnes : lireReleve n'y lit aucune opération (avis FCI-78-fec-1, G2) ; jamais utilisé ici. (7) Avis avant code M1 : Règles fci-banques-512 et fci-virement-580 (config/decisions-compta.json, verdict pro, lot FCI-78-choix-1) : leurs phrases sur le compte de banque « repris du grand livre du cabinet » sont remplacées par le renvoi à la règle nouvelle fci-banque-sans-releve. Empreintes et non_couvert de tests/regles-choix.json mis à jour. Si elles sont en ligne au lancement : changements_methode [{ id, raison, effet }] pour chacune dans la fiche de fin. Phrases de remplacement (avis M1) : dans fci-banques-512 : « Le compte de banque fermé en début d'exercice a aussi sa subdivision ; ses lignes suivent la règle fci-banque-sans-releve (aucune écriture sans relevé lu). » ; dans fci-virement-580 : « Virement depuis un compte de banque sans relevé lu : écriture passée seulement si la réception est lue sur le relevé d'un compte suivi, selon la règle fci-banque-sans-releve ; un 580 soldé à 0 ne la prouve pas seul. » (8) Avis M3 : causeSansReleve est essayée après la cause « explique » (kOk) et AVANT « a-prouver » (ap), seulement si l'écart débit et crédit vaut au centime la somme des lignes à part du compte (auxiliaire compris) ; le champ statut de la ligne reste calculé comme aujourd'hui. (9) Nom de la cause (avis M4) : « releve-absent » serait faux pour le jour dont le relevé est rangé ; le critère dit « sans relevé lu ». Valeur fermée à écrire : « sans-releve-lu » (forme-journaux : « B »). Les raisons ligne à ligne restent les trois de la préparation, la première au mot près du critère : « à prouver : relevé absent ». (10) Avis M5 : Raison des statuts « banque sans relevé » = « solde en attente : lignes du compte de banque sans relevé lu listées à part (journal <code>) ; pièce qui la lève : <texteLeve(B)> » (+ « (recherche non notée) » si rechercheNotee est faux, alors bloquant). Le premier segment entier (avec « banque sans relevé : ») est le texte du contexte C-BANQUE-SANS-RELEVE ; le second répond au motif existant de P-RELEVES-BANQUE. Le leve devient « relevés {banque} de janvier à avril 2025 (jusqu'au relevé de clôture) et lettre de clôture du compte » ; le motif de P-RELEVES-BANQUE (« de … à … (jusqu'au relevé de clôture) ») le reconnaît sans changement. Un test rend ce texte par la vraie fonction et le juge « en attente » par liasse-etape38. Statut du client : comptes [collectif lu, auxiliaire], jamais l'auxiliaire seul. (11) Avis M7 : Opération à part (op nouvelle dans api/_compta_banque_sans_releve.js), même protocole en deux temps (empreinte → aLire → texte « -layout »), mêmes fonctions de rangement doc:<empreinte>:<version> + faits, lireReleve et jugerReleve sans changement, jeu releves-cabinet-<entité> ; api/_compta_faits_releves.js inchangé ; charger.mjs appelle la nouvelle op après l'actuelle. Un relevé déjà rangé n'est ni relu ni réécrit. (12) Avis M9 : La comparaison au cabinet (étape 33) porte lignes_sans_releve (même liste que le journal, recopiée, jamais recalculée) et, sur chaque ligne de compte concernée, le nombre de ses lignes à part. (13) Avis F1 : l'encaissement client sorti du journal a sa TVA exigible au trimestre de l'encaissement si elle est due à l'encaissement (CGI 269-2-c) ; l'appli ne la voit pas, mais le jeu TVA le dit déjà (« compte … non couvert ») : rien à coder dans ce lot, le même papier P-RELEVES-BANQUE la lèvera. (14) Avis F2 : le compte de banque sans relevé créditeur au 31/12 est une conséquence du critère, pas une dette bancaire constatée : la case reste « en attente », jamais juste, et la raison le dit sans montant. Avis F3 : pièce partagée (écriture gardée et journal du compte suivi citent la même ligne du relevé) admise ; un test vérifie que le FEC de contrôle ne la compte pas en double. Avis F5 : règle nouvelle fci-banque-sans-releve dans tests/regles-choix.json avec la panne « mode releve → reprise » dans config/journal-entites.json. Avis F6 : contrepartie d'un jour qui revient « à prouver (nature) ».",
+  "preuve_de_fin": "(0) Avant le code, en mémoire, lecture seule : (a) le relevé rangé du compte, extrait en « -layout » comme le fait le robot, lu par lireReleve et jugé bon par jugerReleve (période, soldes, totaux, opération, signe) ; le fichier du relevé n° 1 est vu par le robot avec le dossier et le motif de la config (liste rendue par l'op, sans le lire) ; échec = le lot s'arrête et le dit ; (b) compteur de l'étape 38 de la liasse de la société recalculé avec le code du lot sur les jeux en ligne (méthode de l'essai du lot 471) : justes, en attente, bloquantes et nombre de cases de P-RELEVES-BANQUE écrits avant le code ; attendu sur la base de 471 : compteur inchangé, aucune case juste de plus. (a) Tests sur données inventées (tests/fci-78-br-releve.test.js) : chaque cas réel et chaque panne de cette fiche. (b) Même journal, même liasse et même TVA pour une entité sans réglage banque_cabinet, et pour le mode reprise (tests existants verts) ; jeu TVA de la société de même contenu. (c) Comparaison au cabinet : sansCause = 0. (d) npm test à 0 échec ; git diff base..relu limité aux fichiers de la préparation § 4.5. (e) En ligne, lecture seule, après le passage du robot : journal de la société à la version attendue ; journal de banque repris : une seule écriture (le virement interne prouvé par le relevé du compte suivi) avant la lecture du relevé rangé, puis celle de ce relevé ; lignes_sans_releve listées avec leur raison ; aucun statut « banque reprise du cabinet » ; forme du FEC sans erreur « date-piece-releve-non-relie » ; compteur de la liasse relu et comparé à (0b) ; jeu TVA de même contenu. Aucun montant ni nom recopié dans le dépôt.",
+  "cas_reels": [
+    {
+      "cas": "Jour du journal de banque du cabinet sans aucun relevé du compte (trois jours de l'exercice : intérêts recrédités, encaissement client en deux lignes, frais).",
+      "attendu": "Aucune écriture ; chaque ligne du grand livre de ces jours est dans lignes_sans_releve, statut « a-prouver », raison « à prouver : relevé absent », papier et recherche nommés ; jamais le mot « perdus ».",
+      "piege": false
+    },
+    {
+      "cas": "Virement interne du compte sans relevé vers un compte suivi, dont la réception est lue sur le relevé du compte suivi (sens inverse, au centime, un jour après).",
+      "attendu": "Écriture gardée, ses deux jambes « prouve » avec pour preuve la ligne du relevé lu ; date, date de pièce et référence = celles de la ligne du relevé lu, jamais la date du cabinet ; virement interne soldé au 31/12.",
+      "piege": false
+    },
+    {
+      "cas": "Solde du compte de banque sans relevé et solde du client touché par un encaissement sorti du journal.",
+      "attendu": "Un statut « banque sans relevé » AVEC comptes pour chacun (compte de banque ; compte client et son auxiliaire), papier P-RELEVES-BANQUE nommé (relevés de janvier jusqu'au relevé de clôture), « en attente » à la liasse par le contexte de la liste commune ; aucune cause globale.",
+      "piege": false
+    },
+    {
+      "cas": "Relevé du compte déposé plus tard dans son dossier (motif du nom et fin du numéro de la config), envoyé en « -layout » par le robot, lu et jugé bon, dont l'opération du jour est égale au centime et au sens.",
+      "attendu": "Au passage suivant, sans code nouveau, l'écriture du jour revient : jambe de banque « prouve » par le relevé, date de pièce = date d'opération imprimée ; contrepartie autre que le virement interne « a-prouver » (nature lue au grand livre du cabinet seulement) ; ses lignes quittent lignes_sans_releve.",
+      "piege": false
+    },
+    {
+      "cas": "Seul relevé du compte déjà rangé en texte de pièce, mais jamais lu par le lecteur des relevés (texte sans colonnes).",
+      "attendu": "Ses lignes restent dans lignes_sans_releve avec la raison « relevé rangé, non lu par le lecteur des relevés », jamais « relevé absent » ; le texte de pièce n'est jamais lu pour dater ; elles reviennent quand le robot range le relevé lu.",
+      "piege": true
+    },
+    {
+      "cas": "Même relevé sous deux fichiers de noms différents (dont un mal nommé), même empreinte.",
+      "attendu": "Un seul relevé lu par empreinte, retenu si au moins un nom suit le motif et si la fin du numéro imprimé est celle de la config ; aucune opération comptée deux fois.",
+      "piege": true
+    },
+    {
+      "cas": "Relevé d'un compte personnel de la même banque avec des opérations aux mêmes dates et montants voisins.",
+      "attendu": "Jamais pris : motif du nom et fin du numéro imprimé lus en config, comparés au texte lu.",
+      "piege": true
+    },
+    {
+      "cas": "Jour couvert par un relevé lu dont l'opération diffère d'un centime ou de sens, ou jour dont une jambe de banque est couverte et l'autre non.",
+      "attendu": "Aucune écriture, jamais une moitié de jour : toutes les lignes du jour dans lignes_sans_releve, raison « relevé lu couvrant le jour : opération absente ou différente ».",
+      "piege": true
+    },
+    {
+      "cas": "Réception du virement interne introuvable sur les relevés des comptes suivis (au-delà du délai, montant ou sens différent).",
+      "attendu": "Le jour va dans lignes_sans_releve ; virement interne non soldé au 31/12, contrôle faux visible ; jamais soldé à la main.",
+      "piege": true
+    },
+    {
+      "cas": "Compte dont les lignes sorties s'annulent (charge puis recrédit du même montant).",
+      "attendu": "Lignes listées à part, aucun statut « en attente » sur ce compte ; à la comparaison, cause « sans-releve-lu » seulement si l'écart débit et crédit vaut au centime ces lignes.",
+      "piege": true
+    },
+    {
+      "cas": "Mode relevé réglé : aucune écriture reprise du cabinet dans le journal.",
+      "attendu": "controlerBanqueCabinet n'est pas appelé : aucun statut sans compte « banque reprise du cabinet » ni « aucun mouvement repris », donc aucune cause globale de la liasse de plus.",
+      "piege": true
+    },
+    {
+      "cas": "Compte de banque sans relevé créditeur au 31/12 après la sortie des lignes (à-nouveau nul au FEC de l'exercice précédent).",
+      "attendu": "Solde gardé tel quel, jamais remis à zéro ni compensé avec un autre 512 (règle fci-banques-512 : présentation au passif) ; statut « en attente » sur ce compte.",
+      "piege": true
+    },
+    {
+      "cas": "Compte du cabinet dont la comparaison montre l'écart des seules lignes sorties, alors que les lignes de l'appli sur ce compte sont prouvées.",
+      "attendu": "Cause « sans-releve-lu » (liste fermée de config/forme-journaux.json) ; sansCause reste 0 ; un autre écart garde sa cause d'aujourd'hui.",
+      "piege": true
+    },
+    {
+      "cas": "TVA des trimestres touchés, classement des lignes de banque et autres entités (sans réglage banque_cabinet).",
+      "attendu": "Jeu TVA de même contenu, classement inchangé (même nombre de lignes), journaux des autres entités de même empreinte hors version.",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre du cabinet non lu ou jour refusé par les gardes (compte inconnu, jour non équilibré, compte non égal au total imprimé).",
+      "attendu": "Grand livre non lu : statut sans compte « banque sans relevé : grand livre du cabinet non lu », bloquant ; jour refusé : raison écrite dans les refus, ses lignes jamais inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Réception du virement interne cherchée par le contrôle de la reprise et par le mode relevé",
+      "attendu": "Une seule fonction exportée de journal-entite.js (ou du module nouveau) rend la ligne de banque reçue ; banqueSansReleve et controlerBanqueCabinet l'appellent toutes deux ; un test donne le même résultat aux deux appels sur les mêmes lignes (délai, sens, centime, une ligne reçue pour une seule jambe)",
+      "piege": true
+    },
+    {
+      "cas": "Compte à part qui a aussi un statut « à prouver » pour une autre raison",
+      "attendu": "Cause « sans-releve-lu » seulement si l'écart vaut exactement les lignes à part ; sinon « a-prouver » comme aujourd'hui ; sansCause = 0 dans les deux cas",
+      "piege": true
+    },
+    {
+      "cas": "Une des deux lignes d'un compte à effet net nul revient (relevé lu), l'autre reste à part",
+      "attendu": "Le compte reçoit alors son statut « banque sans relevé » (effet net non nul), calculé à chaque passage, jamais figé ; sans relevé, aucun statut sur ce compte",
+      "piege": true
+    },
+    {
+      "cas": "Relevé du compte lu dont l'ancien solde ou le nouveau solde imprimé diffère du solde du journal du compte à sa date (à-nouveau du FEC précédent compris)",
+      "attendu": "Écritures du relevé gardées (lignes prouvées), mais contrôle écrit et faux, visible au journal, statut « à prouver » avec comptes sur le compte de banque ; jamais un à-nouveau corrigé ni une écriture d'ajustement ; même calcul que arretesDuJournal (fonction réutilisée)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte « -layout » vide, tronqué ou au-delà de la taille admise, ou relevé refusé par jugerReleve (soldes ou totaux différents) : relevé ignoré en entier, une alerte comptée, ses jours restent dans lignes_sans_releve avec la raison du refus ; jamais une date ni une preuve tirées d'un relevé refusé.",
+    "service_sature": "Robot muet ou échange en deux temps interrompu, ou lecture de la base en échec : le jeu précédent est gardé (comportement actuel de rangerJournalEntite) et les relevés non reçus restent « non lus » ; la fiche de fin dit « non vérifié en ligne », jamais « fait ».",
+    "donnee_absente": "Réglage releves absent ou aucun fichier au motif : toutes les lignes restent à part (« relevé absent »), aucune erreur de code ; mode inconnu : erreur de réglage (compta/faits/journal.js), jamais un retour silencieux à la reprise ; grand livre absent : statut bloquant sans compte. Avis F4 : `mode` absent = reprise, comme aujourd'hui (tests 348 et attente-cg verts) ; mode inconnu = erreur de réglage."
+  },
+  "avis_avant_code": {
+    "relecteur": "expert-comptable indépendant, avis avant code FCI-78-br-releve-1 du 29/12/2026 (ni auteur de la préparation ni de l'avis cause 3)",
+    "verdict": "pro",
+    "avis": "Pro avec M1 à M10 écrits dans cette fiche. Lecture juste de l'ordre : les deux jambes du virement du 16/04 prouvées par le relevé CA restent ; le 10/01 sort tant que son relevé n'est pas lu par lireReleve et jugé bon (le texte de pièce rangé n'est jamais lu pour dater), puis revient seul. Le 627 et tout compte à effet net non nul vont en attente du même papier, calculé à chaque passage (M6). Corrigés : les deux règles pro fci-banques-512 et fci-virement-580 (M1), une seule fonction de réception du virement (M2), cause sans-releve-lu avant a-prouver (M3, M4), raison qui porte « pièce qui la lève » sinon bloquant (M5), op de relevés à part sans toucher l'échange des comptes suivis (M7), contrôles de lancement réglés avant de commiter (M8), liste vue en 33 (M9), soldes imprimés du relevé comparés au journal (M10). TVA, étape 32 et classement ne lisent pas ces lignes ; la TVA dit déjà le compte non couvert. Compteur 0/180/180 attendu, mesuré en (0b) avant code. Pannes justes ; mode absent = reprise, mode inconnu = erreur."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Base 209eccd993c061a74ce58a2e56baf103dd69311b (envoi du 29/12/2026) qui contient FCI-34-471-causes-1 et entite-achat-paye-1 (git merge-base --is-ancestor, voir fichiers_libres) ; texte PCG déjà recopié par l'avis de la cause 3 ; règle fci-virement-580 dans la base. Mise en ligne seulement après l'envoi du 29/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Au lancement (date et heure écrites) : main contient FCI-34-471-causes-1 et entite-achat-paye-1 (git merge-base --is-ancestor, SHA écrits) ; VERSION_JOURNAL lue sur main et sur toutes les branches origin/claude/* (git show <br>:compta/faits/journal.js) : version du lot = la plus haute + 1 ; compta/faits/journal-entite.js, compta/faits/journal.js, config/liasse-attente.json, config/journal-entites.json, config/forme-journaux.json, config/decisions-compta.json : aucune autre branche ouverte ne les change hors lots déjà en ligne ; aucune branche lot-fci-78-achats-2 avec un commit de code. Sinon la fiche n'est pas commitée. Résultat : Fait le 29/12/2026 à 13 h 01 UTC (git fetch origin). (1) Base du lot = tête de l'envoi du soir claude/project-thread-azga5x 209eccd993c061a74ce58a2e56baf103dd69311b (consigne du coordinateur : le lot part après cet envoi, pas sur main) : FCI-34-471-causes-1 (tête 3e177926183bf4bc0a976ae96e78ef80322b3a4e) est ancêtre de la base (git merge-base --is-ancestor) ; entite-achat-paye-1 est dans la base (commit de tête « entite-achat-paye-1 : fusion 7d52d7ab relue pro », VERSION_JOURNAL = journal-12 lue dans la base). (2) VERSION_JOURNAL lue sur origin/main, origin/recette et toutes les branches origin/claude/* : plus haute = journal-12 (seule la base), journal-11 sur claude/lot-fci-34-471-causes-1, journal-10 sur cinq branches du fil Chelsy ; aucune en journal-13 : version du lot = journal-13. (3) Branches ouvertes non contenues dans la base qui changent un de ces fichiers depuis le 26/12 (git diff merge-base..branche) : claude/lot-fci-34-attente-cg-1, claude/dette-reglee-1 et claude/liasse-cases-d-1 sont remplacées par leurs lots -2 déjà dans la base (docs/lots/LOT-FCI-34-attente-cg-2.json, LOT-dette-reglee-2.json, LOT-liasse-cases-d-2.json) ; claude/lot-fci-78-achats-1 est mis de côté (deux relectures « non », repris par FCI-78-achats-2 par checkout, jamais par fusion) ; claude/pieces-sans-usage-1 et claude/chelsy-c2-zero-garde, lots relus « pro » non encore en ligne, ne changent que d'autres entrées des registres communs (config/decisions-compta.json : règle lmnp-papier-lu-non-deduit et trois règles chelsy-c2z ; tests/regles-choix.json : leurs empreintes ; config/forme-journaux.json : champs .journal.sans_justificatif.papiers_lus) : aucune ligne commune avec ce lot, qui ajoute sa règle et ses champs ailleurs ; la fusion automatique avec chacune est vérifiée par git merge-tree avant la relecture et écrite dans la fiche de fin. Aucun autre fil ne tient journal-entite.js, journal.js, config/liasse-attente.json ni config/journal-entites.json. (4) Aucune branche lot-fci-78-achats-2 (seule origin/claude/lot-fci-32-achats-2, autre lot ancien)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tests sur données inventées ; essai (0) en lecture seule (SELECT sur qg_etat, PDF lu en mémoire par le même extracteur que le robot) ; contrôle en ligne par SELECT. Relevés de février à avril non nécessaires au lot : le retour est testé sur données inventées."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Cause globale ajoutée par erreur (statut sans compte) : test du cas « mode relevé réglé ». Cases passées bloquantes : contexte de la liste d'attente et essai (0b). Écart sans cause : cause releve-absent et test sansCause. Date du cabinet prise pour pièce : test. Classement cassé par un compte ajouté aux comptes suivis : jamais, jeu de relevés à part. Valeur réelle dans le dépôt : aucune hors config (fin du numéro seulement, comme les comptes suivis)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le réglage mode du bloc de la société rend le comportement d'avant (mode reprise gardé dans le code, tests existants verts) ; sinon git revert du lot par sa propre fiche, puis passage du robot."
+    }
+  }
+}
