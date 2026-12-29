@@ -1,6 +1,6 @@
 {
   "lot": "FCI-78-achats-2",
-  "code": "d50c99bab426bc65cc2f6f64eaed0eefc067ae2d",
+  "code": "018111c87bb325d1e66bb0a47a6fc05bfbb12103",
   "cas": [
     {
       "cas": "Facture de services payée plus tard par un seul virement du même montant, relié au classement",
@@ -108,5 +108,5 @@
       "resultat": "78A-P7 vert : achatsPayes sur le journal construit : ligne de banque remise « à prouver » → les deux jambes de l'AC « à prouver », raison « facture lue, paiement non relié en banque dans l'exercice » ; ligne d'un autre auxiliaire : non reconnue ; jambes déjà « à prouver » : jamais rendues « prouvé ». 78A-P8 : la raison du module n'est pas écrasée. Essai réel : CHELSY identique hors version."
     }
   ],
-  "essai_reel": "Lecture seule (SELECT sur qg_etat, jeux actifs de l'exercice : classement de la société, factures d'achat, classement de l'autre société, inchangés depuis l'essai d'achats-1), code en mémoire, base cc71a5cd contre lot ; chiffres détaillés hors dépôt (dossier du projet). 10 écritures AC, journal équilibré ; 4 lignes de banque levées (3 pour une facture, 1 pour 4 factures), 7 OD de TVA à prouver ; jambes 401 et 445880 « prouvées » : 6 (3 factures payées seules et reliées) contre 20 dans achats-1 ; 8 « à prouver » (ligne pour plusieurs factures), 6 « à prouver » (aucun paiement relié dans l'exercice) ; jambes à prouver du journal : 137 (base) → 172 (lot), contre 158 pour achats-1. Statut des comptes 401000, 445880, 445660 et des comptes de charge : « à prouver » avant et après (aucune case ne passe de « à prouver » à « prouvé » ni l'inverse). Autre société : journal identique hors version ; société sans réglage achats : identique à la base hors version."
+  "essai_reel": "Lecture seule (SELECT sur qg_etat, jeux actifs de l'exercice : classement de la société, factures d'achat, classement de l'autre société, inchangés depuis l'essai d'achats-1), code en mémoire, base cc71a5cd contre lot ; chiffres détaillés hors dépôt (dossier du projet). 10 écritures AC, journal équilibré ; 4 lignes de banque levées (3 pour une facture, 1 pour 4 factures), 7 OD de TVA à prouver ; jambes 401 et 445880 « prouvées » : 6 (3 factures payées seules et reliées) contre 20 dans achats-1 ; 8 « à prouver » (ligne pour plusieurs factures), 6 « à prouver » (aucun paiement relié dans l'exercice) ; jambes à prouver du journal : 137 (base) → 172 (lot), contre 158 pour achats-1. Statut des comptes 401000, 445880, 445660 et des comptes de charge : « à prouver » avant et après (aucune case ne passe de « à prouver » à « prouvé » ni l'inverse). Autre société : journal identique hors version ; société sans réglage achats : identique à la base hors version. Rejoué sur la fusion avec claude/lot-fci-78-br-releve-1 (5bbafb20) : sortie identique."
 }
