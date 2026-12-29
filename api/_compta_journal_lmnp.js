@@ -36,7 +36,8 @@ import { reglesAbonnements } from '../compta/preuves/abonnements.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
 import { lireDecisions, lireMisesAPart } from '../compta/preuves/sans-justificatif.js';
-import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
+import { dotationsManquantes, tableauxDesPrets } from '../compta/preuves/fec-causes.js';
+import { LECTEURS_ATTESTATION } from '../compta/preuves/prets-bilan.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { CONFIG_PAYPAL_LIEN } from '../compta/preuves/paypal-lien.js';
@@ -405,7 +406,9 @@ async function ranger(an, d) {
   const avecPP = !!(fin.resultat && Array.isArray(fin.resultat.familles));
   if (avecPP && famillePP.etat !== 'complete') { const k = fin.codes.find((/** @type {any} */ x) => x.code === 'fin-annee-incomplete'); if (k) k.nombre += 1; else fin.codes.push({ code: 'fin-annee-incomplete', nombre: 1 }); }
   const manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
-  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
+  // lot causes-pret-expliquees-1 : empreintes des tableaux de prêts lus, citées par les causes de prêt « mêmes montants »
+  const tp = tableauxDesPrets({ tableaux: prets.tableaux, lus: prets.lus, ids: (j.prets || []).map((/** @type {any} */ p) => p && p.pret), attestations: LECTEURS_ATTESTATION });
+  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens, tableauxPrets: tp.tableauxPrets, pieces: tp.pieces }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const lettrage = lettrer(rendu.j);
   const restes = avecSommesDues(restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), { an, journal: j, jeux: pf.jeux, airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, classement: jeu.lignes, banque: lignes, taxeTva: ap.jeux['taxe-tva'], versementsBooking: ap.pieces, familles: [...plat.familles, ...aut.familles] }), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
   const superieurs = amortissementsSuperieurs(j.balance);

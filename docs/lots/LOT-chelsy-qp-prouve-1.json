@@ -39,9 +39,9 @@
   "Hors lot : ligne de banque famille 10, sci-2 (relevé introuvable), perte de sci-3, choix du compte de la contrepartie, part fiscale."
  ],
  "base": "fc05ce5cbe03d1efacc95fc25352f5ab36f6c18c",
- "relu": "72bd1f0898c33b243e20fe541204db2ab88d0770",
+ "relu": "5f6ca87540d09dfe0e36af972d68e45375a21b05",
  "rapport": "docs/lots/LOT-chelsy-qp-prouve-1-relecture.md",
- "rapport_sha256": "eac0790a736192973310e1104ea4022df4f41a025969174dd38d20bb00801022",
+ "rapport_sha256": "70d48461b9331ecbb6a945a60ae55c824643ac3d15bf4c283a8cddaafa9b9c15",
  "fin": {
   "points": [
    {
