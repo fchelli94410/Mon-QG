@@ -1,0 +1,115 @@
+{
+ "lot": "textes-complets-1",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « période non lue alors que la facture est en base = défaut de lecture = code ».",
+  "Même fil, 29/12 7 h 11 UTC : « Pour les 98 mises à part, corrige d'abord les causes de code. »",
+  "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. 2. les 98 pièces. 3. ce lot. »"
+ ],
+ "existant": "Mesure en base (lecture seule, 29/12 ~8 h UTC) : charges payées d'avance 2025, 98 pièces mises à part ; raison la plus fréquente « texte incomplet » (61). Parmi elles, 21 pièces (21 fichiers) ont leur texte rangé le 20/12 par le robot Classement marqué incomplet (OCR d'alors, pages non lues), alors que la mémoire du robot (cache-robot:lecture:pdf:<empreinte>, version de lecture actuelle) porte une lecture complète (aucune page non lue) : api/_compta_pieces_robot.js ne remplace jamais un texte déjà rangé (« écrit seulement s'il n'y est pas déjà »), même incomplet, alors que api/_compta_base.js (rangement de lire_piece_jointe) remplace un texte incomplet par un complet. Sur toute la base : 63 textes incomplets ont une lecture complète gardée par le robot (54 à la version actuelle). Restent hors lot : 13 pièces avec une page vraiment non lue par l'OCR, 27 pièces d'un fichier lu par un autre chemin (extrait seul), « période écrite en toutes lettres » (19). Le robot n'envoie à piecesrobot qu'une pièce retéléchargée (compta/preuves/pieces-classement.mjs:156) : le remplacement à l'arrivée (1) ne répare pas l'existant ; seule la réparation depuis la mémoire du robot (2) le fait. Incomplet = complet !== true (comme charges-avance.js:49). D'autres lecteurs de texte-piece complet bougeront aussi (immeubles-cedes.js:187, quotes-parts api/_compta_base.js:477, fin LMNP par lireTextes, api/_compta_fait_lu.js) : leurs tests sont lancés.",
+ "preuve_de_fin": "tests/textes-complets-1.test.js vert (cas ci-dessous, valeurs inventées) ; voisins (compta-cache-robot*, memoire-classement, constat-pages-1, charges-avance, immeubles-cedes, fait-lu, factures) verts sauf échecs d'environnement d'avant ; relecture indépendante « pro » ; après le passage du robot Classement suivant, en base : textes incomplets à lecture gardée complète à la version actuelle 54 → 0 (9 restent : autre version, dits « non réparé (autre version) ») ; pièces « texte incomplet » des charges d'avance 2025 61 → 40 attendu ; nombre de ces 21 pièces retenues ensuite, donné au relecteur.",
+ "cas_reels": [
+  {
+   "cas": "Texte rangé incomplet et lecture du robot complète envoyée de nouveau après un nouveau téléchargement (même empreinte)",
+   "attendu": "le texte complet remplace l'incomplet (masqué comme avant), marqué complet",
+   "piege": false
+  },
+  {
+   "cas": "Texte rangé complet et nouvelle lecture du robot (complète ou non)",
+   "attendu": "rien n'est réécrit (lu une fois = rangé, jamais rétrogradé)",
+   "piege": true
+  },
+  {
+   "cas": "Texte rangé incomplet et nouvelle lecture encore incomplète",
+   "attendu": "rien n'est réécrit",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : texte rangé incomplet, lecture gardée par le robot (clé pdf:<même empreinte>) complète à la version de lecture envoyée par le robot",
+   "attendu": "texte complet rangé depuis la mémoire du robot, sans relire ni retélécharger le fichier ; origine « ocr » si la lecture a relu, laissé sans texte ou jugé vierge une page, sinon « texte » ; tronque calculé sur le texte masqué",
+   "piege": false
+  },
+  {
+   "cas": "Réparation d'une lecture OCR : origine jamais « texte »",
+   "attendu": "origine « ocr » (relues, nonLues ou vierges > 0) : la relecture des factures (api/_compta_faits_factures.js:160) continue de l'écarter",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : lecture gardée d'une autre version, avec une page non lue, sans texte ou illisible",
+   "attendu": "rien n'est réécrit ; compté « non réparé »",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : version de lecture absente ou illisible dans la demande",
+   "attendu": "aucune réparation, réponse dit la raison ; le rangement des lectures envoyées est inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : lecture gardée de pièce jointe de mail ou d'export (clé pj: ou export:)",
+   "attendu": "jamais utilisée (seules les lectures pdf:<même empreinte>)",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : lecture gardée chiffrée (secret imprimé ou texte très long)",
+   "attendu": "déchiffrée par la clé du serveur puis masquée avant l'écriture ; clé changée ou chiffre abîmé = « non réparé », rien écrit",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : un texte complet est rangé par un autre chemin (lire_piece_jointe) pendant la réparation",
+   "attendu": "jamais écrasé : écriture conditionnelle sur la date lue, sinon compté « déjà complet »",
+   "piege": true
+  },
+  {
+   "cas": "Réparation : plus de textes à réparer que la limite d'un appel",
+   "attendu": "au plus la limite réparée, le reste au passage suivant, nombre restant dit",
+   "piege": true
+  },
+  {
+   "cas": "Coût : textes qui restent incomplets (page vraiment non lue, autre version, autre chemin)",
+   "attendu": "à chaque passage seuls la version et le nombre de pages non lues des lectures gardées sont lus, jamais leur texte ; liste des clés sans valeurs",
+   "piege": true
+  },
+  {
+   "cas": "Page jugée vierge par le robot (vierges > 0, aucune page non lue)",
+   "attendu": "lecture complète comme le robot la juge déjà (règle inchangée, dite)",
+   "piege": false
+  },
+  {
+   "cas": "Effet 2025 : 21 pièces des charges d'avance mises à part pour « texte incomplet » avec lecture complète gardée",
+   "attendu": "après le passage, plus jamais « texte incomplet » pour elles ; elles sont jugées sur leur texte (période, bien, paiement), sans être retenues d'office",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Lecture gardée illisible (texte absent, version absente, champ nonLues absent, chiffre abîmé) : non utilisée, comptée « non réparé » avec sa cause en nombre.",
+  "service_sature": "Base saturée, réponse 402 de l'appli ou délai dépassé à l'appel de réparation : rien n'est écrit ou seulement des textes entiers ; le robot écrit au journal « réparation non faite » et continue (étapes suivantes inchangées).",
+  "donnee_absente": "Aucun texte incomplet ou aucune lecture gardée : zéro réparé, rien écrit."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af6197250a2b55605 (neuf, ni auteur ni relecteur de ce lot)",
+  "verdict": "pro",
+  "avis": "Pro avec conditions, reprises dans la fiche : (1) seul l'appel de réparation répare l'existant (pièce en mémoire jamais renvoyée) ; lectures gardées chiffrées à déchiffrer puis masquer, sinon « non réparé » ; origine « ocr » et tronque justes (sinon la relecture des factures lirait un OCR : GRAVE) ; jamais écraser un texte complet arrivé entre-temps (écriture conditionnelle) ; incomplet = complet !== true ; ne lire que version et pages non lues avant le texte (quota) ; appel après le dernier cache.vider, panne 402 = journal et suite ; version de lecture liée aux outils du poste : 54 → 0 et 9 « autre version » ; autres lecteurs du même texte à tester ; clé pdf:<même sha> seulement (ni pj: ni export:). Un texte OCR complet peut servir à lire une période : déjà le cas, lecture de la pièce et non déduction."
+ },
+ "refus_precedents": "Aucun refus sur ce sujet. Règle « date de livraison » des charges d'avance refusée le 29/12 (refaire-zero/preparation/charges-avance-sans-periode-2912.md) : ce lot ne change aucune règle comptable, il range un texte déjà lu.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "causes-pret-expliquees-1 remis au fil d'envoi ; mesure en base faite avant la fiche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_pieces_robot.js, api/_etat_conditionnel.js (une lecture de clés et de champs, au lieu de api/_pieces.js à 694 lignes), compta/preuves/pieces-classement.mjs (un appel après le dernier cache.vider) : aucun autre fil n'y travaille (fil Recettes : plateformes, conciergeries, dettes)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Écriture seulement de clés texte-piece:<empreinte> déjà existantes et incomplètes, par l'op réservée au robot Classement ; lecture de cache-robot:lecture:pdf:<empreinte> ; aucun texte dans la réponse ni au journal (nombres seulement)."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Texte faux rangé complet : seule une lecture du robot à la version actuelle, sans page non lue, de la même empreinte ; masquage des secrets comme avant ; un texte complet n'est jamais réécrit. Quota Vercel : liste des clés seule (sans valeurs), lectures gardées par groupes, limite par appel. « Complet » veut dire que chaque page a donné du texte jugé suffisant, pas que chaque chiffre est exact : une date mal reconnue donnerait une mauvaise période ; contrôles déjà en place (une seule période de 366 jours au plus finie après le 31/12, un seul débit de banque) ; nombre de pièces retenues après réparation donné au relecteur. Version de lecture dépendante des outils du poste : si elle change, 0 réparé et « autre version : N » au journal."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; les textes réparés restent justes (lecture du robot), aucun calcul ne change de règle."
+  }
+ }
+}
