@@ -1,6 +1,6 @@
 {
  "lot": "grand-livre-papiers-2",
- "code": "159b3d98268483c6cc40d49f21708118735d5a7b",
+ "code": "8b11754bcc6bee9ae348ae149b567d7834dd7c54",
  "cas": [
   {
    "cas": "Écriture dont une ligne prouvée ou reliée cite un document lu, fiche présente",
@@ -30,7 +30,7 @@
   {
    "cas": "Historique des titres ou relevé des cessions cité par une ligne prouvée ou reliée : la carte « cases prouvées » le laisse à prouver",
    "conforme": true,
-   "resultat": "GPS-1 (TITRES, CESSIONS) : phrase puis lien ; règle estTitres partagée avec la carte (preuve-case.js), essais de la carte verts"
+   "resultat": "GPS-1 (TITRES, CESSIONS, FAIT TITRES) : phrase puis lien, ou « lu, pas ouvrable ici » ; règle estTitres partagée avec la carte (preuve-case.js), essais de la carte verts"
   },
   {
    "cas": "Mélange dans une écriture : document cité par une ligne « à prouver » et fait lu cité par une ligne prouvée",
