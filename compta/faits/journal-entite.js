@@ -12,6 +12,7 @@
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
 import { createRequire } from 'node:module';
 import { construireJournal, aNouveauxDuFec, controleResultatN1 } from './journal.js';
+import { odCa3, garderCa3, relierPaiementsCa3, controleCa3 } from './od-ca3.js'; // lot FCI-78-ca3od-2
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues, motifPerteLue } from './od-fin.js';
 import { rapprocherCc, raisonFamille10Lue, PLUSIEURS_CC } from './cc-sci.js'; // lot chelsy-cc-sci-3
@@ -69,6 +70,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   ouverture?: { lignes: any[] } | null,
  *   repriseN1?: { liasse: any, plaquette: any, libelles: any },
  *   achatsJournal?: any,
+ *   tva?: any,
  *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul ;
  *   repriseN1 (lot reprise-n1-2) : jeu et texte de la plaquette N-1, libellés du FEC N-1, toujours donnés par le serveur quand l'ouverture vient du FEC
  */
@@ -542,7 +544,12 @@ function journalCalcule(e) {
     // auxiliaire posé ici seulement (retiré par finirDon si la ligne n'est pas reliée)
     if (donFait.payeEnN) for (const l of libres) if (String(l.id) === donFait.payeEnN.id && !l.aux) { l.aux = C.don.aux; /** @type {any} */ (donFait).auxPose = true; }
   }
-  const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  // lot FCI-78-ca3od-2 : OD de CA3 gardées seulement si la TVA du journal construit sans elles égale au centime les cases du jeu TVA
+  const ca3 = C.ca3 ? odCa3({ an, C: C.ca3, tva: e.tva || null }) : null;
+  const argsJ = { an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 };
+  const j0 = construireJournal(argsJ), g = ca3 ? garderCa3(j0, ca3, C.ca3) : null;
+  const j = g && g.od.length ? construireJournal({ ...argsJ, od: [...od, ...g.od] }) : j0; // pure : même journal + OD gardées
+  if (ca3 && g) statuts.push(...ca3.statuts, ...g.statuts);
   if (ac) j.controles.achats = ac.controle; // lot FCI-78-achats-1 : compte rendu du journal des achats (nombres seulement)
   if (releveCc) j.controles.releve_cc = releveCc; // lot chelsy-cc-sci-3 : état du relevé du compte courant chez chaque SCI (lu, absent, refusé et pourquoi)
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
@@ -589,6 +596,7 @@ function journalCalcule(e) {
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // lot FCI-34-attente-cg-1 : pièce nommée de chaque ligne restée au compte d'attente, après tous les marquages (G3 : raison relue en dernier)
   poserPiecesAttente(j, lignes, cfg, an, { origines: raisonsAvantAttente, faits: e.faitsAttente || null, regles: e.reglesClassement || reglesDe(String(e.entite || '')) }); // lot FCI-34-471-causes-1 : règles de classement de l'entité (texte générique)
+  if (ca3) j.controles.tva_ca3 = controleCa3(j, ca3, g, C.ca3, relierPaiementsCa3(j, ca3.liens, C.ca3)); // lot FCI-78-ca3od-2 : paiements reliés (raison seulement), contrôle (d′)
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)

@@ -26,6 +26,8 @@ import { CLE_CONTROLE_SOCIETE, traceDe } from '../compta/preuves/controle-comple
 import { empreinteReglagesSociete } from '../compta/preuves/reglages-societe.js';
 import { porteEcriture } from './_porte.js';
 import { sciAJuger } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 (refus du 27/12, FAIBLE 4)
+import { tvaPourJournal } from '../compta/faits/od-ca3.js'; // lot FCI-78-ca3od-2
+import { chiffresSociete } from './_config.js'; // lot FCI-78-ca3od-2 : premier exercice tenu par Mon QG (jeu TVA sans objet)
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -173,6 +175,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot fnp-tva-1 : factures reçues, lues seulement s'il y a un 408 d'ouverture à solder
   const T = cfg.fnp_tva, achats = T && ouverture && ouverture.lignes.some((/** @type {any} */ l) => l.compte.startsWith('408')) ? await achatsDuJeu(an, E, T.entree, (no) => !no || T.fournisseur_tva_sha256.includes(empreinteTva(no)), faits) : null;
   const achatsJournal = cfg.achats ? await achatsJournalDe(an, E, faits) : null; // lot FCI-78-achats-1 : factures d'achat lues (journal AC)
+  // lot FCI-78-ca3od-2 : jeu TVA de l'exercice (lu une fois, jamais recalculé), seulement avec le réglage od.ca3
+  const tva = cfg.od && cfg.od.ca3 ? await tvaDuJournal({ faits, entite: E, an, classement: cl ? cl.cle : null, premierExercice: Number((chiffresSociete(e) || /** @type {any} */ ({})).fec?.premierExercice) || null }) : null;
   // lot FCI-B3-33-1c : type de contrat lu sur chaque document d'assureur contrôlé de l'exercice (faits rangés, aucune relecture)
   const assureurs = await assureursDe(an, E, cfg, faits);
   const ecrituresGl = await ecrituresGlDe(cfg, glSur && glSur.valeur, faits); // lot FCI-B3-33-1d-2
@@ -184,7 +188,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot reprise-n1-2 : sans ouverture rangée, chaque solde de départ est jugé contre la plaquette N-1 et son texte rangés en base ; absents = à prouver
   const lN1 = ouverture ? null : await faits.jeuActif(`liasse-${e}`, an - 1);
   const repriseN1 = ouverture ? undefined : { liasse: lN1 && lN1.valeur, plaquette: await textePlaquette(lN1 && lN1.valeur, faits), libelles: Object.fromEntries(Object.entries((fe && fe.valeur && fe.valeur.totaux) || {}).map(([k, t]) => [k, t && t.lib])) };
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, ...(cc ? { cc: cc.valeur } : {}), inventaire: invSur && invSur.valeur, ventes, ...(clotureTitres ? { clotureTitres } : {}), jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ...(rc ? { relevesCabinet: rc.valeur } : {}), ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(achatsJournal ? { achatsJournal } : {}), ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, ...(cc ? { cc: cc.valeur } : {}), inventaire: invSur && invSur.valeur, ventes, ...(clotureTitres ? { clotureTitres } : {}), jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ...(rc ? { relevesCabinet: rc.valeur } : {}), ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(achatsJournal ? { achatsJournal } : {}), ...(tva ? { tva } : {}), ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -194,7 +198,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, ...(clotureTitres && clotureTitres.portefeuille.jeu ? { portefeuille: clotureTitres.portefeuille.jeu } : {}), releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(rc ? { releves_cabinet: rc.cle } : {}), ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), ...(cfg.achats ? { achats_journal: achatsJournal && achatsJournal.cle ? achatsJournal.cle : null } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, ...(cc ? { cc: cc.cle } : {}), inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), ...(fecHisto ? { fec_historique: fecHisto.cles } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
+    sources: { classement: cl ? cl.cle : null, ...(clotureTitres && clotureTitres.portefeuille.jeu ? { portefeuille: clotureTitres.portefeuille.jeu } : {}), releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(rc ? { releves_cabinet: rc.cle } : {}), ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), ...(cfg.achats ? { achats_journal: achatsJournal && achatsJournal.cle ? achatsJournal.cle : null } : {}), ...(tva ? { tva: tva.cle || null } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, ...(cc ? { cc: cc.cle } : {}), inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), ...(fecHisto ? { fec_historique: fecHisto.cles } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,
@@ -455,4 +459,16 @@ export async function ecrituresGlDe(cfg, glJeu, faits, opt = {}) {
     }
   }
   return out;
+}
+
+/**
+ * lot FCI-78-ca3od-2 : état du jeu TVA « tva-<entité> » pour le journal (compta/faits/od-ca3.js › tvaPourJournal) ; exercice tenu par Mon QG :
+ * « sans-objet » ; panne de la base (saturée, muette) : « illisible », jamais une OD
+ * @param {{ faits: { jeuActif: (nom: string, an: number) => Promise<any> }, entite: string, an: number, classement: string | null, premierExercice: number | null }} p
+ */
+export async function tvaDuJournal({ faits, entite, an, classement, premierExercice }) {
+  if (Number.isInteger(premierExercice) && an >= /** @type {number} */ (premierExercice)) return { etat: 'sans-objet', raison: 'exercice tenu par Mon QG : TVA calculée par api/_compta_tva_ventes.js' };
+  let jeu;
+  try { jeu = await faits.jeuActif(`tva-${String(entite).toLowerCase()}`, an); } catch { return { etat: 'illisible', raison: 'lecture du jeu TVA en erreur (base muette ou saturée)' }; }
+  return tvaPourJournal(jeu, classement);
 }

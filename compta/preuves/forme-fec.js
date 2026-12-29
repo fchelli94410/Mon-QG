@@ -19,7 +19,7 @@ import { REPRIS } from './reprise-n1.js';
 // ni tiers, ni montant) ; un papier rangé n'y est jamais dit manquant. pieceManque mal formé : date-piece-non-rangee + alerte ; avec une date
 // lue : la date gagne, alerte ; banque et à-nouveaux : ignoré. Fiche : docs/lancements/LOT-FCI-71j.json.
 export const VERSION_FORME_FEC = 'forme-fec-8';
-const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
+const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia', 'piece-introuvable']); // lot FCI-78-ca3od-2 : OD de CA3 dont la déclaration déposée est introuvable
 /** pieceManque lisible : cas connu et papier non vide @param {any} m */
 const manqueLisible = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && CAS_MANQUE.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
 const PROUVES = new Set(['prouve', 'reliee']);

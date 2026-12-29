@@ -183,7 +183,7 @@ test('pv-sci3-9 : journal : statut « quote-part SCI » a-prouver avec perte_lue
 });
 
 test('pv-sci3-10 : version journal-13 (journal-12 avant le lot FCI-78-br-releve-1) ; config Chelsy : sci-3 porte statuts { lus: false, recherche } et plus le commentaire « aucun PV listé »', () => {
-  assert.equal(VERSION_JOURNAL, 'journal-14');
+  assert.equal(VERSION_JOURNAL, 'journal-15');
   const s = journalDe('CHELSY').od.sci;
   const s3 = s.liste.find((/** @type {any} */ x) => x.id === 'sci-3');
   assert.equal(s3.statuts.lus, false); assert.ok(typeof s3.statuts.recherche === 'string' && s3.statuts.recherche.length > 20);
