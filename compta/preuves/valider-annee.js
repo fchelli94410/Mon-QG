@@ -13,6 +13,8 @@ export const GROUPES = Object.freeze([
 const FRAICHEUR = { ou: 'général', champ: 'à jour', exige: 'mêmes jeux et mêmes versions du code', vu: 'attendu non fourni', nombre: 1 };
 const LIGNES = { ou: 'grand livre', champ: 'lignes', exige: 'chaque ligne comptée une fois, par son statut', vu: 'lignes-non-comptees', nombre: null };
 const NON_LU = { ou: 'journal', champ: 'contrôles de l\'appli', exige: 'banque, équilibre, emprunts et écarts avec l\'expert-comptable lus justes', vu: 'controle-non-lu', nombre: null };
+/** société : raisons qui disent que tout n'est pas compté */
+const RESTE = { vus: ['a-prouver', 'repris-cabinet', 'virement interne à prouver'], champs: ['.controles.a_prouver', '.controles.ventes.a_prouver'] };
 /** champs qui portent un code : il vaut un, quel que soit le nombre de choses en cause ; nombre non rendu */
 const CODE = /\braisons\[\]\.code$/;
 /** phrases connues, par ce qui est vu ; sinon « exigé : vu », tel quel */
@@ -34,14 +36,14 @@ const grouper = (raisons) => GROUPES.map((g) => {
 });
 
 /**
- * Papiers attendus : motifs et montants recopiés du jugement (en_attente.par_raison). Recherche des papiers non lue, ou société : « non
- * mesuré », jamais 0. Raison « lignes-a-prouver » encore là : le compte est un minimum (journal-validable.js › leverPapiers, tout ou rien).
- * @param {any} jugement @param {boolean} rechercheLue
+ * Papiers attendus : motifs et montants recopiés du jugement (en_attente.par_raison). Location meublée, recherche des papiers non lue : « non
+ * mesuré », jamais 0. Société (lot valider-societe-2) : « au moins » tant qu'une raison dit une ligne, un compte ou une vente à prouver. Raison « lignes-a-prouver » encore là : le compte est un minimum (journal-validable.js › leverPapiers, tout ou rien).
+ * @param {any} jugement @param {boolean} rechercheLue @param {boolean} [societe]
  */
-export function papiersDe(jugement, rechercheLue) {
+export function papiersDe(jugement, rechercheLue, societe = false) {
   const par = jugement.en_attente.par_raison, non_mesures = par.filter((/** @type {any} */ x) => x.mesure === false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, dit: 'montant non mesuré' }));
-  if (!rechercheLue) return { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures, phrase: 'Pas mesuré.' };
-  const motifs = par.filter((/** @type {any} */ x) => x.mesure !== false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, montant: x.montant })), partiel = jugement.raisons.some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver');
+  if (!rechercheLue && !societe) return { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures, phrase: 'Pas mesuré.' };
+  const motifs = par.filter((/** @type {any} */ x) => x.mesure !== false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, montant: x.montant })), partiel = jugement.raisons.some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver' || (societe && (RESTE.vus.includes(x.vu) || RESTE.champs.includes(x.champ))));
   const somme = (/** @type {'nombre' | 'montant'} */ k) => motifs.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x[k], 0);
   return { mesure: partiel ? 'au-moins' : 'mesure', nombre: somme('nombre'), montant: somme('montant'), motifs, non_mesures,
     phrase: `${partiel ? 'Au moins : d’autres lignes restent à prouver. ' : ''}Somme des montants, sans signe${non_mesures.length ? ', hors motifs non mesurés' : ''}. Ne bloque pas.` };
@@ -95,5 +97,5 @@ export function lectureValider({ entite, an, gl, jugement, rechercheLue = false,
   const dite = jugement.raisons.some((/** @type {any} */ x) => x.champ === 'à jour'), frais = !dite && !!controle_le, lignes = lignesDe(gl);
   const raisons = [...(dite || frais ? [] : [FRAICHEUR]), ...jugement.raisons, ...(lignes ? [] : [LIGNES])];
   if (!raisons.length && (!controles || choix === null)) raisons.push(NON_LU);
-  return { ...tete, etat: raisons.length ? 'bloque' : 'pret', ...(raisons.length ? {} : { controles, choix }), valide_le: null, controle_le: frais ? controle_le : null, lignes, groupes: grouper(raisons), papiers: papiersDe(jugement, rechercheLue) };
+  return { ...tete, etat: raisons.length ? 'bloque' : 'pret', ...(raisons.length ? {} : { controles, choix }), valide_le: null, controle_le: frais ? controle_le : null, lignes, groupes: grouper(raisons), papiers: papiersDe(jugement, rechercheLue, entite !== 'LMNP') };
 }
