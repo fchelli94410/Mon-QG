@@ -1,0 +1,296 @@
+// Lot FCI-78-achats-1 (29/12/2026, fiche docs/lancements/LOT-FCI-78-achats-1.json, avis avant code « pro » : M1 à M6, F1) : journal
+// des achats (AC) d'une société depuis les factures d'achat lues en base (compta/faits/achats-journal.js, chargeur
+// api/_compta_achats_journal.js), branché dans compta/faits/journal-entite.js (journal-9). Un test par cas de la fiche et par panne.
+// Données INVENTÉES (aucun nom, n° ni montant réel) : chaque valeur ci-dessous est // inventé, sauf la config réelle lue telle quelle.
+// Rouge test par test : les nouveaux exports sont lus par leur présence.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import * as M from '../compta/faits/achats-journal.js';
+import * as CA3 from '../compta/faits/ca3-entite.js';
+import * as JE from '../compta/faits/journal-entite.js';
+import * as API from '../api/_compta_achats_journal.js';
+import { VERSION_JOURNAL } from '../compta/faits/journal.js';
+import { empreinteTva } from '../compta/faits/achats-entite.js';
+
+const req = createRequire(import.meta.url);
+const fn = (/** @type {any} */ m, /** @type {string} */ n) => { assert.equal(typeof m[n], 'function', `export ${n} absent`); return m[n]; };
+const cst = (/** @type {any} */ m, /** @type {string} */ n) => { assert.ok(m[n] !== undefined, `export ${n} absent`); return m[n]; };
+
+const AN = 2030; // inventé
+const TVA1 = 'FR00999999991', TVA2 = 'FR00999999992', TVA3 = 'FR00999999993'; // inventé
+const FOURNISSEURS = [{ id: 'f-conseil', tva_sha256: empreinteTva(TVA1), nature: 'services', nature_source: `doc:${'1'.repeat(64)}:v page 1` }, // inventé
+  { id: 'f-portage', tva_sha256: empreinteTva(TVA2), nature: 'services', nature_source: `doc:${'2'.repeat(64)}:v page 1` }]; // inventé
+const A = { journal: 'AC', journal_tva: 'OD', fournisseur: '401000', tva_attente: '445880', tva_deductible: '445660', regle: 'regle-achats-inventee', // inventé
+  tiers: { 'f-conseil': { alias: 'ALPHA', charges: { '\\bconseil\\b': '622600', '\\bgreffe\\b': '622700' } }, 'f-portage': { alias: 'BETA', charges: { '\\bportage\\b': '604000' } } } }; // inventé
+const ALIAS = { ALPHA: 'FALPHA', BETA: 'FBETA' }; // inventé
+const PRO = [{ id: 'regle-achats-inventee', verdict: 'pro' }]; // inventé
+let n = 0;
+/** facture lue (forme du chargeur) */
+const fac = (/** @type {any} */ o = {}) => { n++; const cle = o.cle || `fait:facture-recue:${String(n).padStart(64, 'a')}:o0:facture-recue-v1`; // inventé
+  return { cle, doc: `doc:${String(n).padStart(64, 'a')}:facture-recue-v1`, numero: `X${100000 + n}`, date: `${AN}-03-10`, fournisseurTva: TVA1, ht: 10000, tva: 2000, ttc: 12000, etiquette: 'facture', mention: 'encaissements',
+    raisons: [], copie: false, autreExercice: false, lignes: [{ libelle: 'Mission de conseil', ht: 10000, au: null }], ...o }; }; // inventé
+const jeu = (/** @type {any[]} */ factures, o = {}) => ({ lu: true, complet: true, raison: null, cle: `jeu:documents-x-achats:${AN}:${'c'.repeat(64)}`, familles: [15], fournisseurs: FOURNISSEURS, factures, ...o }); // inventé
+/** ligne de banque d'un débit fournisseur (forme du journal, après options), gardée par la garde à la source */
+const ligne = (/** @type {string} */ id, /** @type {any[]} */ fs, o = {}) => ({ id, compte: 'k0', date: `${AN}-04-15`, montant: -fs.reduce((s, f) => s + f.ttc, 0), libelle: 'VIR ALPHA', regle: 'r-fourn', famille: 15, // inventé
+  statut: 'a-prouver', raison: JE.RAISON_ACHAT_SANS_AC, preuve: fs.map((f) => f.cle).join(' '), aux: 'FALPHA', ...o });
+const garde = (/** @type {any[]} */ ls) => new Map(ls.filter((l) => l.raison === JE.RAISON_ACHAT_SANS_AC).map((l) => [String(l.id), { statut: 'reliee', raison: 'raison du classement inventée' }])); // inventé
+const run = (/** @type {any} */ o) => fn(M, 'ecrituresAchats')({ an: AN, A, alias: ALIAS, choix: PRO, od: [], aDeduire: CA3.achatRefus, gardees: garde(o.lignes || []), lignes: [], ...o });
+const ac = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'AC');
+const tv = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'OD');
+const eq = (/** @type {any} */ x) => { const d = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.debit || 0), 0), c = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.credit || 0), 0); return d === c; };
+
+test('78A-0 exports, version journal-9, règle de déduction exportée', () => {
+  fn(M, 'ecrituresAchats'); fn(M, 'controlerReglageAchats'); cst(M, 'RAISONS_AC'); fn(CA3, 'achatRefus'); fn(API, 'achatsJournal');
+  assert.equal(VERSION_JOURNAL, 'journal-9');
+});
+
+test('78A-1 facture de services payée plus tard par un seul virement du même montant, relié au classement', () => {
+  const f = fac(), l = ligne('b1', [f]);
+  const r = run({ achats: jeu([f]), lignes: [l] });
+  const [x] = ac(r);
+  assert.equal(ac(r).length, 1);
+  assert.equal(x.date, f.date); assert.equal(x.pieceDate, f.date); assert.equal(x.piece, f.numero); assert.ok(eq(x));
+  const charge = x.lignes.find((/** @type {any} */ y) => y.compte === '622600'), tva = x.lignes.find((/** @type {any} */ y) => y.compte === '445880'), four = x.lignes.find((/** @type {any} */ y) => y.compte === '401000');
+  assert.deepEqual([charge.debit, tva.debit, four.credit, four.aux], [10000, 2000, 12000, 'FALPHA']);
+  assert.equal(charge.statut, 'a-prouver'); assert.equal(charge.raison, M.RAISONS_AC.charge);
+  assert.equal(charge.raison, 'à prouver : compte choisi comme le cabinet, règle de classement non jugée');
+  assert.equal(tva.statut, 'prouve'); assert.equal(four.statut, 'prouve'); assert.equal(four.preuve, f.cle);
+  assert.ok(r.levees.has('b1'));
+  const [o] = tv(r);
+  assert.equal(tv(r).length, 1); assert.equal(o.date, l.date); assert.ok(eq(o));
+  assert.deepEqual(o.lignes.map((/** @type {any} */ y) => [y.compte, y.debit || 0, y.credit || 0]), [['445660', 2000, 0], ['445880', 0, 2000]]);
+  assert.ok(o.lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver' && y.raison === M.RAISONS_AC.cgi));
+  assert.equal(r.controle.reglees, 1); assert.equal(r.controle.tva_viree, 1); assert.equal(r.controle.ecrites, 1);
+});
+
+test('78A-1b règle comptable sans verdict « pro » : TVA en attente et 401 « à prouver » avec la raison de la règle', () => {
+  const f = fac(), r = run({ achats: jeu([f]), lignes: [ligne('b1', [f])], choix: [{ id: 'regle-achats-inventee', verdict: '' }] });
+  const [x] = ac(r);
+  for (const c of ['445880', '401000']) { const y = x.lignes.find((/** @type {any} */ z) => z.compte === c); assert.equal(y.statut, 'a-prouver'); assert.match(y.raison, /regle-achats-inventee en attente/); }
+  assert.ok(r.levees.has('b1'), 'la ligne de banque est levée : la facture est écrite');
+});
+
+test('78A-2 un seul virement qui paie plusieurs factures : une AC par facture, ligne levée seulement si toutes sont écrites, une TVA virée par facture', () => {
+  const f1 = fac({ date: `${AN}-01-10` }), f2 = fac({ date: `${AN}-02-10`, ht: 5000, tva: 1000, ttc: 6000, lignes: [{ libelle: 'Mission de conseil', ht: 5000, au: null }] }); // inventé
+  const r = run({ achats: jeu([f1, f2]), lignes: [ligne('b2', [f1, f2])] });
+  assert.equal(ac(r).length, 2); assert.deepEqual(ac(r).map((/** @type {any} */ x) => x.date).sort(), [f1.date, f2.date]);
+  assert.ok(r.levees.has('b2')); assert.equal(tv(r).length, 2); assert.ok(tv(r).every((/** @type {any} */ x) => x.date === `${AN}-04-15`));
+  const f3 = fac(), f4 = fac({ raisons: ['facture reçue : taux de TVA absent'] }); // inventé
+  const r2 = run({ achats: jeu([f3, f4]), lignes: [ligne('b3', [f3, f4])] });
+  assert.equal(ac(r2).length, 1); assert.ok(!r2.levees.has('b3')); assert.equal(tv(r2).length, 0);
+});
+
+test('78A-3 facture à plusieurs lignes imprimées vers des comptes différents ; ligne sans motif ou à deux motifs : aucune écriture', () => {
+  const f = fac({ lignes: [{ libelle: 'Mission de conseil', ht: 7000, au: null }, { libelle: 'Frais de greffe', ht: 3000, au: null }] }); // inventé
+  const r = run({ achats: jeu([f]) });
+  const ch = ac(r)[0].lignes.filter((/** @type {any} */ y) => y.compte.startsWith('6'));
+  assert.deepEqual(ch.map((/** @type {any} */ y) => [y.compte, y.debit, y.statut]), [['622600', 7000, 'a-prouver'], ['622700', 3000, 'a-prouver']]);
+  for (const lib of ['Autre chose', 'Conseil et greffe']) { // inventé
+    const g = fac({ lignes: [{ libelle: lib, ht: 10000, au: null }] }), x = run({ achats: jeu([g]) });
+    assert.equal(ac(x).length, 0); assert.ok(x.statuts.some((/** @type {any} */ s) => s.statut === 'a-prouver' && s.raison.includes(M.RAISONS_AC.motif)));
+  }
+});
+
+test('78A-4 facture d\'une facture à recevoir de l\'ouverture extournée : écrite en entier, charge « à prouver » ; déjà écrite par fnp-tva : sautée', () => {
+  const f = fac({ lignes: [{ libelle: 'Mission de conseil clôturant au 31/12', ht: 10000, au: `${AN - 1}-12-31` }] }); // inventé
+  const r = run({ achats: jeu([f]) });
+  const ch = ac(r)[0].lignes.find((/** @type {any} */ y) => y.compte === '622600');
+  assert.equal(ch.statut, 'a-prouver'); assert.ok(ch.raison.includes(M.RAISONS_AC.avant), ch.raison);
+  const l = ligne('b4', [f]);
+  const r2 = run({ achats: jeu([f]), lignes: [l], od: [{ journal: 'AC', source: `fnp-tva-${f.numero}`, lignes: [] }] });
+  assert.equal(ac(r2).length, 0, 'jamais deux écritures'); assert.ok(r2.levees.has('b4'), 'facture écrite par le chemin fnp-tva : ligne levée');
+});
+
+test('78A-5 virement dont le libellé cite une autre facture : factures écrites, ligne à prouver, TVA en attente', () => {
+  const f1 = fac(), f2 = fac(); // inventé
+  const l = { ...ligne('b5', [f1]), statut: 'a-prouver', raison: 'achat : n° cité différent (inventé)', preuve: null };
+  const r = run({ achats: jeu([f1, f2]), lignes: [l] });
+  assert.equal(ac(r).length, 2); assert.ok(!r.levees.has('b5')); assert.equal(tv(r).length, 0);
+  assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison === M.RAISONS_AC.tvaAttente));
+});
+
+test('78A-6 facture de fin d\'année payée l\'année suivante : écrite, 401 créditeur, dette à prouver si un débit du même fournisseur reste à prouver', () => {
+  const f = fac({ date: `${AN}-12-09` }); // inventé
+  const autre = { ...ligne('b6', [f]), statut: 'a-prouver', raison: 'achat : aucune facture candidate (inventé)', preuve: null, date: `${AN}-01-20` };
+  const r = run({ achats: jeu([f]), lignes: [autre] });
+  assert.equal(ac(r).length, 1); assert.equal(r.controle.dettes, 1);
+  assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison === M.RAISONS_AC.dette && s.comptes.includes('401000')));
+  assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison === M.RAISONS_AC.tvaAttente));
+  const r2 = run({ achats: jeu([fac({ date: `${AN}-12-09` })]), lignes: [] });
+  assert.equal(r2.controle.dettes, 1); assert.ok(!r2.statuts.some((/** @type {any} */ s) => s.raison === M.RAISONS_AC.dette));
+});
+
+test('78A-7 facture de l\'exercice précédent payée dans l\'exercice : aucune AC, ligne à prouver', () => {
+  const f = fac({ date: `${AN - 1}-11-20` }), l = { ...ligne('b7', [f]), statut: 'a-prouver', raison: 'achat : aucune facture candidate (inventé)', preuve: null }; // inventé
+  const r = run({ achats: jeu([f]), lignes: [l] });
+  assert.equal(ac(r).length, 0); assert.ok(!r.levees.has('b7'));
+});
+
+test('78A-8 avoir rangé avec les factures : aucune écriture pour l\'avoir, la facture du même fournisseur et du même total devient à prouver', () => {
+  const f = fac(), av = fac({ etiquette: 'avoir', ht: -10000, tva: -2000, ttc: -12000, raisons: ['facture reçue : avoir ou montant négatif (écriture non prévue)'], lignes: [{ libelle: 'Mission de conseil', ht: -10000, au: null }] }); // inventé
+  const r = run({ achats: jeu([f, av]), lignes: [ligne('b8', [f])] });
+  assert.equal(ac(r).length, 1); assert.equal(ac(r)[0].piece, f.numero);
+  assert.ok(ac(r)[0].lignes.every((/** @type {any} */ y) => y.statut === 'a-prouver'));
+  assert.ok(!r.levees.has('b8'), 'facture peut-être annulée : la ligne reste gardée');
+  assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison.includes(M.RAISONS_AC.avoir)));
+});
+
+test('78A-9 facture sans TVA : écriture sans jambe de TVA, rien à virer', () => {
+  const f = fac({ tva: 0, ttc: 10000 }), r = run({ achats: jeu([f]), lignes: [ligne('b9', [f])] }); // inventé
+  assert.ok(!ac(r)[0].lignes.some((/** @type {any} */ y) => y.compte === '445880')); assert.ok(eq(ac(r)[0]));
+  assert.ok(r.levees.has('b9')); assert.equal(tv(r).length, 0);
+});
+
+test('78A-10 fournisseur non reconnu : aucune écriture, statut qui nomme le réglage manquant', () => {
+  const f = fac({ fournisseurTva: TVA3 }), r = run({ achats: jeu([f]), lignes: [ligne('b10', [f])] }); // inventé
+  assert.equal(ac(r).length, 0); assert.ok(!r.levees.has('b10'));
+  assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison.includes('achats.tiers')));
+  const sansAlias = run({ achats: jeu([fac()]), alias: { BETA: 'FBETA' } });
+  assert.equal(ac(sansAlias).length, 0); assert.ok(sansAlias.statuts.some((/** @type {any} */ s) => s.raison.includes('aux_libelle')));
+});
+
+test('78A-11 facture datée d\'un autre exercice rangée dans le dossier : aucune écriture', () => {
+  for (const f of [fac({ autreExercice: true }), fac({ date: `${AN + 1}-01-05` })]) { // inventé
+    const r = run({ achats: jeu([f]) }); assert.equal(ac(r).length, 0); assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison.includes(M.RAISONS_AC.exercice)));
+  }
+});
+
+test('78A-12 deux factures du même fournisseur, même montant, n° et dates différents : deux écritures', () => {
+  const r = run({ achats: jeu([fac({ date: `${AN}-03-07` }), fac({ date: `${AN}-06-05` })]) }); // inventé
+  assert.equal(ac(r).length, 2);
+});
+
+test('78A-13 ligne imprimée d\'une période finissant après la clôture : écriture passée, charge à prouver (charge constatée d\'avance possible)', () => {
+  const f = fac({ lignes: [{ libelle: 'Mission de conseil', ht: 10000, au: `${AN + 1}-03-31` }] }), r = run({ achats: jeu([f]) }); // inventé
+  assert.ok(ac(r)[0].lignes.find((/** @type {any} */ y) => y.compte === '622600').raison.includes(M.RAISONS_AC.apres));
+});
+
+test('78A-14 relance qui liste plusieurs n° (F1) : jamais une facture, aucune écriture, aucune ligne levée', () => {
+  const f = fac({ numero: null, raisons: ['facture reçue : n° de facture non lu (ou lu plusieurs fois)'] }), r = run({ achats: jeu([f]), lignes: [ligne('b14', [f])] }); // inventé
+  assert.equal(ac(r).length, 0); assert.ok(!r.levees.has('b14'));
+});
+
+test('78A-panne réponse illisible : facture sans montant ou sans lignes, ou lignes ≠ HT : aucune écriture, statut qui nomme le manque ; jeu incomplet : rien, garde maintenue', () => {
+  for (const f of [fac({ ht: null }), fac({ lignes: [] }), fac({ lignes: [{ libelle: 'Mission de conseil', ht: 9000, au: null }] }), fac({ ttc: 99999 })]) { // inventé
+    const r = run({ achats: jeu([f]), lignes: [ligne('p1', [f])] });
+    assert.equal(ac(r).length, 0); assert.ok(!r.levees.has('p1')); assert.ok(r.statuts.length >= 1);
+  }
+  const f = fac(), r = run({ achats: jeu([f], { complet: false, raison: '1 fichier(s) non lu(s)' }), lignes: [ligne('p2', [f])] }); // inventé
+  assert.equal(r.od.length, 0); assert.equal(r.levees.size, 0); assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison.includes('1 fichier(s) non lu(s)')));
+  assert.equal(r.controle.lu, true); assert.equal(r.controle.ecrites, 0);
+});
+
+test('78A-panne donnée absente : jeu des achats absent ou non lu = « factures d\'achat non lues », aucune écriture, lignes gardées', () => {
+  for (const achats of [null, { lu: false, complet: false, raison: null, factures: [], familles: [15], fournisseurs: [] }]) {
+    const f = fac(), r = run({ achats, lignes: [ligne('p3', [f])] });
+    assert.equal(r.od.length, 0); assert.equal(r.levees.size, 0); assert.ok(r.statuts.some((/** @type {any} */ s) => s.raison === M.RAISONS_AC.nonLus)); assert.equal(r.controle.lu, false);
+  }
+});
+
+test('78A-M2 règle de déduction pure : même résultat que l\'ancienne fermeture, ensemble « comptées » passé par l\'appelant', () => {
+  const ar = fn(CA3, 'achatRefus'), f = fac(), comptees = new Set();
+  assert.equal(ar([f], [f.cle], { fournisseurs: FOURNISSEURS, comptees }), null);
+  comptees.add(f.cle); assert.equal(ar([f], [f.cle], { fournisseurs: FOURNISSEURS, comptees }), CA3.RAISONS_CA3.achatDouble);
+  assert.equal(ar([fac({ mention: 'debits' })], ['k'], { fournisseurs: FOURNISSEURS, comptees: new Set() }), CA3.RAISONS_CA3.achatMention);
+  assert.equal(ar([fac({ fournisseurTva: TVA3 })], ['k'], { fournisseurs: FOURNISSEURS, comptees: new Set() }), CA3.RAISONS_CA3.achatNature);
+  assert.equal(ar([undefined], ['k'], { fournisseurs: FOURNISSEURS, comptees: new Set() }), CA3.RAISONS_CA3.achatInconnu);
+});
+
+// jeu TVA sur données inventées : empreinte prise sur le code d'avant le lot (base 5b0848a1), identique après
+const LIGNES_TVA = (/** @type {any[]} */ fs) => fs.map((f, i) => ({ id: `t${i}`, compte: 'k0', date: `${AN}-0${4 + i}-15`, montant: -f.ttc, libelle: 'VIR ALPHA', regle: 'r-fourn', famille: 15, statut: 'reliee', raison: null, preuve: f.cle })); // inventé
+test('78A-M2b jeu TVA identique à l\'octet avant / après l\'export, et TVA virée par le module = part achats de la case déductible par trimestre', () => {
+  n = 1000; // clés fixes pour l'empreinte
+  const fs = [fac({ date: `${AN}-01-10` }), fac({ date: `${AN}-02-10`, ht: 5000, tva: 1000, ttc: 6000, lignes: [{ libelle: 'Mission de conseil', ht: 5000, au: null }] }), fac({ date: `${AN}-05-02` })]; // inventé
+  const lignes = LIGNES_TVA(fs);
+  const e = { an: AN, lignes, ventes: [], factures: [], societe: { fec: { premierExercice: AN + 1 }, ventes: { exigibilite: 'encaissements', exigibiliteSource: 'source inventée' } }, // inventé
+    tvaCfg: { collectee: [12], deductible: [15], bloquentCollectee: [], bloquentDeductible: ['sans-regle'], motifPaiement: 'TVA1-(\\d\\d)(\\d{4})-3310CA3', arrondi: null }, relevesComplet: true, // inventé
+    achats: { familles: [15], factures: fs, fournisseurs: FOURNISSEURS } };
+  const t = CA3.calculerCa3(/** @type {any} */ (e));
+  assert.equal(createHash('sha256').update(JSON.stringify(t)).digest('hex').slice(0, 16), EMPREINTE_TVA, 'jeu TVA changé par l\'export de la règle');
+  const r = run({ achats: jeu(fs), lignes: lignes.map((l) => ({ ...l, statut: 'a-prouver', raison: JE.RAISON_ACHAT_SANS_AC, aux: 'FALPHA' })) });
+  assert.equal(t.trimestres.length, 4);
+  for (const q of t.trimestres) {
+    const module = tv(r).filter((/** @type {any} */ x) => x.date >= q.du && x.date <= q.au).reduce((s, /** @type {any} */ x) => s + x.lignes[0].debit, 0);
+    assert.equal(module, q.cases.deductible.valeur, `trimestre ${q.t}`);
+  }
+  assert.ok(tv(r).length === 3);
+});
+const EMPREINTE_TVA = '1f88b1be9ab44cb0'; // calculée sur la base 5b0848a1 (avant le lot)
+
+// ---------- branchement (journal-entite.js) ----------
+const CFG = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { k0: '512000' }, journaux: { k0: { code: 'BQ' } }, // inventé
+  contreparties: { 'r-fourn': '401000', 'r-autre': '627000' }, aux_libelle: { regles: ['r-fourn'], alias: ALIAS }, od: {} }; // inventé
+const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
+const cl = (/** @type {any[]} */ ls) => ({ colonnes: COL, compteurs: { lignes: ls.length }, lignes: ls.map((l) => COL.map((c) => l[c] ?? null)) });
+const journal = (/** @type {any} */ cfg, /** @type {any[]} */ ls, /** @type {any} */ achatsJournal) => JE.journalEntite(/** @type {any} */ ({ an: AN, cfg, entite: 'X', classement: cl(ls), fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, achatsJournal, choix: PRO }));
+const BANQUE = (/** @type {any} */ f, o = {}) => [{ id: 'k0|j|1', compte: 'k0', date: `${AN}-04-15`, montant: -f.ttc, libelle: 'VIR ALPHA', regle: 'r-fourn', type: 'x', famille: 15, statut: 'reliee', raison: 'raison du classement inventée', preuve: f.cle, ...o }, // inventé
+  { id: 'k0|j|2', compte: 'k0', date: `${AN}-05-15`, montant: -500, libelle: 'FRAIS', regle: 'r-autre', type: 'x', famille: 3, statut: 'reliee', raison: null, preuve: null }]; // inventé
+
+test('78A-branchement réglage « achats » absent : journal identique à celui d\'avant le lot (empreinte prise sur la base)', () => {
+  n = 2000; const f = fac();
+  const r = journal(CFG, BANQUE(f), jeu([f]));
+  assert.equal(createHash('sha256').update(JSON.stringify({ ...r, journal: { ...r.journal, version: null } })).digest('hex').slice(0, 16), EMPREINTE_JOURNAL, 'journal sans réglage achats changé');
+  const y = r.journal.ecritures.find((/** @type {any} */ x) => x.source === 'k0|j|1').lignes.find((/** @type {any} */ z) => z.compte === '401000');
+  assert.equal(y.statut, 'a-prouver'); assert.equal(y.raison, JE.RAISON_ACHAT_SANS_AC);
+});
+const EMPREINTE_JOURNAL = '363cd7c01f5ffae4'; // calculée sur la base 5b0848a1 (avant le lot), version du journal mise à null
+
+test('78A-branchement M1 : facture écrite au même auxiliaire = ligne levée avec le statut et la raison du classement ; AC et OD dans le journal, contrôle rangé', () => {
+  n = 2100; const f = fac();
+  const r = journal({ ...CFG, achats: A }, BANQUE(f), jeu([f]));
+  const x = r.journal.ecritures.find((/** @type {any} */ e) => e.source === 'k0|j|1'), y = x.lignes.find((/** @type {any} */ z) => z.compte === '401000');
+  assert.equal(y.statut, 'reliee'); assert.equal(y.aux, 'FALPHA');
+  assert.ok(r.journal.ecritures.some((/** @type {any} */ e) => e.journal === 'AC' && e.piece === f.numero));
+  assert.ok(r.journal.ecritures.some((/** @type {any} */ e) => e.journal === 'OD' && String(e.source).startsWith('achat-tva-')));
+  assert.equal(r.journal.controles.equilibre, true);
+  assert.deepEqual(Object.keys(r.journal.controles.achats).sort(), ['a_prouver', 'dettes', 'ecrites', 'exercice', 'factures', 'lu', 'reglees', 'tva_viree']);
+  assert.equal(r.journal.auxiliaires['401000'].FALPHA.solde, 0, '401 du fournisseur soldé : facture et paiement');
+  const avant = journal(CFG, BANQUE(f), jeu([f])).journal.ecritures.find((/** @type {any} */ e) => e.source === 'k0|j|2');
+  assert.deepEqual(r.journal.ecritures.find((/** @type {any} */ e) => e.source === 'k0|j|2').lignes, avant.lignes, 'aucune autre ligne ne change');
+});
+
+test('78A-branchement M1 : ligne reliée non levée (auxiliaire différent, ou facture non écrite) : garde exactement la raison de la garde', () => {
+  n = 2200; const f = fac();
+  for (const [ls, achats] of [[BANQUE(f, { libelle: 'VIR BETA' }), jeu([f])], [BANQUE(f), jeu([{ ...f, raisons: ['facture reçue : n° en double (inventé)'] }])], [BANQUE(f), null]]) {
+    const r = journal({ ...CFG, achats: A }, /** @type {any[]} */ (ls), achats);
+    const y = r.journal.ecritures.find((/** @type {any} */ e) => e.source === 'k0|j|1').lignes.find((/** @type {any} */ z) => z.compte === '401000');
+    assert.equal(y.statut, 'a-prouver'); assert.equal(y.raison, JE.RAISON_ACHAT_SANS_AC);
+  }
+});
+
+test('78A-branchement facture déjà écrite par fnp-tva (source fnp-tva-<n°>) : sautée par le module', () => {
+  const od = [{ journal: 'AC', source: 'fnp-tva-X1', lignes: [] }], f = fac({ numero: 'X1' }); // inventé
+  assert.equal(ac(run({ achats: jeu([f]), od })).length, 0);
+});
+
+// ---------- réglage réel (config) ----------
+test('78A-M5 réglage réel : chaque fournisseur du réglage achats a son code dans la table aux_libelle, réglage bien formé, compte d\'attente sous 4458', () => {
+  const J = req('../config/journal-entites.json'), C = req('../config/classement-entites.json');
+  for (const [E, cfg] of Object.entries(/** @type {Record<string, any>} */ (J.entites))) {
+    if (!cfg.achats) continue;
+    const fs = (C.entites[E].documents || []).find((/** @type {any} */ d) => d.lecteur === 'facture-recue' && (d.familles || []).length).fournisseurs;
+    assert.deepEqual(fn(M, 'controlerReglageAchats')(cfg.achats, cfg.aux_libelle, fs), [], E);
+    for (const t of Object.values(/** @type {Record<string, any>} */ (cfg.achats.tiers))) assert.ok(Object.hasOwn(cfg.aux_libelle.alias, t.alias), `${E} : ${t.alias} absent de aux_libelle`);
+    assert.match(cfg.achats.tva_attente, /^4458\d{2}$/); assert.ok(!['445860', '445863'].includes(cfg.achats.tva_attente));
+    assert.ok(!(cfg.od.a_prouver || []).some((/** @type {any} */ s) => /achats non écrits/.test(s.quoi)), 'entrée « achats non écrits » retirée avec le branchement');
+  }
+  assert.ok(Object.values(/** @type {Record<string, any>} */ (J.entites)).some((c) => c.achats), 'au moins une société a le réglage');
+  const ko = M.controlerReglageAchats({ ...A, tiers: { 'f-conseil': { alias: 'GAMMA', charges: {} } } }, { alias: ALIAS }, FOURNISSEURS);
+  assert.ok(ko.length >= 2, 'alias absent et table de charges vide refusés');
+});
+
+test('78A-chargeur : lignes imprimées ajoutées depuis les faits déjà lus (une seule lecture par document), clé du jeu, fournisseurs de l\'entrée', async () => {
+  const sha = 'e'.repeat(64), ts = 'f'.repeat(64), cle = `fait:facture-recue:${sha}:o0:facture-recue-v1`; // inventé
+  const rows = [[cle, { montant: 12000, date: `${AN}-03-10`, texte_sha: ts, champs: { etiquette: 'facture', modele: 'tableau', numero: 'X9', ht: 10000, tva: 2000, taux_centiemes: 2000, fournisseur_tva: TVA1, mention_tva: 'encaissements' } }], // inventé
+    [`fait:facture-recue:${sha}:o1:facture-recue-v1`, { libelle_imprime: 'Mission de conseil', montant: 10000, texte_sha: ts, champs: { etiquette: 'ligne', au_imprime: `${AN}-03-31` } }]]; // inventé
+  let lectures = 0;
+  const faits = { jeuActif: async () => ({ cle: `jeu:documents-fci-achats:${AN}:${'d'.repeat(64)}`, valeur: { version_code: 'facture-recue-v1', docs: [{ doc: `doc:${sha}:facture-recue-v1`, texte_sha: ts, a_prouver: [] }], manquants: [], non_lus: [], hors_motif: [], introuvables: [] } }), // inventé
+    faitsDuDoc: async () => { lectures++; return rows; } };
+  const r = await API.achatsJournal(AN, 'FCI', faits);
+  assert.equal(lectures, 1); assert.equal(r.cle, `jeu:documents-fci-achats:${AN}:${'d'.repeat(64)}`);
+  assert.deepEqual(r.factures[0].lignes, [{ libelle: 'Mission de conseil', ht: 10000, au: `${AN}-03-31` }]);
+  assert.ok(Array.isArray(r.fournisseurs) && r.fournisseurs.length);
+  assert.equal(await API.achatsJournal(AN, 'ENTITE-SANS-ACHATS', faits), null);
+});
