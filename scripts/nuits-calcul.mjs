@@ -62,7 +62,7 @@ async function mesures(g, s, jour) {
     let v; try { v = JSON.parse(a.message).metriques.find((/** @type {any} */ x) => x.id === '13').valeur; } catch { throw new Error('mesure du compteur illisible'); }
     out.push({ debut: heure(t.started_at), fin: heure(t.completed_at), valeurs: compteurs(v) });
   }
-  return out;
+  return out.sort((a, b) => a.fin - b.fin); // GitHub rend le plus récent d'abord ; la dernière finie est prise
 }
 
 /** passages de nuit d'un robot : raison du refus, ou durée et heure de fin @param {Lecteur} g @param {any} p réglage du robot @param {string} jour */
@@ -123,7 +123,7 @@ export async function journalNuits({ regles: r, plafonds }, { token, depot, fetc
   /** @type {any} */ let minuterie; const arret = new Promise((ok) => { minuterie = setTimeout(() => ok({ etat: 'illisible', texte: 'temps de lecture dépassé' }), budget); });
   for (let t = Date.parse(aujourdhui) - JOUR; jourUTC(t) >= r.depuis && n < r.visees; t -= JOUR) {
     const jour = jourUTC(t);
-    /** @type {Nuit} */ const x = await Promise.race([jugerNuit(g, r, robots, jour, aujourdhui).catch((e) => /** @type {Nuit} */ ({ etat: 'illisible', texte: e.message })), arret]);
+    /** @type {Nuit} */ const x = await Promise.race([jugerNuit(g, r, robots, jour, aujourdhui).catch((e) => /** @type {Nuit} */ ({ etat: 'illisible', texte: e.constructor === Error ? e.message : 'réponse de forme inconnue' })), arret]);
     dire(`nuit du ${fr(jour)} : ${DIT[x.etat]}${x.texte}${x.etat === 'attente' || x.etat === 'illisible' ? ')' : ''}`);
     if (x.etat === 'comptee') n++;
     if (x.etat === 'illisible') moins = 'au moins ';

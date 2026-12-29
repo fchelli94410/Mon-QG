@@ -32,6 +32,7 @@ const github = (l, force = () => null) => /** @type {any} */ (async (/** @type {
   if (m) {
     assert.equal(u.searchParams.get('event'), 'schedule'); assert.equal(u.searchParams.get('branch'), 'main');
     const nom = m[1], r = l.filter((x) => x.workflow === nom && x.event === 'schedule' && x.created_at.startsWith(String(u.searchParams.get('created'))));
+    r.reverse(); // GitHub rend le plus récent d'abord
     return rep({ total_count: r.length, workflow_runs: r.map(({ id, status, conclusion, run_attempt, created_at }) => ({ id, status, conclusion, run_attempt, created_at })) });
   }
   m = /runs\/(\d+)\/jobs$/.exec(u.pathname);
@@ -88,6 +89,9 @@ test('compteur : baisse ou disparition = non comptée, une autre hausse ne la ma
   await refusee('s2', { notes: [note(JUSTES({ 'AAA 2030': 4, 'BBB 2030': 9 }))] }, /AAA 2030 : 5 justes la veille, 4 le matin \(entre deux sauvegardes, cause non attribuée à la nuit\)/);
   await refusee('s2', { notes: [note(JUSTES({ 'AAA 2030': 4, 'AAA 2031': 9 }))] }, /AAA 2030 : 5 justes la veille, 4 le matin/);
   await refusee('s2', { notes: [note(JUSTES({ 'AAA 2030': null }))] }, /AAA 2030 : compteur disparu/);
+  const perime = await dire(monde(1, (c, p) => (c === 's1' ? { ...p, notes: [note(JUSTES({ 'AAA 2030': '6 justes sur 20, 0 perdue(s) sur 3 calculs, périmé (liasse)' }))] } : p))); assert.match(perime[0], /6 justes la veille, 5 le matin/, 'périmé la veille puis baisse');
+  // deux sauvegardes programmées avant la nuit : la dernière finie sert de veille
+  await refusee('s1', (/** @type {any} */ p) => [p, { ...p, created_at: h(1, '02:41'), debut: h(1, '02:41'), fin: h(1, '02:46'), notes: [note(JUSTES({ 'AAA 2030': 8 }))] }], /AAA 2030 : 8 justes la veille, 5 le matin/);
 });
 test('compteur périmé, absent ou illisible après la nuit : pas à jour', async () => {
   for (const t of ['5 justes sur 20, 0 perdue(s) sur 3 calculs, périmé (liasse)', 'liasse absente', 'liasse illisible']) await refusee('s2', { notes: [note(JUSTES({ 'BBB 2030': t }))] }, /BBB 2030 : compteur pas à jour/);
@@ -96,7 +100,7 @@ test('compteur périmé, absent ou illisible après la nuit : pas à jour', asyn
 });
 test('mesures du compteur : manquantes, ratées, relancées, à la main ou en désordre = non mesuré', async () => {
   await refusee('s1', () => null, /compteur non mesuré/);
-  for (const x of [{ event: 'workflow_dispatch' }, { conclusion: 'failure' }, { run_attempt: 2 }, { notes: [] }, { fin: h(1, '05:41') }]) await refusee('s1', x, /compteur non mesuré/);
+  for (const x of [{ event: 'workflow_dispatch' }, { conclusion: 'failure' }, { tache: 'failure' }, { run_attempt: 2 }, { notes: [] }, { fin: h(1, '05:41') }]) await refusee('s1', x, /compteur non mesuré/);
   // après : jugée une fois le lendemain fini ; le dernier jour a un passage en cours, pour que la lecture remonte jusqu'à la nuit du 01/03
   for (const x of [null, { event: 'workflow_dispatch' }, { conclusion: 'failure' }, { run_attempt: 2 }, { notes: [] }, { fin: h(2, '05:41') }, { debut: h(1, '06:42') }]) {
     const l = monde(2, (c, p) => (c === 's2' ? (x ? { ...p, ...x } : null) : c === 'b2' ? { ...p, status: 'in_progress', conclusion: null } : p)), d = await dire(l, { jourDuBilan: 3 });
@@ -126,6 +130,7 @@ test('GitHub muet ou illisible au milieu : « au moins », nuit non lue, jamais 
   for (const force of casse) { const d = await dire(l, { jourDuBilan: 4, force }); assert.match(d[1], /^nuit du 02\/03 : non lue \(/); assert.match(total(d), /: au moins 1 sur 7$/); }
   const annonce = await dire(monde(1, (c, p) => (c === 'a1' ? { ...p, annonce: 60 } : p))); assert.match(annonce[0], /non lue/); assert.match(total(annonce), /au moins 0 sur 7/);
   const forme = await dire(monde(1, (c, p) => (c === 's2' ? { ...p, notes: [{ annotation_level: 'notice', title: 'tableau-nuit', message: 'coupé {' }] } : p))); assert.match(forme[0], /non lue/);
+  const nul = await dire(l, { jourDuBilan: 4, force: (/** @type {string} */ u) => (u.includes(`runs/${run}/jobs`) ? { ok: true, json: async () => ({ total_count: 1, jobs: [null] }) } : null) }); assert.match(nul[1], /non lue \(réponse de forme inconnue\)/);
   const lent = await dire(l, { jourDuBilan: 4, budget: 60, force: (/** @type {string} */ u) => (/created=2031-03-02/.test(u) && u.includes('a.yml') ? new Promise(() => {}) : null) }); assert.match(total(lent), /au moins 1 sur 7/); assert.match(lent.join('\n'), /temps de lecture dépassé/);
 });
 test('jeton, réglage ou date absents : une ligne, rien d’inventé', async () => {
