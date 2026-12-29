@@ -682,15 +682,15 @@ export async function garderTextes(r, depot, le = new Date().toISOString()) {
     if (!x || typeof x !== 'object' || x.erreur || !SHA.test(String(x.empreinte || ''))) continue;
     const brut = typeof x._texteEntier === 'string' ? x._texteEntier : typeof x.texte_complet === 'string' ? x.texte_complet : typeof x.texte === 'string' ? x.texte : null;
     if (brut == null || !brut.trim()) continue;
-    const complet = typeof x._texteEntier === 'string' || typeof x.texte_complet === 'string';
+    const coupe = x.coupe === true || x.incomplet === true, complet = (typeof x._texteEntier === 'string' || typeof x.texte_complet === 'string') && !coupe, pages = x.coupe === true && Number.isInteger(x.pages_lues) && Number.isInteger(x.pages_total) ? { pages_lues: x.pages_lues, pages_total: x.pages_total } : {}; // textes-coupes-2 : lecture coupée ou incomplète = jamais complète
     const cle = CLE_TEXTE + String(x.empreinte).toLowerCase();
     try {
       await enFile(cle, async () => {
         const avant = await depot.etatLire(cle);
-        if (avant && typeof avant.texte === 'string' && (avant.complet || !complet)) return;
+        if (avant && typeof avant.texte === 'string' && (avant.complet || !complet)) { if (avant.complet && avant.origine === 'ocr' && !avant.par && avant.tronque === false && x.coupe === true && Number.isInteger(x.pages_total) && (avant.texte.match(/^=== Page \d+ ===$/gm) || []).length < x.pages_total) { await depot.etatEcrire(cle, { ...avant, complet: false, pages_total: x.pages_total }); gardes++; } return; } // textes-coupes-2 : OCR rangé complet contredit par une lecture coupée (moins d'en-têtes de page que son total) : incomplet, texte gardé
         // secrets masqués AVANT l'écriture (mot de passe imprimé sur un relevé de gérant, code, n° de carte : api/_secret.js)
         const texte = masque(brut.replace(/\u0000/g, ''));
-        await depot.etatEcrire(cle, { nom: masque(String(x.nom || '')).slice(0, 200), le, origine: x._texte === true ? 'texte' : 'ocr', complet, texte: texte.slice(0, MAX_TEXTE), tronque: texte.length > MAX_TEXTE, longueur: texte.length });
+        await depot.etatEcrire(cle, { nom: masque(String(x.nom || '')).slice(0, 200), le, origine: x._texte === true ? 'texte' : 'ocr', complet, ...pages, texte: texte.slice(0, MAX_TEXTE), tronque: texte.length > MAX_TEXTE, longueur: texte.length });
         gardes++;
       });
     } catch (e) { erreurs.push(String((e && /** @type {any} */ (e).message) || e).slice(0, 80)); }

@@ -411,6 +411,8 @@ export async function textePDFSansScan(buf) {
 export const lettres = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
 /** @param {string[]} brut @param {any} r */
 export const garderTextePdf = (brut, r) => { const n = lettres(brut.join('\n')); return n >= 40 && (!r || lettres(r.texte_complet || r.texte) < n); };
+/** textes-coupes-2 : branche couche texte : OCR en échec = incomplet (jamais « coupe », message des relevés) ; OCR coupé = coupe et pages ; lecture courte tronquée à 4000 par champs() = incomplet. @param {any} r @param {boolean} complet */
+export const marqueCoupe = (r, complet) => !r ? { incomplet: true } : r.coupe === true ? { coupe: true, ...(Number.isInteger(r.pages_lues) ? { pages_lues: r.pages_lues } : {}), ...(Number.isInteger(r.pages_total) ? { pages_total: r.pages_total } : {}) } : !complet && String(r.texte_complet || r.texte || '').length >= 4000 ? { incomplet: true } : {};
 export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;
 /** @type {[RegExp, string][]} */
 const TYPES_PDF = [
@@ -462,8 +464,8 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
     const tout = brut.join('\n') + (ocr ? '\n\n=== Lu par OCR ===\n' + ocr : '');
     const lu_par = 'texte du PDF (gratuit ; OCR ' + (r ? 'plus pauvre' : 'en échec') + ')';
     const vrai = piece(`${tout}\n${enPlus.texte_facture || ''}`);
-    if (complet) return { texte_complet: brut.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n') + (ocr ? '\n\n=== Lu par OCR ===\n' + ocr : ''), lu_par, ...enPlus, ...vrai };
-    return { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par, ...enPlus, ...vrai };
+    if (complet) return { texte_complet: brut.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n') + (ocr ? '\n\n=== Lu par OCR ===\n' + ocr : ''), lu_par, ...enPlus, ...vrai, ...marqueCoupe(r, complet) };
+    return { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par, ...enPlus, ...vrai, ...marqueCoupe(r, complet) };
   }
   if (r) return r;
   console.warn('lecture impossible :', causes.join(' | '));
