@@ -143,6 +143,25 @@ const finMois = (/** @type {string} */ aaaa, /** @type {string} */ mm) => new Da
 const MOIS_TRIM = new Set(['01', '04', '07', '10']);
 
 /**
+ * Lot FCI-78-achats-1 (avis avant code, M2) : règle de déduction de la TVA d'un débit relié à une ou plusieurs factures d'achat, sortie
+ * sans changement de la fermeture de calculerCa3 (lot FCI-32-achats-2) en fonction pure : null = TVA déductible à la date du débit, sinon
+ * la raison. « comptees » est lu, jamais modifié (l'appelant ajoute les clés). Seul calcul de cette règle : réutilisé par
+ * compta/faits/achats-journal.js (TVA virée de l'attente vers le déductible au paiement).
+ * @param {any[]} fs factures (undefined = clé sans facture lue) @param {string[]} cles
+ * @param {{ fournisseurs: any[], comptees: Set<string> }} o @returns {string | null}
+ */
+export function achatRefus(fs, cles, { fournisseurs, comptees }) {
+  if (fs.some((f) => !f || f.tva === null || f.tva === undefined)) return RAISONS_CA3.achatInconnu;
+  if (cles.some((k) => comptees.has(k))) return RAISONS_CA3.achatDouble;
+  if (fs.some((f) => f.mention !== 'encaissements')) return RAISONS_CA3.achatMention;
+  if (fs.some((f) => f.nature && f.nature !== 'services')) return RAISONS_CA3.achatBiens;
+  const prouvee = (/** @type {any} */ f) => f.nature === 'services' || (fournisseurs || []).some((x) => x.tva_sha256 === empreinte(f.fournisseurTva) && x.nature === 'services' && /^doc:[0-9a-f]{64}:/.test(String(x.nature_source || '')));
+  if (!fs.every(prouvee)) return RAISONS_CA3.achatNature;
+  return null;
+}
+const refusAchat = achatRefus;
+
+/**
  * @param {{ an: number, lignes: any[], ventes: { cle: string, ht: number | null, tva: number | null, ttc: number | null }[],
  *   factures: { cle: string, tva: number | null, avoir: boolean }[], societe: any, tvaCfg: any,
  *   horsSuivi?: { id: string, debut: string | null, fin: string | null, raison: string, source: string }[], relevesComplet: boolean,
@@ -218,15 +237,7 @@ export function calculerCa3(e) {
   const achats = e.achats || { familles: [], factures: [], fournisseurs: [] };
   const achatsFam = new Set(achats.familles || []);
   /** @type {Set<string>} */ const comptees = new Set();
-  const achatRefus = (/** @type {any[]} */ fs, /** @type {string[]} */ cles) => {
-    if (fs.some((f) => !f || f.tva === null || f.tva === undefined)) return RAISONS_CA3.achatInconnu;
-    if (cles.some((k) => comptees.has(k))) return RAISONS_CA3.achatDouble;
-    if (fs.some((f) => f.mention !== 'encaissements')) return RAISONS_CA3.achatMention;
-    if (fs.some((f) => f.nature && f.nature !== 'services')) return RAISONS_CA3.achatBiens;
-    const prouvee = (/** @type {any} */ f) => f.nature === 'services' || (achats.fournisseurs || []).some((x) => x.tva_sha256 === empreinte(f.fournisseurTva) && x.nature === 'services' && /^doc:[0-9a-f]{64}:/.test(String(x.nature_source || '')));
-    if (!fs.every(prouvee)) return RAISONS_CA3.achatNature;
-    return null;
-  };
+  const achatRefus = (/** @type {any[]} */ fs, /** @type {string[]} */ cles) => refusAchat(fs, cles, { fournisseurs: achats.fournisseurs || [], comptees }); // lot FCI-78-achats-1 : règle exportée (M2), résultat inchangé
   // lot FCI-32-od-3 : grand livre du cabinet (e.cabinet) : texte de la raison « OD du cabinet » par trimestre (a, b ou c) ; le statut ne change jamais
   const odActif = !!(tvaCfg.odCabinetTextes || tvaCfg.odCabinet);
   const cab = preparerCabinet(e.cabinet, tvaCfg, an);
