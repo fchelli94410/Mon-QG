@@ -30,7 +30,7 @@ import { facturesDites } from './factures-dites.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-32'; // lot a-part-1 : dépenses mises à part au 108900 (32) ; lot attente-ocr-1 : pièce lue par OCR, confirmée par la banque (30) ; réunion avec causes-prets-1, causes des textes de prêt (29) ; lot factures-dites-1 : état des factures de l'exercice (28) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent au 401 (27, fusion) ; fusion causes-rangees-2 + virements-2026-1 (26) ; lot causes-rangees-2 : causes posées par chemin ; lot virements-2026-1 : référence, banque nommée, virements rendus ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-33'; // lot regles-lues-1 : part déductible non lue au 108000, à prouver (33) ; lot a-part-1 : dépenses mises à part au 108900 (32) ; lot attente-ocr-1 : pièce lue par OCR, confirmée par la banque (30) ; réunion avec causes-prets-1, causes des textes de prêt (29) ; lot factures-dites-1 : état des factures de l'exercice (28) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent au 401 (27, fusion) ; fusion causes-rangees-2 + virements-2026-1 (26) ; lot causes-rangees-2 : causes posées par chemin ; lot virements-2026-1 : référence, banque nommée, virements rendus ; lot achats-decembre-carte-1 : achats de carte de décembre (24) ; lot hors-suivis-a-prouver-1 : opérations hors comptes suivis à prouver (23) ; lot d6-ouverture-havre-1 : ouverture du 467 d'un gérant hors de « deja » ; lot d6-gerant-havre-1 : lignes des gérants au compte d'attente ; lot g4-verdicts-1 : causes des lignes « pièce attendue »
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -79,7 +79,7 @@ export function journauxLmnp(cfg) {
   return { liste };
 }
 
-const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
+const PRIVE = 'Opération privée', NON_DEDUIT = 'Paiement non déduit, part à prouver', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
@@ -197,7 +197,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   }
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
   if (!coherent(u, r)) return aJustifier('classement différent des règles');
-  if (k.type === 'perso') return prive(debit || (r.sens === 'credit' && typeof k.raison === 'string' && k.raison !== ''));
+  if (k.type === 'perso') { // lot regles-lues-1 : part déductible non lue : rien déduit, la réserve de la règle reste dite
+    const reserve = reserveRegle(cfg.reserves_regles, String(u.regle));
+    if (reserve) return { contre: cfg.exploitant, prouve: false, raison: reserve, lib: NON_DEDUIT, codes: ['detail-a-sortir'] };
+    return prive(debit || (r.sens === 'credit' && typeof k.raison === 'string' && k.raison !== ''));
+  }
   if (k.type === 'interne') { // lot A77vi : où est l'autre moitié (compta/preuves/virements-internes.js)
     const sort = virements.sort.get(String(u.id).replace(/#0$/, ''));
     if (sort === 'paire') return { contre: cfg.virement_interne, prouve: true, raison: null, lib: 'Virement entre comptes suivis' };

@@ -426,12 +426,10 @@
    "sens": "debit",
    "libelle": "PRLV SEPA Matera",
    "categorie": {
-    "type": "lmnp",
-    "compte": "614000",
-    "bien": "montevrain",
-    "quotePart": "montevrain"
+    "type": "perso",
+    "raison": "paiement au syndic pour plusieurs lots, dont un seul loué en meublé au réel : aucune charge ici, la part du lot loué se lit appel par appel"
    },
-   "source": "Appels de charges Matera (copropriété de Montévrain, studio + F2) ; part du studio LMNP = quote-part (config quotesParts)."
+   "source": "Appels de charges de la copropriété de Montévrain, payés pour tous les lots ; le total du lot loué est imprimé sur chaque appel, et le gérant en paie une partie (règle lmnp-paiement-part-non-lue, lot regles-lues-1, 29/12/2026)."
   },
   {
    "id": "eau-arles",
@@ -440,10 +438,11 @@
    ],
    "libelle": "ACCM EAU",
    "categorie": {
-    "type": "piece",
-    "raison": "eau ACCM (Arles) payée sur le compte perso : bien et contrat lus sur la facture"
+    "type": "lmnp",
+    "compte": "606100",
+    "bien": "arles"
    },
-   "source": "Eau de la communauté d'agglomération d'Arles : le contrat (bien) est sur la facture."
+   "source": "Eau d'un seul contrat, mensualités et soldes prélevés, trop-payé remboursé ; bien lu sur les deux factures semestrielles de 2025, égales au net payé à l'acompte de décembre près (règle lmnp-eau-mensualisee, lot regles-lues-1, 29/12/2026)."
   },
   {
    "id": "fideliance",
@@ -587,10 +586,10 @@
    ],
    "libelle": "Assu\\. Caae Pr[êe]t",
    "categorie": {
-    "type": "piece",
-    "raison": "assurance emprunteur CAAE : à prouver, aucun certificat d'adhésion rangé ne nomme le prêt couvert (documents rangés lus le 20/12/2026 ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
+    "type": "perso",
+    "raison": "prime en partie facultative : la part imposée par l'offre de prêt, seule déductible, n'est lue sur aucun papier ; rien déduit"
    },
-   "source": "Assurance emprunteur : charge du prêt qu'elle couvre (pièce : certificat)."
+   "source": "Assurance des deux prêts de Courbevoie : relevés de la banque (assurance par prêt = prélèvements de l'année, au centime) et offre signée, qui impose les garanties de base et dit les options facultatives (BOI-BIC-CHG-40-20-20 § 140 et 150 ; règle lmnp-paiement-part-non-lue, lot regles-lues-1, 29/12/2026)."
   },
   {
    "id": "assur-pret-mi",
