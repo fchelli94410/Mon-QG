@@ -1,0 +1,109 @@
+{
+ "lot": "dates-pieces-cb-tva-1",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. »",
+  "Fil « Planifier la livraison », 29/12 13 h 56 UTC : « Ensuite, les dates de pièce des 126 lignes de carte et des 24 de TVA sur commissions »"
+ ],
+ "existant": "Mesure en base (base-journal-lmnp:2025, 29/12) : date de pièce vide sur le journal carte (63 écritures, source « relevé de carte ») et sur les OD tva-commission (12 écritures : 7 depuis un jeu de factures, pièce doc:…, 5 depuis le texte d'une facture, pièce texte-piece:…) ; la forme (compta/preuves/forme-fec.js:160-172) les compte en date-piece-non-rangee. Carte : compta/preuves/journal-lmnp.js › achatCarte prend la date d'achat de la ligne du relevé de carte (u.date_achat : jour et mois imprimés « jj.mm », année prise sur « Montant prélevé au jj.mm.aaaa » du même relevé par compta/preuves/releves.js › lireCartesDifferees et avecAnnee, règle de toutes les dates de lignes de relevé et déjà celle de la date de l'écriture de carte ; avecAnnee ne contrôle pas la date, la garde est dateOk, journal-lmnp.js l. 85) et met la pièce = cette ligne (piece = source = u.id) ; les lignes de banque ordinaires ont déjà la date de leur ligne de relevé comme date de pièce. TVA : compta/preuves/journal-tva-commissions.js › ecriture (l. 133), chemin jeu (l. 83 : ligne de jeu avec date lue par le lecteur quand il a une règle « date », compta/faits/factures.js:181) et chemin texte (l. 212 : texte relu par le lecteur booking, compta/faits/factures.js, dont l'étiquette « date » est obligatoire et vérifiée date réelle ; facture sans date lisible ou à deux « Date : » = mise en doute, aucune écriture). Le texte d'une facture de commission Booking porte « Date : jj/mm/aaaa » (vu en base). Journal non figé : aucune clé journal-valide:lmnp:* en base (29/12). CE LOT : (1) achatCarte (toutes ses lignes, parts d'un prélèvement net nul et « Virement Carte » compris) : pieceDate = u.date_achat seulement si dateOk (date réelle AAAA-MM-JJ, « 30.02 » refusé) et au plus tard le jour du prélèvement (l.date, défense : avecAnnee ne peut pas donner plus tard) ; sinon aucune pieceDate (erreur de forme gardée) ; achat de l'exercice d'avant : pieceDate = sa date (permis), l'écriture reste « à prouver » comme aujourd'hui ; (2) TVA, les deux chemins : pieceDate = date lue par le lecteur sur la ligne de la facture de la pièce (chemin jeu : l.date ; chemin texte : fs[0].ligne.date, même facture que la pièce fs[0]), seule source, aucune nouvelle expression ; date non réelle (défense : les lecteurs l'exigent) ou avant le 1er jour du mois facturé (l.periode) : aucune ; (3) les alertes existantes de la forme date-piece-apres-ecriture (facture émise après la fin du mois, normale : norme FEC, PieceDate peut suivre EcritureDate) et date-piece-avant-exercice (achat de carte de l'exercice d'avant) vont monter : attendues et acceptées, ce ne sont pas des erreurs ; aucune nouvelle règle de date ; (4) pièce et date de pièce désignent toujours le même document ; (5) versions : VERSION_JOURNAL_LMNP +1, VERSION_TVA_COMMISSIONS +1 ; aucun lecteur de factures changé (aucune relecture des jeux). Sociétés non touchées.",
+ "preuve_de_fin": "tests/dates-pieces-cb-tva-1.test.js vert (valeurs inventées), un test par cas réel et par panne ; tests du journal LMNP, de la TVA sur commissions et de la forme : aucun nouvel échec (empreintes changées avec commentaire) ; relecture indépendante « pro » ; après le passage de nuit : base-journal-lmnp:2025 : pieceDate remplie sur les lignes de carte dont la date d'achat est lue et sur les OD tva-commission dont la date de facture est lue ; base-fec-forme:lmnp:2025 : date-piece-non-rangee baisse d'autant (compteurs en lignes : 2 lignes par écriture de carte ou de TVA), le reste égal aux lignes sans date lue ; les alertes date-piece-apres-ecriture (TVA) et date-piece-avant-exercice (carte de l'exercice d'avant) montent d'autant, attendues. Journal 2025 validé et figé entre-temps : journal-fige-refuse, rien écrit, nombre d'écritures changées classées « descriptif » rendu.",
+ "cas_reels": [
+  {
+   "cas": "Achat par carte avec date d'achat lue sur le relevé, avant le prélèvement",
+   "attendu": "pieceDate = date d'achat ; la forme dit date-piece-lue",
+   "piege": false
+  },
+  {
+   "cas": "Achat par carte sans date d'achat lisible, ou date d'achat après le prélèvement",
+   "attendu": "aucune pieceDate ; date-piece-non-rangee comme avant ; date impossible (« 30.02 ») refusée par dateOk ; date après le prélèvement : défense, le lecteur ne peut pas la donner",
+   "piege": true
+  },
+  {
+   "cas": "Achat par carte de décembre de l'exercice d'avant, prélevé en janvier",
+   "attendu": "pieceDate = date d'achat de l'année d'avant (année prise au prélèvement de janvier, moins un an par avecAnnee) ; écriture au 1er janvier contre l'exploitant, à prouver, comme avant ; alerte date-piece-avant-exercice attendue",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement ou avoir sur le relevé de carte (montant négatif)",
+   "attendu": "pieceDate = date lue sur sa ligne si elle est au plus tard le jour du prélèvement, sinon aucune",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement carte net nul ou « Virement Carte » (remboursements plus grands que les achats)",
+   "attendu": "chaque part passe par achatCarte : même règle de pieceDate",
+   "piege": true
+  },
+  {
+   "cas": "TVA sur commission depuis un jeu de factures dont la ligne porte une date lue",
+   "attendu": "pieceDate = date lue ; date de l'écriture inchangée (fin du mois)",
+   "piege": false
+  },
+  {
+   "cas": "TVA sur commission depuis le texte d'une facture Booking avec « Date : jj/mm/aaaa »",
+   "attendu": "pieceDate = date lue par le lecteur booking sur cette facture, même si elle est après la date de l'écriture (alerte date-piece-apres-ecriture attendue)",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs factures en texte retenues pour le même mois (même numéro, dates différentes)",
+   "attendu": "pièce = première facture retenue ; pieceDate = date de cette même facture, jamais celle d'une autre",
+   "piege": true
+  },
+  {
+   "cas": "Texte de facture sans « Date : » lisible, à deux « Date : », date impossible ou format anglais",
+   "attendu": "comme avant : facture mise en doute par le lecteur, aucune écriture de TVA (pas une écriture sans date)",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de jeu ou de facture sans date réelle (défense : les lecteurs l'exigent)",
+   "attendu": "aucune pieceDate ; date-piece-non-rangee comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Date de facture avant le début du mois facturé, par le jeu ou par le texte",
+   "attendu": "aucune pieceDate (incohérente), même règle sur les deux chemins",
+   "piege": true
+  },
+  {
+   "cas": "Écritures de banque, de prêt, des intermédiaires et des sociétés",
+   "attendu": "inchangées",
+   "piege": false
+  },
+  {
+   "cas": "Journal LMNP 2025 validé et figé (fiche journal-valide) avant le passage",
+   "attendu": "journal-fige-refuse : rien écrit (l'empreinte couvre pieceDate), nombre d'écritures changées classées « descriptif » rendu, comme aujourd'hui",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte de facture illisible : aucune écriture de TVA, comme avant (facturesEnTexte › illisibles) ; date non réelle sur une ligne : aucune pieceDate, erreur de forme gardée, jamais une date supposée ; relevé de carte sans date d'achat : comme avant ; validation du journal illisible : journal-valide-illisible, comme avant.",
+  "service_sature": "sans objet : aucun appel extérieur nouveau, calcul sur les données déjà rangées ; base saturée : rien d'écrit, comme avant.",
+  "donnee_absente": "Date d'achat ou date de facture absente : aucune pieceDate, date-piece-non-rangee comme avant ; aucune facture : écriture non faite comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a48a430831062a989 (expert neuf, 2e avis)",
+  "verdict": "pro",
+  "avis": "Périmètre juste, pannes bien décrites, chemins TVA et journal figé vérifiés dans le code. Corrections de texte reprises avant le commit : date d'achat = jour et mois imprimés, année du prélèvement du même relevé (règle commune des relevés) ; dateOk refuse une date impossible ; cas prélèvement net nul et Virement Carte ; compteurs en lignes ; refus du journal figé rendu en « descriptif »."
+ },
+ "refus_precedents": "1er avis sur la fiche : « non » (agent aa55f7ca429ad26f9) : alertes de date existantes à annoncer, chemin texte par la date du lecteur (pas de 2e expression), règle du mois facturé sur les deux chemins, cas journal figé et factures multiples, repères de lignes ; tout repris ici. Avis de principe d'un expert (agent abad82d202638f5bb, « pro » à conditions) repris.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots fec-forme-2025-1, fec-libelles-lmnp-1 et -4 finis (PR 290, 291, 293) ; cette branche part de la tête du fil Chelsy d7614ff0."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/journal-lmnp.js (achatCarte seulement), compta/preuves/journal-tva-commissions.js ; fil Recettes interrogé (ses verrous : plateformes, conciergerie, dettes-cloture, restes) ; tests aux empreintes à adapter."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune lecture nouvelle : dates déjà lues (relevé de carte, jeu de factures, texte de facture rangé) ; rien d'écrit en base par le lot hors du journal recalculé."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucun montant changé ; seule la date de pièce du FEC de contrôle (jamais transmis) ; date jamais supposée."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les dates de pièce redeviennent vides au calcul suivant."
+  }
+ }
+}
