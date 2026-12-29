@@ -174,8 +174,11 @@ test('mouvement repris du cabinet : reçu sur l\'autre compte à cinq jours au p
     return statuts[0].raison.includes('réception sur le compte suivi égale');
   };
   assert.deepEqual([recu('2031-04-15'), recu('2031-04-16')], [true, false]);
-  const repris = (/** @type {number} */ an) => journalEntite({ an, cfg, classement: { colonnes: [], lignes: [], compteurs: { lignes: 0 } }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null }).statuts.some((/** @type {any} */ s) => s.quoi === 'banque reprise du cabinet');
-  assert.deepEqual([repris(2025), repris(2026)], [true, false]);
+  // lot FCI-78-br-releve-1 : réglage réel en mode « releve » (statut « banque sans relevé ») ; mode retiré = reprise d'avant
+  const quoi = (/** @type {number} */ an, /** @type {any} */ c, /** @type {string} */ q) => journalEntite({ an, cfg: c, classement: { colonnes: [], lignes: [], compteurs: { lignes: 0 } }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null }).statuts.some((/** @type {any} */ s) => s.quoi === q);
+  const reprise = { ...cfg, banque_cabinet: { ...cfg.banque_cabinet, mode: undefined } };
+  assert.deepEqual([quoi(2025, reprise, 'banque reprise du cabinet'), quoi(2026, reprise, 'banque reprise du cabinet')], [true, false]);
+  assert.deepEqual([quoi(2025, cfg, 'banque sans relevé'), quoi(2026, cfg, 'banque sans relevé'), quoi(2025, cfg, 'banque reprise du cabinet')], [true, false, false]);
 });
 
 test('TVA : trois prestations prouvées rendent le bien assujetti, deux non ; autoliquidation de 20 % de la commission', () => {

@@ -48,7 +48,7 @@ const etat = (/** @type {any} */ e) => (e.bloquantes ? 'bloquante' : e.en_attent
 
 test('la2-0 : vraie liste chargée (motifs au drapeau u), version liasse-attente-7, anciens papiers gardés, huit papiers ajoutés', () => {
   assert.doesNotThrow(() => verifierAttente(req('../config/liasse-attente.json')));
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-10');
   for (const id of NOUVEAUX) assert.ok(LIASSE_ATTENTE.papiers.some((p) => p.id === id), id);
   assert.equal(LIASSE_ATTENTE.papiers.length, 26); // 24 : P-QP-CONTREPARTIE (lot chelsy-notaire-ordre-2) ; 26 : P-APPEL-ASSUREUR et P-DECOMPTE-DETTE (lot FCI-34-attente-cg-1) ; 27 : P-QP-PAIEMENT (lot chelsy-cc-sci-3) ; 26 : P-QP-PAIEMENT retiré (lot chelsy-qp-prouve-1)
   assert.equal(Object.keys(ATTENDU).length, 38);
@@ -121,7 +121,7 @@ test('la2-6 : cases à segment de calcul ou de lecture restent bloquantes (249, 
 
 test('la2-7 : contextes liés de la vraie liste : texte générique seul, ou avec un papier non permis, = bloquante ; jamais compté comme papier', () => {
   const liés = LIASSE_ATTENTE.contextes.filter((c) => Array.isArray(c.textes));
-  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-AUCUN-ECRIT', 'C-BANQUE-REPRISE', 'C-PLAQUETTE-0', 'C-QP-CONTREPARTIE', 'C-SANS-MONTANT']);
+  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-AUCUN-ECRIT', 'C-BANQUE-REPRISE', 'C-BANQUE-SANS-RELEVE', 'C-PLAQUETTE-0', 'C-QP-CONTREPARTIE', 'C-SANS-MONTANT']); // lot FCI-78-br-releve-1 : + C-BANQUE-SANS-RELEVE (avis M5)
   const tva = decouperRaison(/** @type {string} */ (req('../config/liasse-cases-sans-regle.json').raisons['2033-D|374']));
   for (const c of liés) for (const t of c.textes) {
     assert.equal(etat(seule(B('997'), t)), 'bloquante', t);

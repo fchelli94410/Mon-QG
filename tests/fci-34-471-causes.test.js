@@ -292,5 +292,5 @@ test('471c-24 (config réelle, M4, versions) : deux entrées de l\'exercice avec
   assert.equal(D.trouve.ou, 'mail');
   assert.ok(!/\d/.test(D.trouve.quoi));
   assert.equal(B.VERSION_BANQUE_ENTITE, 'banque-entite-18');
-  assert.equal(VERSION_JOURNAL, 'journal-12');
+  assert.equal(VERSION_JOURNAL, 'journal-13');
 });

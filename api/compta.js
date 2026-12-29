@@ -36,6 +36,9 @@
 //   GET ?op=documents&an=AAAA&entite=FCI / POST ?op=documentsfaits&an=AAAA&entite=FCI : relevés de factures en faits (lot FCI-31b-1) ;
 //   POST ?op=relevefaits&an=AAAA[&entite=FCI]     valeurs imprimées des relevés en faits (lot base 4a) : { releves: [{ compte, id, nom, empreinte }] } = relevés à lire ;
 //                                      puis les mêmes avec { texte } pour ceux demandés (lots de 10) ; jeu « releves » : comptes seulement
+//   POST ?op=relevescabinet&an=AAAA&entite=FCI  lot FCI-78-br-releve-1 : relevés du compte de banque sans relevé lu : {} = fichiers et ids à lire ;
+//                                      puis { releves: [{ id, empreinte, texte }] } ; jeu « releves-cabinet-<entité> » : comptes seulement
+//   GET ?op=pdf&compte=ID&id=ID&cabinet=FCI  même lot : PDF d'un relevé du compte de banque sans relevé lu (motif du réglage banque_cabinet.releves)
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle, etat? }] } (5 au plus) → fouille des mails Outlook de chaque
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
@@ -249,6 +252,8 @@ async function repondre(req, res) {
     if (op === 'facturefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).rangerFacture(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     // lot base 4a : valeurs imprimées des relevés en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
     if (op === 'relevefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_releves.js')).rangerReleves(at, Number(u.get('an')), await corps(req), {}, String(u.get('entite') || 'LMNP')));
+    // lot FCI-78-br-releve-1 (avis M7) : relevés du compte de banque sans relevé lu (banque_cabinet, mode « releve »), jeu à part
+    if (op === 'relevescabinet' && req.method === 'POST') return send(res, 200, await (await import('./_compta_banque_sans_releve.js')).rangerRelevesCabinet(at, Number(u.get('an')), await corps(req), String(u.get('entite') || '')));
     // lot FCI-31b-1 : relevés de factures des frais bancaires d'une entité en faits (texte envoyé par le robot « Journal de banque »)
     if (op === 'documentsfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_documents.js')).rangerDocuments(at, Number(u.get('an')), await corps(req), { sansClassement: u.get('classer') === 'non' }, String(u.get('entite') || ''), String(u.get('entree') || 'factures')));
     if (op === 'documents') return send(res, 200, await (await import('./_compta_faits_documents.js')).listerEntrees(at, Number(u.get('an')), String(u.get('entite') || '')));
@@ -270,7 +275,11 @@ async function repondre(req, res) {
       if (dc && md && md.dossierParAn(dc) && !(Number.isInteger(anPdf) && anPdf >= 2000)) return send(res, 400, { ok: false, erreur: 'année illisible' });
       const propres = dc && md ? md.dossiersEntree(dc, anPdf) : null;
       if (propres === false) return send(res, 400, { ok: false, erreur: 'réglage illisible : dossiers' });
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, propres, false, lien); // lot Chelsy-35 : copie d'un relevé
+      // lot FCI-78-br-releve-1 : &cabinet=ENTITE = relevé du compte de banque sans relevé lu : compte = dossier du réglage, motif du réglage
+      const cab = u.get('cabinet') ? (await import('./_compta_banque_sans_releve.js')).reglageCabinet(String(u.get('cabinet'))) : null;
+      if (u.get('cabinet') && (!cab || cab.releves.compte_dossier !== String(u.get('compte') || '') || u.get('document') || u.get('copie'))) return send(res, 400, { ok: false, erreur: 'relevé non suivi' });
+      const p = cab ? await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), false, cab.releves.motif, null, false, lien)
+        : await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, propres, false, lien); // lot Chelsy-35 : copie d'un relevé
       if (lien) return parLien(p);
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }

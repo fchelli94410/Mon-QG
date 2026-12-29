@@ -1019,7 +1019,7 @@
     {
       "id": "fci-banques-512",
       "date": "2026-12-29",
-      "choix": "Un compte bancaire de la société = une subdivision distincte de 512 et un journal à lui : 512001 compte courant (BQ1), 512200 compte excédent (BQ2), 512300 compte espèces titres (BQ3), chacun écrit depuis ses relevés lus, son solde gardé à part et jamais compensé avec celui d'un autre compte. Le compte de banque fermé en début d'exercice (512002, journal BR) a aussi sa subdivision, mais ses mouvements repris du grand livre du cabinet ne sont pas couverts par ce choix : ils restent « à prouver » tant que ses relevés ne sont pas lus. Titulaire imprimé sur le relevé (la société) non lu par programme ; solde créditeur d'un compte au 31/12 : présentation au passif sans compensation non jugée ici",
+      "choix": "Un compte bancaire de la société = une subdivision distincte de 512 et un journal à lui : 512001 compte courant (BQ1), 512200 compte excédent (BQ2), 512300 compte espèces titres (BQ3), chacun écrit depuis ses relevés lus, son solde gardé à part et jamais compensé avec celui d'un autre compte. Le compte de banque fermé en début d'exercice a aussi sa subdivision ; ses lignes suivent la règle fci-banque-sans-releve (aucune écriture sans relevé lu). Titulaire imprimé sur le relevé (la société) non lu par programme ; solde créditeur d'un compte au 31/12 : présentation au passif sans compensation non jugée ici",
       "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-51 (compte 512) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
       "passage": "Pour chaque compte bancaire dont elle est titulaire, l'entité utilise une subdivision distincte du compte 512 « Banques ». Aucune compensation ne peut être opérée entre les comptes à solde créditeur et les comptes à solde débiteur. (art. 1215-51)",
       "verdict": "pro",
@@ -1032,7 +1032,7 @@
     {
       "id": "fci-virement-580",
       "date": "2026-12-29",
-      "choix": "Virement entre deux comptes bancaires suivis de la société : deux écritures, une par journal de banque, chacune contre 580000, les deux lignes appariées par le classement (deux comptes de la société, montants opposés au centime, au plus 5 jours d'écart) ; 580000 soldé au 31/12, sinon les lignes du 580 sont « à prouver » (virement interne non soldé au 31/12) et les contrôles faux, jamais soldées à la main. Virement rejeté puis annulé sur le même compte (même compte, montants opposés au centime, même objet imprimé, au plus 5 jours) : les deux lignes passent aussi par 580000 dans le seul journal de ce compte, qui se solde à 0 ; c'est un choix, permis par « notamment » : le texte vise des virements entre deux comptes ou des opérations enregistrées dans plusieurs journaux. Jambe du 580 venue du compte de banque fermé repris du grand livre du cabinet : hors de ce choix, « à prouver » ; un 580 soldé à 0 ne la prouve pas. Le 580 de l'appli est comparé au 580 du grand livre du cabinet : statut lu et recopié, sans montant",
+      "choix": "Virement entre deux comptes bancaires suivis de la société : deux écritures, une par journal de banque, chacune contre 580000, les deux lignes appariées par le classement (deux comptes de la société, montants opposés au centime, au plus 5 jours d'écart) ; 580000 soldé au 31/12, sinon les lignes du 580 sont « à prouver » (virement interne non soldé au 31/12) et les contrôles faux, jamais soldées à la main. Virement rejeté puis annulé sur le même compte (même compte, montants opposés au centime, même objet imprimé, au plus 5 jours) : les deux lignes passent aussi par 580000 dans le seul journal de ce compte, qui se solde à 0 ; c'est un choix, permis par « notamment » : le texte vise des virements entre deux comptes ou des opérations enregistrées dans plusieurs journaux. Virement depuis un compte de banque sans relevé lu : écriture passée seulement si la réception est lue sur le relevé d'un compte suivi, selon la règle fci-banque-sans-releve ; un 580 soldé à 0 ne la prouve pas seul. Le 580 de l'appli est comparé au 580 du grand livre du cabinet : statut lu et recopié, sans montant",
       "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-58 (comptes 58) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
       "passage": "Les comptes 58 « Virements internes » sont des comptes de passage utilisés pour la comptabilisation pratique d'opérations au terme desquelles ils sont soldés. Ces comptes sont notamment destinés à permettre la centralisation, sans risque de double emploi : • des virements de fonds d'un compte de caisse ou de banque à un autre compte de banque ou de caisse ; • et, plus généralement, de toute opération faisant l'objet d'un enregistrement dans plusieurs journaux auxiliaires. (art. 1215-58)",
       "verdict": "pro",
@@ -1052,6 +1052,19 @@
       "relecteur": "",
       "rapport": "",
       "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "fci-banque-sans-releve",
+      "date": "2026-12-29",
+      "choix": "Un compte de banque de la société sans relevé lu sur l'exercice n'a aucune écriture tirée du grand livre du cabinet. Ses lignes du grand livre sont listées à part, « à prouver : relevé absent ». Son solde reste celui du FEC de l'exercice précédent, plus les seules écritures prouvées. Exceptions : 1. Un virement interne dont la réception est lue sur le relevé d'un compte suivi (sens inverse, au centime, au plus 5 jours) est passé, avec la date et la pièce de la ligne lue. 2. Un relevé du compte lu et jugé bon plus tard fait revenir l'écriture du jour : jambe de banque prouvée, contrepartie à prouver. Comptes touchés à effet net non nul : « en attente » des relevés manquants.",
+      "source": "PCG (règlement ANC n° 2014-03, version au 1er janvier 2025), sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, art. 1032-1 et 1032-2 (texte recopié dans fci/cause-3-journal-br-avis.md § 4)",
+      "passage": "Tout enregistrement comptable précise l'origine, le contenu et l'imputation de chaque donnée, ainsi que les références de la pièce justificative qui l'appuie. (art. 1032-1) Chaque écriture s'appuie sur une pièce justificative datée, établie sur papier ou sur un support assurant la fiabilité, la conservation et la restitution en clair de son contenu pendant les délais requis. (art. 1032-2)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant, avis avant code FCI-78-br-releve-1 du 29/12/2026",
+      "rapport": "docs/lots/LOT-FCI-78-br-releve-1-regle.md",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-br-releve-1)",
       "date_texte": "2025-01-01",
       "premiere_annee": "2025"
     },

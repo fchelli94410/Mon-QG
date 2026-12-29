@@ -221,5 +221,5 @@ test('causes-10 : journal : statut de pièce d\'inventaire non écrite porte ses
 
 test('causes-11 : versions montées de 1', () => {
   assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-10');
 });

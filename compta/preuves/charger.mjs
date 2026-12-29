@@ -49,7 +49,7 @@ export async function appli(q, corps, seul = false) {
     return prendreFichier(q, { demander: (x, signal) => appliUneFois(x, undefined, signal), compte: fichiers, comparer: Number(process.env.COMPARER_FICHIERS) || 0 });
   }
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|journalprovisoire|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|relevescabinet|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|journalprovisoire|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (seul === true || !relancable || essai >= 3) throw e;
@@ -113,6 +113,36 @@ export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log =
     log(`faits des relevés : ${meta.length} relevé(s), ${lus} lu(s) une fois, ${r.ecrites ?? 0} clé(s) écrite(s)${r.deja ? ' (déjà rangés)' : ''} ; jeu : ${r.aProuver ?? '?'} à prouver, ${r.docsSansFait ?? '?'} relevé(s) sans fait${r.complet ? ', complet' : ''}`);
     return 0;
   } catch (e) { log(`ÉCART faits des relevés : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
+}
+
+/**
+ * Lot FCI-78-br-releve-1 (avis M7) : relevés du compte de banque sans relevé lu (réglage banque_cabinet, mode « releve ») rangés en base
+ * (op relevescabinet, api/_compta_banque_sans_releve.js). 1er appel sans corps : le serveur liste le dossier et dit les fichiers à lire ;
+ * chacun est pris par l'op pdf (paramètre cabinet), extrait en « -layout », puis tous partent ensemble (lots de 10). Réglage absent ou autre mode :
+ * rien. Erreur = 1 écart (journal en nombres seulement, aucun montant ni nom). Retourne 0 ou 1.
+ * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [texteDe]
+ */
+export async function rangerRelevesCabinet(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf) {
+  const q = `op=relevescabinet&an=${an}&entite=${encodeURIComponent(entite)}`;
+  try {
+    const r = await appel(q, {});
+    if (r.ok && r.sansObjet) return 0;
+    if (!r.ok || !Array.isArray(r.aLire) || !Array.isArray(r.fichiers)) { log(`ÉCART relevés du compte sans relevé lu : ${sansChiffre(r.erreur || 'réponse illisible')}`); return 1; }
+    const compte = String(r.compte || '');
+    /** @type {{ id: string, empreinte: string, texte: string }[]} */ const envoi = [];
+    let nonPris = 0;
+    for (const id of r.aLire) {
+      const p = await appel(requetePdf(compte, id, `&cabinet=${encodeURIComponent(entite)}`));
+      if (!p.ok) { nonPris++; continue; }
+      const octets = Buffer.from(p.pdf, 'base64'), texte = texteDe(octets);
+      envoi.push({ id, empreinte: crypto.createHash('sha256').update(octets).digest('hex'), texte });
+    }
+    let fin = { ok: true, lus: 0, ecrites: 0, nonLus: r.aLire.length, refuses: 0 };
+    for (let i = 0; i < envoi.length; i += 10) { fin = await appel(q, { releves: envoi.slice(i, i + 10) }); if (!fin.ok) break; }
+    if (!fin.ok) { log(`ÉCART relevés du compte sans relevé lu : ${sansChiffre(/** @type {any} */ (fin).erreur)}`); return 1; }
+    log(`relevés du compte sans relevé lu : ${r.fichiers.length} fichier(s), ${envoi.length} envoyé(s), ${nonPris} non pris ; jeu : ${fin.lus ?? 0} lu(s), ${fin.refuses ?? 0} refusé(s), ${fin.nonLus ?? 0} non lu(s), ${fin.ecrites ?? 0} clé(s) écrite(s)`);
+    return nonPris ? 1 : 0;
+  } catch (e) { log(`ÉCART relevés du compte sans relevé lu : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
 }
 
 /** requête du PDF d'un compte suivi (relevé, copie ou document suivi) */
@@ -484,6 +514,7 @@ async function main() {
     if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
+  if (ENT) ecarts += await rangerRelevesCabinet(AN, ENTITE, appli, console.log); // lot FCI-78-br-releve-1 : après les relevés suivis, avant le journal
   if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards, memoire); // lot FCI-31b-1 : après les relevés (le classement les lit)
   if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE, appli, console.log, juger); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
   // lot memoire-journal-1 : gardé même si le passage finit rouge (écart compta) ; en panne = passage inchangé, phrase fixe

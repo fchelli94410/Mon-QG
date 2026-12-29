@@ -22,6 +22,7 @@ export const ACCES_COMPTA = Object.freeze({
   fecfaits: TROIS, plateformefaits: TROIS, gerantfaits: TROIS, facturefaits: TROIS, relevefaits: TROIS,
   piecesentite: JOURNAL, journalentite: JOURNAL, liasseentite: JOURNAL, // lot C2-2b2 : cases de la liasse IS de l'appli
   // lot C1 (21/12/2026) : pièces et journal d'une entité, robot « Journal de banque »
+  relevescabinet: JOURNAL, // lot FCI-78-br-releve-1 : relevés du compte de banque sans relevé lu, robot « Journal de banque »
   documentsfaits: JOURNAL, documents: JOURNAL, // lot FCI-31b-1 : relevés de factures d'une entité en faits (liste + rangement), robot « Journal de banque »
   avisfaits: JOURNAL, // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits, robot « Journal de banque » (compta/preuves/avis.mjs)
   mailspieces: CLASSEMENT, mailpj: CLASSEMENT, basebanque: CLASSEMENT, piecesrobot: CLASSEMENT, liassejuge: CLASSEMENT,

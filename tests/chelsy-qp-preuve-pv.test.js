@@ -36,7 +36,7 @@ test('pv-1 : cas réel (QP-sci-2) : raison des QP rendue par la vraie constructi
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']);
   assert.deepEqual(r.segments_hors_liste, []);
   assert.equal(r.justes, 3); assert.equal(r.total, 4); somme(r);
-  assert.equal(r.liste, 'liasse-attente-9');
+  assert.equal(r.liste, 'liasse-attente-10');
 });
 
 test('pv-1b : même cas par la jambe du compte courant (« compte <n> à prouver ») : en attente ; une autre ligne bloquante du compte la garde bloquante (règle du pire)', () => {
@@ -130,7 +130,7 @@ test('pv-9 : case juste ou de statut autre que « a-prouver » portant le segmen
 });
 
 test('pv-10 (M1) : liste réelle version 6, contexte C-QP-PREUVE-PV à reconnaisseur nommé, aucune regex en config', () => {
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-10');
   const brut = req('../config/liasse-attente.json');
   const c = brut.contextes.find((/** @type {any} */ x) => x.id === 'C-QP-PREUVE-PV');
   assert.deepEqual(Object.keys(c).sort(), ['id', 'papiers', 'reconnaisseur', 'source']);

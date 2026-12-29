@@ -1,6 +1,6 @@
 {
- "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte.",
- "version": "forme-journaux-3",
+ "_source": "Lot forme-journaux-1 (action 77, 24/12/2026) : chaque champ rangé des journaux et ce qu'il doit valoir pour valider ; tableau des signaux écrit par un expert et corrigé par un second. B = empêche de valider, N = n'empêche pas. Lu par compta/preuves/forme-journaux.js ; programme : scripts/forme-journaux.mjs. « * » : clé qui est un compte, un tiers ou un texte. Lot FCI-78-br-releve-1 (forme-journaux-4) : champs du mode « releve » du compte de banque sans relevé lu (lignes_sans_releve, contrôles banque_sans_releve, lignes à part de la comparaison) en données ; cause « sans-releve-lu » = B (écart des seules lignes à part, à prouver par les relevés).",
+ "version": "forme-journaux-4",
  "journaux": {
   "lmnp": {
    "dictionnaires": [
@@ -1544,7 +1544,8 @@
       "an-solde-nul": "N",
       "repris-cabinet": "N",
       "a-prouver": "B",
-      "renvoye-c2": "B"
+      "renvoye-c2": "B",
+      "sans-releve-lu": "B"
      },
      "pourquoi": "liste fermée ; null = compte égal, ou écart sans cause compté dans sansCause"
     },
@@ -1746,7 +1747,54 @@
     ".statuts[].reste_a_prouver",
     ".statuts[].sci",
     ".statuts[].solde_imprime",
-    ".version_code"
+    ".version_code",
+    ".lignes_sans_releve",
+    ".lignes_sans_releve[]",
+    ".lignes_sans_releve[].aux",
+    ".lignes_sans_releve[].compte",
+    ".lignes_sans_releve[].credit",
+    ".lignes_sans_releve[].date",
+    ".lignes_sans_releve[].debit",
+    ".lignes_sans_releve[].gl",
+    ".lignes_sans_releve[].journal",
+    ".lignes_sans_releve[].papier",
+    ".lignes_sans_releve[].raison",
+    ".lignes_sans_releve[].recherche",
+    ".lignes_sans_releve[].statut",
+    ".comparaison.lignes[].lignes_a_part",
+    ".comparaison.lignes_sans_releve",
+    ".comparaison.lignes_sans_releve[]",
+    ".comparaison.lignes_sans_releve[].aux",
+    ".comparaison.lignes_sans_releve[].compte",
+    ".comparaison.lignes_sans_releve[].credit",
+    ".comparaison.lignes_sans_releve[].date",
+    ".comparaison.lignes_sans_releve[].debit",
+    ".comparaison.lignes_sans_releve[].gl",
+    ".comparaison.lignes_sans_releve[].journal",
+    ".comparaison.lignes_sans_releve[].papier",
+    ".comparaison.lignes_sans_releve[].raison",
+    ".comparaison.lignes_sans_releve[].recherche",
+    ".comparaison.lignes_sans_releve[].statut",
+    ".controles.banque_sans_releve",
+    ".controles.banque_sans_releve.ecritures",
+    ".controles.banque_sans_releve.jours",
+    ".controles.banque_sans_releve.lignes_a_part",
+    ".controles.banque_sans_releve.ok",
+    ".controles.banque_sans_releve.refus",
+    ".controles.banque_sans_releve.refus[]",
+    ".controles.banque_sans_releve.releves_lus",
+    ".controles.banque_sans_releve.soldes",
+    ".controles.banque_sans_releve.soldes[]",
+    ".controles.banque_sans_releve.soldes[].au",
+    ".controles.banque_sans_releve.soldes[].compte",
+    ".controles.banque_sans_releve.soldes[].doc",
+    ".controles.banque_sans_releve.soldes[].du",
+    ".controles.banque_sans_releve.soldes[].fin",
+    ".controles.banque_sans_releve.soldes[].fin.ok",
+    ".controles.banque_sans_releve.soldes[].fin.texte",
+    ".controles.banque_sans_releve.soldes[].ouverture",
+    ".controles.banque_sans_releve.soldes[].ouverture.ok",
+    ".controles.banque_sans_releve.soldes[].ouverture.texte"
    ]
   }
  }

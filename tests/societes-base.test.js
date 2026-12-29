@@ -143,7 +143,10 @@ test('chaque jeu lu par les vrais calculs est contrôlé au départ : liste comp
     // familles 6/10/11 (etatAutresComptes) ; jeu absent, incomplet ou d'une autre version = « relevés de <id> incomplets », bloquant, écrit
     // dans le jeu (autres_releves) : jamais une garde de départ, donc hors de jeuxAttendus
     const autresReleves = new Set(SUIVIS.comptes.filter((/** @type {any} */ c) => !comptesDe(E).some((x) => x.id === c.id)).flatMap((/** @type {any} */ c) => (c.entites || []).map((/** @type {string} */ X) => `${nomJeu(X)} ${AN}`)));
-    const libres = [...lus].filter((x) => !attendus.has(x) && !autresReleves.has(x) && x !== presenceSeule && !produits.some((p) => x.startsWith(p + ' ')) && !(/^(dat|fac|not|sci|jur|liasse)-/.test(x) && !regle[x.split('-')[0]]));
+    // lot FCI-78-br-releve-1 : relevés lus du compte de banque sans relevé lu (mode « releve ») : jeu absent ou d'une autre version = lignes
+    // à part avec la raison « relevés du compte pas encore cherchés », écrite dans le journal : jamais une garde de départ, hors de jeuxAttendus
+    const cabinet = `releves-cabinet-${e} ${AN}`;
+    const libres = [...lus].filter((x) => !attendus.has(x) && !autresReleves.has(x) && x !== cabinet && x !== presenceSeule && !produits.some((p) => x.startsWith(p + ' ')) && !(/^(dat|fac|not|sci|jur|liasse)-/.test(x) && !regle[x.split('-')[0]]));
     assert.deepEqual(libres, [], `${E} : lu sans être contrôlé`);
   }
 });
