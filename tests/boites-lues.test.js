@@ -287,7 +287,7 @@ test('COL15 écran LMNP : boîte lue ou en attente → inchangé ; en panne → 
   assert.equal(panne.autocontrole.anomalies.filter((a) => /compteur|total/.test(a.code)).length, 0, 'compteurs recalculés');
   assert.ok(panne.boites.trous.some((t) => t.boite === 'altedis' && t.etat === 'panne'));
   assert.ok(L.resumeEtatLMNP(panne).boites_non_lues.some((t) => t.boite === 'altedis'));
-  if (casesMail(lue.biens).some((c) => c.etat === 'manque')) { // des cases « mail » manquent cette année (pas en tout début d'année)
+  if (casesMail(lue.biens).some((c) => c.etat === 'manque' && c.limite)) { // des cases « mail » datées manquent (pas en tout début d'année ; sans date limite, api/_boites.js n'y touche pas)
     const tres = await avecMemoire(passagesA(now - 400 * J), () => L.etatLMNP('jeton', { an: AN, frais: true }));
     assert.ok(casesMail(tres.biens).some((c) => c.nonVerifie));
     assert.ok(L.resumeEtatLMNP(tres).a_verifier.some((x) => /^non vérifié/.test(x.motif || '')));
@@ -308,7 +308,7 @@ test('COL15 écran sociétés (etatGestion, bout en bout) : boîte en panne → 
   const recompte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
   for (const g of panne.groupes) for (const d of g.docs) for (const c of d.cases) recompte[c.etat]++;
   for (const k of Object.keys(recompte)) assert.equal(panne.total[k], recompte[k], k);
-  if (casesMail(lue.groupes).some((c) => c.etat === 'manque')) {
+  if (casesMail(lue.groupes).some((c) => c.etat === 'manque' && c.limite)) {
     const tres = await avecMemoire(passagesA(now - 400 * J), () => etatGestion('jeton', { societe: 'fci', an: AN, frais: true }));
     assert.ok(casesMail(tres.groupes).some((c) => c.nonVerifie));
     assert.ok(lignesEtatGestion(tres, 'a_verifier').some((x) => motif`^non vérifié : ${MOI}`.test(x.motif || '')));
