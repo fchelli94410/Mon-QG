@@ -1,0 +1,76 @@
+{
+  "lot": "chelsy-qp-prouve-1",
+  "code": "273c9c42510385e0c1e7604923a330ca544c547b",
+  "cas": [
+    {
+      "cas": "Cas réel sci-1 : bénéfice, PV listé (un seul) et lu à deux, statuts lus, OD QP-sci-1 au compte courant décidé, relevé du compte courant chez la SCI rangé : inscription au crédit chez la SCI à la date de l'AG, même montant que la quote-part imprimée du PV.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt, quotesPartsLues du code de base fc05ce5c et du code du lot sur les mêmes entrées) : vraie ligne de chaque SCI du jeu sci actif, vrais faits pv-sci (clé exacte, préfixe enregistre:chelsy:2024:pv-sci:), FEC N-1 du jeu fec du journal actif, décisions « compte SCI » du jeu journal-chelsy:2025 actif (cfgSelonJournal), config réelle, relevé du compte courant chez sci-1 (texte du PDF dont l'empreinte est rangée en base) passé à faitsPiece et jeuPieces sans forçage. sci-1 : relevé accepté, rapprochement « lu » (date de l'AG, pièce imprimée, sens opposé, identité contrôlée), montant lu = quote-part imprimée du PV au centime. Avant : jambe du compte courant « a-prouver », écriture « a-prouver », statut « prouve » sur le produit seul. Après : jambe et écriture « prouve », statut « prouve » sur le produit et le compte courant ; raison = preuve du PV puis segment « relevé … lu …, égal à la quote-part imprimée du PV : contrepartie prouvée (règle chelsy-qp-sci-cc-releve) ». Date, pièce, comptes, montants, preuve et ligne de produit deepEqual ; écriture du relevé prise : la même qu'avant (une). Ligne famille 10 du même compte : hors de quotesPartsLues, inchangée (test qpp-7) ; elle garde le compte courant « à prouver » (à contrôler en ligne sur la balance)."
+    },
+    {
+      "cas": "Cas réel sci-2 : bénéfice, PV listé et lu, OD QP-sci-2, mais relevé du compte courant chez la SCI introuvable (jeu cc sans relevé de sci-2).",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt, quotesPartsLues du code de base fc05ce5c et du code du lot sur les mêmes entrées) : vraie ligne de chaque SCI du jeu sci actif, vrais faits pv-sci (clé exacte, préfixe enregistre:chelsy:2024:pv-sci:), FEC N-1 du jeu fec du journal actif, décisions « compte SCI » du jeu journal-chelsy:2025 actif (cfgSelonJournal), config réelle, relevé du compte courant chez sci-1 (texte du PDF dont l'empreinte est rangée en base) passé à faitsPiece et jeuPieces sans forçage. sci-2 : relevé « absent » (non rangé) : OD et statut deepEqual entre base et lot (jambe et écriture « a-prouver », raison d'avant à l'octet, statut « prouve » sur le produit seul)."
+    },
+    {
+      "cas": "Cas réel sci-3 : perte, PV listé et lu (fait pv-sci), PV contradictoire (perte dite « portée au crédit » des comptes courants, compte courant dit rémunéré puis non rémunéré), statuts introuvables, aucune OD.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt, quotesPartsLues du code de base fc05ce5c et du code du lot sur les mêmes entrées) : vraie ligne de chaque SCI du jeu sci actif, vrais faits pv-sci (clé exacte, préfixe enregistre:chelsy:2024:pv-sci:), FEC N-1 du jeu fec du journal actif, décisions « compte SCI » du jeu journal-chelsy:2025 actif (cfgSelonJournal), config réelle, relevé du compte courant chez sci-1 (texte du PDF dont l'empreinte est rangée en base) passé à faitsPiece et jeuPieces sans forçage. sci-3 (perte, PV contradictoire, statuts introuvables) : aucune OD, statut « a-prouver » sur le compte courant et la charge, raison et perte_lue deepEqual entre base et lot. Test qpp-6 (perte : rien ne change à l'octet)."
+    },
+    {
+      "cas": "Aucun PV listé pour la SCI (0 PV en config), ou deux PV listés pour le même exercice (PV rectificatif), relevé présent avec une inscription du bon montant à la bonne date.",
+      "conforme": true,
+      "resultat": "Test qpp-6 (valeurs inventées) : aucun PV listé, deux PV listés : aucune OD, statut et raison d'avant à l'octet, relevé présent avec le bon montant à la bonne date. rapprocherCc refuse l'identité (tests cc-4 inchangés). Pas de cas réel : les trois SCI ont un seul PV listé."
+    },
+    {
+      "cas": "Un seul PV listé mais fait pv-sci absent, refusé ou d'une autre empreinte (fichier changé).",
+      "conforme": true,
+      "resultat": "Test qpp-6 (fait pv-sci absent : rien ne change à l'octet) ; fait d'une autre empreinte : refus de rapprocherCc (cc-4) et de lirePvSci (tests chelsy-pv-sci3 et chelsy-qp-ag verts). Pas de cas réel."
+    },
+    {
+      "cas": "Montant différent : inscription au relevé à la date de l'AG mais d'un montant différent au centime de la quote-part imprimée du PV (un centime d'écart, ou montant d'une autre SCI).",
+      "conforme": true,
+      "resultat": "Test qpp-3 (un centime d'écart au relevé : aucun rapprochement, raison d'avant à l'octet) et qpp-1 (garde de la décision : montant lu différent d'un centime, absent, ou quote-part imprimée absente : faux). Panne de tests/regles-choix.json (condition de montant retirée) vue rouge sur qpp-1. Cas réel sci-1 : montant lu égal."
+    },
+    {
+      "cas": "Relevé absent, refusé (période d'une autre année, Total ≠ somme, à-nouveau non identifié, dénomination ou associé différent du PV, formes illisibles) ou jeu cc absent.",
+      "conforme": true,
+      "resultat": "Test qpp-3 : relevé absent, d'une autre année, Total différent de la somme, dénomination différente du PV : raison d'avant à l'octet, aucune écriture prise. Cas réel : sci-2 et sci-3 « absent », raison d'avant (essai ci-dessus)."
+    },
+    {
+      "cas": "Sens identique : le relevé porte le même montant à la date de l'AG mais au débit chez la SCI (même sens que le débit du compte courant dans les livres de la société).",
+      "conforme": true,
+      "resultat": "Test qpp-3 (même sens : montant au débit chez la SCI à la date de l'AG) : aucun rapprochement, raison d'avant à l'octet."
+    },
+    {
+      "cas": "Date hors écart : même montant en sens opposé mais à une autre date que celle de l'AG (un jour avant ou après, même dans l'écart N de la banque).",
+      "conforme": true,
+      "resultat": "Test qpp-3 (un jour après l'AG) et qpp-1 (garde de date de la décision) : « a-prouver » ; test cc-6 inchangé (écart nul pour la quote-part même avec un écart de banque réglé)."
+    },
+    {
+      "cas": "Ambigu : deux écritures du même montant à la date de l'AG au relevé, ou une écriture du relevé qui convient à deux candidats.",
+      "conforme": true,
+      "resultat": "Test qpp-5 : deux écritures du même montant à la date de l'AG : statuts et montants inchangés, raison d'avant suivie de « plusieurs écritures de même montant au relevé du compte courant chez la SCI » ; test cc-8 inchangé (une écriture ne sert qu'une fois)."
+    },
+    {
+      "cas": "SCI dont le compte courant n'est pas décidé (pas de s.decide : 455 du cabinet ou 267 encore « à prouver » par sa nature).",
+      "conforme": true,
+      "resultat": "Test qpp-6 (compte non décidé : rien ne change à l'octet, aucune recherche au relevé) ; la règle ne prouve jamais la nature du compte : comptes_a_prouver de la config inchangé."
+    },
+    {
+      "cas": "Ligne de banque famille 10 du même compte courant, rapprochée du relevé (mouvement lu, écart ≤ N jours).",
+      "conforme": true,
+      "resultat": "Test qpp-7 (journal de l'entité, valeurs inventées) : ligne famille 10 du même compte « a-prouver » avec raisonFamille10Lue, compte courant « a-prouver » à la balance ; l'écriture du relevé prise par la quote-part reste exclue (prises deepEqual base/lot dans l'essai réel)."
+    },
+    {
+      "cas": "Exercice suivant (N+1) : PV de l'AG de N+1 sur les comptes N et relevé de N+1 ; ou relevé de l'exercice N utilisé pour une AG de N+1.",
+      "conforme": true,
+      "resultat": "Test qpp-3 (relevé de l'année précédente pour l'exercice : refusé, « a-prouver ») ; robot paramétré par année (an passé à quotesPartsLues et rapprocherCc, période = exercice, AG dans N par lirePvSci)."
+    },
+    {
+      "cas": "Pièce vide au relevé : rapprocherCc rend « lu » pour la quote-part mais avec piece null (écriture du relevé sans numéro de pièce imprimé).",
+      "conforme": true,
+      "resultat": "Test qpp-4 : pièce vide au relevé (rapprocherCc « lu », piece null) : statuts et OD deepEqual à ceux sans relevé, aucune écriture prise, aucun segment « pièce « null » » ; contrepartieQpProuvee faux."
+    }
+  ]
+}
