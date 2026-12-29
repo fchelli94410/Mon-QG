@@ -53,7 +53,7 @@ Où chercher :
 
 À défaut des trois pièces, cette page, lue et datée, me suffit pour activer le choix, avec la limite écrite « régime appliqué par l'administration ; pièce d'option elle-même non lue ».
 
-**Ce que la base montre ne prouve pas l'option.** Paiements d'IS ou d'acomptes en banque, liasse 2065 déposée, PV de l'associé unique du 23/06/2025 qui parle d'IS : ce sont des indices, jamais une preuve. Texte à écrire tel quel dans le choix et dans le statut :
+**Ce que la base montre ne prouve pas l'option.** Paiements d'IS ou d'acomptes en banque, liasse 2065 déposée, décision de l'associé unique de l'exercice qui parle d'IS (date lue en base, non recopiée) : ce sont des indices, jamais une preuve. Texte à écrire tel quel dans le choix et dans le statut :
 
 > « Soumise à l'IS : à prouver : option non lue (CGI art. 239). Indices lus, qui ne prouvent pas l'option : <liste : paiement d'impôt sur les sociétés en banque, liasse 2065 déposée, décision de l'associé unique qui mentionne l'IS>. Pièce qui lève : clause d'option des statuts, case d'option du formulaire de création, ou lettre d'option et son accusé de réception. »
 

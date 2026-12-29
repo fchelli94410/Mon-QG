@@ -130,7 +130,14 @@ test('78C-choix : fci-banques-512 et fci-virement-580 écrits « pro » avec leu
   assert.deepEqual(ids.slice(i + 1, i + 4), ['fci-banques-512', 'fci-virement-580', 'fci-societe-is']);
 });
 
-test('78C-panne-annulation : la règle contraire sur la contrepartie de l\'annulation (compte d\'attente au lieu de 580) fait échouer 78C-annulation', async () => {
+// relecture « non » G1 : les deux lignes appariées (statut « annulee ») prennent leur contrepartie dans la clé « annulation » du bloc de la société,
+// la ligne seule dans contreparties["fci-annulation"] : une panne pour chacune
+test('78C-panne-annulation : la règle contraire sur la contrepartie des deux lignes appariées de l\'annulation (compte d\'attente au lieu de 580) fait échouer 78C-annulation', async () => {
+  const r = await voitLaPanne({ test: 'tests/fci-78-choix.test.js', titre: '78C-annulation (choix fci-virement-580) : virement rejeté puis annulé sur le même compte : les deux lignes contre 580 dans le seul journal de ce compte, soldées ; ligne d\'annulation non appariée : aussi contre 580, « à prouver »', panne: { fichier: 'config/journal-entites.json', de: '"annulation": "580000",', par: '"annulation": "471000",' } });
+  assert.equal(r, null);
+});
+
+test('78C-panne-annulation-seule : la règle contraire sur la contrepartie de la ligne d\'annulation non appariée (compte d\'attente au lieu de 580) fait échouer 78C-annulation', async () => {
   const r = await voitLaPanne({ test: 'tests/fci-78-choix.test.js', titre: '78C-annulation (choix fci-virement-580) : virement rejeté puis annulé sur le même compte : les deux lignes contre 580 dans le seul journal de ce compte, soldées ; ligne d\'annulation non appariée : aussi contre 580, « à prouver »', panne: { fichier: 'config/journal-entites.json', de: '"fci-annulation": "580000"', par: '"fci-annulation": "471000"' } });
   assert.equal(r, null);
 });
