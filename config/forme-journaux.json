@@ -71,6 +71,7 @@
       "tva-commissions-refusees": "B",
       "tva-commissions-incompletes": "B",
       "fec-absent": "N",
+      "fin-annee-en-attente-papiers": "N",
       "plateformes-solde-different": "B",
       "amortissements-superieurs": "B"
      }
@@ -325,6 +326,7 @@
     ".fin_annee.familles[].etat": {
      "valeurs": {
       "complete": "N",
+      "en-attente-papiers": "N",
       "incomplete": "B",
       "refusee": "B",
       "absente": "B"
@@ -332,7 +334,7 @@
      "permanent": [
       "incomplete"
      ],
-     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve ; produits constatés d'avance et versements en transit des plateformes : toujours incomplets, les exports que les séjours ne citent pas n'étant pas lus ; les autres peuvent l'être pour une pièce qui manque, et se corrigent"
+     "pourquoi": "lot attente-papiers-1 : « en-attente-papiers » = seules raisons des papiers nommés, recherche finie, jamais validable ; rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve ; produits constatés d'avance et versements en transit des plateformes : toujours incomplets, les exports que les séjours ne citent pas n'étant pas lus ; les autres peuvent l'être pour une pièce qui manque, et se corrigent"
     },
     ".fin_annee.non_calculees": {
      "vide": true,
@@ -697,6 +699,11 @@
     ".fin_annee.familles[].non_comptes[].incomplet",
     ".fin_annee.familles[].non_comptes[].montant",
     ".fin_annee.familles[].non_comptes[].raison",
+    ".fin_annee.familles[].papiers",
+    ".fin_annee.familles[].papiers[]",
+    ".fin_annee.familles[].papiers[].cle",
+    ".fin_annee.familles[].papiers[].papier",
+    ".fin_annee.familles[].papiers[].recherche",
     ".fin_annee.familles[].raisons",
     ".fin_annee.familles[].raisons[]",
     ".fin_annee.familles[].total",

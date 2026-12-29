@@ -20,7 +20,7 @@ const ATTENDU = { an: 2031, entite: 'ZORG', cloture: '2031-12-31', comptes: 1, a
 const PERMISES = {
   'lmnp': {
     '.erreur': '',
-    '.raisons[].code': 'fec-absent',
+    '.raisons[].code': 'fec-absent fin-annee-en-attente-papiers', // lot attente-papiers-1
     '.journal.statut': 'brouillon valide',
     '.journal.raisons[].code': 'operations-hors-comptes-suivis-a-prouver sans-justificatif validation-dans-un-autre-lot achats-de-decembre-a-prouver achats-de-decembre-carte-lus factures-de-l-exercice-a-prouver factures-de-l-exercice-lues', // lot factures-dites-1 ; lots hors-suivis-a-prouver-1, achats-decembre-carte-1
     '.journal.ecritures[].origine': 'banque od ouverture',
@@ -29,7 +29,7 @@ const PERMISES = {
     '.journal.controles_banque.releves[].etat': 'juste à cheval hors exercice',
     '.journal.listes.dettes_avant.etat': 'lue', // lot dette-reglee-2
     '.journal.prets[].etat': 'partage',
-    '.fin_annee.familles[].etat': 'complete',
+    '.fin_annee.familles[].etat': 'complete en-attente-papiers', // lot attente-papiers-1
     '.ouverture.controle.statut': 'lu-cabinet',
     '.ouverture_banque.comptes[].etat': 'bonne sans-ouverture',
     '.plateformes.familles[].etat': 'complete',
@@ -92,7 +92,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   // lot FCI-34-attente-cg-1 : données .statuts[].controles[] (texte, ok), .statuts[].recherche_notee et .ecritures[].pieceManque (cas, papier) ajoutées
   // lot FCI-34-attente-cg-1, relecture 1 (G1) : donnée .ecritures[].pieceManque.compte (compte d'attente visé par la pièce) ajoutée
   // lot FCI-34-attente-cg-2 (d) : données .statuts[].recherche et .ecritures[].pieceManque.recherche (texte de la recherche notée) ajoutées
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '0fa29c0ffe207469', /* lot a-part-1 : données « .journal.sans_justificatif.a_part » (accord, nombre, total, refus), marque a_part des lignes, code « non-rattache-illisible » bloquant ; lot soldes-tiers-1 : donnée « .gerants.familles[].ouverture_reglee_avant » ; lot FCI-34-attente-cg-2 : statuts et pièces de la banque reprise et du compte d'attente, relus ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '940aa6aeea2b0095', /* lot attente-papiers-1 : code « fin-annee-en-attente-papiers » (N), état de famille « en-attente-papiers » (N), données « .fin_annee.familles[].papiers » (cle, papier, recherche) ; lot a-part-1 : données « .journal.sans_justificatif.a_part » (accord, nombre, total, refus), marque a_part des lignes, code « non-rattache-illisible » bloquant ; lot soldes-tiers-1 : donnée « .gerants.familles[].ouverture_reglee_avant » ; lot FCI-34-attente-cg-2 : statuts et pièces de la banque reprise et du compte d'attente, relus ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

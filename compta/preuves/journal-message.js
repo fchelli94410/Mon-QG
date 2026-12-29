@@ -9,7 +9,7 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
   // lot journal-fige-lmnp-1 : année validée (compta/preuves/journal-fige-lmnp.js)
   'journal-fige-refuse', 'journal-valide-remis', 'journal-valide-illisible']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
-export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
+export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fin-annee-en-attente-papiers', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/affectation.js (lot A77t)
   'affectation-a-prouver', 'affectation-sans-destination', 'affectation-sans-a-nouveaux',
   // compta/preuves/journal-plateformes.js
