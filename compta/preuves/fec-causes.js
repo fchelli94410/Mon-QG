@@ -101,7 +101,7 @@ export function tableauxDesPrets(e) {
  * Causes calculables par règle. lignes : lignes normalisées de comparerFec (cote, cle, ecriture, date, origine, compte, debit, credit) ;
  * seules : identifiants des lignes que rien ne rapproche ; prets : journalLmnp().prets, au compte comparé ; dotationsEcartees :
  * dotationsManquantes(), null = non fournie.
- * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null, delai: number }} e
+ * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null, delai: number, tableauxPrets?: any }} e
  * @returns {{ causes: { id: string, type: string, motif: string, compte: string, lignes: string[] }[], non_calculees: { famille: string, compte: string, raison: string }[] }}
  */
 export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees, delai, tableauxPrets = null }) {
