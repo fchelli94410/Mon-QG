@@ -119,7 +119,7 @@ test('Virement interne sans compte en face ; intermédiaire à lettrer', () => {
 
 test('Prêt hors bilan ; échéance entière d\'un prêt au bilan', () => {
   assert.deepEqual(regle('hb', -1200).c, ['autre-regime']);
-  const pb = regle('pb', -1200); assert.deepEqual([pb.y.compte, pb.y.statut, pb.c], ['164100', 'a-prouver', ['detail-a-sortir']]);
+  const pb = regle('pb', -1200); assert.deepEqual([pb.y.compte, pb.y.statut, pb.c], ['164100', 'a-prouver', ['detail-a-sortir', 'controle-non-fait']]); // lot causes-prets-1 : partage refusé = controle-non-fait après la cause d'origine
   assert.deepEqual(regle('pinconnu', -1200).c, ['controle-non-fait'], 'prêt inconnu');
 });
 

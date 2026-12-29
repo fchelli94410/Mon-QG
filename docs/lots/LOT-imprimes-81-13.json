@@ -1,0 +1,91 @@
+{
+ "lot": "imprimes-81-13",
+ "auteur": "Claude, auteur du lot imprimes-81-13 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du code du 28/12/2026, lot 81-13)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "8b086694424f8e12156a541a271e914ff7060d0c",
+ "relu": "1fffc524a44c97a088a8ac21fc93821ba4049037",
+ "rapport": "docs/lots/LOT-imprimes-81-13-relecture.md",
+ "rapport_sha256": "cdd61ecffdebbea03fe1698d2edcb80f7cd32d65fa5baa5bdfe3fea218022f2f",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant ni aucune case calculée ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Écran perso, api/_feuille.js › texte81 : « N sûres, K à relire » devient « N lues pareil deux fois, K à relire » tant que le PDF n'est pas recompté (2086, 3916, 3916-bis). Deux lectures égales de la même copie ne prouvent pas une case. Mêmes nombres, même point rouge, même raison.",
+    "fait": true,
+    "preuve": "api/_feuille.js › texte81 ; IMP81-13 et IMP81-8 cas 1 : mêmes nombres, même point rouge"
+   },
+   {
+    "demande": "config/imprimes-2026.json › statuts_81.2065, raison : dire que c'est le contrôle automatique des cases dessinées de la page 1 qui est impossible, pas la page ; et que la liste officielle des zones EDI-TDFC n'est pas consultée. Statut « impossible » et reste de la raison inchangés.",
+    "fait": true,
+    "preuve": "config/imprimes-2026.json › statuts_81.2065 ; IMP81-13"
+   },
+   {
+    "demande": "config/mesures-2026.json, les deux entrées 2561 (FCI et Chelsy) : « modèle 2026, à revoir au millésime 2027 » devient « modèle des revenus 2026, déposés en 2027 : paru, relu (config/imprimes-2026.json, millesime2027) ». Un essai lie les deux fichiers : une entrée de mesures qui dit « paru, relu » a tous ses formulaires « paru, relu » dans millesime2027, et une entrée dont tous les formulaires le sont ne dit jamais « à revoir ». Les autres entrées ne changent pas (dont celles qui disent « sera vérifiée » ou « à revérifier »).",
+    "fait": true,
+    "preuve": "config/mesures-2026.json, deux entrées 2561 ; essai de lien IMP81-13 vert dans les deux sens, avec ses pannes"
+   },
+   {
+    "demande": "config/imprimes-2026.json › DRI.hors_notice : origine du tableau de correspondance des revenus 2024 réécrite (impots.gouv.fr, copie du 15/12/2026), perdue au lot imprimes-81-12.",
+    "fait": true,
+    "preuve": "config/imprimes-2026.json › DRI.hors_notice.DSEA ; IMP81-13"
+   },
+   {
+    "demande": "Essais changés, contrôles remplacés et jamais retirés : tests/imprimes-81-8.test.js (« sûres » → « lues pareil deux fois », trois lignes), tests/mesures-2026.test.js (la 2561 sort du « à revoir » exigé, comme la DAS2). Commentaire de texte81 mis à jour. Hors lot : la ligne « à revoir » du haut de config/imprimes-2026.json, qui parle de tout le fichier. Pas de nouvel écran, rien d'autre.",
+    "fait": true,
+    "preuve": "tests/imprimes-81-8.test.js et tests/mesures-2026.test.js changés, contrôles toujours exacts ; commentaire de texte81 à jour"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "2086 à l'écran perso : 27 et 39.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : texte affiché avec la vraie config : « 2086 : liste 2026 lue : 27 lues pareil deux fois, 39 à relire : », suite de la raison inchangée (IMP81-8 cas 1, IMP81-13)"
+   },
+   {
+    "cas": "3916-bis, qui renvoie à la 3916 : 51 et 21.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : 3916-bis renvoie à la 3916 : « 51 lues pareil deux fois, 21 à relire » (IMP81-8 cas 1)"
+   },
+   {
+    "cas": "DRI recomptée sur son PDF.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : DRI recomptée : aucun point « liste », seulement la parution 2027 (IMP81-12 écran, IMP81-8 cas 1)"
+   },
+   {
+    "cas": "2065, page 1 hors cadre C : raison du statut « impossible ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : raison relue : « contrôle automatique impossible (la page, elle, est lisible) » et « non consultée » ; statut « impossible » ; feuille toujours bloquée par la parution (IMP81-13, IMP81-8 cas 3 et 4)"
+   },
+   {
+    "cas": "DSEA, seul code hors notice qui cite le tableau de correspondance des revenus 2024.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : hors_notice.DSEA : « tableau de correspondance des revenus 2024 (impots.gouv.fr, copie du 15/12/2026) » (IMP81-13)"
+   },
+   {
+    "cas": "2561, 2561 bis et 2561 ter, « paru, relu ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : les deux entrées 2561 disent « paru, relu » et renvoient à millesime2027 ; plus de « à revoir » (IMP81-13, mesures-2026)"
+   },
+   {
+    "cas": "2777, 2042 et autres imprimés pas encore parus.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-imprimes-81-13.json : les autres entrées gardent leurs mots exacts ; essai de lien vert dans les deux sens (IMP81-13, mesures-2026)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "liste mal formée : points « non écrite » inchangés (IMP81-8 et IMP81-12)",
+   "service_sature": "sans objet : aucun appel réseau, réglages embarqués",
+   "donnee_absente": "IMP81-13 : entrée sans formulaires ou statut 2027 absent : jamais prise pour relue"
+  },
+  "tests": "npm test du 28/12/2026 sur le code du lot (9bd51082, identique dans 1fffc524) : 11478 tests, 11225 réussis, 0 échec, 253 sautés, code de sortie 0 ; seules deux lignes de docs ajoutées pendant le passage",
+  "retour_arriere": "git revert du commit de code du lot ; aucune donnée en base n'est écrite",
+  "controle_en_ligne": "Lecture seule : écran perso : 2086 et 3916 disent « lues pareil deux fois », mêmes nombres ; aucun autre point changé",
+  "reste": [
+   "2086, 3916 et 3916-bis à recompter quand leurs PDF seront rangés",
+   "FAIBLE : en-tête de config/imprimes-2026.json « à revoir » à préciser au prochain lot"
+  ]
+ }
+}

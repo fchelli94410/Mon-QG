@@ -1,0 +1,143 @@
+{
+ "lot": "valider-fraicheur-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot valider-fraicheur-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "500c378dabaffb246ab7bef500e415c44440cae2",
+ "relu": "ebce171c071a733bc4be0cc13c24f5c6edb303f5",
+ "rapport": "docs/lots/LOT-valider-fraicheur-1-relecture.md",
+ "rapport_sha256": "baac54f49f4d41f19c859d4a3447dbbfdfb88a2ff53d2d2f51b3e2ef33260393",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant ni compte ne change",
+ "maquettes": "public/valider-annee.html, heure du contrôle : écran 2 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : la fraîcheur du journal de la location meublée contrôlée en entier, et l'état « prêt » dans la réponse. L'écran « prêt » et le clic « Valider » sont deux lots à part.",
+    "fait": true,
+    "preuve": "Le passage complet laisse une trace datée du calcul (VFR-1 à VFR-5) ; la page s'en sert pour dire le journal contrôlé en entier, et la route rend « prêt » (VFR-6 à VFR-10, VFR-E1)"
+   },
+   {
+    "demande": "« Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque.",
+    "fait": true,
+    "preuve": "La réponse ne lit que jugerJournal : papiers attendus : « prêt » ; une raison de code ou de choix : « bloque » (VFR-9)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année prise en paramètre ; sociétés : pas de trace, donc jamais « prêt » ; rien de propre à Franck"
+   },
+   {
+    "demande": "Franck, règle 2 : jamais « probable », jamais deviné : la fraîcheur est dite avec la date du contrôle, ou pas dite.",
+    "fait": true,
+    "preuve": "Heure du contrôle montrée ; sans trace du même calcul, faite aujourd'hui ou hier : la raison « fraîcheur » reste (VFR-7)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Nuit, journal refait identique (« deja »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-1 : trace du calcul rangé, heure du début ; deuxième passage : seule la trace est écrite, annulée puis bonne ; VFR-5 : clé des cases réécrite seule, trace bonne"
+   },
+   {
+    "cas": "Passage qui range un nouveau journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-1 : premier passage : trace égale au « calcul » du journal relu en base"
+   },
+   {
+    "cas": "Passage en erreur : source absente, entrées changées pendant le calcul, écriture ratée, journal en erreur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-2 : lecture ratée, moteur faux, entrées changées : trace annulée ; annulée avant la lecture de la banque : un passage tué en route ne laisse pas l'ancienne"
+   },
+   {
+    "cas": "Base fermée à l'écriture au début du passage : la trace d'hier ne peut pas être annulée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-4 : base fermée : journal rendu comme avant, « verifie » faux, dit au journal du robot, ancienne trace gardée avec sa date"
+   },
+   {
+    "cas": "Passage dont la réponse porte une erreur (« ok » faux : moteur faux, comparaison ou cabinet en erreur), même identique au précédent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-2 : cabinet en erreur, premier passage et passage identique : aucune bonne trace"
+   },
+   {
+    "cas": "Source demandée mais pas lue : état des factures absent, en échec, trop lent, ou refusé par le journal (fait sur d'autres liens ou une autre banque, liens de l'année suivante pas rangés) ; nuits de l'année suivante en échec de lecture (erreur avalée aujourd'hui)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-3 : factures en échec, trop lentes, sur d'autres liens, sans l'année suivante ; nuits de l'année suivante non lues : aucune bonne trace, journal rangé"
+   },
+   {
+    "cas": "Année validée, dont le journal est figé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : essai ajouté à journal-fige-lmnp : ni trace écrite ni annulée, réponse sans « verifie » ; VFR-8 : écran « validée » inchangé"
+   },
+   {
+    "cas": "Trace du même calcul, faite aujourd'hui ou hier (jour de Paris)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-6 : une seule raison en moins, la fraîcheur ; mêmes nombres ; heure rendue ; VFR-E1 : « Contrôlé en entier le » à 390 et 1440, capture regardée"
+   },
+   {
+    "cas": "Trace absente, d'un autre calcul, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-7 : douze traces mauvaises : fraîcheur dite non contrôlée, aucune heure"
+   },
+   {
+    "cas": "Trace bonne mais source comparée changée depuis (classement, relevés, liasse, choix, versions du code écrites dans le journal)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-8 : liasse, relevés, classement et versions du code changés : « à recalculer », aucun nombre"
+   },
+   {
+    "cas": "Une source non comparée à l'ouverture change après le contrôle de la nuit",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-6 et VFR-E1 : l'heure du contrôle est toujours rendue et montrée avec le jugement"
+   },
+   {
+    "cas": "Trace fraîche et plus aucune raison, papiers attendus ou non",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-9, VFR-10 et VFR-E1 : « pret » avec son heure ; phrase datée, aucun bouton ; réponse sans heure refusée"
+   },
+   {
+    "cas": "Plus aucune raison mais lignes du grand livre non comptables (nombre non rendu)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-9 : lignes non comptées : « bloque », raison à part, sans nombre"
+   },
+   {
+    "cas": "a_jour pas exactement vrai et aucune autre raison",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-9 et essai d'avant gardé : la fraîcheur est ajoutée par le module"
+   },
+   {
+    "cas": "Trace fraîche et raisons restantes, cas réel de 2025 ; 2026 n'est pas calculée la nuit (config/annees-jugees.json) et garde la raison « fraîcheur » sans passage à la main",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-6 : raisons restantes gardées ; 2026 sans trace : cas de VFR-7"
+   },
+   {
+    "cas": "Nuit où le journal n'est pas demandé (étape d'avant en échec, robot arrêté)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-7 : trace d'avant-hier refusée ; VFR-6 : trace d'hier gardée avec son heure"
+   },
+   {
+    "cas": "Société, dont le calcul ne laisse pas de trace",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : Essai d'avant gardé sur une société : fraîcheur dite, aucune lecture ajoutée"
+   },
+   {
+    "cas": "Deux passages en même temps, sur deux serveurs",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-fraicheur-1.json : VFR-7 : trace d'un autre « calcul » refusée"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VFR-7 et VFR-10 : trace ou réponse de forme inconnue : raison « fraîcheur », ou « La réponse est illisible. »",
+   "service_sature": "VFR-4 : trace non écrite : le journal garde son résultat et dit « verifie : false » ; lecture ratée : 503",
+   "donnee_absente": "VFR-7 : aucune trace : raison « fraîcheur », jamais « prêt »"
+  },
+  "tests": "npm test du 28/12/2026 sur 8b85af396 : 12036 tests, 11782 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : la raison « fraîcheur » revient ; la trace laissée en base n'est plus lue par rien",
+  "controle_en_ligne": "Lecture seule, après la nuit : clé « base-journal-controle:2025 » présente, même calcul que « base-journal-lmnp:2025 » ; page « Valider l'année » 2025 : heure du contrôle dite, raison « fraîcheur » partie ; 2026 la garde",
+  "reste": [
+   "Écran « prêt » : lot valider-ecran-3",
+   "Clic « Valider » : lot à part",
+   "Essais manquants : seconde annulation de la trace, écriture du journal ratée, fiche de validation illisible"
+  ]
+ }
+}

@@ -1,0 +1,83 @@
+{
+  "lot": "grand-livre-champs-1",
+  "demande": [
+    "Planifier la livraison, 28/12 : écran « Le grand livre » de la maquette validée par Franck (« Banque » et « En face » sous chaque ligne, nombre de lignes par compte). « Petits lots. » « Le nombre et le total sont lus en base, jamais recalculés dans l'écran. » Ce lot : les champs qui manquent à la réponse des deux routes ; l'écran vient après.",
+    "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »"
+  ],
+  "existant": "compta/faits/grand-livre.js rend déjà les lignes, l'origine, la référence, le journal, le numéro d'écriture. Il ne rend ni le nombre de lignes d'un compte, ni la ligne de relevé d'une écriture. Le moteur (compta/faits/journal.js) range la ligne du compte bancaire en premier dans une écriture d'origine « banque » ; api/_compta_cases_prouvees.js s'en sert déjà. Cette carte construit le même objet sans contrôle : reprise de la fonction commune dans un lot suivant.",
+  "preuve_de_fin": "tests/grand-livre-champs-1.test.js vert et écrit avant le code ; tests/grand-livre-entite-1.test.js : réponse et export d'avant inchangés, champs nouveaux mis à part ; recette à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Écriture d'origine « banque » (compté en base le 28/12 : 3 lots de comptes, location meublée et sociétés, 2025 et 2026)",
+      "attendu": "champ « releves » : numéro d'écriture → { date, compte, debit, credit }, recopiés de sa première ligne ; ce compte est celui du journal de l'écriture dans les réglages de l'entité (même identifiant de compte, même code de journal)",
+      "piege": false
+    },
+    {
+      "cas": "Achat par carte (CB), mouvement repris du cabinet (BR), compte suivi ouvert ou fermé (PS), écriture de fin d'année, à-nouveau",
+      "attendu": "aucune ligne de relevé rendue, même si l'écriture touche un compte bancaire : elle ne vient pas d'une ligne de relevé de l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Première ligne d'une écriture « banque » qui n'est pas le compte bancaire de son journal, ou deux comptes bancaires des réglages dans la même écriture, le même ou deux différents",
+      "attendu": "aucune ligne de relevé rendue pour elle ; « releves_illisibles » compte ces écritures ; « complet » et le reste inchangés, rien n'est deviné",
+      "piege": true
+    },
+    {
+      "cas": "Compte ouvert par plusieurs lignes, compte à une ligne, deux lignes d'une même écriture sur le même compte",
+      "attendu": "« nb_lignes » = nombre de lignes rendues pour ce compte ; la somme sur les comptes = « lignes » de la réponse, déjà contrôlée",
+      "piege": false
+    },
+    {
+      "cas": "« En face » d'une ligne",
+      "attendu": "aucun champ nouveau : ce sont les autres lignes du même numéro d'écriture, déjà rendues, recopiées par l'écran",
+      "piege": false
+    },
+    {
+      "cas": "Refus sans montant (jamais calculé, en erreur, à recalculer, illisible, différent de la balance)",
+      "attendu": "réponse inchangée : aucun champ nouveau, aucun montant",
+      "piege": true
+    },
+    {
+      "cas": "Export csv de chaque route",
+      "attendu": "identique à l'octet près à celui d'avant",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité, autre année, réglages sans compte bancaire",
+      "attendu": "même code, réglages passés en paramètre ; sans compte bancaire dans les réglages : aucune ligne de relevé, toutes comptées illisibles, jamais une panne",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Écriture sans ligne ou montant non entier : déjà refusée avant (journal illisible), aucun champ nouveau.",
+    "service_sature": "Aucune lecture de plus en base : la panne reste celle d'avant, 503 et phrase.",
+    "donnee_absente": "Journal absent : « pas-calcule » comme avant ; compte bancaire absent des réglages : compté dans « releves_illisibles »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (n'a rien écrit du lot)",
+    "verdict": "pro",
+    "avis": "0 grave. Repris dans la fiche : la première ligne doit être le compte bancaire du journal de l'écriture, pas un autre compte bancaire ; deux comptes bancaires différents dans une écriture = illisible ; la carte des cases construit déjà cet objet, reprise plus tard ; « En face » sans champ nouveau ; nom et forme du champ ; réglages en paramètre pour les essais ; test « gle-lmnp » annoncé comme modifié."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Routes du grand livre en ligne (lots A77gm et grand-livre-entite-1)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/grand-livre.js ; un test nouveau ; tests/grand-livre-entite-1.test.js (« gle-lmnp ») et tests/compta-lotA77gm.test.js si besoin : champs nouveaux mis à part, tout le reste comparé comme avant ; fil Chelsy prévenu à la remise."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Première ligne de chaque écriture « banque » lue en base le 28/12, en lecture seule : toujours un compte bancaire des réglages, pour les six journaux."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Champs ajoutés, aucun montant calculé ; poids : une ligne de relevé par écriture, environ 100 Ko avant compression pour la location meublée, estimation."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : les champs disparaissent, aucun écran ne les lit encore."
+    }
+  }
+}

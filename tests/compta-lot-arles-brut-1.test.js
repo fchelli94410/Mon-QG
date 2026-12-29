@@ -19,6 +19,9 @@ import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
+import { ETABLISSEMENTS } from '../compta/preuves/booking-cloture.js';
+import { TYPE_BOOKING_MOIS, VERSION_BOOKING_MOIS } from '../compta/faits/booking-mois.js';
+import { VERSION_NUITS } from '../compta/faits/nuits.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, PLAN = req('../config/plan-comptable-lmnp.json').recettes, AN = 2031;
 const N1 = Object.keys(PLAN)[0], C1 = PLAN[N1].compte, KA = LMNP.intermediaires.airbnb, KB = LMNP.intermediaires['booking-saint-maurice'];
@@ -278,4 +281,20 @@ test('partage par nuits : l\'autre séjour du versement reste relié ; séjour a
   assert.ok(jambes(r, 'B9').every((l) => l[2] === 'reliee')); assert.ok(jambes(r, 'B0').filter((l) => l[0] !== KB).every((l) => l[2] === 'reliee')); assert.deepEqual([fam(r, 'booking').prouvees, fam(r, 'booking').brut_prouve], [1, 20850]); // inventé
   r = juste(R({ ...o, x: { sejoursARecevoir: { an: AN, causes: [], sejours: [{ plateforme: 'booking', code: 'B0' }] } } })); assert.equal(de(r, 'B0').length, 0); assert.match(ecarte(r), /418/); assert.deepEqual(fam(r, 'booking').nuits_avant, []);
   r = R({ ...o, percu: 1 }); refuse(r, /total perçu/); assert.deepEqual(r.familles.map((f) => f.nuits_avant), [[], []]);
+});
+
+test('robot, lot restes-plateformes-1 : relevé Booking de janvier suivant lu en base : aucun séjour à cheval, clé dans les sources ; changé pendant le passage : rien rangé ; lecture ratée : phrase gardée, journal rangé', async () => {
+  const b = await base(), sha = 'd'.repeat(64), d = cleDoc(sha, VERSION_BOOKING_MOIS), resa = (etablissement, arrivee, depart, nuits) => ({ reference: `9${etablissement}`, texte_sha: sha, champs: { etablissement, statut: 'OK', arrivee, depart, nuits, facture: 'F1' } });
+  await b.jeu('nuits', { version_code: VERSION_NUITS, biens: [], entrees: {} });
+  const ranger = async (l, le) => { const k = cleJeu('nuits', AN + 1, l); await b.faits.ajouter([[k, l], [cleFin('nuits', AN + 1, new Date(`${le}T01:00:00.000Z`)), { jeu: k, version_code: 'x' }]]); return k; };
+  await b.faits.ajouter([[d, { nom: 'x.xls', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: VERSION_BOOKING_MOIS, texte_sha: sha }], ...ETABLISSEMENTS.map((e, i) => [cleFait({ type: TYPE_BOOKING_MOIS, sha, position: i + 1, version: VERSION_BOOKING_MOIS }), resa(e, '2032-01-05', '2032-01-08', 3)])]);
+  let dit; const modules = { ecrituresPlateformes: (e) => { dit = e.sansBookingACheval; return { od: [], familles: [], ecartees: [], non_calculees: [] }; } };
+  assert.equal((await b.lancer({ modules })).ok, true); assert.equal(dit, false, 'jeu suivant absent'); assert.equal('nuits_suivant' in (await b.lu()).sources, false);
+  const k = await ranger({ version_code: VERSION_NUITS, biens: [], entrees: { releves_mois: [{ mois: '2032-01', doc: d, illisible: null }] } }, '2026-02-02');
+  const vrai = b.faits.jeuActif; let n = 0; b.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === 'nuits' && an === AN + 1 && n++ ? { ...x, cle: 'autre' } : x; };
+  assert.equal((await b.lancer({ modules })).code, 'entrees-changees');
+  b.faits.jeuActif = vrai;
+  assert.equal((await b.lancer({ modules })).deja, false); assert.equal(dit, true); assert.equal((await b.lu()).sources.nuits_suivant, k); assert.equal((await b.lancer({ modules })).deja, true);
+  b.faits.jeuActif = async (id, an) => { if (an === AN + 1) throw new Error('saturé'); return vrai(id, an); }; const r = await b.lancer({ modules }); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(dit, false);
+  b.faits.jeuActif = vrai; const f = b.faits.faitsDuDoc; b.faits.faitsDuDoc = async (t, ...a) => { if (t === TYPE_BOOKING_MOIS) throw new Error('saturé'); return f(t, ...a); }; assert.equal((await b.lancer({ modules })).ok, true); assert.equal(dit, false);
 });

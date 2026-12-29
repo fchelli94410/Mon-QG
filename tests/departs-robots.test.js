@@ -112,7 +112,8 @@ test('C5 : robot retiré de la liste = alerte fermée ; alerte d’un autre genr
 });
 
 test('C5 : tout arrêté d’un coup = 3 alertes par passage, tous rouges à l’écran dès le premier', async () => {
-  const base = baseMemoire(), noms = Object.keys(DEPARTS), tout = github(Object.fromEntries(noms.map((f) => [f, 40]))).gh;
+  // un robot ajouté depuis moins de 48 h (« depuis ») n'est pas encore en alerte
+  const base = baseMemoire(), noms = Object.keys(DEPARTS).filter((f) => !(T0 - Date.parse(DEPARTS[f].depuis || '2026-01-01') < 48 * H)), tout = github(Object.fromEntries(noms.map((f) => [f, 40]))).gh;
   const a = await passage(base, tout);
   assert.equal(a.ouvertes.length, 3);
   assert.equal(a.e.robots.filter((r) => r.etat === 'rouge').length, noms.length);

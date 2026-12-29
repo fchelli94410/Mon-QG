@@ -1,0 +1,77 @@
+{
+ "lot": "fin-de-mois-1",
+ "demande": [
+  "« pour les mise en ligne fais une part jour » : la mise en ligne de la nuit ne doit pas être bloquée par un essai faux seulement à certaines dates (fin de mois, début d'année)"
+ ],
+ "existant": "Passage 52405829627 du 29/12/2026 à 0 h 18 : un seul essai rouge sur 11 827, tests/huit-jours.test.js, « tache : 3 ≤ 4 ≤ 3 ≤ 3 ». api/_coeur/huitJours.js (nombres) définit Semaine = J à J+6 et Mois = mois civil (ECR21) : en fin de mois la semaine peut dépasser le mois. Le calcul suit cette définition, l'essai exigeait trop. Les essais qui lisent la date du jour (147 fichiers sans navigateur) rejoués avec l'horloge au 30/12/2026 et au 01/01/2027 : tests/boites-lues.test.js échoue aussi en début d'année.",
+ "preuve_de_fin": "Les deux fichiers verts avec l'horloge avancée aux 29, 30 et 31/12/2026, 01/01, 15/01, 28/02 et 15/06/2027. En ligne : le passage de la nuit publie.",
+ "cas_reels": [
+  {
+   "cas": "29 décembre, tâche dans trois jours (1er janvier) : 3 tâches ce mois, 4 cette semaine",
+   "attendu": "Essai vert : Semaine peut dépasser Mois quand J+6 est dans le mois suivant",
+   "piege": true
+  },
+  {
+   "cas": "Milieu de mois, J+6 dans le même mois",
+   "attendu": "Aujourd'hui ≤ Semaine et Semaine ≤ Mois exigés, l'essai reste rouge si le calcul est faux",
+   "piege": false
+  },
+  {
+   "cas": "Fin d'année, J+6 dans l'année suivante",
+   "attendu": "Aujourd'hui ≤ Semaine exigé tous les jours ; Semaine ≤ Année exigé dès que J+6 est dans la même année, même si le mois change ; Aujourd'hui ≤ Mois ≤ Année exigé pour les données de cet essai (tâches et échéance en retard, ramenées à aujourd'hui)",
+   "piege": true
+  },
+  {
+   "cas": "Début d'année : la seule case « mail » manquante n'a pas de date limite, boîte en panne depuis 400 jours",
+   "attendu": "L'essai n'exige « non vérifié » que s'il existe une case manquante avec une date limite, seule touchée par api/_boites.js",
+   "piege": true
+  },
+  {
+   "cas": "Le reste de l'année : des cases « mail » manquantes avec date limite",
+   "attendu": "L'essai exige toujours « non vérifié », comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Dates fixes jouées sur le vrai calcul : 15/12/2026, 29/12/2026 et 28/02/2027 ; tâches en retard, du jour, à J+3, J+6 (comptée dans la semaine), J+7 (exclue) et J+10",
+   "attendu": "Nombres exacts attendus pour les quatre périodes, donc rouge tout jour de l'année si le calcul change",
+   "piege": false
+  },
+  {
+   "cas": "Dernier jour du mois, échéance due le lendemain, déjà montrée dans la colonne du jour",
+   "attendu": "Exception écrite dans l'essai et jouée à date fixe : comptée dans Aujourd'hui et Semaine, puis dans le mois et l'année civils de sa propre date (1, 1, 0, 0 le 31/12). Calcul de l'appli non changé dans ce lot : changer ce que l'écran montre est un autre sujet ; la colonne du jour est tirée de colonnes(), pas écrite à la main",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Résumé avec une source illisible : quatre valeurs nulles, vérifiées toutes nulles, aucune comparaison",
+  "service_sature": "Sans objet dans ce lot : essais sur une base en mémoire, aucun service appelé",
+  "donnee_absente": "Aucune case « mail » manquante : l'essai de la boîte en panne saute seulement cette exigence, comme avant"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a996fefb760bef108, ac8e0bdb158efa560, a5a08f1202ebbfd5b puis a4c5a540eebe4a8a5 (sonnet)",
+  "verdict": "pro",
+  "avis": "Trois avis « non » : échéance du lendemain à trancher, Aujourd'hui ≤ Semaine et Semaine ≤ Année à exiger, dates fixes avec J+6, J+7, une tâche du jour et une en retard, colonne tirée de colonnes(). 4e avis « pro » : tout y est, les essais ne sont pas affaiblis les autres jours."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot cadence-jour-3 relu et dans recette (7801eeadb)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "recette à 295094e3f, aucun passage en cours, aucun autre envoi depuis 21 h 27 UTC"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Données inventées des deux essais, horloge avancée par un petit chargeur hors du dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Essai affaibli à tort : la comparaison Semaine ≤ Mois reste exigée tous les jours où elle est vraie"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : essais seulement, Vercel ne construit rien pour lui"
+  }
+ }
+}

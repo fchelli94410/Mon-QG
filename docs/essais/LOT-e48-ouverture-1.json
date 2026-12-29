@@ -1,0 +1,41 @@
+{
+  "lot": "e48-ouverture-1",
+  "code": "ee59a6af5458687b7838e8d92a2bfbb445cab1e1",
+  "cas": [
+    {
+      "cas": "Société avec une liasse et un journal de la taille des plus gros jeux en ligne, base à 200 ms par appel (hypothèse, non vérifiée en ligne) : une case prouvée, une case d'inventaire, une case dont la pièce n'est pas en base",
+      "conforme": true,
+      "resultat": "Trois cases à 200 ms par appel, dont une de 61 écritures, jeux de la taille des plus gros en ligne : chacune sous 5 s (vert) ; à 1 000 ms par appel : rouge, « ouverte en 7157 ms »"
+    },
+    {
+      "cas": "Clic sur la pièce d'une écriture ; session, jeton et OneDrive simulés, réponse d'OneDrive retardée de 500 ms (hypothèse, non vérifiée)",
+      "conforme": true,
+      "resultat": "Bon document ouvert dans un nouvel onglet sous 5 s, session, jeton et OneDrive simulés avec 500 ms de retard (vert) ; lien retiré de la carte : rouge"
+    },
+    {
+      "cas": "Toutes les cases de la liste commune qui ont des écritures, une par une, base sans attente (seules les trois du premier cas ont les 200 ms)",
+      "conforme": true,
+      "resultat": "Chaque case avec écritures, base sans attente : sous 5 s, ses propres écritures en nombre exact, ses propres pièces, sa banque ou sa raison (vert)"
+    },
+    {
+      "cas": "Case sans aucune écriture : montant non nul, ou montant à 0",
+      "conforme": true,
+      "resultat": "Montant sans écriture : une ligne avec « aucune écriture du journal » ; à 0 : comptée dans la légende « à 0 sans écriture » ; la somme de la légende fait le total (test vert)"
+    },
+    {
+      "cas": "Un seul dépliant ouvert à la fois dans un bloc (comportement voulu de l'écran)",
+      "conforme": true,
+      "resultat": "Pièce ouverte juste après sa case, avant d'ouvrir la suivante ; aucune case refermée prise pour une panne (test vert)"
+    },
+    {
+      "cas": "Base, OneDrive ou réseau du téléphone plus lents que les hypothèses",
+      "conforme": true,
+      "resultat": "En-tête du test : dit qu'il ne mesure ni le réseau, ni Supabase, ni OneDrive ; à contrôler en ligne"
+    },
+    {
+      "cas": "Navigateur absent",
+      "conforme": true,
+      "resultat": "Le fichier finit par -ecran et ouvre le navigateur : suivi par scripts/tests-ecran.mjs ; navigateur présent ici, test non sauté"
+    }
+  ]
+}

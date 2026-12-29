@@ -1,0 +1,179 @@
+{
+ "lot": "restes-plateformes-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : les plateformes (raisons non calculées, somme due inconnue, solde pas comparé) sont à ce fil ; petits lots, le plus grand nombre de raisons levées d'abord",
+  "Règle 2 du projet : un papier manquant ne bloque pas, il est « à prouver » ; tout ce qui vient du code continue de bloquer",
+  "Aucune écriture, aucun solde ni aucune case ne change ; rien n'est soldé"
+ ],
+ "existant": "somme-due-plateformes.js compare le solde du 467 d'Airbnb et d'Abritel aux versements imprimés, et dit Booking « pas encore calculée » ; journal-validable.js bloque tout état autre que « lue » et tout écart non nul, même quand il ne manque qu'un papier ; il dit la conciergerie « pas comparée » quoi qu'il arrive ; journal-plateformes.js range une phrase fixe « partage par nuits : ni pour une facture Booking du mois », qui bloque chaque année. CE LOT : (1) SOMME DUE PAR BOOKING. Versements imprimés sur les récapitulatifs Booking du jeu « taxe-tva », tous biens (compte 467 commun aux factures du mois et aux séjours de l'autre profil). Calculée seulement si : jeu des factures lu, version connue, aucun document à prouver sauf « complétude non prouvée » sans document ; pour chaque bien, récapitulatifs lisibles, dates lisibles, aucun séjour douteux, aucun versement avec dépôt ou ajustement, aucun versement ni réservation sous deux biens ; pour chaque facture, une seule par bien et par mois, et ventes égales au centime à la somme de ses séjours partis dans le mois ; aucun versement de l'exercice ne contient un séjour parti après la clôture ou parti avant l'exercice ; jeu « taxe-tva » fait par la version actuelle et depuis le jeu de factures actif (même contrôle que l'autre profil). Sinon : inconnue, avec la raison, bloque. Versement de l'exercice : jugé reçu ou en attente par la même règle que les autres plateformes (délai de banque de Booking). Versement daté après la clôture qui contient un séjour parti dans l'exercice : en attente, pour le net de ces seuls séjours. (2) ÉCART EXPLIQUÉ. À côté de « ecart » (solde moins somme due), « ecart_causes » : liste fermée, chaque cause calculée SANS partir de l'écart : nuits-avant (part nette des nuits de l'année d'avant, laissée au compte par le partage par nuits : lue dans les familles du journal, plateformes et autre profil, en moins ; jamais si une famille porte la raison « versement daté d'avant l'exercice » de partage-nuits.js, où c'est l'autre part qui reste, ni si la famille est celle de l'autre profil avec la raison « versement hors de l'exercice ») ; commission-facture (Booking : net des factures du mois moins net imprimé de leurs séjours, avec son signe ; admis facture par facture jusqu'à un centime par séjour, simple arrondi, le nombre de séjours est rangé avec la cause ; au-delà les deux papiers se contredisent : pas de cause, bloque) ; credits-sans-versement (crédits de la plateforme en banque qu'aucun versement imprimé n'explique, en moins ; ceux des premiers jours de l'exercice, qui peuvent payer l'année d'avant, n'y sont pas : l'écart reste sans explication et bloque). La liste est rangée seulement si sa somme égale l'écart au centime ; sinon null. Le code « plateformes-solde-different » ne compte plus que les écarts sans causes. (3) RAISONS CODÉES. « du_codes », liste fermée à côté des phrases : tirage-non-imprime, credits-sans-bien, credits-sans-versement, completude, versement-en-attente, paypal-non-lu. (4) JUGE (journal-validable.js, location meublée). Somme due « lue » : comme avant. « a-prouver » avec au moins un code, tous dans tirage-non-imprime, credits-sans-bien, credits-sans-versement, completude : EN ATTENTE, une fois par code ; tout autre code, code absent (journal d'avant ce lot) ou « inconnue » : bloque. Écart non nul : en attente, une fois par cause, seulement si solde moins somme due = écart et si les causes (connues, entières, non nulles, chacune une fois) font l'écart, et si nuits-avant est égal à ce que le juge refait depuis les familles rangées, commission-facture admise pour Booking seulement et bornée à un centime par séjour rangé, credits-sans-versement négative et accompagnée de son code ; sinon bloque. Chaque nouveau libellé d'attente est ajouté à la liste NON_MESURES : un journal qui en porte un n'est jamais validable seul. En attente = jamais prouvé, jamais validé seul. (5) CONCIERGERIE. Comparée à SES FACTURES : une seule famille de ce nom, compte réglé pour elle seule et présent dans la balance, reste attendu refait par le juge = paiements sans facture moins factures sans paiement, égal à celui rangé. Égal au solde : en attente, une fois (« solde refait depuis les factures ; relevé ou confirmation du tiers non lu »), jamais prouvé. Différent : bloque, écart. FACTURE ANNUELLE (la conciergerie se paie sur les loyers ; aucun relevé de ce qu'elle a encaissé et reversé n'est lu) : la famille range « annuelle: true » seulement si les à-nouveaux sont lus et son compte sans ouverture ; en attente, une fois (« facture annuelle seule au compte : relevé des loyers encaissés et du net reversé à fournir ») seulement si une seule facture est lue et écrite, aucune écartée, aucun paiement, aucune somme reçue ni débit ailleurs en banque, et solde = moins le total écrit, au centime ; différent : bloque, écart. Autre attendu non calculé, famille absente ou refusée : raison permanente d'avant. La raison à part « paiement sans facture » de la famille reste. (6) SÉJOUR BOOKING À CHEVAL SUR LA CLÔTURE. La phrase fixe tombe seulement si c'est prouvé : jeu des nuits de l'année suivante lu ; relevés mensuels Booking (par mois de départ, tous biens) de janvier jusqu'au 31 décembre + le plus long séjour Booking lu (exercice et année suivante), chacun « ok » (mêmes règles que booking-mois.js, faits relus en base) ; chaque établissement facturé (config/intermediaires.json › booking-saint-maurice › proprietes, liste vide = phrase gardée) a au moins une ligne dans CHACUN de ces relevés ; aucun séjour non annulé arrivé au plus tard le 31 décembre et parti après, départ du 1er janvier compris. Un séjour de tout autre établissement, vu dans ces relevés communs à tous les biens, compte aussi. Sinon la phrase reste, bloquante. La clé du jeu des nuits de l'année suivante entre dans les sources du journal et dans la relecture d'avant écriture : relevé corrigé = journal à refaire. Les factures au mois gardent leur propre raison de famille (« séjour parti le 1er janvier non vu »), hors de ce lot. Règles comptables : lmnp-somme-due-plateforme et lmnp-gerant-solde-papier complétées (textes proposés dans refaire-zero, jugés par un expert avant code). Champs neufs déclarés dans config/forme-journaux.json. Aucune écriture ne change.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas et par panne. Écritures et balance identiques. Suite complète à 0 échec. En ligne après le recalcul de 2025 : les cinq raisons absentes, trois plateformes et deux conciergeries en attente, deux gérants inchangés, soldes inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Booking : toutes les factures égales à leurs séjours, tous les versements reçus en banque",
+   "attendu": "somme due 0, « a-prouver » (complétude non prouvée), en attente",
+   "piege": true
+  },
+  {
+   "cas": "Booking : solde différent de 0, part des nuits d'avant d'un séjour de l'autre profil et deux centimes entre commission des factures et retenues",
+   "attendu": "écart expliqué par nuits-avant et commission-facture, somme exacte ; deux en attente ; plus de raison bloquante",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb : quatre crédits d'un centime sans versement imprimé, solde = moins leur somme",
+   "attendu": "somme due 0, code et cause credits-sans-versement : en attente",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : solde 0, seule réserve la date de tirage de l'export non imprimée",
+   "attendu": "en attente, une fois",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie : un paiement de janvier sans facture de l'exercice, toutes les autres factures payées, solde = ce paiement",
+   "attendu": "solde comparé à ses factures : en attente, une fois ; la raison « paiement sans facture » de la famille reste",
+   "piege": true
+  },
+  {
+   "cas": "Booking : relevés de janvier suivant lus et facturés, deux établissements présents, aucun séjour arrivé avant le 1er janvier",
+   "attendu": "la phrase « partage par nuits » n'est plus rangée",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : séjour Booking arrivé le 30 décembre et parti le 1er janvier : il n'a aucune nuit dans l'année suivante",
+   "attendu": "la phrase reste, bloquante",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : relevé de janvier sans aucune ligne d'un des établissements, ou pas encore facturé, ou en deux versions, ou jeu des nuits suivant absent",
+   "attendu": "la phrase reste, bloquante",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : plus long séjour lu de 45 nuits et relevé de février absent",
+   "attendu": "la phrase reste",
+   "piege": true
+  },
+  {
+   "cas": "Séjour à cheval annulé",
+   "attendu": "ne compte pas ; la phrase tombe",
+   "piege": true
+  },
+  {
+   "cas": "Séjour Booking parti fin décembre, versement daté de janvier, imprimé sur un récapitulatif lu",
+   "attendu": "somme due = son net ; code versement-en-attente : bloque (réception en janvier pas lue par ce programme)",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : commission d'une facture mal lue : deux centimes d'écart pour un seul séjour, ou plusieurs euros",
+   "attendu": "pas une cause : écart non expliqué, bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : janvier et février requis, un établissement présent en février seulement",
+   "attendu": "la phrase reste, bloquante",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : jeu taxe-tva d'une autre version ou fait depuis d'autres factures",
+   "attendu": "somme due inconnue : bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : crédit d'un centime dans les premiers jours de janvier, sans versement imprimé",
+   "attendu": "écart non expliqué : bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : séjour partagé dont le versement est daté d'avant l'exercice",
+   "attendu": "nuits-avant pas calculée : écart non expliqué, bloque",
+   "piege": true
+  },
+  {
+   "cas": "Facture Booking dont les ventes diffèrent des séjours imprimés, même d'un centime",
+   "attendu": "somme due inconnue : bloque",
+   "piege": true
+  },
+  {
+   "cas": "Versement Booking de l'exercice introuvable en banque, délai fini",
+   "attendu": "inconnue : bloque",
+   "piege": true
+  },
+  {
+   "cas": "Écart d'un centime de plus que la somme des causes",
+   "attendu": "ecart_causes null : bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : nuits-avant rangé différent des familles, même si une autre cause le compense ; cause inconnue, montant non entier, cause en double, ou écart rangé différent de solde moins somme due",
+   "attendu": "le juge bloque",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé avant ce lot (ni du_codes ni ecart_causes)",
+   "attendu": "bloque comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Somme due Airbnb avec un versement de fin décembre en attente",
+   "attendu": "code versement-en-attente : bloque comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie : solde différent d'un centime du reste attendu, ou attendu rangé différent de ses listes",
+   "attendu": "bloque : écart, ou pas comparé",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie à facture annuelle, une facture écrite au 31 décembre, rien en banque, solde = moins son total",
+   "attendu": "en attente, une fois, papier nommé ; jamais prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie annuelle : solde différent du total écrit, ou paiement en banque, ou deux factures, ou ouverture du compte",
+   "attendu": "bloque",
+   "piege": true
+  },
+  {
+   "cas": "Séjour Booking parti l'année d'avant et versé en janvier de l'exercice",
+   "attendu": "somme due inconnue : bloque (le versement peut être confondu avec un autre de l'exercice d'avant, non lu)",
+   "piege": true
+  },
+  {
+   "cas": "Même versement Booking sous deux biens, ou versement avec dépôt de garantie",
+   "attendu": "inconnue : bloque",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Récapitulatif, jeu des factures, jeu des nuits suivant ou relevé de janvier illisible : somme due inconnue ou phrase gardée, bloquantes ; le journal s'écrit.",
+  "service_sature": "Lecture du jeu des nuits de l'année suivante ou de ses relevés en échec : la phrase reste, bloquante, jusqu'au passage suivant ; le journal s'écrit. Les autres lectures ne changent pas.",
+  "donnee_absente": "Année suivante pas commencée, relevé de janvier absent, aucun récapitulatif : phrase gardée, somme due inconnue ; jamais zéro par défaut."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "intermediaires-papier-1 (gérants comparés) en ligne ; factures-dites-1 et causes-prets-1 réunis, relus « pro » : base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Partage du fil Planifier du 28/12 ; fil Refaire prévenu, il ne touche pas ces fichiers d'ici la fin."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vraies valeurs lues en base le 28/12, sans rien modifier : soldes, versements, relevés de janvier (deux établissements). Une lecture de plus par passage : un jeu et un à trois petits relevés, déjà rangés."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lever un blocage à tort : seule une liste fermée de papiers manquants passe en attente, jamais en prouvé ; un écart n'est accepté qu'expliqué au centime par des montants lus ailleurs. Limites dites : un versement d'un exercice d'avant jamais arrivé ne se voit que dans l'écart ; un séjour de l'autre profil versé en janvier et absent des récapitulatifs lus n'est pas vu ; un séjour plus long que tous ceux lus, parti après les relevés lus, n'est pas vu."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; champs en plus lus par le seul juge, journal refait au passage suivant."
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4c2491487f4dc440",
+  "verdict": "pro",
+  "avis": "0 grave. Avant lui : un avis « non » (agent ad6cd2c63187196b0 : commission-facture sans plafond, un seul relevé suffisant par établissement) et un avis « pro » (agent a3fb7e5b202444699) ; leurs remarques sont reprises. Ses trois moyens sur la facture annuelle (à-nouveaux lus, aucune somme reçue ni débit ailleurs, aucune facture écartée) sont écrits dans la fiche avant son enregistrement."
+ }
+}

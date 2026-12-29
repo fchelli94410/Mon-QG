@@ -1,0 +1,156 @@
+{
+ "lot": "ouverture-locations-1",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : une case de l'écran 1 de la location meublée s'ouvre sur ses écritures, chacune avec sa ligne de banque et son papier.",
+  "Étape 48, critère : « chaque case de chaque liasse s'ouvre sur sa preuve en moins de 5 s (test d'écran) ». Une case qui a des écritures s'ouvre ; ce qui n'est pas prouvé le dit.",
+  "Planifier la livraison, 28/12 : « la date et le montant suffisent pour cocher. Le lien [vers le relevé PDF] est un plus, après. » « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "Reprises de la relecture du lot cases-locations-1 : montant non nul sans aucune ligne refusé ; raisons de la carte en mots simples ; vraie route jouée ; « manques » à null refusé."
+ ],
+ "existant": "Carte en ligne après la nuit : api/_compta_cases_locations.js (etatCasesLocation : refus, fraîcheur, délai de 15 s, repli), public/compta-accueil.js › carteLocation. Écritures des sociétés : public/compta.js › lireCase et l'écoute « toggle », public/compta-accueil.js › ligneE : même forme de réponse et même dessin réutilisés. Lignes et ligne de relevé de chaque écriture : compta/faits/grand-livre.js › grandLivre (comptes, releves), déjà calculé par la carte, contrôlé contre la balance ; aucun second calcul. Compte vers case et signe : compta/preuves/cases-lmnp.js (règles config/liasse_is.json › resultat), exportés et utilisés par le calcul lui-même. Papiers : verdict de la ligne, compta/faits/classement-verdicts.js › verdictsDuJeu, celui que lit le journal ; fiche du fichier : table qg_pieces par depot.lire ; ouverture : route existante /api/home?op=pieces-ouvrir (papier de locataire ou en quarantaine refusé, api/_compta_pieces.js). Notes du lot e48-locations-1 mis de côté : ses points sur l'ouverture sont repris.",
+ "maquette": "Écran 1 de maquette-locations-valider.png ; écritures d'une case : même dessin que la carte des sociétés, validée le 23/12/2026. Rien de nouveau n'est dessiné.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées, par la vraie route ; test d'écran dans un vrai navigateur, 390 et 1440, base à 200 ms par lecture et journal de la taille du plus gros en ligne : clic vers écritures, puis clic vers papier, moins de 5 s chacun, et chaque case qui a des lignes ouverte ; captures regardées ; npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : cases 2025 et 2026 ouvertes, nombre de lignes égal à la base.",
+ "cas_reels": [
+  {
+   "cas": "Case avec des lignes (2025 : de 56 à 278 lignes selon la case, lu en base le 28/12)",
+   "attendu": "au clic, toutes ses lignes et elles seules, groupées par écriture : date, libellé, compte, débit ou crédit ; triées par date puis numéro d'écriture, même si la case a plusieurs comptes ; à prouver : la raison de la ligne",
+   "piege": false
+  },
+  {
+   "cas": "Nombre et somme des lignes ouvertes comparés à la case",
+   "attendu": "égaux au nombre de lignes et au total signé rangés (total inconnu : à la somme prouvé + restes) ; sinon 500 « Le calcul rangé est illisible », aucune écriture montrée",
+   "piege": true
+  },
+  {
+   "cas": "Une même écriture touche deux cases, ou plusieurs lignes de la même case dont une seule à prouver (facture de conciergerie)",
+   "attendu": "dans chaque case, seulement les lignes de cette case ; l'écriture n'est écrite qu'une fois par case ; « À prouver : raison » sous chaque ligne concernée, jamais sur l'écriture entière ; ligne de banque : celle de l'écriture entière",
+   "piege": true
+  },
+  {
+   "cas": "Écriture venue d'une ligne de relevé",
+   "attendu": "« Banque : ligne du JJ/MM · montant », recopiée du champ « releves » du grand livre ; relevé non identifié : « ligne de relevé à revoir »",
+   "piege": false
+  },
+  {
+   "cas": "Écriture sans ligne de relevé : achat par carte, gérant, plateforme, prêt, fin d'année",
+   "attendu": "« Banque : aucune ligne de relevé dans cette écriture » ; jamais « sans banque par nature », jamais un débit d'ailleurs rapproché ici",
+   "piege": true
+  },
+  {
+   "cas": "Papier : verdict de la ligne ; source du journal « X » et verdict « X#0 » (lu en base : 82 en 2025, 37 en 2026)",
+   "attendu": "source lue sur l'écriture de même numéro, dans le même journal ; même règle de clé que le journal : telle quelle si elle porte un « # », sinon « X#0 », jamais « X#1 » ; papier montré seulement si le verdict est seul pour la ligne et vaut « reliee » ; toutes ses pièces montrées, aucune cachée",
+   "piege": true
+  },
+  {
+   "cas": "Verdict « a-prouver », « perso » ou « annule » avec des pièces candidates ; verdict inconnu ou en double",
+   "attendu": "les trois premiers : « aucun papier relié », même si la liste de pièces n'est pas vide ; inconnu ou en double : « papier à revoir » ; jamais de nom ni d'identifiant ; 500 seulement si la liste entière est illisible",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée (verdict « reliee ») dont la ligne reste à prouver au journal pour une autre raison",
+   "attendu": "papier montré, et « À prouver : raison » : relier n'est pas prouver ; aucun mot « juste » ni « prouvé » ajouté par l'écran",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée sans fiche suivie dans qg_pieces, ou clé d'un contrat (« doc:… ») au lieu d'un fichier (56 des 129 verdicts « reliee » de 2025, lu en base)",
+   "attendu": "« papier relié, pas ouvrable ici » ; jamais « aucun papier », jamais son identifiant",
+   "piege": true
+  },
+  {
+   "cas": "Papier de locataire ou en quarantaine",
+   "attendu": "« papier protégé » ; nom, dossier et identifiant absents de la réponse, pas seulement de l'écran ; même prédicat que la route d'ouverture, partagé",
+   "piege": true
+  },
+  {
+   "cas": "Écriture sans verdict « reliee »",
+   "attendu": "ligne de relevé ou achat par carte : « aucun papier relié » ; autre écriture : référence du journal montrée seulement si elle commence exactement par « Compte rendu du gérant », « Récapitulatif du gérant », « Facture de la conciergerie », « Facture annuelle de la conciergerie, » ou « Tableau des amortissements, ligne », sans empreinte ni clé, précédée de « Référence du journal, papier non contrôlé ici : » ; toute autre forme (code de plateforme, clé, « sans pièce ») : « papier non contrôlé ici » seul ; jamais une phrase qui dit qu'un papier existe",
+   "piege": true
+  },
+  {
+   "cas": "Pièce portée par plusieurs lignes, ou deux fois dans le même verdict",
+   "attendu": "montrée une fois par écriture ; identifiant OneDrive = pièce sans son « #rang »",
+   "piege": true
+  },
+  {
+   "cas": "Case sans ligne, en erreur, ou carte sans cases (validée, à refaire, refus, absente)",
+   "attendu": "pas ouvrable, aucune flèche ni curseur qui le laisse croire, aucun appel",
+   "piege": false
+  },
+  {
+   "cas": "Entre la liste et le clic : calcul refait, année devenue validée ou absente, repli d'année compris",
+   "attendu": "409 « Le calcul vient de changer : recharge la page. », aucune écriture ; calcul devenu à refaire : phrase de l'écran existante",
+   "piege": true
+  },
+  {
+   "cas": "Demande de case inconnue, vide, ou sans identifiant de calcul",
+   "attendu": "400 et phrase, aucune lecture de papier",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs cases ouvertes à la suite (journal de plus d'un mégaoctet en base)",
+   "attendu": "le premier clic rend les écritures de toutes les cases : une seule lecture par visite et par année ; un second clic pendant la première lecture n'en lance pas une autre ; lecture en échec ou papiers non lus : état commun à toutes les cases, fermer puis rouvrir l'une d'elles relance une seule lecture commune",
+   "piege": true
+  },
+  {
+   "cas": "Changement d'entité ou d'année pendant la lecture d'une case",
+   "attendu": "la réponse ne s'affiche que sous sa carte",
+   "piege": true
+  },
+  {
+   "cas": "Raisons de la carte et des lignes : « dotation dotation-<an>-<id> : … », « prêt <id>, échéance du <date> : … », « <compte> contre <compte> », renvoi à un champ du code",
+   "attendu": "mots simples : « amortissement d'un bien : … », « prêt, échéance du JJ/MM/AAAA : … », sans identifiant, compte ni champ ; deux raisons devenues identiques comptées une fois dans « et N autres raisons »",
+   "piege": true
+  },
+  {
+   "cas": "Case de 0 ligne avec un total non nul ; « manques » à null",
+   "attendu": "500 « Le calcul rangé est illisible », pour toute la carte ; champ absent = aucune liste, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Libellé, nom de papier ou raison contenant du code HTML",
+   "attendu": "échappé à l'écran",
+   "piege": true
+  },
+  {
+   "cas": "Sociétés et perso",
+   "attendu": "carte, réponses et écritures inchangées : tests e48 verts sans les modifier",
+   "piege": false
+  },
+  {
+   "cas": "Compte vers case et signe sortis du calcul des cases pour servir aux deux",
+   "attendu": "le calcul appelle les mêmes fonctions ; résultat identique, VERSION_CASES_LMNP inchangée, essais du calcul verts sans les modifier",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Écriture, verdict ou case de forme inconnue, somme ou nombre différents : 500 « Le calcul rangé est illisible », aucune écriture ; réponse coupée à l'écran : « Écritures illisibles. Ferme puis rouvre la case. »",
+  "service_sature": "Base lente ou muette : 503 « La base répond trop lentement » en 15 s au plus ; fermer puis rouvrir la case relit. Fiches des papiers en échec ou muettes : délai propre de 5 s, plus court que le délai total ; les écritures sont montrées, « papiers non lus : ferme puis rouvre la case » à la place des liens.",
+  "donnee_absente": "Verdict absent pour la ligne : « aucun papier relié » ; fichier relié sans fiche : « pas ouvrable ici » ; jamais un lien mort ni un papier supposé."
+ },
+ "avis_avant_code": {
+  "relecteur": "deux agents indépendants neufs, l'un après l'autre (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : pièce candidate non reliée montrée comme reliée, et référence qui laisserait croire à un papier ; corrigés dans les cas. Second avis « pro », 0 grave ; ses quatre points moyens (liste fermée exacte, raison par ligne, verdict inconnu ou en double, fonctions sorties du calcul sans changer la version) sont écrits dans les cas et les pannes."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot cases-locations-1 relu « pro », même branche ; grand livre et ses champs « releves » dans l'envoi de la nuit du 28/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_cases_locations.js, api/_compta_etat.js, compta/preuves/cases-lmnp.js (deux exports, calcul inchangé), api/_compta_pieces.js (prédicat « protégée » exporté), public/compta.js, public/compta-accueil.js, versions ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Formes et nombres du journal, des verdicts et des fiches 2025 et 2026 lus en base le 28/12 ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Montrer un papier protégé : prédicat de la route d'ouverture réutilisé, identifiant jamais rendu. Relier un mauvais papier : même règle de clé que le journal, fraîcheur des verdicts déjà exigée par la carte. Poids : une lecture de la base au premier clic, environ 2 Mo, puis plus rien ; réponse de quelques centaines de ko au plus."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : les cases redeviennent fermées ; rien n'est écrit en base."
+  }
+ }
+}

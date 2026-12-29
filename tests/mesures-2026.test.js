@@ -207,7 +207,7 @@ function verifierImprimes(/** @type {string} */ n, /** @type {any} */ d, /** @ty
   assert.equal(c.nombre, ids.length, `${n} : ${c.nombre} cases écrites, ${ids.length} dans ${fichier}`);
   assert.equal(c.version, liste.version, `${n} : version de la liste`);
   assert.equal(c.empreinte, lettres(createHash('sha256').update(ids.sort().join('\n')).digest('hex')), `${n} : empreinte des cases (case renommée, code changé ?)`);
-  assert.match(c.statut, d.formulaire === 'DAS2' ? /imprimé 01-2027 des sommes versées en 2026/ : /modèle 2026.*à revoir au millésime 2027/, `${n} : statut du millésime`);
+  assert.match(c.statut, d.formulaire === 'DAS2' ? /imprimé 01-2027 des sommes versées en 2026/ : d.formulaire === '2561' ? /modèle des revenus 2026, déposés en 2027 : paru, relu/ : /modèle 2026.*à revoir au millésime 2027/, `${n} : statut du millésime`);
 }
 
 test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écrire » avec raison', () => {

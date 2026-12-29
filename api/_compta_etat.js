@@ -47,8 +47,8 @@ export async function rienEnTropDe(s, an, ST, deps = {}) {
   } catch (e) { return { erreur: /** @type {Error} */ (e).message }; }
 }
 
-/** @param {any} req @param {any} res @param {{send: Function, guard: Function}} o */
-export async function opComptaEtat(req, res, { send, guard }) {
+/** @param {any} req @param {any} res @param {{send: Function, guard: Function, location?: any}} o location : base et délais de la location meublée, remplacés par les tests */
+export async function opComptaEtat(req, res, { send, guard, location = {} }) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
   const s = String(q.get('s') || 'lmnp');
@@ -87,6 +87,10 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
     const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
+    if (s === 'lmnp') { // lot cases-locations-1 : même vue pour la location meublée
+      const { statut_http: st2, ...l } = /** @type {any} */ (await (await import('./_compta_cases_locations.js')).etatCasesLocation(an, { enCours: Number(aujourdhuiParis().slice(0, 4)), caseDemandee: q.get('case'), jeuDemande: q.get('jeu'), ...location }));
+      return send(res, st2 || 200, l);
+    }
     // lot e48-carte-2 : erreur = vrai statut HTTP (503 base lente ou absente, 409 calcul changé, 500 illisible), phrase française dans « erreur »
     const { statut_http: code, ...o } = /** @type {any} */ (await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
       estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'),

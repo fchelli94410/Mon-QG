@@ -150,22 +150,27 @@
   const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();
   async function lireCases(s) {
     const e = entites.find((x) => x.id === s), cle = `${s}|${an}`;
-    if (!e || e.type !== 'societeIS' || (casesP[cle] && !casesP[cle].erreur)) return;
+    if (!e || (e.type !== 'societeIS' && s !== 'lmnp') || (casesP[cle] && !casesP[cle].erreur)) return;
     casesP[cle] = { _enCours: true, an };
-    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
+    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, ...(j && j.genre === 'location' ? { genre: j.genre, an_liasse: j.an_liasse } : {}), erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
     if (s === ent) montrer();
   }
   /** lot e48-carte-3 : écritures d'une case (vue=cases-prouvees&case=&jeu=), rangées sous la liste lue (même société, année et jeu) */
   async function lireCase(s, a, c, cc) {
-    const dt = c._detail; dt[cc] = { _enCours: true };
+    // lot ouverture-locations-1 : location meublée : une lecture rend les écritures de toutes ses cases ; une seule à la fois
+    const loc = c.genre === 'location', dt = c._detail, cles = loc ? c.cases.filter((x) => x.lignes && !(dt[x.case] && dt[x.case].ecritures && !dt[x.case].relire)).map((x) => x.case) : [cc];
+    cles.forEach((k) => { dt[k] = { _enCours: true }; });
+    if (loc) montrer();
     let r = null, j = null;
     try { r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${a}&case=${encodeURIComponent(cc)}&jeu=${encodeURIComponent(c.jeu)}`, options()); j = await r.json().catch(() => null); } catch { r = null; }
-    dt[cc] = !r ? { erreur: 'Pas de réseau : les écritures n’ont pas pu être lues. Ferme puis rouvre la case.' }
+    const lu = !r ? { erreur: 'Pas de réseau : les écritures n’ont pas pu être lues. Ferme puis rouvre la case.' }
       : r.status === 401 ? { erreur: 'Connexion expirée : recharge la page.' }
         : !r.ok || !j ? { erreur: (j && j.erreur) || `Les écritures n’ont pas pu être lues (erreur ${r.status}). Ferme puis rouvre la case.` }
           : j.a_refaire || j.a_jour === false ? { erreur: 'Calcul à refaire : recharge la page.' }
             : j.absente ? { erreur: 'Pas de liasse rangée : recharge la page.' }
-              : Array.isArray(j.ecritures) ? { ecritures: j.ecritures } : { erreur: 'Écritures illisibles. Ferme puis rouvre la case.' };
+              : Array.isArray(j.ecritures) ? { ecritures: j.ecritures } : loc && j.jeu === c.jeu && j.ecritures && cles.every((k) => Array.isArray(j.ecritures[k])) ? { cases: j.ecritures, relire: j.papiers_non_lus === true } : { erreur: 'Écritures illisibles. Ferme puis rouvre la case.' };
+    // échec ou papiers non lus : gardé seulement sur la case ouverte ; une case fermée se relit dès son ouverture
+    cles.forEach((k) => { if (loc && (lu.erreur || lu.relire) && !casesOuvertes.has(`${c.entite}|${c.an_liasse}|${k}`)) delete dt[k]; else dt[k] = lu.cases ? { ecritures: lu.cases[k], relire: lu.relire } : lu; });
     if (s === ent && casesP[`${s}|${a}`] === c) montrer();
   }
   // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue
@@ -332,6 +337,7 @@
     const cc = t.getAttribute('data-cp-case'), c = casesP[`${ent}|${an}`];
     if (!cc || !c || !c.jeu) return;
     const dt = (c._detail = c._detail || {});
+    if (!t.open && dt[cc] && dt[cc].relire) delete dt[cc]; // papiers non lus : relus en rouvrant (lot ouverture-locations-1)
     if (!t.open) { if (dt[cc] && dt[cc].erreur) delete dt[cc]; return; }
     if (!dt[cc]) lireCase(ent, an, c, cc);
   }, true);

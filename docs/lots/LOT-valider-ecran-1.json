@@ -1,0 +1,150 @@
+{
+ "lot": "valider-ecran-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot valider-ecran-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "fae49a4eaee39812088390c77036ce888875933a",
+ "relu": "5d04c6bb2ca9daf69a2493f5e3ea4d1caf8edd84",
+ "rapport": "docs/lots/LOT-valider-ecran-1-relecture.md",
+ "rapport_sha256": "172d8dec9622e820c7cd939ee64307b87b7c5e71fbfc905917e60d2b83338375",
+ "refus": [],
+ "regles_comptables": "aucune : page de lecture, aucun montant ni compte ne change",
+ "maquettes": "public/valider-annee.html : écran 2 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : l'écran 2 de la maquette, « Valider : des points bloquent », et l'année déjà validée. L'écran 3 (« prêt ») et le clic « Valider » sont des lots à part.",
+    "fait": true,
+    "preuve": "Page /valider-annee : états « des points bloquent » et « validée » ; état « prêt » refusé comme illisible (essai « réponse mal formée »)"
+   },
+   {
+    "demande": "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "fait": true,
+    "preuve": "Aucun calcul dans la page : lignes, raisons, papiers et montants recopiés de la route (essais « barre », « groupes », « papier attendu »)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Entité et année lues dans l'adresse ; liste des entités lue dans l'appli (essai « changement d'entité ») ; aucune société dans le code"
+   },
+   {
+    "demande": "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+    "fait": true,
+    "preuve": "Bouton sans action, aucun appel d'écriture (essai « bouton Valider ») ; données inventées seulement"
+   },
+   {
+    "demande": "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "tests/valider-ecran.test.js : 390 et 1440, ouverture sous 5 s avec une base à 200 ms par lecture ; relecture par un autre agent"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ouverture, location meublée, journal d'environ 3 800 lignes, base simulée à 200 ms par lecture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Vraie route, journal inventé de plus de 3 500 lignes, base à 200 ms par lecture : page en moins de 5 s à 390 et 1440, une seule lecture ; pastille, nombre, barre, groupes, lien et bouton grisé (VAE-E1)"
+   },
+   {
+    "cas": "Barre et sa légende",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Légende égale aux trois nombres rendus ; part à zéro absente (VAE-2, VAE-E1) ; lignes vide : « Nombre de lignes non mesuré », sans barre (VAE-E3)"
+   },
+   {
+    "cas": "Groupes « Réponse attendue » et « L'appli s'en occupe »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Titres, points et phrases rendus ; groupe vide « rien » (VAE-E1, VAE-E2) ; raison d'un code sans nombre (VAE-E1)"
+   },
+   {
+    "cas": "Raison touchée dans un groupe",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Ouverte en moins de 5 s sans nouvelle lecture, trois champs, une seule à la fois, main gardée (VAE-E1)"
+   },
+   {
+    "cas": "Raison sans phrase connue, ou texte très long, ou contenant du code de page",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Code de page échappé, texte très long sans déborder, ouvert et fermé (VAE-E2)"
+   },
+   {
+    "cas": "Papier attendu, mesuré ou « au moins »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Nombre suivi de « lignes », montant en euros, « au moins », « déjà comptés », phrase de la route (VAE-3, VAE-E2)"
+   },
+   {
+    "cas": "Papier attendu non mesuré, ou motif non mesuré",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : « Pas mesuré » ; motif non mesuré sans nombre ni montant (VAE-3, VAE-E1, VAE-E2)"
+   },
+   {
+    "cas": "Papiers mesurés, nombre 0",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Les quatre combinaisons essayées en règle pure et dans la page : jamais 0 ni « aucun papier » (VAE-3, VAE-E2)"
+   },
+   {
+    "cas": "Journal à recalculer (200, lignes et papiers vides)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Un seul groupe, une raison, ni nombre, ni barre, ni papiers, ni lien ; bouton grisé (VAE-E3)"
+   },
+   {
+    "cas": "Année déjà validée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : « Validée », « le 2 février 2032 », légende, date du calcul ; ni groupes ni bouton ; lien pour une société seulement (VAE-E3, VAE-4)"
+   },
+   {
+    "cas": "Bouton « Valider »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Bouton désactivé, clic forcé et clavier sans effet ; à chaque essai, toutes les requêtes sont des GET (VAE-E1 et fermeture de chaque page)"
+   },
+   {
+    "cas": "Refus 409, 400, 401, 403, 500, 503, réponse illisible, coupure, réponse qui s'arrête en route, attente de plus de 21 s",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Douze cas, plus muette et arrêtée en route à 22 s : phrase, aucun chiffre, « Réessayer » seulement quand il sert (VAE-E4)"
+   },
+   {
+    "cas": "Réponse mal formée : champ absent, nombre non entier, état inconnu, autre entité ou autre année, état « prêt » pas encore connu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Huit champs retirés, douze valeurs faussées, quatre dates fausses, « prêt » : illisible (VAE-1, VAE-E4)"
+   },
+   {
+    "cas": "Changement d'entité par le nom en haut ; adresse sans entité ou sans année ; année illisible ; « perso »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Menu sans « Perso », année gardée, adresse refusée sans lecture (VAE-4, VAE-E4, VAE-E5)"
+   },
+   {
+    "cas": "Entrée et sorties",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Liens du grand livre et de l'accueil contrôlés, même entité et même année (VAE-E1, VAE-E3)"
+   },
+   {
+    "cas": "Clavier, lecteur d'écran, petits écrans",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : 44 px, aria-expanded, rien ne déborde à 390 et 1440, fin de page au-dessus de la barre du bas (VAE-E1, VAE-E2)"
+   },
+   {
+    "cas": "Autres écarts avec la maquette",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : Motifs sans flèche ni ouverture, raisons sans sous-titre ; captures comparées à l'image validée"
+   },
+   {
+    "cas": "Date du calcul du journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-1.json : « Journal calculé le », heure de Paris (VAE-E1, VAE-E3) ; absente : illisible (VAE-1)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai « réponse mal formée » : phrase d'erreur, aucun nombre",
+   "service_sature": "Essai « refus 409 à 503, coupure, attente » : phrase et « Réessayer »",
+   "donnee_absente": "Essais « papiers non mesurés » et « refus » : « Pas mesuré » ou phrase de la route, jamais 0"
+  },
+  "tests": "npm test du 28/12/2026 sur 5d04c6bb : 11973 tests, 11719 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : la page disparaît, aucune route ne change, rien n'est écrit en base",
+  "controle_en_ligne": "Lecture seule, session connectée : page ouverte pour la location meublée 2025 et 2026 et une société ; mêmes nombres que la route ; compter les raisons affichées en mots du code",
+  "reste": [
+   "Marge de défilement au clavier",
+   "État « prêt » et écran 3",
+   "Clic « Valider »",
+   "Lien depuis l'accueil : lot cases-locations-1",
+   "Les quatre points FAIBLE"
+  ]
+ }
+}

@@ -280,9 +280,9 @@ test('tri de secours : nombre de mails entier ou rouge ; absent = 0', () => {
 
 test('maintenance : bilan de Claude au Journal seulement, jamais au journal public ni dans le message de commit ; refus = rouge', () => {
   const B = 'Bilan au Journal', copie = join(mkdtempSync(join(tmpdir(), 'corps-')), 'c');
-  const r = jouer('maintenance', B, { env: { ETAT: 'publie', TESTS_OK: 'true', MODE: 'eclair' }, fichiers: { 'bilan.txt': `${T} "é" l'écran\n${'x'.repeat(900)}` }, garderCorps: copie, reponses: [[200, 0, `{"ok":true,"titre":"${T}"}`]] });
+  const r = jouer('maintenance', B, { env: { ETAT: 'envoye', TESTS_OK: 'true', MODE: 'eclair' }, fichiers: { 'bilan.txt': `${T} "é" l'écran\n${'x'.repeat(900)}` }, garderCorps: copie, reponses: [[200, 0, `{"ok":true,"titre":"${T}"}`]] });
   assert.equal(r.code, 0, r.texte); assert.match(r.texte, /Journal : \{"ok":true\}/); assert.ok(!r.texte.includes(T));
-  const c = JSON.parse(readFileSync(copie, 'utf8')); assert.equal(c.titre, 'correction publiée'); assert.equal(c.resume.length, 600); assert.ok(c.resume.startsWith(`${T} "é" l'écran\nxxx`));
+  const c = JSON.parse(readFileSync(copie, 'utf8')); assert.equal(c.titre, 'correction envoyée à la recette'); assert.equal(c.resume.length, 600); assert.ok(c.resume.startsWith(`${T} "é" l'écran\nxxx`));
   const sans = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true', MODE: 'eclair' }, garderCorps: copie }); assert.equal(sans.code, 0, sans.texte); assert.deepEqual(JSON.parse(readFileSync(copie, 'utf8')), { titre: 'contrôle de nuit fait', resume: "Claude n'a pas laissé de bilan." });
   const non = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true' }, reponses: [[500, 0, `{"message":"${T}"}`]] }); assert.equal(non.code, 1); assert.ok(!non.texte.includes(T));
   const commit = yml('maintenance').split('\n').filter((l) => /git commit/.test(l)); assert.equal(commit.length, 1); assert.match(commit[0], /^ +git commit -q -m "[^"$`]*"$/, 'phrase fixe');

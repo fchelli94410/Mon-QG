@@ -171,7 +171,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une banque incomplète rend la somme inconnue pour chaque plateforme',
       'un versement négatif ou nul rend la somme inconnue',
       'sans versement en attente, la phrase affichée parle des versements imprimés',
-      'Booking reste inconnue même quand son jeu est lu'
+      'une facture dont les ventes diffèrent de ses séjours rend la somme inconnue',
+      'un séjour parti en décembre et versé en janvier est compté pour son net',
+      'des causes qui ne refont pas l\'écart au centime ne l\'expliquent pas',
+      'une commission à plus d\'un centime par séjour n\'est pas une cause',
+      'le montant d\'un crédit sans versement imprimé est rangé avec la cause',
+      'un écart expliqué reste en attente, le journal n\'est jamais validé',
+      'un versement attendu dont la réception n\'est pas lue bloque'
     ],
     sans_code: [],
     hors_regle: []
@@ -584,6 +590,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'facture d\'assurance : compte de sa nature, pas celui de la conciergerie',
       'écriture jamais « prouvée »',
       'dette au 401 jamais annulée au 1er janvier',
+      'le paiement débite le 401 de la dette, jamais son compte de charge',
+      'paiement non prouvé : jamais une charge, compte d\'attente',
       'intérêts courus annulés au 1er janvier',
       'produits à recevoir annulés au 1er janvier',
       'annulation en sens inverse',
@@ -597,7 +605,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     ],
     sans_code: [
       'Facture d\'une conciergerie ou d\'un gérant : rémunérations d\'intermédiaires et honoraires (622) pour le tout,',
-      'elle est soldée par son paiement, qui débite le 401 et jamais une charge.',
       'Les écritures de rattachement de fin d\'année (produits à recevoir 418, factures non parvenues 408, intérêts courus 1648, charges constatées d\'avance 486) sont reprises en sens inverse au 1er janvier suivant,'
     ],
     hors_regle: [

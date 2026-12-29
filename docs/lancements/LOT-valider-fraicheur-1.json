@@ -1,0 +1,136 @@
+{
+ "lot": "valider-fraicheur-1",
+ "demande": [
+  "Planifier la livraison, 28/12 : « 3) valider l'année, états « des points bloquent » et « prêt, avec papiers attendus ». Petits lots. » Ce lot : la fraîcheur du journal de la location meublée contrôlée en entier, et l'état « prêt » dans la réponse. L'écran « prêt » et le clic « Valider » sont deux lots à part.",
+  "« Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque.",
+  "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "Franck, règle 2 : jamais « probable », jamais deviné : la fraîcheur est dite avec la date du contrôle, ou pas dite."
+ ],
+ "existant": "Le robot de nuit refait déjà tout le journal depuis la base (op=journallmnp, api/_compta_journal_lmnp.js) : toutes les sources et tout le résultat donnent « calcul » ; identique = « deja » et rien d'écrit. Aucune trace de ce contrôle n'est gardée. La route op=valider-annee (api/_compta_valider.js) refait seulement la comparaison du grand livre (recalculer) et donne donc toujours la raison « fraîcheur pas entièrement contrôlée ».",
+ "methodes": "1) refaire tout le journal à l'ouverture de l'écran : le plus sûr, mais trop long pour 5 s et trop lourd pour les offres gratuites ; gardé pour le clic. 2) lire chacune des vingt sources à l'ouverture : second calcul des mêmes empreintes, à tenir à jour à chaque lot. 3) trace écrite par le calcul complet, lue par l'écran avec sa date : choisie, gratuite, une petite clé en base par passage.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées : vraie opération du journal sur une base en mémoire, puis vraie route. npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule, après la première nuit : trace 2025 présente, même « calcul » que le journal, raison « fraîcheur » absente et autres raisons inchangées.",
+ "cas_reels": [
+  {
+   "cas": "Nuit, journal refait identique (« deja »)",
+   "attendu": "trace base-journal-verifie:<année> écrite : année, « calcul » du journal rangé, heure du DÉBUT de la demande, prise avant l'état des factures (calculer, pas ranger ni finir) ; les trois clés du journal ne sont pas touchées ; même règle quand seule la clé des cases est réécrite (liasse refaite, même calcul) ; les entrées ne sont pas relues à la fin sur ce chemin : l'heure du début dit la limite",
+   "piege": false
+  },
+  {
+   "cas": "Passage qui range un nouveau journal",
+   "attendu": "trace écrite après la relecture des trois clés, avec le nouveau « calcul »",
+   "piege": false
+  },
+  {
+   "cas": "Passage en erreur : source absente, entrées changées pendant le calcul, écriture ratée, journal en erreur",
+   "attendu": "trace annulée (« calcul » nul) dès que la fiche de validation est lue et absente, avant tout calcul ; bonne seulement à la fin : trace d'hier puis passage raté, ou coupé = raison « fraîcheur »",
+   "piege": true
+  },
+  {
+   "cas": "Base fermée à l'écriture au début du passage : la trace d'hier ne peut pas être annulée",
+   "attendu": "le passage continue comme aujourd'hui ; aucun journal n'a pu être écrit par lui, sauf si la base revient, et son « calcul » change alors ou l'annulation est retentée à la fin ; fiche de validation illisible : même effet ; la réponse dit « verifie : false » et la page montre l'heure de l'ancien contrôle, deux jours au plus",
+   "piege": true
+  },
+  {
+   "cas": "Passage dont la réponse porte une erreur (« ok » faux : moteur faux, comparaison ou cabinet en erreur), même identique au précédent",
+   "attendu": "aucune bonne trace : seulement si « ok » est vrai",
+   "piege": true
+  },
+  {
+   "cas": "Source demandée mais pas lue : état des factures absent, en échec, trop lent, ou refusé par le journal (fait sur d'autres liens ou une autre banque, liens de l'année suivante pas rangés) ; nuits de l'année suivante en échec de lecture (erreur avalée aujourd'hui)",
+   "attendu": "aucune bonne trace : ce calcul n'a pas lu toutes les sources ; nuits de l'année suivante absentes sans erreur : lues ; factures : seulement si le journal les a prises sans raison de refus",
+   "piege": true
+  },
+  {
+   "cas": "Année validée, dont le journal est figé",
+   "attendu": "trace ni annulée ni écrite, réponse du passage inchangée ; l'écran montre « validée » sans regarder la trace",
+   "piege": true
+  },
+  {
+   "cas": "Trace du même calcul, faite aujourd'hui ou hier (jour de Paris)",
+   "attendu": "jugement rendu avec a_jour vrai : la raison « fraîcheur » disparaît, toutes les autres restent, mêmes nombres ; la page écrit « Contrôlé en entier le <jour, heure> » sous la date du calcul, en « bloque » aussi ; la réponse porte l'heure du contrôle (« controle_le ») ; trace lue dans le même groupe que le journal : aucune requête de plus",
+   "piege": false
+  },
+  {
+   "cas": "Trace absente, d'un autre calcul, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+   "attendu": "raison « Fraîcheur du journal pas entièrement contrôlée », comme aujourd'hui ; heure du contrôle non rendue",
+   "piege": true
+  },
+  {
+   "cas": "Trace bonne mais source comparée changée depuis (classement, relevés, liasse, choix, versions du code écrites dans le journal)",
+   "attendu": "« à recalculer », une seule raison, aucun nombre, comme aujourd'hui : la comparaison directe passe avant la trace",
+   "piege": true
+  },
+  {
+   "cas": "Une source non comparée à l'ouverture change après le contrôle de la nuit",
+   "attendu": "l'écran dit l'heure du contrôle, jamais « à jour maintenant » ; le clic « Valider » refera tout le calcul (lot du clic)",
+   "piege": true
+  },
+  {
+   "cas": "Trace fraîche et plus aucune raison, papiers attendus ou non",
+   "attendu": "état « pret » = a_jour vrai et aucune raison de jugerJournal (« pret » ou « validable » du jugement) ; groupes vides, lignes et papiers rendus ; la page, qui n'a pas encore cet écran, dit « Au contrôle du <jour, heure>, plus rien ne bloquait. L'écran pour valider arrive. » ; aucun bouton ; heure absente ou illisible : réponse refusée",
+   "piege": true
+  },
+  {
+   "cas": "Plus aucune raison mais lignes du grand livre non comptables (nombre non rendu)",
+   "attendu": "jamais « pret » : état « bloque », raison à part « Lignes du grand livre non comptées », dans le groupe de l'appli",
+   "piege": true
+  },
+  {
+   "cas": "a_jour pas exactement vrai et aucune autre raison",
+   "attendu": "la raison « fraîcheur » est ajoutée par le module, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Trace fraîche et raisons restantes, cas réel de 2025 ; 2026 n'est pas calculée la nuit (config/annees-jugees.json) et garde la raison « fraîcheur » sans passage à la main",
+   "attendu": "2025 : état « bloque », groupes sans la raison « fraîcheur » ; si elle était seule dans son groupe : groupe vide",
+   "piege": false
+  },
+  {
+   "cas": "Nuit où le journal n'est pas demandé (étape d'avant en échec, robot arrêté)",
+   "attendu": "trace d'hier gardée : l'écran montre son heure ; après deux jours, raison « fraîcheur »",
+   "piege": true
+  },
+  {
+   "cas": "Société, dont le calcul ne laisse pas de trace",
+   "attendu": "raison « fraîcheur » gardée comme aujourd'hui ; aucune lecture ajoutée",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages en même temps, sur deux serveurs",
+   "attendu": "une trace d'un calcul remplacé entre-temps ne correspond plus au journal : pas fraîche",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Trace de forme inconnue : comptée absente, raison « fraîcheur » ; page : état inconnu ou incohérent = « La réponse est illisible. »",
+  "service_sature": "Écriture de la trace refusée ou ratée : la réponse du journal garde son résultat et dit « verifie : false », écrit aussi dans le journal du robot (« contrôle complet non gardé ») ; lecture de la trace ratée : 503 et phrase, comme les autres lectures.",
+  "donnee_absente": "Aucune trace (première nuit, autre année) : raison « fraîcheur », jamais « prêt »."
+ },
+ "avis_avant_code": {
+  "relecteur": "deux agents indépendants neufs (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : une trace d'hier restait bonne après un passage raté ; corrigé (annulée au début). Second avis « pro », 0 grave : moment exact de l'annulation, heure montrée aussi quand des points bloquent, raison propre aux lignes non comptées, factures refusées par le journal, nuit sans demande : tous écrits dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots valider-lecture-2 et valider-ecran-1 relus « pro », dans l'envoi de la nuit du 28/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_journal_lmnp.js (calculer, ranger, lireBookingSuivant, finir), compta/preuves/journal-message.js, api/_compta_valider.js, compta/preuves/valider-annee.js, public/valider-annee-regles.js et valider-annee.js, tests ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Une clé de plus par année en base, moins de 200 octets, toujours écrasée ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire frais un journal qui ne l'est pas : même « calcul » exigé, heure du début du passage, deux jours au plus, comparaison directe avant ; le clic refait tout. Casser le calcul de nuit : l'échec de la trace, au début ou à la fin, ne change pas le résultat du journal."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la raison « fraîcheur » revient ; la clé en base reste sans lecteur, sans effet."
+  }
+ }
+}

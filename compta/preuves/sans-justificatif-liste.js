@@ -52,11 +52,18 @@ export function etatDuJournal({ journal: v, tete, jeu, verdicts, decisions, regl
   return { a_jour: true, code: null, reserves };
 }
 
-/** résultat rangé par le robot, contrôlé ; null si absent ou d'une autre forme @param {any} r recherche-papier:<an> @param {any} juge config/pieces-juge.json */
-export function lireRecherche(r, juge) {
+/** résultat rangé par le robot, contrôlé, séparé de la date mise au rangement (api/_compta_recherche.js) ; null si absent ou d'une autre forme @param {any} r recherche-papier:<an> @param {any} juge config/pieces-juge.json @returns {{ le: string, resultat: any } | null} */
+export function rechercheRangee(r, juge) {
   if (!objet(r) || typeof r.le !== 'string' || Number.isNaN(Date.parse(r.le))) return null;
-  const { le, ...v } = r;
-  if (!controlerRecherche(v, juge)) return null;
+  const { le, ...resultat } = r;
+  return controlerRecherche(resultat, juge) ? { le, resultat } : null;
+}
+
+/** la même, prête à lire par ligne @param {any} r recherche-papier:<an> @param {any} juge config/pieces-juge.json */
+export function lireRecherche(r, juge) {
+  const x = rechercheRangee(r, juge);
+  if (!x) return null;
+  const { le, resultat: v } = x;
   return { le, dossiers: v.dossiers, vus: new Set([...DOCUMENT_VU, ...juge.regles.map((/** @type {any} */ x) => x.id)]), parId: new Map(v.lignes.map((/** @type {any} */ l) => [l.id, l])) };
 }
 

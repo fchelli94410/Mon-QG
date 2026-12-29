@@ -6,6 +6,8 @@
    "dictionnaires": [
     ".sources",
     ".journal.listes.achats_decembre.motifs",
+    ".journal.listes.factures.sorts",
+    ".journal.listes.factures.autres_natures",
     ".journal.balance",
     ".journal.compteurs.pieces_reliees.attente",
     ".journal.compteurs.pieces_reliees.comptes",
@@ -130,14 +132,17 @@
       "achats-de-decembre-a-prouver": "N",
       "achats-de-decembre-carte-lus": "N",
       "achats-de-decembre-a-ecrire": "B",
-      "factures-de-decembre-non-payees-non-lues": "B"
+      "factures-de-decembre-non-payees-non-lues": "B",
+      "factures-de-l-exercice-a-ecrire": "B",
+      "factures-de-l-exercice-a-prouver": "N",
+      "factures-de-l-exercice-lues": "N"
      },
      "permanent": [
       "achats-de-decembre-non-lus",
       "operations-hors-comptes-suivis-non-lues",
       "factures-de-decembre-non-payees-non-lues"
      ],
-     "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve ; lot achats-decembre-carte-1 : achats de carte de décembre lus par veille-cloture.js (à prouver N, à écrire B) ; factures-de-decembre-non-payees-non-lues posée d'office jusqu'au lot B"
+     "pourquoi": "achats-de-decembre-non-lus et operations-hors-comptes-suivis-non-lues : toujours émises tant qu'aucun code ne reçoit la preuve ; lot achats-decembre-carte-1 : achats de carte de décembre lus par veille-cloture.js (à prouver N, à écrire B) ; factures-de-decembre-non-payees-non-lues posée tant que la liste des factures n'est pas faite dans le passage ou que le délai de paiement court ; lot factures-dites-1 : factures à écrire B, à prouver et lues N"
     },
     ".journal.ecritures": {
      "plein": true
@@ -238,6 +243,14 @@
     },
     ".journal.listes.dettes_ouvertes": {
      "vide": true
+    },
+    ".journal.listes.dettes_avant.etat": {
+     "valeurs": {
+      "lue": "N",
+      "non-lue": "B"
+     },
+     "facultatif": true,
+     "pourquoi": "lot dette-reglee-2 : dettes de l'exercice précédent non lues, une charge peut compter deux fois ; absent la première année tenue"
     },
     ".journal.listes.extournes_ouverture.causes": {
      "vide": true
@@ -568,7 +581,9 @@
     ".conciergerie.ecartees[].raison",
     ".conciergerie.ecartees[].source",
     ".conciergerie.familles[]",
+    ".conciergerie.familles[].annuelle",
     ".conciergerie.familles[].attendu",
+    ".conciergerie.familles[].autres_mouvements",
     ".conciergerie.familles[].biens",
     ".conciergerie.familles[].biens[]",
     ".conciergerie.familles[].causes",
@@ -862,8 +877,32 @@
     ".journal.listes.achats_decembre.operations[].pieces[]",
     ".journal.listes.achats_decembre.raisons",
     ".journal.listes.achats_decembre.raisons[]",
+    ".journal.listes.factures",
+    ".journal.listes.factures.etat",
+    ".journal.listes.factures.sorts",
+    ".journal.listes.factures.sorts.*",
+    ".journal.listes.factures.autres_natures",
+    ".journal.listes.factures.autres_natures.*",
+    ".journal.listes.factures.lignes",
+    ".journal.listes.factures.lignes[]",
+    ".journal.listes.factures.lignes[].cle",
+    ".journal.listes.factures.lignes[].sort",
+    ".journal.listes.factures.lignes[].code",
+    ".journal.listes.factures.lignes[].papier",
+    ".journal.listes.factures.raisons",
+    ".journal.listes.factures.raisons[]",
     ".journal.listes.classement_en_trop[]",
     ".journal.listes.details_illisibles[]",
+    ".journal.listes.dettes_avant",
+    ".journal.listes.dettes_avant.dettes",
+    ".journal.listes.dettes_avant.dettes[]",
+    ".journal.listes.dettes_avant.dettes[].candidates",
+    ".journal.listes.dettes_avant.dettes[].candidates[]",
+    ".journal.listes.dettes_avant.dettes[].ligne",
+    ".journal.listes.dettes_avant.dettes[].raison",
+    ".journal.listes.dettes_avant.dettes[].sort",
+    ".journal.listes.dettes_avant.dettes[].source",
+    ".journal.listes.dettes_avant.non_lues",
     ".journal.listes.dettes_ouvertes[]",
     ".journal.listes.doubles[]",
     ".journal.listes.extournes_ouverture",
@@ -1051,6 +1090,8 @@
     ".plateformes.restes[].compte",
     ".plateformes.restes[].du",
     ".plateformes.restes[].du_attente",
+    ".plateformes.restes[].du_codes",
+    ".plateformes.restes[].du_codes[]",
     ".plateformes.restes[].du_attente[]",
     ".plateformes.restes[].du_attente[].date",
     ".plateformes.restes[].du_attente[].montant",
@@ -1059,6 +1100,11 @@
     ".plateformes.restes[].du_raisons[]",
     ".plateformes.restes[].du_statut",
     ".plateformes.restes[].ecart",
+    ".plateformes.restes[].ecart_causes",
+    ".plateformes.restes[].ecart_causes[]",
+    ".plateformes.restes[].ecart_causes[].cause",
+    ".plateformes.restes[].ecart_causes[].montant",
+    ".plateformes.restes[].ecart_causes[].nombre",
     ".plateformes.restes[].famille",
     ".plateformes.restes[].solde",
     ".plateformes.version",

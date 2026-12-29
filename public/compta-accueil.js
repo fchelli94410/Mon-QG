@@ -337,6 +337,38 @@
   racine.ComptaVues.tachesFoyer = (ent, d, ui) => tachesListe(ent, d, ui);
   racine.ComptaVues.blocagesReleves = blocagesReleves;
 
+  // Lot cases-locations-1 (écran 1 de la maquette validée le 28/12/2026) : la même carte pour la location meublée. Tout est lu dans la réponse
+  // (api/_compta_cases_locations.js) ; une case qui a des lignes s'ouvre sur ses écritures ; « 0 justes » est toujours dit avec le contrôle qui manque.
+  function carteLocation(c, ui, ouvertes) {
+    const an = ui.esc(c.an_liasse), carte = (corps) => `<div class="card cp"><div class="pad"><div class="cp-t">Liasse ${an} · cases prouvées</div>${corps}</div>`;
+    const jma = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; }, s = (t) => `<div class="s">${ui.esc(t)}</div>`;
+    const n = c.sans_preuve, valider = (titre, sous) => (c.journal ? `<a class="card cp cp-va" href="/valider-annee?e=LMNP&an=${encodeURIComponent(c.an_liasse)}"><span class="cp-c"><span class="cp-n">${titre}</span><span class="s">${sous}</span></span><span aria-hidden="true">›</span></a>` : '');
+    if (c.erreur) return `${carte(`<div class="s cp-err">${ui.esc(c.erreur)}</div>`)}</div>`;
+    if (c.absente) return `${carte(s(c.note))}</div>`;
+    if (c.valide_le) return `${carte(s(`Validée le ${jma(c.valide_le)}`))}</div>${valider('Voir l’année validée', 'Écritures figées')}`;
+    if (c.a_refaire) return `${carte(`<div class="cp-x"><b>Calcul à refaire</b></div>${s(c.phrase)}`)}</div>${valider('Valider l’année', 'Ce qui bloque')}`;
+    const lignes = (k) => `${k} ligne${k > 1 ? 's' : ''}`;
+    // lot ouverture-locations-1 : écritures lues au clic (public/compta.js › lireCase), même dessin que les sociétés ; banque, papier et raison recopiés de la réponse
+    const eurC = (n) => ui.eur(n / 100), sens = (y) => [y.debit ? `débit ${eurC(y.debit)}` : '', y.credit ? `crédit ${eurC(y.credit)}` : ''].filter(Boolean).join(' · '), jm = (d) => jma(d).slice(0, 5);
+    const papierL = (p) => (p.id ? `<a class="cp-p" href="/api/home?op=pieces-ouvrir&id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${ui.esc(p.nom || 'ouvrir le document')}</a>` : ui.esc(p.dit.replace(/^papier /, ''))); // « Papier : » est déjà écrit devant
+    const ecritureL = (e) => `<div class="cp-e"><div><b>${ui.esc(jm(e.date))}</b> · ${ui.esc(e.lib || '')}</div>${e.lignes.map((y) => `<div class="cp-l">${ui.esc(y.compte)} · <b>${ui.esc(sens(y))}</b>${y.raison ? `<div class="s">À prouver : ${ui.esc(y.raison)}</div>` : ''}</div>`).join('')}`
+      + `<div class="s">Banque : ${e.banque ? `ligne du ${ui.esc(jm(e.banque.date))} · ${ui.esc(sens(e.banque))}` : ui.esc(e.banque_dit)}</div><div class="s">Papier : ${e.papiers.map(papierL).join(' ; ')}</div></div>`;
+    const corpsL = (x) => { const dt = (c._detail || {})[x.case]; return !dt || dt._enCours ? '<div class="s">Lecture des écritures…</div>' : dt.erreur ? `<div class="s cp-err">${ui.esc(dt.erreur)}</div>` : dt.ecritures.map(ecritureL).join(''); };
+    const caseL = (x) => {
+      const montant = [x.total_centimes === null ? '' : ui.eur(x.total_centimes / 100), x.lignes === 0 && x.montant_dit === 'aucune écriture' ? '' : x.montant_dit || ''].filter(Boolean).join(', ');
+      const compte = !x.lignes ? '' : x.lignes_a_prouver ? `${x.lignes_a_prouver} sur ${lignes(x.lignes)} à prouver` : lignes(x.lignes);
+      const raison = `${x.raison}${x.autres ? `, et ${x.autres} autre${x.autres > 1 ? 's' : ''} raison${x.autres > 1 ? 's' : ''}` : ''}`;
+      const tete2 = `<span class="cp-c"><span class="cp-n">${ui.esc(x.case)}${x.libelle ? ` · ${ui.esc(x.libelle)}` : ''}</span><span class="s">${[montant, compte, raison].filter(Boolean).map((y) => ui.esc(y)).join(' · ')}</span></span><span class="tago cp-nw">à prouver</span>`;
+      if (!x.lignes || !c.jeu) return `<div class="cp-r">${tete2}</div>`;
+      const k2 = `${c.entite}|${c.an_liasse}|${x.case}`;
+      return `<details class="cf-li cp-r" data-cp="${ui.esc(k2)}" data-cp-case="${ui.esc(x.case)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${corpsL(x)}</div></details>`;
+    };
+    const tete = `<div class="cp-x"><b>${ui.esc(c.compte.juste)}</b> justes sur ${ui.esc(c.total)}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case. Contrôle pièce et banque pas encore fait.</div>`
+      + `<div class="cp-bar" role="img" aria-label="${ui.esc(c.compte.a_prouver)} à prouver"><i class="cp-aprouver" style="flex:1"></i></div><div class="cp-leg"><span><i class="cp-aprouver"></i>${ui.esc(c.compte.a_prouver)} à prouver</span></div>${c.phrases.map(s).join('')}`;
+    const pied = `<div class="cp-r"><span class="s">Calculé le ${jma(c.calcule_le)}. Certains changements depuis ne sont pas vus : papiers, prêts, soldes repris, plateformes, gérants, conciergerie, réglages.</span></div>`;
+    return `${carte(tete)}${c.cases.map(caseL).join('')}<div class="cp-r"><span class="cp-c"><span class="cp-n">Bilan</span><span class="s">Pas encore calculé par l’appli</span></span><span class="cp-av">à venir</span></div>${pied}</div>${valider('Valider l’année', `${lignes(n)} sans preuve`)}`;
+  }
+
   /**
    * Lot e48-carte (maquette validée par l'utilisateur le 23/12) : « Liasse <année> · cases prouvées », « X justes sur Y » (vue=cases-prouvees,
    * api/_compta_cases_prouvees.js). Rien de calculé ici : compteurs, raisons, dates, lignes et noms des pièces lus dans la réponse.
@@ -347,6 +379,7 @@
     const tete = (an) => `<div class="cp-t">${an ? `Liasse ${ui.esc(an)} · cases prouvées` : 'Liasse · cases prouvées'}</div>`;
     if (c._enCours) return `<div class="card pad cp">${tete('')}<div class="s">Lecture des preuves en cours…</div></div>`;
     if (c.sans_carte) return '';
+    if (c.genre === 'location') return carteLocation(c, ui, ouvertes); // lot cases-locations-1
     // lot e48-carte-2 : erreur = phrase française de la réponse (ou de public/compta.js), affichée seule ; jamais le détail technique
     if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="s cp-err">${ui.esc(c.erreur)}</div></div>`;
     if (c.absente) return `<div class="card pad cp">${tete('')}<div class="s">${ui.esc(c.note || 'Pas de liasse rangée')}</div></div>`;

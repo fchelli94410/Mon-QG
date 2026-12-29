@@ -1,0 +1,126 @@
+{
+  "lot": "grand-livre-page-2",
+  "code": "894ef381f65c69b1d33617242c018d2ef209ba03",
+  "cas": [
+    {
+      "cas": "Location meublée, environ 1 800 écritures et 3 800 lignes par an (compté en base le 28/12, 2025 et 2026)",
+      "conforme": true,
+      "resultat": "Journal inventé de plus de 3 500 lignes, base à 200 ms par lecture : page puis compte ouverts en moins de 5 s à 390 et 1440, une seule lecture du grand livre, 100 lignes puis 200 après « Voir les suivantes » (GLP-E1)"
+    },
+    {
+      "cas": "Société tenue par l'appli, journal actif, année en cours ou passée",
+      "conforme": true,
+      "resultat": "Société inventée, journal rangé par le vrai module des faits, vraie route : même page, année gardée, nom lu dans la liste (GLP-E3) ; « Validé » et « Brouillon » tels que lus (GLP-7)"
+    },
+    {
+      "cas": "Compte replié dans la liste",
+      "conforme": true,
+      "resultat": "Nombre de lignes, sans preuve, solde et sens lus (GLP-E1, GLP-5) ; solde nul « soldé » (GLP-2)"
+    },
+    {
+      "cas": "Compte ouvert, ligne touchée",
+      "conforme": true,
+      "resultat": "Libellé, montant avec sens, total lu avec sens, détail complet dans la page (GLP-E1)"
+    },
+    {
+      "cas": "« Banque » d'une ligne",
+      "conforme": true,
+      "resultat": "Date, montant, sens et compte du relevé ; absent : « ligne de relevé à revoir » ; à-nouveau : « repris au 1er janvier » (GLP-3, GLP-E1, GLP-E2)"
+    },
+    {
+      "cas": "Origine « écriture de l'appli » : achats de carte (CB, leur référence est une part de ligne de relevé), ventes lettrées avec leur encaissement, mouvements repris du cabinet (BR), comptes suivis (PS), fin d'année",
+      "conforme": true,
+      "resultat": "« pas encore montrée ici », jamais « aucune » ; essai rouge quand on écrit « aucune » (GLP-3, GLP-E2)"
+    },
+    {
+      "cas": "« En face » : écriture à deux lignes, ou jusqu'à 41 lignes (maximum vu en base)",
+      "conforme": true,
+      "resultat": "Un autre compte, « et 37 autres » sur l'à-nouveau, « même compte » (GLP-4, GLP-E2)"
+    },
+    {
+      "cas": "Filtre « Sans preuve · N »",
+      "conforme": true,
+      "resultat": "Nombre lu, comptes et lignes à prouver seulement, étiquette « sans preuve » de chaque ligne comparée au statut lu (essai rouge quand elle dit « prouvé »), solde du compte inchangé, « N lignes montrées sur M » (GLP-5, GLP-E2)"
+    },
+    {
+      "cas": "Recherche par compte, nom ou montant : « elec », « Élec », « 60 », « 60,00 », « 1 200 », espaces et signes",
+      "conforme": true,
+      "resultat": "Accents, majuscules, espaces, signe, montant au centime, nombre dans les libellés, jamais le total après la ligne, cumul avec le filtre (GLP-6, GLP-E2) ; essai rouge quand le signe compte"
+    },
+    {
+      "cas": "« Télécharger »",
+      "conforme": true,
+      "resultat": "Fichier de la même route et de la même année ; phrase sur « prouvé » mesurée juste sous les boutons, au-dessus du premier compte, sans défiler, à 390 et 1440 (GLP-E6) ; 400, 503, session finie, page de code, fichier sans date et coupure : phrase, la page lue reste ; 409, ou date du fichier différente : phrase et « Réessayer », plus aucun montant ; relu ensuite en entier, recherche et filtre remis à neuf (GLP-E5) ; 403 joué par le relecteur, pas dans les tests"
+    },
+    {
+      "cas": "Réponse sans montant : jamais calculé, en erreur, à recalculer, illisible, différent de la balance, société sans grand livre, année refusée",
+      "conforme": true,
+      "resultat": "Phrase, aucun montant ni nombre (essai qui cherche tout chiffre dans la phrase), erreur sans phrase dite sans numéro, pas de « Réessayer » sur 400, sinon il relit (GLP-E4)"
+    },
+    {
+      "cas": "Société seulement : ligne « repris de N-1, jamais une preuve »",
+      "conforme": true,
+      "resultat": "« repris de l'an dernier », ni prouvé ni sans preuve (GLP-5), vu dans la page (GLP-E6)"
+    },
+    {
+      "cas": "Ligne « prouvé » au journal",
+      "conforme": true,
+      "resultat": "« prouvé » absent de la liste, « Papier : pas encore montré ici » (GLP-E1, GLP-E2) ; fichier averti sous « Télécharger » (GLP-E6)"
+    },
+    {
+      "cas": "Réserves du journal ou écritures refusées",
+      "conforme": true,
+      "resultat": "Refusées, relevés à revoir, réserves en mots simples, code inconnu dit une fois sans nombre, avec puis sans nombre dit une fois, deux nombres dits tous les deux, date de Paris (GLP-7, GLP-E1)"
+    },
+    {
+      "cas": "Ligne dont le débit et le crédit sont tous deux remplis, négatifs ou à zéro",
+      "conforme": true,
+      "resultat": "Les deux champs montrés, négatif gardé, zéro sans sens (GLP-2), vus dans la page (GLP-E6)"
+    },
+    {
+      "cas": "Compte sans intitulé, libellé vide, libellé contenant du code de page, nom très long",
+      "conforme": true,
+      "resultat": "Libellé avec du code de page montré en texte, « sans libellé », « intitulé non lu », nom très long sans débordement à 390 et 1440 (GLP-E1, GLP-E2, GLP-E6) ; essai rouge sans échappement"
+    },
+    {
+      "cas": "Changement d'entité par le nom en haut",
+      "conforme": true,
+      "resultat": "Liens vers la page de l'autre entité, même année, « Perso » absent ; chaque entité est une page neuve, donc aucune réponse tardive de l'ancienne (GLP-8, GLP-E3)"
+    },
+    {
+      "cas": "Adresse sans entité ou sans année, année illisible, entité inconnue ou « perso »",
+      "conforme": true,
+      "resultat": "Entité absente : location meublée ; inconnue ou « perso » : refus sans chiffre ; année absente : année en cours ; année illisible : phrase de refus, aucune année en tête (GLP-8, GLP-E4)"
+    },
+    {
+      "cas": "Entrée et sortie de la page",
+      "conforme": true,
+      "resultat": "Retour vers la compta de la même entité et de la même année (GLP-E3) ; aucun écran n'y mène encore, comme prévu"
+    },
+    {
+      "cas": "Écarts avec la maquette validée, tous dits ici",
+      "conforme": true,
+      "resultat": "Captures à 390 et 1440 comparées à l'écran 4 : comptes fermés groupés dans une carte, compte ouvert dans la sienne ; seuls les écarts de la fiche"
+    },
+    {
+      "cas": "Clavier et lecteur d'écran",
+      "conforme": true,
+      "resultat": "Au clavier, la première ligne ajoutée a la main (GLP-E1) ; nombre de comptes trouvés annoncé (GLP-E2) ; tous les boutons et liens mesurés à 44 px au moins, écrans de refus et de session finie compris (GLP-E4, GLP-E5, GLP-E6)"
+    },
+    {
+      "cas": "La réponse commence puis s'arrête en route",
+      "conforme": true,
+      "resultat": "En-têtes reçus, corps arrêté, horloge avancée de 22 s : « trop de temps » ; connexion fermée au milieu : « ne répond pas » (GLP-E4)"
+    },
+    {
+      "cas": "Montant cherché avec un point de milliers : « 1.200 », seul ou suivi d'une virgule et de deux chiffres",
+      "conforme": true,
+      "resultat": "Point de milliers reconnu, avec et sans centimes, un ou plusieurs ; point et deux chiffres = centimes ; virgule et trois chiffres : pas un montant (GLP-6)"
+    },
+    {
+      "cas": "Limites rendues par la route, deux par grand livre",
+      "conforme": true,
+      "resultat": "Les quatre limites des deux routes, lues dans leur module, dites en deux phrases simples ; une limite inconnue recopiée (GLP-7)"
+    }
+  ]
+}

@@ -360,7 +360,7 @@
         "nombre": 216,
         "version": "imprimes-2026-v1",
         "empreinte": "pmnmdlfjeagebgipfldhbmgcpbmccdfnlooblieolgcdjmcpphmbgidkpchljpgh",
-        "statut": "modèle 2026, à revoir au millésime 2027 ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
+        "statut": "modèle des revenus 2026, déposés en 2027 : paru, relu (config/imprimes-2026.json, millesime2027) ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
       },
       "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
     },
@@ -526,7 +526,7 @@
         "nombre": 216,
         "version": "imprimes-2026-v1",
         "empreinte": "pmnmdlfjeagebgipfldhbmgcpbmccdfnlooblieolgcdjmcpphmbgidkpchljpgh",
-        "statut": "modèle 2026, à revoir au millésime 2027 ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
+        "statut": "modèle des revenus 2026, déposés en 2027 : paru, relu (config/imprimes-2026.json, millesime2027) ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
       },
       "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
     },

@@ -35,9 +35,13 @@ test('gle-solde : une seule fonction de solde ; balance et auxiliaires du moteur
 
 test('gle-lmnp : location meublée, réponse et export identiques à avant le lot (même journal inventé, même ordre, mêmes champs)', () => {
   const g = grandLivre(journalLmnp(), AN);
-  assert.deepEqual(copie(g), AVANT.lmnp_json);
+  // lot grand-livre-champs-1 : champs ajoutés mis à part (essayés dans tests/grand-livre-champs-1.test.js), version montée ; tout le reste comme avant
+  const { releves, releves_illisibles, ...reste } = copie(g);
+  assert.ok(releves && releves_illisibles === 0);
+  for (const c of reste.comptes) { assert.equal(Object.keys(c).at(-2), 'nb_lignes'); delete c.nb_lignes; }
+  assert.deepEqual({ ...reste, version: AVANT.lmnp_json.version }, AVANT.lmnp_json); assert.equal(g.version, 'grand-livre-2');
   assert.equal(csvGrandLivre(g), AVANT.lmnp_csv);
-  assert.deepEqual(g.comptes.map((/** @type {any} */ c) => Object.keys(c)), AVANT.lmnp_json.comptes.map((/** @type {any} */ c) => Object.keys(c)));
+  assert.deepEqual(reste.comptes.map((/** @type {any} */ c) => Object.keys(c)), AVANT.lmnp_json.comptes.map((/** @type {any} */ c) => Object.keys(c)));
 });
 
 test('gle-1 : un bloc par compte trié ; à-nouveaux, date, numéro ; solde après chaque ligne ; comptes = balance au centime ; lignes = jambes ; brouillon, date du calcul', () => {
