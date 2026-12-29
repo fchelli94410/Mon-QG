@@ -1,6 +1,6 @@
-// Lot valider-clic-1 (étape 48, docs/lancements/LOT-valider-clic-1.json) : POST /api/home?op=valider-annee, corps { e, an, calcul }. Enregistre
-// la validation d'une année de la location meublée, demandée par la personne connectée depuis la page. Seul critère : l'état « pret » que la
-// page montre, relu au clic puis juste avant la fiche. Copie d'abord, fiche ensuite, toutes deux par ajout sans écrasement, puis tout est
+// Lots valider-clic-1 et valider-societe-3 (étape 48, docs/lancements/LOT-valider-clic-1.json) : POST /api/home?op=valider-annee, corps { e, an, calcul }. Enregistre
+// la validation d'une année (location meublée ou société), demandée par la personne connectée depuis la page. Seul critère : l'état « pret » que la
+// page montre, relu au clic puis juste avant la fiche. Copie d'abord (société : le jeu rangé en tient lieu), fiche ensuite, toutes deux par ajout sans écrasement, puis tout est
 // relu : « validée » n'est dit que de ce qui a été relu juste. Journal du serveur : année et code seulement.
 import { CLES } from './_compta_journal_lmnp.js';
 import { jourParis } from './_compta_veille.js';
@@ -9,14 +9,15 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { ecrireGroupe, lireGroupe } from './_compta_base.js';
 import { enFile, porteEcriture } from './_porte.js';
 import { copierEtat } from './_reglages_copie.js';
-import { meuble, MESSAGES as LUS } from './_compta_valider.js';
+import { calculDe, ENTITES, meuble, MESSAGES as LUS, societe } from './_compta_valider.js';
+import { etatGel, remettreValide, validerJournal } from '../compta/preuves/journal-fige.js';
 import { etatGelLmnp, remettreLmnp, validerJournalLmnp } from '../compta/preuves/journal-fige-lmnp.js';
 
 const LMNP = 'LMNP', TAILLE_MAX = 1024;
-const MESSAGES = /** @type {Record<string, string>} */ ({ ...LUS, login: 'Seule la personne connectée peut valider.', 'autre-site': 'Demande refusée : elle ne vient pas de l’appli.', 'demande-illisible': 'Demande illisible, rien n’est enregistré.', societe: 'Valider une société n’est pas encore possible.',
+const MESSAGES = /** @type {Record<string, string>} */ ({ ...LUS, login: 'Seule la personne connectée peut valider.', 'autre-site': 'Demande refusée : elle ne vient pas de l’appli.', 'demande-illisible': 'Demande illisible, rien n’est enregistré.', entite: 'Entité inconnue.',
   'pas-pret': 'Des points bloquent encore cette année, rien n’est enregistré.', 'journal-change': 'Le journal a changé depuis l’affichage, rien n’est enregistré.', 'deja-autre-calcul': 'Cette année est déjà validée, avec un autre calcul que celui affiché.', 'journal-incomplet': 'Le journal est incomplet, rien n’est enregistré.',
   'copie-masquee': 'La sauvegarde ne garderait pas ce journal exactement, rien n’est enregistré.', sauvegarde: 'La sauvegarde est trop vieille ou non vérifiable, rien n’est enregistré.', base: 'La base ne répond pas, réessayez.', 'ecriture-ratee': 'La validation n’a pas pu être enregistrée, réessayez.', 'a-verifier': 'La validation n’a pas pu être vérifiée. Rouvrez la page pour voir son état.', calcul: 'L’appli n’a pas pu préparer la validation, rien n’est enregistré.' });
-const STATUTS = /** @type {Record<string, number>} */ ({ login: 401, 'autre-site': 403, 'demande-illisible': 400, societe: 400, sauvegarde: 423, base: 503, 'ecriture-ratee': 503, 'a-verifier': 503, calcul: 500 });
+const STATUTS = /** @type {Record<string, number>} */ ({ login: 401, 'autre-site': 403, 'demande-illisible': 400, entite: 400, sauvegarde: 423, base: 503, 'ecriture-ratee': 503, 'a-verifier': 503, calcul: 500 });
 const refus = (/** @type {string} */ code) => ({ code });
 
 /** la demande vient d'une page de l'appli : même hôte, dit par le navigateur @param {any} h */
@@ -79,6 +80,49 @@ async function valider(an, calcul, o) {
   return conclure(b.fiche.le);
 }
 
+/**
+ * Société : même ordre. Le jeu affiché est déjà en base, sous l'empreinte de son contenu : aucune copie, la fiche dit lequel est validé.
+ * @param {string} E @param {number} an @param {string} calcul empreinte du jeu affiché @param {any} o
+ */
+async function validerSociete(E, an, calcul, o) {
+  const stockage = o.stockage || stockageQgEtat(), faits = o.faits || creerFaits(stockage), porte = o.porte || porteEcriture, { maintenant } = o;
+  const conclure = async (/** @type {string | null} */ nouvelle) => {
+    try {
+      const g = await etatGel(faits, E, an);
+      if (g.etat === 'absente') return refus('ecriture-ratee');
+      if (g.etat !== 'ok') return refus('a-verifier');
+      if (calculDe(g.fiche.cle) !== calcul) return refus('deja-autre-calcul');
+      const mot = `journal-${E.toLowerCase()}`;
+      if (await faits.cleActive(mot, an) !== g.fiche.cle) { // le robot a rangé un autre journal : le validé redevient l'actif, puis c'est relu
+        await porte(); await remettreValide(faits, E, an, g, maintenant);
+        if (await faits.cleActive(mot, an) !== g.fiche.cle) return refus('a-verifier');
+      }
+      return { code: null, deja: g.fiche.le !== nouvelle, valide_le: jourParis(new Date(g.fiche.le)), papiers: g.fiche.papiers ?? null };
+    } catch { return refus('a-verifier'); }
+  };
+  const preparer = async () => {
+    let lire; try { lire = await societe(E, an, { ...o, faits }, maintenant); } catch { return refus('base'); }
+    const { actif, gel } = lire;
+    if (gel.etat === 'ok') return { valide: true };
+    const r = /** @type {any} */ (lire());
+    if (r.code) return refus(r.code);
+    if (calculDe(actif.cle) !== calcul) return refus('journal-change');
+    if (r.etat !== 'pret') return refus('pas-pret');
+    const f = /** @type {any} */ (validerJournal({ entite: E, an, jeu: actif, cleVerifiee: actif.cle, jugement: { validable: true, raisons: [] }, auteur: 'utilisateur', maintenant, jour: jourParis(maintenant), papiers: r.papiers, ficheLue: { presente: false } }));
+    if (!f.ok) return refus('journal-incomplet');
+    return gardeesExactes([[actif.cle, actif.valeur], [f.cle, f.fiche]]) ? f : refus('copie-masquee');
+  };
+  const a = /** @type {any} */ (await preparer());
+  if (a.valide) return conclure(null);
+  if (a.code) return a;
+  try { await porte(); } catch { return refus('sauvegarde'); }
+  const b = /** @type {any} */ (await preparer()); // un rangement de nuit a pu passer entre-temps
+  if (b.valide) return conclure(null);
+  if (b.code) return b;
+  try { await stockage.inserer([[b.cle, b.fiche]]); } catch { /* réponse perdue ? la relecture dit si la fiche existe */ }
+  return conclure(b.fiche.le);
+}
+
 /** @param {any} requete @param {any} res @param {any} d */
 export async function enregistrer(requete, res, { send, isLoggedIn, maintenant, ...o }) {
   const rendre = (/** @type {string} */ code) => send(res, STATUTS[code] || 409, { ok: false, code, message: MESSAGES[code] || MESSAGES.calcul });
@@ -87,10 +131,11 @@ export async function enregistrer(requete, res, { send, isLoggedIn, maintenant, 
   if (!memeSite(requete.headers)) return rendre('autre-site');
   const q = await demandeLue(requete);
   if (!q) return rendre('demande-illisible');
-  if (q.e.toUpperCase() !== LMNP) return rendre('societe');
+  const E = q.e.toUpperCase(), meublee = E === LMNP;
+  if (!meublee && !Object.hasOwn(ENTITES, E)) return rendre('entite');
   /** @type {any} */ let r;
-  try { r = await enFile(`valider:${q.an}`, () => valider(q.an, q.calcul, { ...o, maintenant })); } catch { r = refus('calcul'); }
-  console.log('valider-annee', 'valider', q.an, r.code || (r.deja ? 'deja' : 'ok'));
+  try { r = await enFile(`valider:${E}:${q.an}`, () => (meublee ? valider(q.an, q.calcul, { ...o, maintenant }) : validerSociete(E, q.an, q.calcul, { ...o, maintenant }))); } catch { r = refus('calcul'); }
+  console.log('valider-annee', 'valider', ...(meublee ? [] : [E]), q.an, r.code || (r.deja ? 'deja' : 'ok'));
   if (r.code) return rendre(r.code);
   return send(res, 200, { ok: true, code: null, deja: r.deja, valide_le: r.valide_le, papiers: r.papiers });
 }

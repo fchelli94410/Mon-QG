@@ -118,7 +118,7 @@ for (const nom of ['intermediaires', 'classement']) test(`robot ${nom} en entier
   if (nom === 'classement') {
     // vraies règles, libellés inventés : ligne sans règle, ligne qui attend sa pièce, virement interne sans l'autre côté
     const ligne = (/** @type {number} */ rang, /** @type {string} */ libelle) => ({ id: `l${rang}`, releve: 'r', compte: 'SG', rang, date: `${AN + 1}-03-0${rang}`, montant: -1000 * rang, libelle });
-    const pris = robot(nom, AN + 1, { ...BASE, [`fecfaits:${AN + 1}`]: ABSENT, lignes: { ok: true, lignes: [ligne(1, 'ZZZ INVENTE'), ligne(2, 'PRLV ACCM EAU INVENTE'), ligne(3, 'VIR EPARGNE EXPRESS')] } }).dit;
+    const pris = robot(nom, AN + 1, { ...BASE, [`fecfaits:${AN + 1}`]: ABSENT, lignes: { ok: true, lignes: [ligne(1, 'ZZZ INVENTE'), ligne(2, 'PRLV EDF PARTICULIER INVENTE'), ligne(3, 'VIR EPARGNE EXPRESS')] } }).dit;
     for (const re of [/ÉCART 1 ligne\(s\) sans règle/, /ÉCART pieces : 1 ligne/, /ÉCART interne : 1 virement/, /comptes et prêts non comparés.*virements internes : écart/]) assert.match(pris, re);
  assert.match(avec.dit, new RegExp(`ÉCART FEC ${AN} absent`)); assert.doesNotMatch(avec.dit, /APPEL fecfaits/); }
 });

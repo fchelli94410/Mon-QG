@@ -1294,6 +1294,8 @@
     ".comparaison.causes_calculees[].lignes",
     ".comparaison.causes_calculees[].lignes[]",
     ".comparaison.causes_calculees[].motif",
+    ".comparaison.causes_calculees[].pieces",
+    ".comparaison.causes_calculees[].pieces[]",
     ".comparaison.causes_calculees[].type",
     ".comparaison.causes_non_calculees[]",
     ".comparaison.causes_non_calculees[].compte",

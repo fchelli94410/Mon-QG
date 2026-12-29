@@ -13,6 +13,7 @@ export const GROUPES = Object.freeze([
 const FRAICHEUR = { ou: 'général', champ: 'à jour', exige: 'mêmes jeux et mêmes versions du code', vu: 'attendu non fourni', nombre: 1 };
 const LIGNES = { ou: 'grand livre', champ: 'lignes', exige: 'chaque ligne comptée une fois, par son statut', vu: 'lignes-non-comptees', nombre: null };
 const NON_LU = { ou: 'journal', champ: 'contrôles de l\'appli', exige: 'banque, équilibre, emprunts et écarts avec l\'expert-comptable lus justes', vu: 'controle-non-lu', nombre: null };
+const DITS = { banque: 'Chaque compte bancaire suivi tombe juste avec son relevé du 31 décembre.', equilibre: 'Débits et crédits sont égaux.', sansEmprunt: 'Aucun emprunt dans le journal.', expert: 'Chaque écart avec l’expert-comptable a sa raison.' };
 /** société : raisons qui disent que tout n'est pas compté */
 const RESTE = { vus: ['a-prouver', 'repris-cabinet', 'virement interne à prouver'], champs: ['.controles.a_prouver', '.controles.ventes.a_prouver'] };
 /** champs qui portent un code : il vaut un, quel que soit le nombre de choses en cause ; nombre non rendu */
@@ -73,9 +74,22 @@ export function controlesLus(v, comparaison, an) {
   if (!j || !j.controles_banque || !plein(j.controles_banque.soldes) || !j.controles_banque.soldes.every((/** @type {any} */ s) => s && s.egal === true && s.date === `${an}-12-31`)) return null;
   if (!j.controles || j.controles.equilibre !== true || !Array.isArray(j.prets) || !j.prets.every((/** @type {any} */ p) => p && p.ecart_restant_du === 0)) return null;
   if (!c || !plein(c.comptes) || !c.comptes.every(zero) || !c.resultat || c.resultat.sans_cause !== 0) return null;
-  return [{ id: 'banque', juste: true, texte: 'Chaque compte bancaire suivi tombe juste avec son relevé du 31 décembre.' }, { id: 'equilibre', juste: true, texte: 'Débits et crédits sont égaux.' },
-    j.prets.length ? { id: 'emprunts', juste: true, texte: 'Le reste dû de chaque emprunt du journal est celui de la banque.' } : { id: 'emprunts', juste: false, texte: 'Aucun emprunt dans le journal.' },
-    { id: 'expert', juste: true, texte: 'Chaque écart avec l’expert-comptable a sa raison.' }];
+  return [{ id: 'banque', juste: true, texte: DITS.banque }, { id: 'equilibre', juste: true, texte: DITS.equilibre },
+    j.prets.length ? { id: 'emprunts', juste: true, texte: 'Le reste dû de chaque emprunt du journal est celui de la banque.' } : { id: 'emprunts', juste: false, texte: DITS.sansEmprunt },
+    { id: 'expert', juste: true, texte: DITS.expert }];
+}
+/**
+ * Lot valider-societe-3 : les mêmes quatre contrôles, lus dans le journal rangé d'une société. Un écart ou un résultat a une cause écrite
+ * (« a-prouver » n'en est pas une). Emprunt : ce journal ne contrôle aucun reste dû ; un compte d'emprunt (16, dépôts reçus 165 à part) = null.
+ * @param {any} v jeu « journal-<société> » @param {number} an @returns {{ id: string, juste: boolean, texte: string }[] | null}
+ */
+export function controlesSociete(v, an) {
+  const k = v && v.controles, c = v && v.comparaison, plein = (/** @type {any} */ l) => Array.isArray(l) && l.length > 0;
+  const cause = (/** @type {any} */ x) => !!x && (x.egal === true || (x.egal === false && typeof x.cause === 'string' && x.cause.trim() !== '' && x.cause !== 'a-prouver'));
+  if (!k || k.equilibre !== true || !plein(k.soldes_banque) || !k.soldes_banque.every((/** @type {any} */ s) => s && s.egal === true && s.date === `${an}-12-31`)) return null;
+  if (!v.balance || typeof v.balance !== 'object' || Array.isArray(v.balance) || Object.keys(v.balance).some((n) => /^16(?!5)/.test(n))) return null;
+  if (!c || c.sansCause !== 0 || !plein(c.lignes) || !c.lignes.every(cause) || !cause(c.resultat_avant_is)) return null;
+  return [{ id: 'banque', juste: true, texte: DITS.banque }, { id: 'equilibre', juste: true, texte: DITS.equilibre }, { id: 'emprunts', juste: false, texte: DITS.sansEmprunt }, { id: 'expert', juste: true, texte: DITS.expert }];
 }
 /** dépenses sans facture tranchées par choix écrit, comptées ou non : nombre du code « sans-justificatif » du journal ; absent = 0, illisible = null @param {any} v */
 export function choixLus(v) {
@@ -87,7 +101,8 @@ export function choixLus(v) {
  * @param {{ entite: string, an: number, gl: any, jugement?: any, rechercheLue?: boolean, perime?: boolean, valide_le?: string | null, controle_le?: string | null, controles?: any[] | null, choix?: number | null, papiers?: any }} e
  *   gl : grand livre du même journal ; jugement : jugerJournal du même journal ; perime : une source comparée a changé ; valide_le : jour de
  *   la validation (heure de Paris) d'une année déjà validée ; controle_le : début du dernier calcul complet de ce journal, null s'il ne vaut plus ;
- *   controles, choix : controlesLus et choixLus du même journal, exigés pour « pret » et rendus avec lui seulement ;
+ *   controles, choix : controlesLus et choixLus du même journal, exigés pour « pret » et rendus avec lui seulement ; société : controlesSociete, et choix
+ *   null, son journal n'en porte pas le nombre ;
  *   papiers : ceux de la fiche d'une année validée, rendus tels quels
  */
 export function lectureValider({ entite, an, gl, jugement, rechercheLue = false, perime = false, valide_le = null, controle_le = null, controles = null, choix = null, papiers = null }) {
@@ -96,6 +111,6 @@ export function lectureValider({ entite, an, gl, jugement, rechercheLue = false,
   if (perime) return { ...tete, etat: 'bloque', valide_le: null, lignes: null, groupes: grouper([{ ...FRAICHEUR, vu: 'périmé' }]), papiers: null };
   const dite = jugement.raisons.some((/** @type {any} */ x) => x.champ === 'à jour'), frais = !dite && !!controle_le, lignes = lignesDe(gl);
   const raisons = [...(dite || frais ? [] : [FRAICHEUR]), ...jugement.raisons, ...(lignes ? [] : [LIGNES])];
-  if (!raisons.length && (!controles || choix === null)) raisons.push(NON_LU);
+  if (!raisons.length && (!controles || (choix === null && entite === 'LMNP'))) raisons.push(NON_LU);
   return { ...tete, etat: raisons.length ? 'bloque' : 'pret', ...(raisons.length ? {} : { controles, choix }), valide_le: null, controle_le: frais ? controle_le : null, lignes, groupes: grouper(raisons), papiers: papiersDe(jugement, rechercheLue, entite !== 'LMNP') };
 }

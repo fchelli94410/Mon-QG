@@ -218,7 +218,9 @@ test('honoraires liés à des travaux ou à un sinistre, mot inconnu : listés ;
 });
 
 test('copropriété ou taxe en banque dont le compte vient de sa règle : vue ; débit du gérant « à prouver » : jamais son acompte', () => {
-  const u = U(-4321, '2031-02-10', { type: 'piece', regle: 'copro-mtv' }), r = RM([dep(9120, 'Appel de fonds Mars 31')], { classement: [u] }); assert.match(r.od[0].lignes[0].raison, /payés aussi en banque/); assert.ok(F(r, M).raisons.some((x) => /copropriété/.test(x))); // inventé
+  const u = U(-4321, '2031-02-10', { type: 'piece', regle: 'copro-stm', bien: 'montevrain' }), r = RM([dep(9120, 'Appel de fonds Mars 31')], { classement: [u] }); assert.match(r.od[0].lignes[0].raison, /payés aussi en banque/); assert.ok(F(r, M).raisons.some((x) => /copropriété/.test(x))); // inventé
+  // lot regles-lues-1 : syndic en banque non déduit : la banque ne charge plus rien, la réserve tombe, l'appel du gérant reste compté une fois
+  const b = RM([dep(9120, 'Appel de fonds Mars 31')], { classement: [U(-4321, '2031-02-10', { type: 'perso', regle: 'copro-mtv' })] }); assert.equal(b.od.length, 1); assert.deepEqual(jambes(b), jambes(r)); assert.doesNotMatch(b.od[0].lignes[0].raison, /payés aussi/); // inventé
   assert.match(une(dep(9120, 'Appel de fonds'), { classement: [U(-4321, '2031-02-10', { type: 'lmnp', regle: 'x', pcg: '614000' })] }).od[0].lignes[0].raison, /payés aussi/); // inventé
   const a = R({ 11: [rec(31000, '09/11/2031 de ZORGLUB acompte', { date: '2031-11-09' })] }, { classement: [U(-31000, '2031-11-09', { statut: 'a-prouver' })] }); assert.equal(complet(a).ecartees, 1); // inventé
 });

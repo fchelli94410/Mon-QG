@@ -52,6 +52,27 @@ export function etatConditionnelBase(appel) {
       }
       throw new Error('etatNoms : trop de lignes, lecture incomplète refusée');
     },
+    /** Lot textes-complets-1 : clés d'un préfixe dont la valeur n'a pas complet = true (champ absent compris), clés seules ; coupée = erreur
+     * @param {string} p @returns {Promise<string[]>} */
+    async etatIncomplets(p) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle&cle=like.${encodeURIComponent(p + '*')}&or=(valeur->>complet.is.null,valeur->>complet.neq.true)&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l.map((/** @type {any} */ x) => String(x.cle)));
+        if (l.length < 1000) return out;
+      }
+      throw new Error('etatIncomplets : trop de lignes, lecture incomplète refusée');
+    },
+    /** Lot textes-complets-1 : quelques champs (texte ou null) des clés données, jamais la valeur entière ; clé absente = non rendue
+     * @param {string[]} cles @param {string[]} champs @returns {Promise<Record<string, string | null>[]>} */
+    async etatChamps(cles, champs) {
+      const out = [], sel = champs.map((k) => `${k}:valeur->>${k}`).join(',');
+      for (let i = 0; i < cles.length; i += 100) {
+        const l = (await appel(`qg_etat?select=cle,${sel}&cle=in.(${encodeURIComponent(cles.slice(i, i + 100).map((c) => `"${c}"`).join(','))})`)) || [];
+        out.push(...l);
+      }
+      return out;
+    },
   };
 }
 
@@ -67,6 +88,11 @@ export function etatConditionnelMemoire(etat) {
       if (((await etatLireMaj(c))?.maj ?? null) !== majLue) return false;
       dater(c); etat.set(c, v);
       return true;
+    },
+    async etatIncomplets(/** @type {string} */ p) { return [...etat].filter(([c, v]) => c.startsWith(p) && !(v && v.complet === true)).map(([c]) => c).sort(); },
+    async etatChamps(/** @type {string[]} */ cles, /** @type {string[]} */ champs) {
+      const brut = (/** @type {any} */ v, /** @type {string} */ k) => (v && typeof v === 'object' && v[k] != null ? (typeof v[k] === 'object' ? JSON.stringify(v[k]) : String(v[k])) : null);
+      return cles.filter((c) => etat.has(c)).map((c) => ({ cle: c, ...Object.fromEntries(champs.map((k) => [k, brut(etat.get(c), k)])) }));
     },
     async etatNoms(/** @type {string} */ p, /** @type {string} */ mot) {
       return [...etat].filter(([c, v]) => c.startsWith(p) && v && String(v.nom ?? '').toLowerCase().includes(mot.toLowerCase())).map(([cle, v]) => ({ cle, nom: v.nom })).sort((a, b) => (a.cle < b.cle ? -1 : 1));

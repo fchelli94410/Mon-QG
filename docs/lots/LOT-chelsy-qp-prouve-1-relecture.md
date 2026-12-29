@@ -33,3 +33,12 @@ Zéro GRAVE.
 ## FAIBLE
 
 - La garde de montant de contrepartieQpProuvee répète une égalité déjà vraie par construction (candidat au montant de la quote-part, égale à la quote-part imprimée par lirePvSci). Ce n'est pas un second calcul : deux valeurs lues sont comparées, par prudence.
+
+## Relecture du correctif a49458d2 (29/12/2026, relecteur indépendant, ni auteur du lot ni du correctif)
+
+- nouveau relu : 5f6ca87540d09dfe0e36af972d68e45375a21b05 (essais refaits sur le code a49458d24c64dfaa1f4b015b53f1ee1fcc612937) ; base inchangée : fc05ce5cbe03d1efacc95fc25352f5ab36f6c18c.
+- Le correctif ne change qu'une ligne de tests/chelsy-qp-prouve.test.js (qpp-3, cas « un centime d'écart »), refusée par le contrôle des valeurs privées de la branche. Montants inventés : crédit 249,99 au lieu de 250,01, soldes 150,01 et 180,01. Calcul vérifié : solde 400,00, crédit 249,99, solde 150,01, débit 30,00, solde 180,01 ; Total débit 430,00, crédit 249,99, solde 180,01 : relevé cohérent, accepté par le lecteur, un centime sous la quote-part de 250,00. Le cas teste toujours ce qu'il annonce.
+- Panne sur une copie (worktree, remise à l'identique) : garde de rapprocherCc seule retirée : 8/8 vert, contrepartieQpProuvee refuse encore ; garde de contrepartieQpProuvee seule retirée : qpp-1 rouge (« un centime d'écart »), qpp-3 vert car rapprocherCc refuse ; les deux retirées : qpp-1 et qpp-3 rouges sur « un centime d'écart ». Un code qui accepterait l'écart fait donc échouer le test.
+- bash tests/syntaxe.sh : OK. TZ=Europe/Paris node --test tests/chelsy-qp-prouve.test.js tests/valeurs-privees.test.js : 13 réussis, 0 échec, 3 sautés (valeurs-privees : clé des vraies données absente sur ce poste, tourne en recette).
+- Les fusions d'autres lots entre l'ancien relu et a49458d2 sont couvertes par leurs propres fiches (controle-lot ne signalait que a49458d2).
+- Contrôle des montants à séparateur sur le diff a49458d2..HEAD : vide. Zéro GRAVE. Verdict inchangé : pro.
