@@ -1,11 +1,11 @@
 {
   "lot": "FCI-34-portefeuille-1",
-  "code": "39049532e30aa00c0eda60819bb7509823daf040",
+  "code": "c6f6852cce9cf1059b3ae79a0d42b4ef080e5d0d",
   "cas": [
     {
       "cas": "Exercice réel de l'entité : dix achats et ventes d'une seule valeur, chaque vente soldant toute la position, relevé de portefeuille arrêté après la clôture sans ligne de position, aucun mouvement du compte espèces titres entre la clôture et la date d'arrêté, relevé espèces chargé qui couvre cette période.",
       "conforme": true,
-      "resultat": "Essai réel en lecture seule sur les vrais papiers de l'entité (relevé de portefeuille lu depuis OneDrive en mémoire, journal, inventaire, historique et FEC de N-1 rangés lus par SELECT, rien écrit en base) : relevé rangé (documents 1, lus 1, à prouver 0, complet), position vide, type de contrat et empreinte du n° imprimés égaux au réglage (M1 de l'avis de règle). A. Règle réelle du dépôt (C. com. art. L123-12 non recopié) : clôture à prouver « texte L123-12 à recopier », aucun effet : 140 lignes à prouver avant et après. B. Champ L123-12 rempli en mémoire seulement : clôture prouvée avec 7 contrôles vrais (relevés espèces sans trou de la clôture à l'arrêté, aucune ligne espèces dans la période, 5 ventes chacune appariée à un seul achat, ouverture lue par le FEC de N-1 sans à-nouveau non nul, solde nul, dépréciation sans objet) ; les 25 jambes du compte titres sortiraient des lignes à prouver (140 avant, 115 après, calculé), sœurs déjà prouvées. Limite écrite : historique des titres de l'exercice suivant non rangé. Montants dans le compte rendu hors dépôt seulement."
+      "resultat": "Essai réel en lecture seule sur les vrais papiers de l'entité (relevé de portefeuille lu depuis OneDrive en mémoire, journal, inventaire, historique et FEC de N-1 rangés lus par SELECT, rien écrit en base) : relevé rangé (documents 1, lus 1, à prouver 0, complet), position vide, type de contrat imprimé égal au réglage et titulaire imprimé égal à la forme et au nom de l'entité lus en config (M1 de l'avis de règle ; empreinte du n° retirée le 29/12/2026). A. Règle réelle du dépôt (C. com. art. L123-12 non recopié) : clôture à prouver « texte L123-12 à recopier », aucun effet : 140 lignes à prouver avant et après. B. Champ L123-12 rempli en mémoire seulement : clôture prouvée avec 7 contrôles vrais (relevés espèces sans trou de la clôture à l'arrêté, aucune ligne espèces dans la période, 5 ventes chacune appariée à un seul achat, ouverture lue par le FEC de N-1 sans à-nouveau non nul, solde nul, dépréciation sans objet) ; les 25 jambes du compte titres sortiraient des lignes à prouver (140 avant, 115 après, calculé), sœurs déjà prouvées. Limite écrite : historique des titres de l'exercice suivant non rangé. Montants dans le compte rendu hors dépôt seulement."
     },
     {
       "cas": "Piège, relevé daté après le 31/12 : le relevé de portefeuille porte une date d'arrêté de l'exercice suivant, et son nom et son dossier d'une autre année que l'exercice jugé.",
@@ -75,7 +75,7 @@
     {
       "cas": "Données inventées : relevé de portefeuille qui imprime le n° du compte-titres et le nom du titulaire.",
       "conforme": true,
-      "resultat": "PF-1 (données inventées) et essai réel : faits rangés « arrete », « contrat » (type et empreinte SHA-256 du n°, jamais le n°), « position » ; PF-25 : relevé d'un autre contrat ou d'un autre n° rangé sous le bon nom écarté avec sa raison ; ni le n° du compte titres ni le nom du titulaire dans les faits ni dans le journal."
+      "resultat": "PF-1 (données inventées) et essai réel : faits rangés « arrete », « contrat » (type et titulaire imprimé), « position » ; ni le n° du compte titres ni son empreinte (retirée le 29/12/2026 : une empreinte sans sel d'un n° de 11 chiffres se retrouve en essayant toutes les valeurs), ni l'adresse ; PF-25 : relevé d'un autre contrat ou d'un autre titulaire rangé sous le bon nom écarté avec sa raison ; réglage sans contrat ou sans référence de titulaire lisible : « rattachement illisible ». Recherche du n° réel et de son empreinte dans l'arbre du dépôt : 0 résultat."
     },
     {
       "cas": "Chelsy et toute entité sans réglage de clôture des titres : passées dans le code du lot.",
