@@ -114,7 +114,7 @@ function codePieces(l, u, vs, x, usages, deja) {
 /**
  * Juge chaque ligne de la liste contre le classement du jour.
  * @param {{ an: number, liste: ReturnType<typeof lirePapiersLus>, unites: Map<string, any>, libelles: Record<string, any>, verdicts: any,
- *   credits: { date: string, montant: number }[], suivants?: { date: string, montant: number }[], nonClassees?: any[], delai: number, doubles: Set<string>, choisies: Set<string>, reglees: Map<string, any> | null, pieces?: any, deja?: Set<number> }} e
+ *   credits: { date: string, montant: number }[], suivants?: { date: string, montant: number }[], nonClassees?: any[], delai: number, doubles: Set<string>, choisies: Set<string>, reglees: Map<string, any> | null, pieces?: any, deja?: Set<number>, expliquees?: Map<string, any> }} e
  *   credits : crédits de l'exercice qui peuvent rembourser un achat ; suivants : crédits de la banque datés de l'exercice suivant ; nonClassees : dépenses au classement absent ou illisible
  *   unites : unités écrites au journal, par identifiant ; choisies : lignes tranchées par l'utilisateur ; reglees : dettes de l'exercice précédent réglées
  *   pieces : contextePieces ; deja : montants des charges et dettes écrites ailleurs (lignes reliées seulement)
