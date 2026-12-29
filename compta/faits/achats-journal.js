@@ -15,10 +15,22 @@
 //   - TVA virée de l'attente vers le déductible à la date de la ligne levée, si la règle de déduction de la case de TVA l'accepte
 //     (ca3-entite.js › achatRefus, seul calcul, M2) ; toujours « à prouver » tant que CGI 269-2-c et 271-I-2 ne sont pas recopiés ;
 //   - aucun règlement écrit ici : la ligne de banque débite déjà le 401 du fournisseur (règle de classement de l'entité).
+// Lot FCI-78-achats-2 (29/12/2026, fiche docs/lancements/LOT-FCI-78-achats-2.json, avis avant code « pro » M1 à M6 ; règle 2 de
+// l'utilisateur du 28/12/2026 : prouvé = document ET paiement en banque au centime) :
+//   - une ligne gardée n'est levée que si |montant| = somme des TTC de ses factures, au centime (M3, revérifié ici) ;
+//   - jambes 401 et TVA en attente posées « à prouver », puis, APRÈS la boucle des lignes de banque, « prouve » seulement si la règle
+//     est « pro », sans avoir douteux, et si la facture est SEULE payée par une ligne levée (condition d'entite-achat-paye-1,
+//     journal-entite.js › achatsPayes, reprise sans la recoder : une ligne de banque par écriture AC, débit = crédit) ; sinon la
+//     raison dit ce que le code voit : aucun paiement relié dans l'exercice, ligne <id> non levée, ou ligne <id> pour plusieurs
+//     factures ; jamais « non payée » ;
+//   - écritures AC à la source « achat-<n°> » (SOURCE_AC) : achatsPayes les juge après relierReglements et peut seulement retirer un
+//     « prouvé » (ligne non reliée, autre auxiliaire, autre montant).
 import { empreinteTva } from './achats-entite.js';
 import { CHOIX_CONFIG } from './don-fait.js';
 
-export const VERSION_ACHATS_JOURNAL = 'achats-journal-1';
+export const VERSION_ACHATS_JOURNAL = 'achats-journal-2'; // 2 : prouvé seulement si payée et reliée au centime (FCI-78-achats-2)
+/** source des écritures AC de ce module (« achat-<n°> ») : reconnue par journal-entite.js › achatsPayes */
+export const SOURCE_AC = 'achat-';
 export const RAISONS_AC = {
   nonLus: 'factures d\'achat non lues : aucune écriture AC',
   incomplet: 'jeu des factures d\'achat incomplet : aucune écriture AC',
@@ -36,9 +48,14 @@ export const RAISONS_AC = {
   avoirTouche: 'avoir du même fournisseur et du même total rangé : la facture peut être annulée',
   double: 'n° de facture lu deux fois chez ce fournisseur : aucune écriture',
   dette: 'dette au 31/12 à prouver : un débit du même fournisseur reste à prouver dans l\'exercice',
-  tvaAttente: 'TVA de facture(s) non payée(s) gardée au compte d\'attente au 31/12 ; le cabinet la déduit à la facture : écart avec son grand livre, à comparer',
-  fnp: 'facture écrite par le chemin des factures à recevoir : sa TVA est restée au compte d\'attente de ce chemin, rien n\'est viré depuis l\'attente des achats'
+  tvaAttente: 'TVA de facture(s) sans paiement relié dans l\'exercice gardée au compte d\'attente au 31/12 ; le cabinet la déduit à la facture : écart avec son grand livre, à comparer',
+  fnp: 'facture écrite par le chemin des factures à recevoir : sa TVA est restée au compte d\'attente de ce chemin, rien n\'est viré depuis l\'attente des achats',
+  sansPaiement: 'aucun paiement relié dans l\'exercice' // lot FCI-78-achats-2 (M2) : aucune ligne de banque de l'exercice ne porte la facture dans ses clés de preuve
 };
+/** lot FCI-78-achats-2 (M2) : une ligne de banque porte la facture dans ses clés de preuve mais n'est pas levée @param {string} id */
+export const raisonNonLevee = (id) => `paiement non relié : ligne de banque ${id} non levée`;
+/** lot FCI-78-achats-2 : ligne levée qui paie plusieurs factures : aucune n'est payée seule au centime (achatsPayes) @param {string} id */
+export const raisonPlusieurs = (id) => `paiement relié par la ligne de banque ${id} pour plusieurs factures : aucun paiement de cette seule facture au centime`;
 const regleEnAttente = (/** @type {string} */ id) => `règle ${id} en attente (verdict d'un expert-comptable)`;
 const num = (/** @type {any} */ x) => typeof x === 'string' && /^\d{6,}$/.test(x);
 const entier = (/** @type {any} */ x) => Number.isSafeInteger(x);
@@ -110,7 +127,7 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
   for (const f of factures) { const k = `${f.fournisseurTva}|${f.numero}`; numeros.set(k, (numeros.get(k) || 0) + 1); }
   /** @type {Map<string, string>} */ const ecrites = new Map(); // clé du fait de la facture → auxiliaire (facture écrite, sans doute d'avoir)
   const parCle = new Map(factures.map((f) => [f.cle, f]));
-  /** @type {{ f: any, aux: string }[]} */ const posees = [];
+  /** @type {{ f: any, aux: string, sur: boolean, jambes: any[] }[]} */ const posees = [];
   const pasEcrite = (/** @type {any} */ f, /** @type {string} */ raison, /** @type {any} */ t = null) => {
     if (dansAn(f.date) && !f.autreExercice) controle.a_prouver++;
     statuts.push({ quoi: `facture d'achat ${f.numero || '(n° non lu)'}`, statut: 'a-prouver', raison, comptes: t ? comptesTiers(t) : tous });
@@ -131,34 +148,39 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
     const motifs = Object.entries(/** @type {Record<string, string>} */ (t.charges || {}));
     const comptes = f.lignes.map((/** @type {any} */ l) => { const ms = motifs.filter(([m]) => new RegExp(m, 'iu').test(sansAccents(l.libelle))); return ms.length === 1 ? String(ms[0][1]) : null; });
     if (comptes.some((/** @type {any} */ c) => c === null)) { pasEcrite(f, RAISONS_AC.motif, t); continue; }
-    posees.push({ f, aux });
     const douteuse = touchee(f), sur = pro && !douteuse;
-    const rJambe = douteuse ? RAISONS_AC.avoirTouche : sur ? null : regleEnAttente(A.regle);
+    // lot FCI-78-achats-2 : jamais « prouve » ici ; le statut des jambes 401 et TVA est posé après la boucle des lignes de banque
+    const rJambe = douteuse ? RAISONS_AC.avoirTouche : sur ? RAISONS_AC.sansPaiement : regleEnAttente(A.regle);
     const lignesEcr = f.lignes.map((/** @type {any} */ l, /** @type {number} */ i) => {
       const r = [douteuse ? RAISONS_AC.avoirTouche : RAISONS_AC.charge];
       if (typeof l.au === 'string' && l.au < `${an}-01-01`) r.push(`${RAISONS_AC.avant} (${l.au})`);
       if (typeof l.au === 'string' && l.au > `${an}-12-31`) r.push(`${RAISONS_AC.apres} (${l.au})`);
       return { compte: comptes[i], debit: l.ht, credit: 0, statut: 'a-prouver', raison: r.join(' ; '), preuve: f.cle };
     });
-    if (f.tva) lignesEcr.push({ compte: String(A.tva_attente), debit: f.tva, credit: 0, statut: sur ? 'prouve' : 'a-prouver', raison: rJambe, preuve: f.cle });
-    lignesEcr.push({ compte: String(A.fournisseur), aux, debit: 0, credit: f.ttc, statut: sur ? 'prouve' : 'a-prouver', raison: rJambe, preuve: f.cle });
-    sortie.push({ journal: String(A.journal), date: f.date, pieceDate: f.date, piece: String(f.numero), lib: 'Facture d\'achat (lue)', source: `achat-${f.numero}`, statut: 'a-prouver', lignes: lignesEcr });
+    /** @type {any[]} */ const jambes = [];
+    if (f.tva) { const y = { compte: String(A.tva_attente), debit: f.tva, credit: 0, statut: 'a-prouver', raison: rJambe, preuve: f.cle }; lignesEcr.push(y); jambes.push(y); }
+    const y401 = { compte: String(A.fournisseur), aux, debit: 0, credit: f.ttc, statut: 'a-prouver', raison: rJambe, preuve: f.cle };
+    lignesEcr.push(y401); jambes.push(y401);
+    posees.push({ f, aux, sur, jambes });
+    sortie.push({ journal: String(A.journal), date: f.date, pieceDate: f.date, piece: String(f.numero), lib: 'Facture d\'achat (lue)', source: `${SOURCE_AC}${f.numero}`, statut: 'a-prouver', lignes: lignesEcr });
     controle.ecrites++;
     if (douteuse) statuts.push({ quoi: `facture d'achat ${f.numero}`, statut: 'a-prouver', raison: RAISONS_AC.avoirTouche, comptes: comptesTiers(t) });
     else ecrites.set(f.cle, aux);
   }
   // lignes de banque gardées : levées si toutes leurs factures sont écrites, au même auxiliaire, et la ligne encore dans l'état de la garde
   /** @type {Set<string>} */ const comptees = new Set();
-  /** @type {Set<string>} */ const payees = new Set();
+  /** @type {Map<string, { id: string, factures: number }>} */ const payees = new Map(); // clé de facture → ligne levée qui la paie
   for (const l of lignes) {
     const id = String(l.id);
     if (!gardees.has(id) || l.statut !== 'a-prouver' || (raisonGarde !== undefined && l.raison !== raisonGarde)) continue;
     const cles = [...new Set(String(l.preuve || '').split(' ').filter(Boolean))];
     if (!cles.length || !cles.every((k) => ecrites.has(k) && ecrites.get(k) === String(l.aux || ''))) continue;
-    levees.add(id);
-    for (const k of cles) payees.add(k);
-    controle.reglees += cles.length;
     const fs = cles.map((k) => parCle.get(k));
+    // lot FCI-78-achats-2 (M3) : paiement au centime revérifié ici, sans se fier au seul classement
+    if (!entier(l.montant) || Math.abs(l.montant) !== fs.reduce((s, /** @type {any} */ f) => s + f.ttc, 0)) continue;
+    levees.add(id);
+    for (const k of cles) payees.set(k, { id, factures: cles.length });
+    controle.reglees += cles.length;
     const r = aDeduire(fs, cles, { fournisseurs: achats.fournisseurs || [], comptees });
     if (r) { statuts.push({ quoi: `TVA déductible de la ligne de banque ${id}`, statut: 'a-prouver', raison: `TVA déductible : ${r}`, comptes: [String(A.tva_attente), String(A.tva_deductible)] }); continue; }
     for (const k of cles) comptees.add(k);
@@ -172,7 +194,17 @@ export function ecrituresAchats({ an, A, alias, achats, lignes, gardees, od, aDe
       controle.tva_viree++;
     }
   }
-  // factures écrites non payées dans le journal : dette au 31/12 ; « à prouver » si un débit du même fournisseur reste à prouver
+  // lot FCI-78-achats-2 : statut des jambes 401 et TVA en attente posé APRÈS la boucle des lignes de banque (règle 2 : payée ET reliée
+  // au centime) ; raison = ce que le code voit (ligne qui porte la facture dans ses clés de preuve, levée ou non), jamais « non payée »
+  const porteuse = (/** @type {string} */ cle) => lignes.find((l) => !levees.has(String(l.id)) && String(l.preuve || '').split(' ').includes(cle));
+  for (const { f, sur, jambes } of posees) {
+    if (!sur) continue;
+    const paye = payees.get(f.cle), autre = paye ? null : porteuse(f.cle);
+    const raison = paye && paye.factures === 1 ? null
+      : paye ? raisonPlusieurs(paye.id) : autre ? raisonNonLevee(String(autre.id)) : RAISONS_AC.sansPaiement;
+    for (const y of jambes) { y.statut = raison === null ? 'prouve' : 'a-prouver'; y.raison = raison; }
+  }
+  // factures écrites sans paiement relié dans le journal : dette au 31/12 ; « à prouver » si un débit du même fournisseur reste à prouver
   const fourn = String(A.fournisseur);
   const douteux = lignes.filter((l) => l.montant < 0 && !levees.has(String(l.id)) && l.statut === 'a-prouver' && contre(l) === fourn);
   let tvaAttente = false;

@@ -389,11 +389,13 @@ test('78A-pannes en mémoire : condition de paiement retirée → 78A-P2 rouge ;
   const titre2 = '78A-P2 facture payée dont la ligne de banque gardée n\'est pas levée (auxiliaire différent), règle « pro » : 401 et TVA en attente « à prouver », raison « paiement non relié : ligne de banque <id> non levée »';
   const titre1 = '78A-1 facture de services payée plus tard par un seul virement du même montant, relié au classement : 401 et TVA en attente « prouvé » parce que la facture est payée et reliée au centime';
   const paiement = { fichier: 'compta/faits/achats-journal.js', de: PANNE_PAIEMENT.de, par: PANNE_PAIEMENT.par };
-  const tva = { fichier: 'compta/faits/achats-journal.js', de: 'if (f.tva) lignesEcr.push({ compte: String(A.tva_attente)', par: 'if (f.tva) lignesEcr.push({ compte: String(A.tva_deductible)' };
+  const tva = { fichier: 'compta/faits/achats-journal.js', de: 'const y = { compte: String(A.tva_attente), debit: f.tva', par: 'const y = { compte: String(A.tva_deductible), debit: f.tva' };
   assert.equal((await lancer(F, titre2)).etat, 'ok');
   assert.deepEqual(await lancer(F, titre2, paiement), { etat: 'rouge', posee: true });
   assert.equal((await lancer(F, titre1)).etat, 'ok');
   assert.deepEqual(await lancer(F, titre1, tva), { etat: 'rouge', posee: true });
+  const { refusPanne } = await import('./aide-pannes.js');
+  assert.equal(refusPanne(paiement), null); assert.equal(refusPanne(tva), null); // chaque morceau vu une seule fois dans le code
 });
 const PANNE_PAIEMENT = { de: 'const raison = paye && paye.factures === 1 ? null', par: 'const raison = true ? null' };
 

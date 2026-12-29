@@ -22,7 +22,7 @@ import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
 import { RAISONS_FACTURES } from './facture-emise.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 import { factures408 } from './fnp-tva.js';
-import { ecrituresAchats } from './achats-journal.js'; // lot FCI-78-achats-1
+import { ecrituresAchats, SOURCE_AC } from './achats-journal.js'; // lot FCI-78-achats-1 ; SOURCE_AC : lot FCI-78-achats-2
 import { achatRefus } from './ca3-entite.js'; // lot FCI-78-achats-1 : règle de déduction de la case de TVA (seul calcul)
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
@@ -580,7 +580,7 @@ function journalCalcule(e) {
   // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
   if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement, lue ? (compte, aux, m) => reglementAmbigu(ouv, horsJournal, compte, aux, m, attendues) : undefined);
   // lot entite-achat-paye-1 : AC « prouve » seulement si son paiement est relié en banque ; sans condition, juste après relierReglements
-  achatsPayes(j, statuts, ((cfg.od || {}).fnp || {}).fournisseur);
+  achatsPayes(j, statuts, ((cfg.od || {}).fnp || {}).fournisseur || (cfg.achats ? cfg.achats.fournisseur : null)); // lot FCI-78-achats-2 : compte fournisseur du réglage « achats » quand od.fnp n'en donne pas
   if (donFait) finirDon(j, /** @type {any} */ (donStatut), donFait);
   else if (donEntree && donEntree.ecriture) { const x = j.ecritures.find((/** @type {any} */ y) => y.source === donEntree.ecriture.source); if (x) donEntree.ecriture.num = x.num; }
   // lot FCI-71f : n° de facture sur les encaissements reliés qui la soldent, après tous les marquages (journal.js inchangé)
@@ -1425,8 +1425,11 @@ export function achatsPayes(j, statuts, fournisseur) {
     if (x.journal !== 'AC' || !x.lignes.some((/** @type {any} */ y) => y.statut === 'prouve')) continue;
     const jambes = f ? x.lignes.filter((/** @type {any} */ y) => String(y.compte) === f && y.credit > 0) : [];
     const preuve = `${x.num} ${x.piece}`, prises = new Set();
+    // lot FCI-78-achats-2 : écriture du journal des achats (source SOURCE_AC) : sa ligne de banque est aussi celle reliée par le classement
+    // à cette SEULE facture (preuve = clé de la facture de la jambe, même auxiliaire) ; même débit au centime, une ligne par jambe
+    const parCle = String(x.source || '').startsWith(SOURCE_AC);
     const payee = jambes.length > 0 && jambes.every((/** @type {any} */ y) => {
-      const b = banque.flatMap((/** @type {any} */ e) => e.lignes).find((/** @type {any} */ z) => !prises.has(z) && z.statut === 'reliee' && z.preuve === preuve && String(z.compte) === f && z.debit === y.credit);
+      const b = banque.flatMap((/** @type {any} */ e) => e.lignes).find((/** @type {any} */ z) => !prises.has(z) && z.statut === 'reliee' && (z.preuve === preuve || (parCle && !!y.preuve && z.preuve === y.preuve && String(z.aux || '') === String(y.aux || ''))) && String(z.compte) === f && z.debit === y.credit);
       if (b) prises.add(b);
       return !!b;
     });
