@@ -1,0 +1,120 @@
+{
+  "lot": "FCI-78-achats-1",
+  "base": "5b0848a18cc7e86b2244be9e6de46e40124eb999",
+  "depend_de": [
+    "FCI-34-471-causes-1 (base de la branche : tête 5b0848a18cc7e86b2244be9e6de46e40124eb999 de claude/lot-fci-34-471-causes-1, qui porte journal-8 et banque-entite-17) : ce lot prend journal-9 et part en ligne avec lui ou après lui ; réception de main ou de sa branche par fusion, jamais par rebasage.",
+    "Par 471 : FCI-32-8 et FCI-32-9 (lien des achats « vue en base » et ca3-entite-9) ne sont pas dans la base ; ils partent en ligne avant ou avec 471. Fusion avec 32-9 vérifiée automatique (git merge-tree) sur compta/faits/ca3-entite.js, où ce lot exporte la règle de déduction sans toucher les lignes que 32-9 change.",
+    "FCI-78-choix-1 et le fil Chelsy (7934d88ae62e41b779c1e7ca46424030b7be7cbb) : déjà dans la base ; le branchement (journal-entite.js, journal.js, api/_compta_journal_entite.js) part de leur version."
+  ],
+  "demande": [
+    "Le journal des achats absent, alors que 10 factures sont lues en base.",
+    "Code les modules nouveaux dans leurs propres fichiers, pour ne laisser qu'un petit branchement ce soir.",
+    "Consigne du coordinateur du 29/12/2026 (lot FCI-78-achats-1) : base = tête de claude/lot-fci-34-471-causes-1 (5b0848a1), version journal-9 ; module NOUVEAU dans son propre fichier ; achatRefus exporté en fonction pure avec la preuve que le jeu TVA reste identique ; petit branchement dans journal-entite.js, journal.js (journal-9) et api/_compta_journal_entite.js ; garde de journal-entite.js levée seulement après le module ; règle fci-achats-engagement dans config/decisions-compta.json, verdict, relecteur et rapport VIDES (un expert indépendant la jugera après), sa ligne et sa panne dans tests/regles-choix.json ; inventaire, INDEX-FICHIERS, forme-journaux et son empreinte ; aucune valeur réelle."
+  ],
+  "existant": "Cherché par la préparation dans la fusion locale de choix-1 et 32-9, relu le 29/12 dans la base 5b0848a1 (471, qui contient choix-1 et le fil Chelsy mais pas 32-8 ni 32-9) : lien paiement ↔ facture déjà fait au classement (compta/faits/achats-entite.js jugerAchats, ligne « reliee » portant les clés de faits des factures) ; garde du journal qui remet ces lignes « à prouver » faute d'écriture AC (compta/faits/journal-entite.js:139 dans la base) ; règle de date de déduction de la TVA d'un achat (compta/faits/ca3-entite.js:212-220 dans la base, à exporter sans changer son résultat) ; facture soldant un 408 d'ouverture (compta/faits/fnp-tva.js factures408, sautée par le module) ; lecture des factures depuis les faits en base (api/_compta_faits_documents.js achatsControles, compta/faits/facture-recue.js lectureFactureRecue) ; modèle d'écriture par facture des ventes (journal-entite.js ventesDuJournal, modèle seulement). Location meublée : charges au paiement et dette 401 à la clôture seulement (api/_lmnp_pieces.js, compta/preuves/dettes-cloture.js) : rien pour l'engagement. Société de Chelsy : seulement les factures du cabinet autour du 408 (chemin od.fnp) : rien de général. Aucun module ne produit d'écritures AC depuis les factures lues : module nouveau compta/faits/achats-journal.js et chargeur nouveau api/_compta_achats_journal.js. Lecture des lignes imprimées des factures : déjà faite par le lecteur (lignes, au_imprime) et rendue par LECTEURS['facture-recue'].lecture sur les faits du jeu ; le chargeur garde en mémoire les faits lus par achatsControles (aucune 2e lecture de la base ni de fichier).",
+  "preuve_de_fin": "1) npm test à 0 échec, dont tests/fci-78-achats.test.js qui joue chaque cas réel ci-dessous sur données inventées, et les pannes en mémoire (compte de charge faux, TVA passée au déductible au lieu de l'attente, garde levée sans écriture AC) qui font échouer ce test. 2) Réglage « achats » absent : journal identique à celui d'avant (test d'identité). 3) En ligne, lecture seule du journal de la société pour l'exercice (version journal-9) après le passage du robot : journal AC présent ; une écriture par facture saine de l'exercice ; balance au centime ; 401 par auxiliaire égal à la somme des auxiliaires ; lignes de banque N/N ; lignes reliées levées seulement si toutes leurs factures sont écrites ; comptes de charge comparés au grand livre du cabinet ; écart de TVA déductible expliqué (TVA non encore payée) ; statut fixe « achats non écrits » disparu ; compte rendu controles.achats rangé.",
+  "cas_reels": [
+    {
+      "cas": "Facture de services payée plus tard par un seul virement du même montant, relié au classement",
+      "attendu": "Écriture AC à la date de la facture : charge et TVA en attente au débit, 401 auxiliaire du fournisseur au crédit ; ligne de banque levée ; TVA virée de l'attente au déductible à la date du virement",
+      "piege": false
+    },
+    {
+      "cas": "Un seul virement qui paie plusieurs factures du même fournisseur, relié aux factures au classement",
+      "attendu": "Une écriture AC par facture à sa date ; la ligne levée seulement si toutes sont écrites ; une TVA virée par facture à la date du virement",
+      "piege": false
+    },
+    {
+      "cas": "Facture à plusieurs lignes imprimées allant à des comptes de charge différents",
+      "attendu": "Une jambe de charge par ligne selon la table fermée du fournisseur (config) ; jambe de charge au statut « à prouver : compte choisi comme le cabinet, règle de classement non jugée » tant qu'aucune règle « pro » ne fixe ce classement ; libellé de ligne sans motif ou à deux motifs : aucune écriture, statut à prouver.",
+      "piege": false
+    },
+    {
+      "cas": "Facture qui correspond à une facture à recevoir de l'ouverture extournée au premier jour",
+      "attendu": "Écrite en entier (l'extourne compense la charge) ; jambe de charge « à prouver » tant que le 408 de l'ouverture est « à prouver » ; si le chemin fnp-tva l'a déjà écrite (source fnp-tva-<numéro>), sautée : jamais deux écritures.",
+      "piege": true
+    },
+    {
+      "cas": "Virement dont le libellé cite le numéro d'une autre facture que celle du montant",
+      "attendu": "Les deux factures écrites ; ligne de banque reste à prouver ; TVA des factures non réglées reste en attente",
+      "piege": true
+    },
+    {
+      "cas": "Facture de fin d'année payée l'année suivante, à cheval sur deux années",
+      "attendu": "Écriture AC dans l'exercice ; 401 créditeur au 31/12 ; dette à prouver si un débit du même fournisseur reste à prouver dans l'exercice ; TVA laissée en attente au 31/12, écart avec le cabinet signalé",
+      "piege": true
+    },
+    {
+      "cas": "Facture de l'exercice précédent payée dans l'exercice",
+      "attendu": "Aucune écriture AC dans l'exercice ; la ligne de banque reste à prouver (à-nouveau du 401 sans détail par tiers)",
+      "piege": true
+    },
+    {
+      "cas": "Avoir d'un fournisseur rangé avec les factures",
+      "attendu": "Aucune écriture pour l'avoir ; la facture du même fournisseur et du même total devient à prouver (l'avoir peut l'annuler)",
+      "piege": true
+    },
+    {
+      "cas": "Facture sans TVA (taxe nulle, hors taxe égal au total)",
+      "attendu": "Écriture AC sans jambe de TVA ; aucune TVA à virer",
+      "piege": true
+    },
+    {
+      "cas": "Fournisseur non reconnu : facture d'un fournisseur sans réglage, ou débit sans fournisseur reconnu",
+      "attendu": "Aucune écriture ; la ligne reste à prouver ; statut qui nomme le réglage manquant",
+      "piege": true
+    },
+    {
+      "cas": "Facture datée d'un autre exercice rangée dans le dossier de l'exercice",
+      "attendu": "Aucune écriture ; statut à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Deux factures du même fournisseur, même montant, numéros et dates différents",
+      "attendu": "Deux écritures : ce ne sont pas des copies",
+      "piege": true
+    },
+    {
+      "cas": "Ligne imprimée d'une prestation d'une période antérieure ou finissant après le 31/12",
+      "attendu": "Écriture passée ; jambe de charge à prouver (prestation de l'exercice précédent, ou charge constatée d'avance possible)",
+      "piege": true
+    },
+    {
+      "cas": "Relance du fournisseur qui liste plusieurs numéros de factures, rangée avec les factures",
+      "attendu": "Jamais lue comme une facture : aucune écriture, aucune ligne levée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu des factures tronqué, d'une autre version, ou fait sans montant ni lignes : aucune écriture pour la facture touchée, statut à prouver qui nomme le manque ; jeu incomplet : aucune écriture, garde des lignes reliées maintenue, jamais dit complet.",
+    "service_sature": "sans objet : le module est une fonction pure sans réseau ; le chargeur lit la base par le même accès que le reste du passage, une base muette arrête le passage avec une erreur rangée, rien de partiel n'est rangé.",
+    "donnee_absente": "Jeu des achats absent : statut « factures d'achat non lues », aucune écriture AC, lignes reliées gardées à prouver ; réglage « achats » absent : module inactif, journal identique à aujourd'hui ; texte officiel non lu : règle en attente, TVA virée à prouver."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent expert-comptable indépendant, avis avant code du 29/12/2026 (fci/LOT-FCI-78-achats-1-avis-avant-code.md)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants avec les remplacements M1 à M6 et F1 recopiés. Compte d'attente : subdivision nouvelle de 4458 (PCG art. 1131-1, passage déjà recopié dans config/decisions-compta.json), numéro en config, différent de 445860 et 445863 et absent du grand livre du cabinet ; intitulé du 4458 à recopier de la copie ANC dans la règle fci-achats-engagement (première année 2025, verdict d'un expert-comptable) ; sans verdict, règle en attente et branchement reporté ; virement vers le déductible « à prouver » tant que CGI 269-2-c et 271-I-2 ne sont pas recopiés. Garde gardée à la source, levée après le module seulement ; règle de déduction de ca3-entite exportée en fonction pure, jeu TVA identique, et TVA virée = part achats de la case déductible par trimestre ; compte de charge à prouver tant que le classement n'est pas jugé ; une seule table d'auxiliaires. Branchement ce soir en journal-9, après 471 (journal-8), avant les OD de CA3 (journal-10)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lien paiement ↔ facture en ligne (lot FCI-32-achats-2 dans main, donc dans la base) ; base = tête du lot FCI-34-471-causes-1 (5b0848a1, journal-8), relu « pro » ; factures de l'exercice lues en base (jeu des achats complet, aucune facture à prouver) ; choix 512 et 580 prêts (choix-1, dans la base) ; fil Chelsy dans la base (7934d88a). 32-8 et 32-9 relus « pro », hors base, partent en ligne avant ou avec 471. Le coordinateur a demandé le branchement dans ce lot, règle fci-achats-engagement sans verdict (jugée ensuite par un expert indépendant) : tant qu'elle n'est pas « pro », les jambes qui en dépendent restent « à prouver »."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Ce jour, fichiers nouveaux (compta/faits/achats-journal.js, api/_compta_achats_journal.js, tests/fci-78-achats.test.js) et fichiers libres (export dans compta/faits/ca3-entite.js, bloc de la société dans config/journal-entites.json, config/inventaire.json, docs/INDEX-FICHIERS.md, config/forme-journaux.json), ajouts en fin de liste. Fichiers pris par le fil Chelsy (journal-entite.js, journal.js, api/_compta_journal_entite.js, tests/regles-choix.json, bloc CHELSY) : seulement dans le branchement de ce soir, après son envoi ; version journal-9 (journal-8 pris par le lot 471). Base changée (471) : journal-8 pris par 471, ce lot prend journal-9 ; le fil Chelsy est dans la base (7934d88a), le branchement part de sa version. FAIBLE F2 : chaque clé ajoutée au bloc FCI de config/journal-entites.json et à config/forme-journaux.json à un endroit distinct du bloc (fin de bloc pour journal-entites, ordre alphabétique pour forme-journaux), pour garder la fusion automatique avec 471, ca3od et fec."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture seule de qg_etat (jeux des achats, du classement, du journal et du grand livre du cabinet de l'exercice) ; tests sur données inventées. Textes officiels : PCG lu (copie ANC rangée dans OneDrive, empreinte notée) ; CGI 269-2-c, 271-I-2 et 289 à recopier avant que la TVA virée soit dite prouvée (sinon règle en attente). Règle fci-achats-engagement : choix (b) de l'avis avant code (subdivision de 4458, art. 1131-1 recopié, intitulé du 4458 à recopier de la copie ANC) ; verdict d'un expert-comptable avant le branchement ; sinon regles_en_attente et branchement reporté. Intitulé recopié le 29/12/2026 de la copie ANC (OneDrive, lue par Microsoft 365 en lecture seule, 566 920 octets, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b), plan de comptes de l'art. 1121-1, pages 135 et 136 sur 178 : « 4458 Taxes sur le chiffre d'affaires à régulariser ou en attente » ; subdivisions imprimées : 44581 Acomptes - Régime simplifié d'imposition, 44583 Remboursement de taxes sur le chiffre d'affaires demandé, 44584 TVA récupérée d'avance, 44586 Taxes sur le chiffre d'affaires sur factures non parvenues, 44587 Taxes sur le chiffre d'affaires sur factures à établir. Compte d'attente retenu : 445880 (subdivision de 4458 hors des subdivisions imprimées, différent de 445860 et 445863, absent du grand livre 2025 du cabinet : comptes 445 lus par SELECT le 29/12 = 445510, 445660, 445670, 445712, 445860, 445863, 445870). Par la consigne du coordinateur, le branchement passe dans ce lot avec la règle sans verdict : jambes de TVA en attente et de 401 de l'écriture AC « à prouver : règle fci-achats-engagement en attente » tant que le verdict n'est pas « pro »."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Double écriture avec fnp-tva : factures déjà écrites sautées et testées. Garde levée à tort : la garde de journal-entite.js reste à la source, inchangée ; elle garde en mémoire le statut et la raison du classement de chaque ligne gardée ; après le module (appelé après fnp-tva), seules les lignes dont toutes les clés de preuve sont dans `ecrites`, au même auxiliaire, reprennent ce statut et cette raison ; test : une ligne reliée non levée garde exactement la raison de la garde, et aucune autre ligne ne change (empreinte du journal sans réglage identique). Deuxième calcul de la TVA déductible : la règle de la case de TVA est réutilisée, jamais réécrite. Charges sans statut : l'entrée « achats non écrits » de la config n'est retirée qu'avec le branchement. Lettrage : aucun code posé dans ce lot (pas de nouvelle alerte du FEC de contrôle). Empreintes de jeux dans les tests : recalculées si le réglage de la société change. Export de la règle de déduction : fonction pure `achatRefus(factures, cles, { fournisseurs, comptees })` exportée par ca3-entite.js, appelée par calculerCa3 sans changement de résultat (test : jeu TVA identique à l'octet avant/après sur données inventées et sur le jeu réel en mémoire) ; le module des achats lui passe son propre ensemble « comptées ». Test de cohérence : par trimestre, la somme des TVA virées vers le compte déductible par le module = la part « achats » de la case déductible du jeu TVA, même lignes, mêmes dates. Auxiliaire : le code du fournisseur de l'écriture AC est pris dans la même table que celui de la ligne de banque (aux_libelle) ; un test échoue si un fournisseur du réglage achats n'a pas son code dans cette table."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le réglage « achats » du bloc de la société : module inactif, journal identique à avant (test d'identité) ; sinon git revert du lot avec sa propre fiche, jamais par écrasement."
+    }
+  }
+}
