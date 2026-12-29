@@ -1,0 +1,210 @@
+{
+  "lot": "FCI-164-controle-1",
+  "auteur": "fil Claude du lot FCI-164-controle-1 (session_01Veurips1wdiu8NYBVvVepQ, fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "deux agents relecteurs indépendants, neufs, qui n'ont écrit ni le lot, ni sa fiche de lancement, ni l'avis avant code : (1) développeur senior et expert-comptable, relecture du code base..7c0b7986 (code 090297a8, ancienne branche claude/lot-fci-164-controle-1), « pro », 0 GRAVE, 2 MOYEN, 3 FAIBLE (docs/lots/LOT-FCI-164-controle-1-relecture.md) ; (2) relecture de la branche propre base..9a38ffcf (même fiche 6cb183f7 et même code 090297a8, essais sans la date réelle), « pro », 0 GRAVE, 1 MOYEN repris, 3 FAIBLE repris (docs/lots/LOT-FCI-164-controle-1-branche-propre-relecture.md). Tous deux en lecture seule dans des worktrees détachés retirés à la fin.",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b4e6ac1394867f47fdd42cb66ee4736da54a4162",
+  "relu": "9a38ffcf212f6e4649a8ea654fd431f3ba6f1acd",
+  "rapport": "docs/lots/LOT-FCI-164-controle-1-branche-propre-relecture.md",
+  "rapport_sha256": "619cfadf50addd42695e0ca6edae772893e84c7e0192460167e4d0eadbc0c4e1",
+  "refus": [],
+  "regles_comptables": "aucune : aucune règle ajoutée, changée ou retirée dans config/decisions-compta.json (fichier non touché). Le lot ajoute un contrôle en lecture seule (aucun statut, montant ni écriture changé) : le restant dû est lu sur le tableau rangé (règle 6 du plan), jamais recalculé ; la règle du restant au 31/12 recopie les refus de compta/preuves/prets-bilan.js › lireCapitalRestant, déjà en ligne pour LMNP (avis avant code « pro », M1).",
+  "regles_en_attente": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "L'écran exige que le reste dû de chaque emprunt soit contrôlé, et le journal d'une société n'en porte aucun contrôle : tant qu'un compte 16 (hors dépôts 165) est dans la balance, l'écran dit « Contrôle non lu » et FCI ne peut pas être « prête ».",
+        "fait": false,
+        "raison": "Partiel. Fait : le contrôle existe (controles.emprunts, version restant-du-entite-1, statut global egal ou non-egal, une entrée par compte 16 hors 165 de la balance) ; essai réel en lecture seule hors dépôt : FCI 2025 statut egal. Pas fait dans ce lot : l'écran ne le lit pas encore (compta/preuves/valider-annee.js › controlesSociete non modifié, test 164-J4 : toujours null avec un compte 16) ; la lecture est le lot du fil Sécurité. Pas encore vu en ligne (controle_en_ligne)."
+      },
+      {
+        "demande": "Vu en base ce matin : le 164 de FCI 2025 a le statut « repris de N-1 ».",
+        "fait": true,
+        "preuve": "Constat repris tel quel : le statut « repris de N-1 » des lignes du 164 n'est pas changé par ce lot (module pur, lecture seule ; 164-J2 : statut des lignes du 164, dont un à-nouveau repris, inchangé ; relecture du code, point 4)."
+      },
+      {
+        "demande": "Il faudrait un contrôle rangé dans v.controles, qui compare le solde du 164 au 31/12 au capital restant dû lu sur le tableau du prêt.",
+        "fait": true,
+        "preuve": "compta/preuves/restant-du-entite.js › controleEmprunts compare le solde de chaque compte 16 hors 165 au 31/12 au capital restant dû lu sur l'échéance retenue du tableau rangé (jamais recalculé), rangé dans v.controles.emprunts par compta/faits/journal-entite.js › journalCalcule. Tests 164-1 à 164-20 et 164-J1 verts ; essai réel en lecture seule : compte 164100 egal, écart 0, document = le tableau rangé, statut global egal (montants et dates hors dépôt)."
+      },
+      {
+        "demande": "Quand il existe, dis-moi le nom du champ : je le lirai dans compta/preuves/valider-annee.js > controlesSociete.",
+        "fait": true,
+        "preuve": "Nom du champ : controles.emprunts du jeu journal de la société ; lire version (« restant-du-entite-1 ») et statut (« egal » | « non-egal »). Écrit dans preuve_de_fin de la fiche de lancement, en tête du module (restant-du-entite.js:3) et ici ; à transmettre au fil Sécurité par le coordinateur."
+      },
+      {
+        "demande": "F1 de l'avis, sur la demande : la demande du fil Sécurité est recopiée telle que la consigne du coordinateur l'a transmise, avec un « […] » entre la 3e et la 4e phrase ; le passage retiré n'a pas été transmis à l'auteur du lot, qui ne l'invente pas : rien de ce lot ne s'appuie sur lui.",
+        "fait": true,
+        "preuve": "Aucun code, test ni texte de ce lot ne s'appuie sur le passage retiré « […] » : la fiche de lancement et le module ne citent que les phrases transmises (relecture du code, points 1 à 7, sans remarque sur ce point)."
+      },
+      {
+        "demande": "Consigne du coordinateur, recopiée : « module nouveau compta/preuves/restant-du-entite.js. Il prend le tableau par annuelsControles, sans le relire. M1 : il recopie les deux refus de lireCapitalRestant. »",
+        "fait": true,
+        "preuve": "Module nouveau compta/preuves/restant-du-entite.js (125 lignes). Il lit t.lecture.echeances fourni par annuelsControles, un seul appel de la route partagé avec l'épargne (api/_compta_journal_entite.js:172), sans 2e lecture ni 2e calcul (relecture du code, point 1 ; 164-R1, 164-R3). Les deux refus de lireCapitalRestant recopiés mot pour mot (« aucune échéance avant celle retenue : restant non contrôlable », « tableau arrêté avant la fin de l'exercice ») ; déblocage sans objet, raison écrite dans le module ; renvoi dans les deux fichiers (compta/preuves/prets-bilan.js +2 lignes de commentaire) ; 164-M1 rejoue les deux fonctions sur 6 séries inventées, mêmes restants et mêmes refus."
+      },
+      {
+        "demande": "Consigne du coordinateur, recopiée : « champ v.controles.emprunts : comptes[] plus un statut global (M2), pour que valider-annee.js n'ait pas à refaire le jugement. »",
+        "fait": true,
+        "preuve": "controles.emprunts = { version, statut, refus, comptes[] } (restant-du-entite.js:70 et :124) ; chaque entrée de comptes[] porte compte, solde, restant_du, ecart, statut (egal, ecart, tableau-non-lu), raison et prets. 164-1, 164-5, 164-6 verts ; valider-annee.js n'a qu'à lire statut (relecture du code, point 2)."
+      },
+      {
+        "demande": "Consigne du coordinateur, recopiée : « lien compte ↔ prêt en réglage, dans config/journal-entites.json › entites.<E>.emprunts. »",
+        "fait": true,
+        "preuve": "Réglage config/journal-entites.json › entites.FCI.emprunts [{ pret, compte, entree }] : identifiants déjà présents dans le dépôt (fci-pret-ca, pret-pge) et compte 164100, aucun numéro de prêt ni montant (relecture du code, point 6). 164-C vert : FCI seul a emprunts, prêt du classement, entrée du tableau à couverture contrat, compte = compte « CAPITAL » des échéances ; 164-17 : réglage illisible refusé sans exception."
+      },
+      {
+        "demande": "Consigne du coordinateur, recopiée : « le statut repris-n-1 du 164 ne change pas. CHELSY et LMNP ne changent pas. Aucune valeur réelle : données de test inventées et marquées « // inventé ». Aucun numéro de prêt réel. »",
+        "fait": true,
+        "preuve": "164-J2 : statut repris-n-1 des lignes du 164 inchangé. CHELSY : 164-J3 (journal sans compte 16 ni réglage identique à la base b4e6ac13, version mise à null) et 164-R1 (le calcul ne reçoit pas emprunts). LMNP : grand-livre-entite-1 donne un journal LMNP identique octet pour octet hors version (relecture du code, point 4). Données de test inventées : dates 2030-2031, montants de moins de 4 chiffres en euros, aucun numéro de prêt (relectures, point 6 et vérification 3). La seule valeur réelle relevée (MOYEN 2, date d'échéance dans les essais de l'ancienne branche) est retirée par la branche propre (9a38ffcf), vérifié par la relecture de la branche propre."
+      },
+      {
+        "demande": "M2 de l'avis, recopié : « controles.emprunts porte aussi statut: \"egal\" | \"non-egal\", égal seulement si chaque compte /^16(?!5)/ de la balance a une entrée et que chaque entrée est egal ; le fil Sécurité ne lit que version et statut. »",
+        "fait": true,
+        "preuve": "restant-du-entite.js:123 : statut « egal » seulement sans refus du réglage, avec au moins un compte et chaque compte /^16(?!5)/ de la balance à « egal » ; compte sans prêt au réglage et 1688 : tableau-non-lu, donc jamais « egal » (relecture du code, point 2 ; 164-11, 164-12, 164-14, 164-17 verts)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Société avec un prêt, un compte 164, tableau lu et contrôlé pour l'exercice, restant dû au 31/12 égal au solde du 164",
+        "fait": true,
+        "preuve": "164-1 (tests/fci-164-controle.test.js) : entrée { compte 164100, solde, restant_du égaux, ecart 0, statut egal, raison null, prets [{ pret, entree, doc du tableau, date de l'échéance retenue, restant_du }] }, statut global egal, refus []. Essai réel en lecture seule (SELECT du 29/12/2026 sur le jeu actif journal-fci:2025, jeu journal-3, et les faits du tableau rangé du jeu documents-fci-pret-pge:2025, calcul hors dépôt par controleEmprunts) : compte 164100 statut egal, écart 0, échéance retenue de décembre de l’exercice (date exacte hors dépôt), document = le tableau rangé, statut global egal, aucun refus ; montants gardés hors dépôt. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Même société, restant dû lu différent du solde d'un centime",
+        "fait": true,
+        "preuve": "164-2 : solde d'un centime de plus ou de moins que le restant lu : statut ecart, écart 1 ou −1, statut global non-egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Prêt remboursé dans l'année : restant 0 sur une échéance avant le 31/12, aucune après, 164 à zéro",
+        "fait": true,
+        "preuve": "164-3 : restant 0 sur la dernière échéance avant le 31/12, aucune après, 164 à zéro : statut egal, restant_du 0, statut global egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Prêt remboursé par anticipation : le tableau dit un restant positif au 31/12, le 164 est à zéro",
+        "fait": true,
+        "preuve": "164-4 : restant lu positif au 31/12, 164 à zéro : statut ecart (écart négatif), statut global non-egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Deux prêts sur deux comptes 164 différents",
+        "fait": true,
+        "preuve": "164-5 : 164100 et 164200 réglés chacun sur son prêt : deux entrées triées, 164100 egal et 164200 ecart, statut global non-egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec). Limite : un même tableau déclaré pour deux prêts n'est pas refusé (MOYEN 1, dans « reste »)."
+      },
+      {
+        "cas": "Deux prêts sur le même compte 164, un seul tableau lu",
+        "fait": true,
+        "preuve": "164-6 : deux prêts lus sur le même compte : somme des deux restants, egal, deux prêts cités ; un des deux tableaux non lu : compte tableau-non-lu, restant_du et écart null, raison « non rangé ou non contrôlé ». (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Tableau d'un autre exercice seulement (aucune échéance dans l'année)",
+        "fait": true,
+        "preuve": "164-7 : document absent (annuelsControles rend doc null pour un autre exercice) : tableau-non-lu « tableau de l'exercice non rangé ou non contrôlé » ; lecture dont toutes les échéances sont après le 31/12 : tableau-non-lu « aucune échéance de l’exercice ou d’avant sur le tableau ». (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Tableau arrêté avant le 31/12 avec un restant non nul",
+        "fait": true,
+        "preuve": "164-8 : dernière échéance en octobre avec restant non nul, aucune après : tableau-non-lu « tableau arrêté avant la fin de l’exercice ». (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Tableau dont la seule échéance ≤ 31/12 est la première",
+        "fait": true,
+        "preuve": "164-9 : seule échéance ≤ 31/12 = la première : tableau-non-lu « aucune échéance avant celle retenue : restant non contrôlable » (même texte que lireCapitalRestant, 164-M1). (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Compte 165 (dépôts reçus) dans la balance",
+        "fait": true,
+        "preuve": "164-10 : 165000 dans la balance avec un 164 : une seule entrée (164100) ; 165 seul sans réglage : contrôle null (champ absent). (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Compte 1688 (intérêts courus) dans la balance",
+        "fait": true,
+        "preuve": "164-11 : 168800 dans la balance : entrée tableau-non-lu « intérêts courus : pas un capital restant dû », 164 egal, statut global non-egal ; 1688 au réglage : refusé (164-17). (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec). Le compte reste bloquant pour l'écran (FAIBLE 3, dans « reste »)."
+      },
+      {
+        "cas": "Compte 16 autre que 164 et 165 dans la balance (166, 167, 168x hors 1688) sans réglage",
+        "fait": true,
+        "preuve": "164-12 : 166000, 167000, 168100 sans réglage : chacun tableau-non-lu « aucun prêt déclaré pour ce compte », statut global non-egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec). Le compte reste bloquant pour l'écran (FAIBLE 3, dans « reste »)."
+      },
+      {
+        "cas": "Compte 164 du réglage absent de la balance (164 nul)",
+        "fait": true,
+        "preuve": "164-13 : compte du réglage absent de la balance : solde 0 (jamais −0) ; restant lu 0 : egal ; restant lu positif : ecart. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Compte 164 dans la balance sans prêt au réglage",
+        "fait": true,
+        "preuve": "164-14 : réglage absent, réglage vide, ou autre compte 164 de la balance sans prêt : tableau-non-lu « aucun prêt déclaré pour ce compte », statut global non-egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Solde débiteur du compte 164",
+        "fait": true,
+        "preuve": "164-15 : solde débiteur : solde négatif comparé tel quel, statut ecart. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Ligne de banque du compte 164 reliée à un autre tableau que celui du réglage",
+        "fait": true,
+        "preuve": "164-16 : ligne de banque du 164 dont la preuve cite un autre document de tableau : tableau-non-lu « ligne du compte reliée à un autre tableau que celui du réglage » ; preuve du bon tableau et à-nouveau sans preuve : egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Réglage emprunts illisible (prêt inconnu du classement, entrée qui n'est pas un tableau à couverture contrat, compte 165 ou 1688, prêt en double)",
+        "fait": true,
+        "preuve": "164-17 : prêt inconnu, entrée à couverture annuelle, compte 165, compte 1688, prêt en double, entrée incomplète, réglage qui n'est pas une liste : refus écrit dans refus[], compte jamais egal, statut global non-egal, aucune exception. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec). Le compte reste bloquant pour l'écran (FAIBLE 3, dans « reste »)."
+      },
+      {
+        "cas": "Société sans compte 16 ni réglage (Chelsy)",
+        "fait": true,
+        "preuve": "164-18 et 164-J3 : contrôle null ; journal d'une société sans compte 16 ni réglage : aucun champ controles.emprunts, empreinte du journal (version mise à null) égale à celle calculée sur la base b4e6ac13 avant le code (e8402c324b1048fe) ; 164-R1 : route CHELSY : le calcul ne reçoit pas emprunts. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Montant non entier ou date d'échéance absente dans la lecture du tableau",
+        "fait": true,
+        "preuve": "164-19 : restant non entier, en texte, négatif, date absente, date en double, échéance null, liste absente, solde non entier : tableau-non-lu, statut global non-egal, aucune exception. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      },
+      {
+        "cas": "Échéance datée du 31/12 mais prélevée en janvier (F4 de l'avis)",
+        "fait": true,
+        "preuve": "164-20 : échéance datée du 31/12 prélevée en janvier (solde garde la dette) : statut ecart, écart 100 centimes inventés, jamais egal. (docs/essais/LOT-FCI-164-controle-1.json (code 090297a8) ; tests/fci-164-controle.test.js, 31 tests, 0 échec)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "164-19 vert : restant non entier, en texte ou négatif, date d'échéance absente ou en double, échéance null, liste absente, solde non entier : tableau-non-lu avec la raison, statut global non-egal, aucune exception ; 164-7 : document absent ou d'un autre exercice (doc null rendu par annuelsControles) : tableau-non-lu « tableau de l'exercice non rangé ou non contrôlé » ; 164-17 : réglage illisible : refus écrit, aucune exception ; 164-J1 : aucun statut ni montant du journal changé (tests/fci-164-controle.test.js, 0 échec).",
+      "service_sature": "164-R2 vert (M5 de l'avis) : faits.jeuActif rejette pendant annuelsControles ⇒ la route du journal rejette, aucun jeu rangé, aucun contrôle partiel ; le module restant-du-entite.js est pur, sans réseau ; un seul appel à la base, partagé avec l'épargne (api/_compta_journal_entite.js:172). Non vu en ligne.",
+      "donnee_absente": "164-14 vert : réglage emprunts absent ou vide : chaque compte 16 hors 165 de la balance tableau-non-lu « aucun prêt déclaré pour ce compte », statut global non-egal ; 164-7 et 164-6 : jeu de documents du prêt absent ou sans un seul document contrôlé de l'exercice : tableau-non-lu « tableau de l'exercice non rangé ou non contrôlé », jamais une comparaison partielle ; 164-13 : compte du réglage absent de la balance : solde 0 (jamais −0) ; 164-18 : société sans compte 16 ni réglage : champ absent (null), jamais un faux egal."
+    },
+    "tests": "Tests écrits avec le code dans 090297a8 : tests/fci-164-controle.test.js, 31 tests (164-0 à 164-20, 164-M1, 164-J1 à J4, 164-C, 164-R1 à R3, 164-F), données inventées (dates 2030-2031, montants de moins de 4 chiffres, aucun numéro de prêt) ; rejoué par l'auteur le 29/12 sur 9a38ffcf : 31 réussis, 0 échec. npm test sur 090297a8 : 12 342 tests, 0 échec (annoncé dans le commit des essais 9a38ffcf). Relecture du code : les 16 fichiers de test changés plus d72*, lmnp*, prets*, valider*, compta-faits : 803 tests, 781 réussis, 0 échec, 22 sautés ; npm test complet : syntaxe, eslint 0 erreur, tsc OK, 10 112 « ok » et aucun « not ok » avant la limite de 580 s de sa commande (fin de suite non vue par le relecteur). Tests changés par la seule version journal-16 : 13 tests figés et 2 empreintes de forme (tests/forme-journaux.test.js, grand-livre-entite-1) ; les 12 empreintes de tests/causes-prets-1.test.js recalculées par le relecteur avec journal-15 : toutes égales à la base, seul le champ moteur change. Test anti-contournement de tests/compta-faits.test.js non modifié. Aucun test retiré ni sauté en plus.",
+    "retour_arriere": "git revert du commit de code du lot (090297a8), avec sa propre fiche, jamais par écrasement (retour à journal-15), puis passage du robot « Journal de banque » qui range un nouveau jeu journal ; l'ancien jeu reste. Le champ controles.emprunts n'est lu par aucun code avant le lot du fil Sécurité (164-J4) : son retrait ne change ni écran, ni statut, ni montant. Aucune donnée saisie réécrite.",
+    "controle_en_ligne": "Après la mise en ligne (après FCI-78-ca3od-2 et ce qu'il contient, jamais avant) ET après un passage du robot « Journal de banque » sur FCI 2025 : lire en base, en SELECT seulement, sans rien modifier ni envoyer, par clé exacte, le jeu actif journal-fci de l'exercice 2025. Attendu : jeu à la version journal-16 ; v.controles.emprunts présent avec version « restant-du-entite-1 » et statut « egal » ; refus [] ; une entrée pour le compte 164100, statut egal, écart 0, document = le tableau rangé du jeu documents du prêt ; écritures, balance et statuts identiques au jeu d'avant (lignes du 164 toujours « repris de N-1 »). Si statut « non-egal » : lire la raison de chaque entrée, ne rien corriger à la main, ouvrir un lot. Aucun montant ni date réels recopiés dans le dépôt. fait: false jusqu'à ce passage (lot pas encore en ligne).",
+    "reste": [
+      {
+        "point": "MOYEN 1 des deux relectures : compta/preuves/restant-du-entite.js:88-95 refuse un prêt en double, mais pas un même tableau (une même entrée) déclaré pour deux prêts ; le restant de ce tableau est alors compté deux fois (deux comptes « egal » avec des valeurs inventées ; restant doublé sur un même compte).",
+        "fait": false,
+        "raison": "Pas atteignable avec la config d'aujourd'hui (FCI n'a qu'un prêt au classement) ; à corriger dans le lot suivant : refuser une entrée (ou un document) citée par deux prêts, avec son test."
+      },
+      {
+        "point": "MOYEN 2 de la relecture du code : date d'échéance réelle dans docs/essais/LOT-FCI-164-controle-1.json de l'ancienne branche claude/lot-fci-164-controle-1 (commit 7c0b7986), déjà poussée.",
+        "fait": true,
+        "preuve": "Réglé par la branche propre claude/lot-fci-164-controle-1b : essais 9a38ffcf sans la date (« échéance retenue de décembre de l'exercice (date exacte hors dépôt) »), 7c0b7986 n'est pas ancêtre (vérifié par la relecture de la branche propre, point 1 et 2). L'ancienne branche n'est jamais fusionnée ; la date reste dans son historique public (retrait impossible sans réécrire l'historique : au coordinateur et au fil Sécurité de décider s'il faut le dire à Franck)."
+      },
+      {
+        "point": "FAIBLE 1 à 3 : F1 annuelsControles lit toutes les entrées annuelles et contrat de l'entité (api/_compta_journal_entite.js:172), sans effet pour FCI ; F2 deBalance.every(...) toujours vrai (restant-du-entite.js:123), redondance défensive ; F3 prêt soldé avant l'exercice ou 1688 dans la balance : toujours « non-egal ».",
+        "fait": false,
+        "raison": "Sans faux chiffre ni faux « egal » (prudent) ; à reprendre avec MOYEN 1 dans un lot suivant."
+      },
+      {
+        "point": "Compte 1688 (intérêts courus) : entrée tableau-non-lu, statut global non-egal ; l'écran reste bloqué pour une société qui l'a dans sa balance (point ouvert 1 de la préparation).",
+        "fait": false,
+        "raison": "Choix voulu et prudent (avis avant code M4) ; la règle du 1688 attend la décision du fil Sécurité."
+      },
+      {
+        "point": "Lecture de controles.emprunts par l'écran : compta/preuves/valider-annee.js › controlesSociete non modifié par ce lot (164-J4).",
+        "fait": false,
+        "raison": "Lot du fil Sécurité, qui lira version et statut ; tant qu'il n'est pas en ligne, l'écran dit toujours « Contrôle non lu » avec un compte 16."
+      },
+      {
+        "point": "Rapports de relecture copiés dans docs/lots/ avec les valeurs réelles qu'ils citaient remplacées par « [valeur réelle retirée] » (note de copie en fin de chaque rapport) ; verdicts, constats et SHA inchangés ; originaux hors dépôt dans le dossier du projet.",
+        "fait": true,
+        "preuve": "diff de chaque copie avec son original : seules les lignes des valeurs retirées et la note de copie changent ; grep de la date et du jour retirés sur les 2 copies : 0 résultat."
+      }
+    ]
+  }
+}
