@@ -15,6 +15,10 @@ const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 const listeDeMots = (/** @type {any} */ l) => Array.isArray(l) && l.length > 0 && l.every((x) => typeof x === 'string' && net(x) !== '');
+/** le texte porte un de ces mots entiers @param {any} texte @param {string[]} liste */
+export const porteMot = (texte, liste) => porte(mots(texte), liste);
+/** lot pieces-sans-usage-1 : seules raisons de jugerPiece qui ne parlent que de l'usage, de la nature, du bien, du dossier ou du destinataire */
+export const DOUTES_USAGE = Object.freeze(['pièce notée « à vérifier » à la lecture', 'meuble ou équipement loué : charge ou immobilisation à trancher', 'nature de la pièce hors liste : usage à trancher', 'bien non noté sur la pièce', 'bien de la pièce différent du dossier où elle est rangée']);
 const nieLaTaxe = / (?:pas|non|ni|aucune?|sans|hors|sauf)(?: [a-z0-9]+){0,4} taxes? foncieres? | taxes? foncieres? (?:non|pas) /;
 
 /** erreurs du bloc comptes_pieces de la configuration @param {any} b @returns {string[]} */
@@ -52,7 +56,7 @@ export function contextePieces({ an, cfg, pieces, biensConnus, quotes, credits }
 }
 
 /** une pièce : { compte, reserves, bien } ou { raison } ; ocrConfirme (lot attente-ocr-1) : montant lu par OCR et confirmé par la banque */
-function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contextePieces>} */ x, ocrConfirme = false) {
+export function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contextePieces>} */ x, ocrConfirme = false) {
   const { an, cfg } = x, dit = mots(p.remarque), ecrit = `${dit}${mots(p.vendeur)}`, nature = net(p.theme);
   if (p.domaine !== 'lmnp') return { raison: 'pièce d\'une autre entité' };
   if (porte(dit, cfg.doutes)) return { raison: 'pièce notée « à vérifier » à la lecture' };
