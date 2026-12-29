@@ -224,5 +224,5 @@ test('32-8 CHELSY : pas d\'entrée achats, classement identique hors version', (
 
 test('32-8 versions (portées par FCI-32-9) : ca3-entite-9 et banque-entite-16', () => {
   assert.equal(VERSION_CA3, 'ca3-entite-9');
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
 });

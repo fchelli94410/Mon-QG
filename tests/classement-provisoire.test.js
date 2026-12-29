@@ -42,11 +42,15 @@ test('PROV-1 : année complète inchangée à l\'octet (clés calculées sur mai
   // lot FCI-32-9, relecture 1 : clés recalculées (texte _avenant de l'entrée « loyer » FCI réécrit : source de la date d'effet, FAIBLE 1 et MOYEN 2)
   // lot FCI-34-portefeuille-1 : clés recalculées (entrée « portefeuille » ajoutée aux documents de FCI dans config/classement-entites.json)
   // fusion lot FCI-32-9 + fil Chelsy (29/12/2026) : clés recalculées par le test (config des deux côtés : banque-entite-16 et entrée « portefeuille » de FCI)
-  assert.equal(a.jeu[0], 'jeu:classement-fci:2026:9bb39e488e2457bef16c425a415e392af883926477fb0f887bbf8534351e7855');
+  // lot FCI-34-471-causes-1 : clés recalculées (version banque-entite-17 et règle du jeu : jugement des autres comptes suivis décrit) ; lignes égales à la base vérifiées
+  // fusion FCI-34-471-causes-1 + tête du fil Chelsy (29/12/2026) : clés recalculées par le test (version banque-entite-18, règle du jeu de 471)
+  // lot FCI-34-471-causes-1 : clés recalculées (version banque-entite-17 et règle du jeu : jugement des autres comptes suivis décrit) ; lignes égales à la base vérifiées
+  // fusion FCI-34-471-causes-1 + tête du fil Chelsy (29/12/2026) : clés recalculées par le test (version banque-entite-18, règle du jeu de 471)
+  assert.equal(a.jeu[0], 'jeu:classement-fci:2026:9c0215531ccb71dcabe9f62b77e424dc0812e7b92a8edfa2ae1aaa4f3cd479ab');
   const b = jeuBanqueEntite('FCI', 2025, { lignes: LIGNES.slice(0, 4).map((l) => ({ ...l, date: l.date.replace('2026', '2025') })), releves: 'jeu:releves-fci:2025:x' }, T0);
-  assert.equal(b.jeu[0], 'jeu:classement-fci:2025:836bd85707b64ef15522534cdf95e015cabef4a8315dcf5a88b0c429f635131e');
+  assert.equal(b.jeu[0], 'jeu:classement-fci:2025:fe9fa3c74dc6c37748d61f9811972fd7e339ec6dfa4a6ae77f5913e27c23dd31');
   assert.equal(a.jeu[1].provisoire, undefined);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
 });
 
 test('PROV-2 : jeu provisoire à part, jamais complet, comptes lus dans le jeu des relevés, date commune, rien de jugé « sans ligne »', () => {

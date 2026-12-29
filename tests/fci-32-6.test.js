@@ -253,7 +253,7 @@ test('32-5 A9 : famille 7 (notes de frais) inchangée mot pour mot, avec ou sans
   assert.deepEqual(f7(a), f7(b));
   assert.equal(a.lignes.find((/** @type {any} */ l) => l.id === 'p1').statut, 'reliee');
   assert.deepEqual([a.achatsDits.length, b.achatsDits.length], [1, 0]);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
   // le jeu des frais n'est pas une entrée de ce calcul : son hors_motif n'est lu que par l'entrée « frais » (aucun code de ce lot ne l'écrit)
   assert.ok(!('tiers_hors_fournisseurs' in (entreeDe('FCI', 'frais') || {})));
 });
