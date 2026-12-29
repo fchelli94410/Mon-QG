@@ -1,6 +1,6 @@
 Verdict : pro
 
-Lot dates-pieces-cb-tva-1. Relecture indépendante de base..relu, base d7614ff0cbda49ce10755c5b4b8c700174039c0d, relu 1dd502c33c914c3f899de156f75371498cefc03d (fiche 549fafe8, code 7f89a632, essais a2fb60ae). Relecteur : agent a3c178c2faee609da, lecture seule.
+Lot dates-pieces-cb-tva-1. Relecture indépendante de base..relu, base d7614ff0cbda49ce10755c5b4b8c700174039c0d, relu 728169429b435b74a53cafcbf106717277eec8f4 (fiche 549fafe8, code 7f89a632, essais a2fb60ae). Relecteur : agent a3c178c2faee609da, lecture seule.
 
 GRAVE : aucun.
 
@@ -18,3 +18,8 @@ Vérifié : A47 / A-1 LPF, pièce et date de pièce du même document (carte : u
 
 ## Relecture complémentaire (agent a54c9c941a1d49e62, 29/12/2026) : pro, 0 GRAVE
 Commits relus après la première relecture (relu précédent a2fb60ae6d259678de89f9b4d6d68a76b243b114) : panne de tests/regles-choix.json remise sur l'appel changé de journal-tva-commissions.js (vraie panne : 3 échecs dans compta-lot-tva-commissions-1 quand elle est posée) ; fusion de c3118b77 identique à la fusion automatique hors des 3 conflits réglés (journal-lmnp-37, journal-lmnp-base-54, deux lignes d'avancement). compta-lot51e 10/10, tests voisins 68/68.
+
+
+## Essais rejoués (agent abe1c06fdade65ae2, 29/12)
+
+Verdict pro, GRAVE 0. Depuis 1dd502c33c914c3f899de156f75371498cefc03d (dernier code relu), seul le fichier d'essais change (code = 1dd502c3, phrase « rejoué » ajoutée) ; cas mot pour mot ceux de la fiche ; 27 tests du lot verts. Relu final : 728169429b435b74a53cafcbf106717277eec8f4.
