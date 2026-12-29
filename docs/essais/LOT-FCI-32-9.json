@@ -1,11 +1,11 @@
 {
   "lot": "FCI-32-9",
-  "code": "c3d18c8d2318037f1e9dd3eeb2f8569c7f4e4298",
+  "code": "e20860f54e190dd7bc9212df9a635e15393eacad",
   "cas": [
     {
       "cas": "Les 12 débits mensuels FCI du loyer du bureau en 2025 (famille 6, compte de l'entrée « loyer »), scan rangé en base et attestation de l'exercice contrôlée dont l'effet lu diffère de la date d'effet de l'avenant vue à l'image et écrite en config.",
       "conforme": true,
-      "resultat": "Essai réel en lecture seule (hors dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : les 12 débits de la famille 6 de 2025 ont la raison « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » suivie de la même suite qu'avant ; statut a-prouver, preuve null ; jeu TVA : 12 causes « …, bail en attente » remplacées à la même place ; contrôle annuel, compteurs, totaux, cases et statuts des 4 trimestres, hc identiques. Test « 32-9 cas 1 » et « 32-9 TVA : … ». Année lue sur l'attestation (periode), jamais écrite en dur."
+      "resultat": "Essai réel en lecture seule (hors dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : les 12 débits de la famille 6 de 2025 ont la raison « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » suivie de la même suite qu'avant ; statut a-prouver, preuve null ; jeu TVA : 12 causes « …, bail en attente » remplacées à la même place ; contrôle annuel, compteurs, totaux, cases et statuts des 4 trimestres, hc identiques. Test « 32-9 cas 1 » et « 32-9 TVA : … ». Année lue sur l'attestation (periode), jamais écrite en dur. Rejoué le 29/12/2026 sur le code e20860f5 (après la relecture 1) : sortie de l'essai réel identique champ par champ à celle de c3d18c8d."
     },
     {
       "cas": "Comment le code sait que l'avenant signé est rangé en base, sans relire le scan.",
@@ -50,7 +50,7 @@
     {
       "cas": "Autre entité : CHELSY a aussi un loyer du bureau (entrée convention-loyer, familles [6]) et aucune empreinte d'avenant en config.",
       "conforme": true,
-      "resultat": "Test « 32-9 CHELSY » (entreesAvenant vide, lignes identiques) et « aucune entrée avec empreinte » (0 lecture de base). Essai réel : 48 lignes du jeu classement-chelsy 2025 jugées par les deux versions, contenu identique hors version_code, 0 lecture. Journal CHELSY : journal-entite.js non touché ; aucune ligne changée ; comparaison du jeu journal-chelsy à faire en ligne."
+      "resultat": "Test « 32-9 CHELSY » : entreesAvenant vide ; deux lignes de famille 6 inventées sur le compte de l'entrée « loyer » de CHELSY et des avenants forgés (entrée et compte de CHELSY, range true) donnent la sortie figée calculée par le code de la base (8de33548, banque-entite-15), avec et sans avenants ; le test échoue si le filtre par entreesAvenant est retiré. Test « aucune entrée avec empreinte » (0 lecture de base). Essai réel rejoué sur e20860f5 : 48 lignes du jeu classement-chelsy 2025 jugées par les deux versions, contenu identique hors version_code, 0 lecture. Journal CHELSY : journal-entite.js non touché ; comparaison du jeu journal-chelsy à faire en ligne."
     },
     {
       "cas": "Lignes de la famille 6 sur un autre compte de FCI, ou d'un autre exercice que celui du classement.",
@@ -65,17 +65,17 @@
     {
       "cas": "Contrôle annuel et trimestres recalculés en ca3-entite-9 sur les mêmes entrées qu'en ca3-entite-8.",
       "conforme": true,
-      "resultat": "Test « 32-9 TVA : … » (avant ca3 sur raisons banque-entite-15, après sur banque-entite-16) : cases, statuts des 4 trimestres, comparaison_ca3, contrôle, hc égaux ; 12 raisons « le <date> » distinctes. Essai réel : 51 raisons de la déductible des deux côtés, 12 changent ; 55 causes, 12 changent."
+      "resultat": "Test « 32-9 TVA : … » (avant ca3 sur raisons banque-entite-15, après sur banque-entite-16) : cases, statuts des 4 trimestres, comparaison_ca3, contrôle, hc égaux ; 12 raisons « le <date> » distinctes. Essai réel : 51 raisons de la déductible des deux côtés, 12 changent ; 55 causes, 12 changent. Rejoué le 29/12/2026 sur le code e20860f5 (après la relecture 1) : sortie de l'essai réel identique champ par champ à celle de c3d18c8d."
     },
     {
       "cas": "Point 1 de la demande : statut des trimestres et ligne 312 de ca3-entite.js.",
       "conforme": true,
-      "resultat": "Aucun code : ca3-entite.js l.311-312 inchangées (le diff du fichier touche l.18, 26 et 284 seulement ; test « 32-9 jeu du classement » vérifie le texte de la ligne de statut). Lecture laissée au relecteur de mercredi."
+      "resultat": "Aucun code : ca3-entite.js l.311-312 inchangées (le diff du fichier touche l.18, 26 et 284 seulement ; test « 32-9 ligne 312 de ca3-entite.js inchangée » vérifie le texte de la ligne de statut). Lecture laissée au relecteur de mercredi."
     },
     {
       "cas": "Jeu journal-fci 2025 qui lit le classement (journal-entite.js pris par le fil Chelsy, non touché).",
       "conforme": true,
-      "resultat": "journal-entite.js non modifié (diff vide). Essai : statuts, preuves et montants des lignes du classement identiques, seules les raisons des 12 loyers changent ; le jeu journal-fci reprend ce texte. Rejeu du journal non fait en mémoire (autres jeux et lignes de N+1 absents de la copie) : comparaison des montants et statuts au même passage du robot après la mise en ligne."
+      "resultat": "journal-entite.js non modifié (diff vide). Essai : statuts, preuves et montants des lignes du classement identiques, seules les raisons des 12 loyers changent ; le jeu journal-fci reprend ce texte. Rejeu du journal non fait en mémoire (autres jeux et lignes de N+1 absents de la copie) : comparaison des montants et statuts au même passage du robot après la mise en ligne. Le jeu de classement porte la fiche de pièce lue (pieces_avenant : clé piece_lue, rangée ou non) ; test « 32-9 jeu du classement » : jeu[0] différent scan rangé ou non, seule la colonne raison change (et pieces_avenant), la raison seule change la clé."
     }
   ]
 }
