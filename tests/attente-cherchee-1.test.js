@@ -41,7 +41,7 @@ const S = CONSTATS['papier-absent'].sortie, E = CONSTATS['papier-absent'].entree
 test('virement d\'un particulier, dépense sans papier, remise de chèques : au compte d\'attente, chacun sa raison, sa cause et son total', () => {
   const v = L(1, 1500), d = L(2, -2300), q = L(3, 4700), [uv, ud, uq] = [v, d, q].map((l) => U(l)), j = J([v, d, q], [uv, ud, uq], LISTE([C(uv), C(ud), C(uq, { constat: 'loyer-non-exclu' })]));
   assert.deepEqual([v, d, q].map((l) => { const x = jambe(j, l); return [x.compte, x.statut, x.raison, codes(x)]; }), [[ATTENTE, 'a-prouver', E, ['papier-cherche']], [ATTENTE, 'a-prouver', S, ['papier-cherche']], [ATTENTE, 'a-prouver', LNE, ['loyer-non-exclu']]]);
-  assert.deepEqual(j.sans_justificatif.papiers_lus, { lu_le: '2032-01-02', nombre: 0, debit: 0, credit: 0, cherchees: [{ constat: 'papier-absent', nombre: 2, debit: 2300, credit: 1500 }, { constat: 'loyer-non-exclu', nombre: 1, debit: 0, credit: 4700 }], refusees: [] });
+  assert.deepEqual(j.sans_justificatif.papiers_lus, { lu_le: '2032-01-02', nombre: 0, debit: 0, credit: 0, cherchees: [{ constat: 'papier-absent', nombre: 2, debit: 2300, credit: 1500 }, { constat: 'loyer-non-exclu', nombre: 1, debit: 0, credit: 4700 }, ...['lien-non-prouve', 'retour-non-prouve'].map((constat) => ({ constat, nombre: 0, debit: 0, credit: 0 }))], refusees: [] });
   assert.ok(!Object.keys(j.balance).some((c) => /^[67]/.test(c)));
 });
 
@@ -176,7 +176,7 @@ function monde(ls, { bilan = (b) => b, compte = ATTENTE, solde = null, lap = nul
   j.ecritures = [{ source: 'A|r|0', date: '2031-05-04', origine: 'banque', lignes: [jl('512010', 700, 0), jl('706000', 0, 700)] }]; // inventé
   for (const [s, m, causes] of ls) j.ecritures.push({ source: s, date: '2031-05-04', origine: 'banque', lignes: [jl('512010', Math.max(0, -m), Math.max(0, m)), jl(compte, Math.max(0, m), Math.max(0, -m), 'a-prouver', causes)] });
   const de = (constat, code) => { const x = ls.filter((l) => l[2].includes(code)); return { constat, nombre: x.length, debit: x.reduce((t, l) => t + Math.max(0, l[1]), 0), credit: x.reduce((t, l) => t + Math.max(0, -l[1]), 0) }; };
-  const b = bilan([de('papier-absent', 'papier-cherche'), de('loyer-non-exclu', 'loyer-non-exclu')]);
+  const b = bilan([de('papier-absent', 'papier-cherche'), de('loyer-non-exclu', 'loyer-non-exclu'), ...['lien-non-prouve', 'retour-non-prouve'].map((c) => de(c, c))]);
   j.sans_justificatif = { ...j.sans_justificatif, comptees: [], non_comptees: [], refusees: [], papiers_lus: { lu_le: '2032-01-02', nombre: 0, debit: 0, credit: 0, ...(b ? { cherchees: b } : {}), refusees: [] } };
   j.balance = { ...j.balance, [ATTENTE]: { debit: 0, credit: 0, solde: solde ?? ls.reduce((t, l) => t + l[1], 0), statut: 'a-prouver', a_prouver: ls.length } };
   j.raisons.push({ code: LAP, nombre: lap ?? ls.length }, { code: ANS });

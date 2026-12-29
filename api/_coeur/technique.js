@@ -58,6 +58,12 @@ export const ouvertesTechniques = async (base) => (await lignesTechniques(base))
 
 /** C146 : les pannes de robots encore ouvertes, pour Claude (lire_en_premier) ; l'écran a son bandeau rouge (pannesEcran, D398). @param {any} base */
 export const pannesPourClaude = async (base) => (await ouvertesTechniques(base)).filter((l) => /^alerte:/.test(String(l.source_id || ''))).map((l) => ({ panne: l.titre, detail: l.detail, depuis: l.cree_le ? String(l.cree_le).slice(0, 10) : l.date }));
+/** Nom du robot dans une alerte, et fichier du robot si l'alerte est celle d'un robot arrêté exprès, raté avant l'arrêt (null = vraie panne) :
+ *  une seule règle pour l'écran et le bilan de nuit (29/12, lot boite-lue-1). « :en cours » = état qui dure, jamais un robot.
+ *  @param {any} l */
+export const nomAlerte = (l) => (/« (.+?) »/.exec(String(l.titre || '')) || [])[1] || String(l.titre || 'robot').slice(0, 60);
+/** @param {any} l @param {number} maintenant @param {import('../_departs_robots.js').Suspension} [suspendus] */
+export const fichierArrete = async (l, maintenant, suspendus) => (/^alerte:(?!.*:en cours$)/.test(String(l.source_id || '')) ? (await import('../_departs_robots.js')).arreteExpres(nomAlerte(l), Date.parse(String(l.maj_le || l.cree_le)), maintenant, suspendus) : null);
 /** D398 (17/12, ordre écrit de l'utilisateur : « si un robot de contrôle tombe, affiche une alerte rouge visible sur l'écran, sans
  *  passer par Claude ») : les pannes encore ouvertes, une par robot (la plus ancienne date), pour le bandeau rouge de l'accueil.
  *  Ce n'est pas une tâche (C146 tient) : un bandeau qui part tout seul quand le robot repasse au vert.
@@ -68,18 +74,17 @@ export const pannesPourClaude = async (base) => (await ouvertesTechniques(base))
 export const pannesEcran = async (base, { maintenant = Date.now(), suspendus } = {}) => {
   /** @type {Map<string, { depuis: string | null, genre: 'panne' | 'regler' | 'arrete' }>} */
   const par = new Map();
-  const { arreteExpres } = await import('../_departs_robots.js');
   // lecture sans filet (lignesTechniques rend [] si la base ne répond pas) : illisible = erreur, dite à l'écran, jamais « aucune panne »
   const v = (await base.etats(CLE_JOURNAL_TECHNIQUE))[''];
   /** @type {string[] | null | undefined} */
   let repris; // robots repassés depuis l'arrêt (robots:etat) : lus une fois, seulement si un arrêt est en cause ; null = illisible
   for (const l of Array.isArray(v && v.lignes) ? v.lignes.filter((/** @type {any} */ x) => x && x.statut === 'ouverte') : []) {
     if (!/^alerte:/.test(String(l.source_id || ''))) continue;
-    const robot = (/« (.+?) »/.exec(String(l.titre || '')) || [])[1] || String(l.titre || 'robot').slice(0, 60);
+    const robot = nomAlerte(l);
     const depuis = l.date ? String(l.date).slice(0, 10) : l.cree_le ? String(l.cree_le).slice(0, 10) : null; // date de l'alerte (jour de Paris)
     /** @type {'panne' | 'regler' | 'arrete'} */
     let genre = /:en cours$/.test(String(l.source_id)) ? 'regler' : 'panne';
-    const fichier = genre === 'panne' ? arreteExpres(robot, Date.parse(String(l.maj_le || l.cree_le)), maintenant, suspendus) : null;
+    const fichier = await fichierArrete(l, maintenant, suspendus);
     if (fichier) {
       if (repris === undefined) repris = await base.etats('robots:').then((/** @type {any} */ e) => ((e.etat && e.etat.repris) || {}).robots || [], () => null);
       if (repris && !repris.includes(fichier)) genre = 'arrete';

@@ -75,6 +75,8 @@
     },
     "papier-cherche": { "sens": "papier cherché à la main jusqu'au bout, jamais trouvé ; pour une entrée, aucun indice de loyer", "bloque": true },
     "loyer-non-exclu": { "sens": "entrée sans papier après recherche finie, un loyer n'est pas exclu", "bloque": true },
+    "lien-non-prouve": { "sens": "dépense : un papier du même montant a été lu, rien n'imprime qu'il est payé par cette ligne, ou son logement", "bloque": true },
+    "retour-non-prouve": { "sens": "même montant parti puis revenu, chaque ligne nommant l'autre, sans papier qui le prouve", "bloque": true },
     "cause-inconnue": {
       "sens": "raison sans code prévu",
       "bloque": true

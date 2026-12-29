@@ -61,7 +61,7 @@ test('listes fermées : code, choix, papier et cherche (lot attente-cherchee-1) 
   assert.equal(new Set(tous).size, tous.length, 'aucun code dans deux listes');
   assert.deepEqual([...tous].sort(), Object.keys(CAUSES.codes).sort());
   assert.deepEqual([...CODES_ATTENTE.papier].sort(), ['montant-incertain', 'nature-non-lue']);
-  assert.deepEqual([...CODES_ATTENTE.cherche].sort(), ['loyer-non-exclu', 'papier-cherche']);
+  assert.deepEqual([...CODES_ATTENTE.cherche].sort(), ['lien-non-prouve', 'loyer-non-exclu', 'papier-cherche', 'retour-non-prouve']);
 });
 
 test('cas 1 : nature-non-lue, recherche faite : « papier attendu » en attente, hors raisons, validable faux, prêt', () => {

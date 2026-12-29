@@ -23,7 +23,7 @@
   const RAISONS = {
     'choix-de-l-utilisateur': 'un choix personnel passe avant', 'papier-retrouve': 'un justificatif a été trouvé', 'papier-possible': 'un justificatif possible est à relier', 'remboursement-possible': 'un remboursement du même montant existe',
     'recherche-a-refaire': 'la recherche du justificatif est à refaire', 'recherche-pas-faite': 'la recherche du justificatif n’est pas encore faite', 'date-achat-illisible': 'la date d’achat est illisible',
-    'deja-mise-a-part': 'la dépense est déjà mise à part',
+    'deja-mise-a-part': 'la dépense est déjà mise à part', 'double-possible': 'une autre recette du même montant existe', 'bien-inconnu': 'le logement n’a pas de compte de recettes connu',
     'autre-annee': 'la dépense est d’une autre année', 'annee-a-dire': 'l’année concernée n’est pas dite', 'libelle-absent': 'le libellé de la banque manque', 'ligne-inconnue': 'le paiement n’est plus dans la liste, ou s’y trouve deux fois',
     'ligne-changee': 'le paiement a changé dans la banque depuis le choix', 'sans-objet': 'la dépense est déjà classée autrement', recette: 'c’est une recette, pas une dépense',
     'logement-a-dire': 'le logement n’est pas reconnu dans les réglages', 'part-privee': 'le logement est en partie privé et la part privée n’est pas encore prouvée', 'nature-contraire': 'impôt, amende ou prêt : le justificatif est nécessaire',

@@ -77,6 +77,18 @@ test('pire cas : chaque tâche finit avant sa limite, étape d’alerte comprise
   p = pire('controles-nuit', 'controles', (l) => (l.includes('quoi=boite&societe') ? 2 * Math.max(1, societes) : 1)); assert.ok(p.s < p.limite, `contrôles ${p.s} pour ${p.limite}`);
 });
 
+test('boîtes en IMAP : lues par le tri, avant lui, et par lui seul ; un échec avertit sans arrêter le tri', () => {
+  const y = yml('tri-mails'), IMAP = 'Boîtes lues en IMAP';
+  assert.ok(y.indexOf('- name: Adresse de Mon QG') < y.indexOf('- name: ' + IMAP) && y.indexOf('- name: ' + IMAP) < y.indexOf('- name: Lancer le tri'));
+  assert.equal(ROBOTS.map(yml).join('\n').split('quoi=imap').length, 2, 'une seule étape lit la boîte');
+  assert.match(y, /\nconcurrency:\n {2}group: tri-mails\n {2}cancel-in-progress: false\n/);
+  const j = (/** @type {[number, number, string][]} */ reponses, copie = true) => jouer('tri-mails', IMAP, { reponses, copie });
+  const ok = j([[200, 0, '{"ok":true,"boites":[{"boite":"x","ok":true,"mails":3,"ranges":["a"],"reste":2}]}']]); assert.equal(ok.code, 0); assert.match(ok.texte, /"mails":3,"ranges":1.*"reste":2/); assert.doesNotMatch(ok.texte, /::/);
+  const att = j([[200, 0, '{"ok":true,"boites":[{"boite":"x","ok":true,"attente":true,"message":"secret-x"}]}']]); assert.equal(att.code, 0); assert.doesNotMatch(att.texte, /::|secret-x/);
+  for (const r of [j([[200, 0, '{"ok":false,"message":"secret-x"}']]), j([[500, 0, 'x']]), j([[200, 0, '<html>']]), j([[200, 0, '{"ok":true}']], false)]) { assert.equal(r.code, 0, r.texte); assert.match(r.texte, /::warning::IMAP/); assert.doesNotMatch(r.texte, /::error|secret-x/); assert.equal(r.sortie, '', 'ne dit rien de la réussite du tri'); }
+  const lent = j([['000', 28, '']].map((x) => /** @type {any} */ (x))); assert.equal(lent.code, 0); assert.equal(lent.vus.length, 1); assert.match(lent.texte, /::warning::IMAP : pas de réponse à temps/);
+});
+
 const TRI = 'Lancer le tri';
 test('tri des mails : 500 = rouge, jamais redemandé (il répondrait « déjà en cours » et cacherait la panne)', () => {
   const r = jouer('tri-mails', TRI, { reponses: [[500, 0, '{"ok":false}'], [200, 0, '{"ok":true,"fait":false}']] });

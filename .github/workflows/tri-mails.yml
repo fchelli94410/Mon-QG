@@ -8,13 +8,17 @@ on:
   schedule:
     - cron: '5 0-18/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 18 h UTC, le matin en Thaïlande compris
   workflow_dispatch:
+# 29/12 (lot boite-lue-1) : un passage attend l'autre, la boîte n'est jamais lue deux fois à la fois
+concurrency:
+  group: tri-mails
+  cancel-in-progress: false
 permissions:
   id-token: write
   contents: read
 jobs:
   tri:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 10 # pire cas compté par tests/reprise-robots.test.js
     env:
       QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
@@ -36,6 +40,15 @@ jobs:
           [[ "$S" =~ ^https://[A-Za-z0-9.-]+$ ]] || exit 0
           printf 'QG_SITE=%s\nQG_URL=%s/api/home\n' "$S" "$S" >> "$GITHUB_ENV"
           curl -s --fail -o /dev/null --max-time 90 "$S/" || { echo "::error::l'appli ne se réveille pas : tri pas lancé"; exit 1; }
+      # 29/12 (lot boite-lue-1) : venue de controles-nuit.yml, arrêté exprès depuis le 23/12 : la boîte n'était plus lue. Avant le tri (même accès
+      # OneDrive). Un échec avertit sans arrêter le tri ; une boîte muette depuis plus de 48 h est une alerte bloquante du bilan (api/_boites.js).
+      - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9)
+        run: |
+          E=0; R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin '/api/home?op=garde&quoi=imap') || E=$?
+          if [ "$E" = 28 ]; then echo "::warning::IMAP : pas de réponse à temps, le serveur finit peut-être ; suite au prochain passage"; exit 0; fi
+          echo "imap, une ligne par boîte : $(echo "$R" | bash scripts/public.sh '.boites // [] | .[] | {ok, attente, mails, ranges, deja, reste, laisses, erreurs, message: (.message != null)} | map_values(sur)' || true)"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || echo "::warning::IMAP : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison' || true)"
+          exit 0
       - name: Lancer le tri
         id: tri
         # 03/12 : on lance le tri et on n'attend pas la fin (le serveur continue seul) : 1 minute GitHub par passage au lieu de 2
