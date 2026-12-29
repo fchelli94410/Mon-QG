@@ -15,7 +15,7 @@ import { construireJournal, aNouveauxDuFec, controleResultatN1 } from './journal
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues, motifPerteLue } from './od-fin.js';
 import { rapprocherCc, raisonFamille10Lue, PLUSIEURS_CC } from './cc-sci.js'; // lot chelsy-cc-sci-3
-import { RAISONS as RAISONS_BANQUE } from './banque-entite.js';
+import { RAISONS as RAISONS_BANQUE, raisonGenerique, reglesDe, AVEC_RECHERCHE } from './banque-entite.js'; // lot FCI-34-471-causes-1 : texte générique d'une famille (seul calcul)
 import { affectationN1 } from './affectation.js';
 import { VERSION_ASSUREUR } from './releve-assureur.js';
 import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
@@ -565,7 +565,7 @@ function journalCalcule(e) {
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // lot FCI-34-attente-cg-1 : pièce nommée de chaque ligne restée au compte d'attente, après tous les marquages (G3 : raison relue en dernier)
-  poserPiecesAttente(j, lignes, cfg, an, { origines: raisonsAvantAttente, faits: e.faitsAttente || null });
+  poserPiecesAttente(j, lignes, cfg, an, { origines: raisonsAvantAttente, faits: e.faitsAttente || null, regles: e.reglesClassement || reglesDe(String(e.entite || '')) }); // lot FCI-34-471-causes-1 : règles de classement de l'entité (texte générique)
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)
@@ -751,6 +751,44 @@ const texteNet = (t) => String(t ?? '').trim().replace(/\s+/g, ' ');
  * l'entrée qui attrape la ligne (jamais un motif ni un début de texte) ; une raison admise qui contient un chiffre (n°, montant, date) est
  * ignorée (dépôt public : elle ne s'écrit pas en config, la ligne reste bloquante). @param {string | null} r @param {any} e
  */
+/** lot FCI-34-471-causes-1 (avis M3) : familles dont le texte générique peut être admis par une entrée de leve_attente (liste fermée) */
+export const FAMILLES_TEXTE_GENERIQUE = [4, 10];
+const MOIS_LETTRES = '(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)';
+/**
+ * Lot FCI-34-471-causes-1 (avis M5) : plus récente date (AAAA-MM-JJ) d'un texte de recherche de famille. Toute suite de chiffres en forme de
+ * date doit être au gabarit JJ/MM/AAAA et réelle (une plage d'années « AAAA-AAAA » n'est pas une date) ; date sans année, ISO, autre
+ * séparateur, mois en lettres collé à un nombre, ou aucune date : null (illisible, rien d'admis). @param {unknown} t @returns {string | null}
+ */
+export function derniereDateRecherche(t) {
+  if (typeof t !== 'string' || new RegExp(`\\d\\s*(?:er\\s+)?${MOIS_LETTRES}|${MOIS_LETTRES}\\s+\\d`, 'i').test(t)) return null;
+  let max = null;
+  for (const k of t.match(/\d+(?:[/.\-]\d+)*/g) || []) {
+    if (!/[/.\-]/.test(k) || /^\d{4}-\d{4}$/.test(k)) continue;
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(k);
+    const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+    if (!iso || !dateReelle(iso)) return null;
+    if (!max || iso > max) max = iso;
+  }
+  return max;
+}
+/**
+ * Lot FCI-34-471-causes-1 (C2, avis M2, M3, M5) : raison d'origine admise parce qu'elle est EXACTEMENT le texte générique de sa famille
+ * (banque-entite.js › raisonGenerique, avec les règles de classement de l'entité), seulement si : famille 4 ou 10 ; entrée de l'exercice
+ * qui porte raison_famille_admise = { autres_preuves (texte sans « ; { } » ni chiffre), recherche notée (rechercheNotee) } ; famille avec
+ * recherche de config (4) : recherche de l'entrée notée et strictement plus récente que la plus récente date, lisible, de la recherche de
+ * famille. Tout autre cas : false (la raison d'origine reste un segment bloquant).
+ * @param {string | null} o @param {any} e @param {number} f @param {any} regles @param {number} an @returns {boolean}
+ */
+export function raisonFamilleAdmise(o, e, f, regles, an) {
+  const d = e && e.raison_famille_admise;
+  if (!e || e.exercice !== an || !FAMILLES_TEXTE_GENERIQUE.includes(f) || !d || typeof d !== 'object' || Array.isArray(d)) return false;
+  if (typeof d.autres_preuves !== 'string' || !d.autres_preuves.trim() || /[\d;{}]/.test(d.autres_preuves) || !rechercheNotee(d.recherche)) return false;
+  if (texteNet(o) !== texteNet(raisonGenerique(f, regles, an))) return false;
+  if (!AVEC_RECHERCHE.includes(f)) return true;
+  const t = regles && regles.recherches && regles.recherches[String(an)] ? regles.recherches[String(an)][String(f)] : null;
+  const m = derniereDateRecherche(t);
+  return !!m && rechercheNotee(e.recherche) && String(e.recherche.date) > m;
+}
 const raisonAdmise = (r, e) => { const t = texteNet(r); return t === '' || t === 'à prouver' || (!!e && (e.raisons_admises || []).some((/** @type {string} */ a) => !/\d/.test(a) && texteNet(a) === t)); };
 /**
  * Lot FCI-34-attente-cg-1 (fiche (b), avis G2, G3, M2) : pièce nommée de chaque ligne de banque restée au compte d'attente, lue dans la liste
@@ -762,7 +800,8 @@ const raisonAdmise = (r, e) => { const t = texteNet(r); return t === '' || t ===
  * : <papier> (recherche non notée) » ajoutée, aucune pièce. Réglage absent ou texte unique : rien. Modifie j.
  * @param {any} j @param {any[]} lignes @param {any} cfg @param {number} an
  */
-export function poserPiecesAttente(j, lignes, cfg, an, { origines = /** @type {Map<string, string | null> | null} */ (null), faits = /** @type {any} */ (null) } = {}) {
+export function poserPiecesAttente(j, lignes, cfg, an, { origines = /** @type {Map<string, string | null> | null} */ (null), faits = /** @type {any} */ (null), regles = /** @type {any} */ (null) } = {}) {
+  /** @type {Map<any, string>} */ const parFamille = new Map(); // lot FCI-34-471-causes-1 (FAIBLE F4) : raison d'origine admise par le texte générique, gardée en texte
   const att = String(cfg.attente), E = cfg.leve_attente ? cfg.leve_attente[att] : null;
   if (!Array.isArray(E)) return;
   const entrees = E.filter(entreeAttente).filter((x) => x.exercice === an);
@@ -779,14 +818,16 @@ export function poserPiecesAttente(j, lignes, cfg, an, { origines = /** @type {M
     const id = l ? String(l.id) : null;
     if (es.length && id !== null && origines && origines.has(id)) {
       const o = origines.get(id) ?? null;
-      if (!raisonAdmise(o, es.length === 1 ? es[0] : null)) { for (const y of ys) y.raison = y.raison ? `${texteNet(o)} ; ${y.raison}` : texteNet(o); recompter(j); }
+      const e1 = es.length === 1 ? es[0] : null;
+      if (raisonAdmise(o, e1)) { /* admise comme avant */ } else if (raisonFamilleAdmise(o, e1, Number(l && l.famille), regles, an)) parFamille.set(x, texteNet(o));
+      else { for (const y of ys) y.raison = y.raison ? `${texteNet(o)} ; ${y.raison}` : texteNet(o); recompter(j); }
     }
     if (ys.length !== 1 || es.length !== 1 || cands.filter((c) => attrape(es[0], c.l)).length !== 1) continue;
     const y = ys[0], e = es[0];
     if (y.statut !== 'a-prouver' || y.raison !== RAISON_SANS_TIERS || x.pieceManque) continue;
     // relecture 1 (G1) : pièce posée seulement si toutes les autres jambes de l'écriture sont prouvées ou reliées (aucune autre cause avalée)
     const soeursProuvees = x.lignes.every((/** @type {any} */ z) => z === y || z.statut === 'prouve' || z.statut === 'reliee');
-    if (rechercheNotee(e.recherche)) { if (soeursProuvees) x.pieceManque = { cas: e.cas, ...pieceTrouvee(e, faits), compte: att }; }
+    if (rechercheNotee(e.recherche)) { if (soeursProuvees) x.pieceManque = { cas: e.cas, ...pieceTrouvee(e, faits), compte: att, ...(parFamille.has(x) ? { raison_origine: parFamille.get(x) } : {}) }; }
     else marquerAProuver(j, (xx, yy) => xx === x && yy === y, `pièce qui la lève : ${e.papier} (recherche non notée)`);
   }
 }

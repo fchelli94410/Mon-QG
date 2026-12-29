@@ -28,11 +28,11 @@ test('gle-solde : une seule fonction de solde ; balance et auxiliaires du moteur
   assert.deepEqual(cumuler({ debit: 1, credit: 0, solde: 1 }, { debit: 0, credit: 3 }), { debit: 1, credit: 3, solde: -2 });
   // lot FCI-34-portefeuille-1 : version du journal montée (journal-5, contrôle de clôture des titres) ; écritures et lignes identiques à l'octet
   const jl = copie(construireJournal(entreeLmnp())), js = copie(construireJournal(entreeSociete()));
-  assert.deepEqual([jl.version, js.version], ['journal-7', 'journal-7']);
+  assert.deepEqual([jl.version, js.version], ['journal-8', 'journal-8']);
   assert.deepEqual({ ...jl, version: AVANT.journal_lmnp.version }, AVANT.journal_lmnp);
   assert.deepEqual({ ...js, version: AVANT.journal_societe.version }, AVANT.journal_societe);
   const jj = copie(jeuSociete());
-  assert.equal(jj.version_code, 'journal-7');
+  assert.equal(jj.version_code, 'journal-8');
   assert.deepEqual({ ...jj, version_code: AVANT.jeu_societe.version_code }, AVANT.jeu_societe);
   const src = readFileSync(new URL('../compta/faits/grand-livre.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\.solde\s*=(?!=)|\+=\s*l\.(?:debit|credit)|solde:\s*l\.debit/, 'aucun second calcul de solde dans le grand livre');

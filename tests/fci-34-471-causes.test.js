@@ -244,11 +244,12 @@ test('471c-18 (cas réel 1, chaîne) : dette famille 10, relevés complets, entr
 test('471c-19 (cas réel 2, chaîne, config réelle de l\'entité) : assureur famille 4, recherche de famille datée et dépassée : admise, la recherche de l\'entrée est écrite, plus celle de la famille', () => {
   const R4 = B.reglesDe('FCI'), o = B.raisonFamille(4, R4, 2025);
   const E = { ...E4, exercice: 2025, recherche: { ...RECH, date: '2026-12-28' }, trouve: { quoi: 'appel de cotisation (inventé)', ou: 'mail' } };
-  const r = journal([lgR('v', 'pr', -2000, o, 4, '2025-07-02')], [E], 2025, 'FCI', undefined);
+  const r = journal([lgR('v', 'pr', -2000, o, 4, '2025-07-02')], [E], 2025, 'FCI', null); // null : règles de la config réelle de l'entité
   const m = ecr(r, 'v').pieceManque;
   assert.equal(m?.cas, 'attente-appel-assureur');
   assert.match(m.recherche, /^recherche du 2026-12-28 /);
-  assert.ok(!JSON.stringify(ecr(r, 'v')).includes(String(R4.recherches[2025][4])), 'recherche de famille plus écrite sur l\'écriture');
+  assert.ok(!JSON.stringify(jambe(r, 'v')).includes(String(R4.recherches[2025][4])), 'recherche de famille plus écrite sur la jambe');
+  assert.equal(m.raison_origine, o, 'gardée en texte seulement (FAIBLE F4)');
   assert.equal(une(DEP, jeu(r)).en_attente, 1);
 });
 

@@ -307,7 +307,7 @@ test('PF-21 (Chelsy et entités sans réglage de clôture) : journal identique a
   const a = jr({ cfg: CFG_ANCIEN, ct: SANS }), b = jr({ cfg: CFG_ANCIEN, ct: CT() });
   assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
   assert.ok(!a.statuts.some((/** @type {any} */ s) => s.quoi === 'clôture des titres'));
-  assert.equal(VERSION_JOURNAL, 'journal-7');
+  assert.equal(VERSION_JOURNAL, 'journal-8');
 });
 
 test('PF-22 : réglage réel de l\'entité : clé du compte titres retirée de lignes_a_prouver seulement avec le réglage de clôture', () => {
