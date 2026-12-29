@@ -93,7 +93,7 @@ export const PLUSIEURS_CC = 'plusieurs écritures de même montant au relevé du
  * jour de la période sans journal lu : relevé refusé (« à-nouveau non identifié »). Unicité des deux côtés, sinon « ambigu ».
  * @param {{ an: number, releves: { releves: any[], a_prouver?: string[] } | null, sci: any[], pvSci: { cle: string, valeur: any }[], entite: string, maintenant: Date,
  *   reglage: { ecart_jours?: any, journaux_a_nouveau?: any, formes_tete?: any, formes_associe?: any } | null, candidats: { cle: string, sorte: 'qp' | 'banque', compte: string, date: string, debit: number, credit: number }[], exclues?: string[] }} e
- * @returns {{ releves: Record<string, { etat: 'lu' | 'absent' | 'refuse', raison: string | null }>, resultats: Record<string, { etat: 'lu', date: string, piece: string | null, ecriture: string } | { etat: 'ambigu' }>, prises: string[], notes: string[] }}
+ * @returns {{ releves: Record<string, { etat: 'lu' | 'absent' | 'refuse', raison: string | null }>, resultats: Record<string, { etat: 'lu', date: string, piece: string | null, ecriture: string, montant: number } | { etat: 'ambigu' }>, prises: string[], notes: string[] }}
  */
 export function rapprocherCc({ an, releves, sci, pvSci, entite, maintenant, reglage, candidats, exclues = [] }) {
   /** @type {Record<string, any>} */ const etats = {};
@@ -141,7 +141,7 @@ export function rapprocherCc({ an, releves, sci, pvSci, entite, maintenant, regl
       if (!xs.length) continue;
       const x = xs[0], autres = cs.filter((d) => d !== c && /** @type {any[]} */ (parCand.get(d)).includes(x));
       if (xs.length > 1 || autres.length) { resultats[c.cle] = { etat: 'ambigu' }; continue; }
-      resultats[c.cle] = { etat: 'lu', date: x.date, piece: x.piece || null, ecriture: x.fait };
+      resultats[c.cle] = { etat: 'lu', date: x.date, piece: x.piece || null, ecriture: x.fait, montant: c.debit > 0 ? x.credit : x.debit }; // montant LU de l'écriture du relevé (lot chelsy-qp-prouve-1)
       prises.push(x.fait);
     }
   }

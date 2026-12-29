@@ -42,7 +42,7 @@ test('c2c-1 : liste fermée commune, aucune clé par société, chargée et cont
   for (const n of noms) assert.ok(!new RegExp(`"${n}"`).test(texte), `clé ou valeur propre à une société : ${n}`);
   assert.ok(LIASSE_ATTENTE.papiers.length >= 8);
   for (const p of LIASSE_ATTENTE.papiers) { assert.match(p.id, /^P-[A-Z0-9-]+$/); assert.ok(p.papier.trim() && p.source.trim()); }
-  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS', 'P-QP-CONTREPARTIE', 'P-APPEL-ASSUREUR', 'P-DECOMPTE-DETTE', 'P-QP-PAIEMENT'].sort()); // lot FCI-34-attente-cg-1 : deux papiers des lignes du compte d'attente ; lot chelsy-cc-sci-3 : P-QP-PAIEMENT
+  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS', 'P-QP-CONTREPARTIE', 'P-APPEL-ASSUREUR', 'P-DECOMPTE-DETTE'].sort()); // lot chelsy-qp-prouve-1 : P-QP-PAIEMENT retiré (code mort) ; lot FCI-34-attente-cg-1 : deux papiers des lignes du compte d'attente ; lot chelsy-cc-sci-3 : P-QP-PAIEMENT
 });
 
 test('c2c-2 : liste illisible refusée au chargement (erreur claire)', () => {
@@ -255,7 +255,7 @@ test('c2c-15 : FCI et Chelsy, même liste : même objet et même étape 38 pour 
   assert.deepEqual(sorties[0], sorties[1]);
   const st = { [A]: ap(SCI('FEC 2026 non rangé')), [B]: ap('convention non rangée'), [C]: ap('lot suivant'), [D]: ok }; // inventé
   assert.deepEqual(compterEtape38(st, L, { comptes_a_prouver: {} }), compterEtape38(st, L, { comptes_a_prouver: {} }));
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-43');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
   assert.ok(!src('compta/faits/liasse-entite.js').includes('liasse-attente'), 'aucune liste propre au calcul d\'une société');
 });
 
@@ -457,7 +457,7 @@ test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par l
   assert.ok(segs.includes(PAPIER_QP_CONTREPARTIE));
   const ctx = LIASSE_ATTENTE.contextes.find((c) => c.id === 'C-QP-CONTREPARTIE');
   assert.deepEqual([...ctx.textes].sort(), segs.filter((x) => x !== PAPIER_QP_CONTREPARTIE).sort(), 'textes = segments de la vraie constante');
-  assert.deepEqual(ctx.papiers, ['P-QP-CONTREPARTIE', 'P-QP-PAIEMENT']); // lot chelsy-cc-sci-3 : papiers permis élargis à P-QP-PAIEMENT
+  assert.deepEqual(ctx.papiers, ['P-QP-CONTREPARTIE']); // lot chelsy-cc-sci-3 : papiers permis élargis à P-QP-PAIEMENT ; lot chelsy-qp-prouve-1 : retiré (code mort)
   // raison fixe seule : en attente du papier nommé
   let r = e38({ [A]: ap(RAISON_QP_CONTREPARTIE), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']); somme(r);
