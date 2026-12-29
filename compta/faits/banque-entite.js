@@ -288,8 +288,12 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
   for (const i of fA.reliees) { statut.set(i, 'reliee'); pris.add(i); }
   // lot FCI-32-9 : raison de la famille 6 sur le compte d'une entrée dont l'avenant signé est rangé (fait lu en base par l'appelant)
   /** @type {Map<string, string>} */ const avenant = new Map();
+  const entreesAv = entreesAvenant(cfg);
+  /** @type {{ entree: string, piece: string, rangee: boolean }[]} */ const piecesAvenant = []; // traçabilité : fiche de pièce lue, portée par le jeu
   for (const e of avenants || []) {
-    if (!e || !entreesAvenant(cfg).some((x) => x.id === e.id && x.compte === e.compte)) continue;
+    const x = e ? entreesAv.find((y) => y.id === e.id && y.compte === e.compte) : undefined;
+    if (!x) continue;
+    piecesAvenant.push({ entree: x.id, piece: `piece_lue:${x.scan}`, rangee: e.range === true });
     const t = texteAvenant({ range: e.range === true, effetVu: e.effetVu ?? null, attestation: (annuels.find((a) => a.id === e.id && a.compte === e.compte && a.doc) || { lecture: null }).lecture });
     if (t) avenant.set(e.compte, `loyer du bureau : ${t}`);
   }
@@ -311,7 +315,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
   out.sort((a, b) => a.id.localeCompare(b.id));
   /** @type {Record<string, { lignes: number, montant: number }>} */ const parStatut = Object.fromEntries(STATUTS.map((s) => [s, { lignes: 0, montant: 0 }]));
   for (const l of out) { parStatut[l.statut].lignes++; parStatut[l.statut].montant += l.montant; }
-  return { lignes: out, parStatut, total: out.length, sansRegle: out.filter((l) => l.regle === null).length, sansLigne, parTotal: out.filter((l) => l.statut === 'reliee' && (l.raison === PAR_TOTAL || l.raison === PAR_TOTAL_CONTRAT)).length, notes: a.notes, notesReliees: f7.reliees, ventesReliees: f12.reliees.size, achatsRelies: fA.reliees.size, achatsDits: fA.dits || [] };
+  return { piecesAvenant, lignes: out, parStatut, total: out.length, sansRegle: out.filter((l) => l.regle === null).length, sansLigne, parTotal: out.filter((l) => l.statut === 'reliee' && (l.raison === PAR_TOTAL || l.raison === PAR_TOTAL_CONTRAT)).length, notes: a.notes, notesReliees: f7.reliees, ventesReliees: f12.reliees.size, achatsRelies: fA.reliees.size, achatsDits: fA.dits || [] };
 }
 
 /**
@@ -333,6 +337,7 @@ export function jeuBanqueEntite(entite, an, e, maintenant) {
     compteurs: { lignes: j.total, sans_regle: j.sansRegle, factures_sans_ligne: j.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sans_ligne: j.sansLigne.length, reliee_par_total: j.parTotal, notes_reliees: j.notesReliees, ventes_reliees: j.ventesReliees, achats_relies: j.achatsRelies, ...Object.fromEntries(STATUTS.map((s) => [s, j.parStatut[s].lignes])) },
     montants: Object.fromEntries(STATUTS.map((s) => [s, j.parStatut[s].montant])),
     sans_ligne: j.sansLigne, notes: j.notes, ...(j.achatsDits.length ? { achats_dits: j.achatsDits } : {}), // lot FCI-32-5 : noms à voir d'un tiers listé, dits sans bloquer
+    ...(j.piecesAvenant.length ? { pieces_avenant: j.piecesAvenant } : {}), // lot FCI-32-9 : fiche de pièce de l'avenant lue (clé piece_lue, rangée ou non), sans entrée = champ absent
     complet: j.parStatut['a-prouver'].lignes === 0
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);

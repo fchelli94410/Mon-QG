@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { jugerBanqueEntite, jeuBanqueEntite, reglesDe, RAISONS, VERSION_BANQUE_ENTITE, entreesAvenant, texteAvenant, partieAvenant, AVENANT_RANGE } from '../compta/faits/banque-entite.js';
 import { calculerCa3, VERSION_CA3, TEXTES_HC, CASES } from '../compta/faits/ca3-entite.js';
 import { avenantsRanges } from '../api/_compta_faits_releves.js';
-import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, cleJeu } from '../api/_faits.js';
 
 const AN = 2029; // inventé
 const SCAN = 'c'.repeat(64), AUTRE = 'd'.repeat(64); // inventé
@@ -180,12 +180,20 @@ test('32-9 TVA : formes égale et sans attestation reprises ; raison non reconnu
   assert.ok(ca3([l]).trimestres[0].cases.deductible.raisons.includes(`${BAIL} le ${AN}-02-05`));
 });
 
-test('32-9 CHELSY : classement identique hors version (aucune empreinte d\'avenant en config)', () => {
+test('32-9 CHELSY : sortie égale à celle du code de la base (banque-entite-15), avenants forgés ignorés (aucune empreinte d\'avenant en config)', () => {
   const cfg = reglesDe('CHELSY');
   assert.deepEqual(entreesAvenant(cfg), []);
-  const lignes = [{ id: 'l1', compte: 'c', date: `${AN}-02-01`, montant: -12000, libelle: 'prlv quelconque' }, { id: 'l2', compte: 'c', date: `${AN}-03-01`, montant: 50000, libelle: 'vir recu' }]; // inventé
-  const a = jugerBanqueEntite({ an: AN, lignes, cfg }), b = jugerBanqueEntite({ an: AN, lignes, cfg, avenants: [] });
-  assert.deepEqual(a.lignes, b.lignes);
+  const lignes = [{ id: 'l1', compte: 'c', date: `${AN}-02-01`, montant: -12000, libelle: 'prlv quelconque' }, { id: 'l2', compte: 'c', date: `${AN}-03-01`, montant: 50000, libelle: 'vir recu' },
+    { id: 'l3', compte: 'chelsy-ca-courant', date: `${AN}-04-05`, montant: -45600, libelle: 'vir loyer ci avril' }, { id: 'l4', compte: 'chelsy-ca-courant', date: `${AN}-05-05`, montant: -45600, libelle: 'vir loyer ci mai' }]; // inventé
+  const forges = [{ id: 'loyer', compte: 'chelsy-ca-courant', scan: 'e'.repeat(64), effetVu: EFFET_VU, range: true }]; // inventé : entrée et compte de CHELSY, empreinte absente de sa config
+  // sortie figée, calculée par compta/faits/banque-entite.js de la base du lot (8de33548, banque-entite-15) sur ces mêmes lignes
+  const SANS = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
+  const L6 = 'nature non prouvée : loyer du bureau (pièce à fournir : convention et quittance de l\'exercice) ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
+  const BASE = [['l1', null, 'a-prouver', SANS, null], ['l2', null, 'a-prouver', SANS, null], ['l3', 6, 'a-prouver', L6, null], ['l4', 6, 'a-prouver', L6, null]];
+  for (const o of [{}, { avenants: [] }, { avenants: forges }]) {
+    const j = jugerBanqueEntite({ an: AN, lignes, cfg, ...o });
+    assert.deepEqual(j.lignes.map((/** @type {any} */ l) => [l.id, l.famille, l.statut, l.raison, l.preuve]), BASE);
+  }
 });
 
 test('32-9 config réelle FCI : une seule entrée d\'avenant, empreinte et date bien formées, familles [] gardé, source écrite ; aucun montant', () => {
@@ -201,10 +209,30 @@ test('32-9 config réelle FCI : une seule entrée d\'avenant, empreinte et date 
   assert.ok(!/\d+\s*€/.test(e._avenant));
 });
 
-test('32-9 jeu du classement : la clé change avec la raison ; ligne 312 de ca3-entite.js inchangée (statut du trimestre)', () => {
+test('32-9 jeu du classement : la clé (jeu[0]) change avec la raison, scan rangé ou non ; seule la colonne raison diffère', () => {
+  const fci = reglesDe('FCI'), [e] = entreesAvenant(fci); // entrée réelle de config (compte et empreinte lus, jamais recopiés ici)
+  const lignes = Array.from({ length: 3 }, (_, m) => ({ id: `k${m + 1}`, compte: e.compte, date: `${AN}-0${m + 1}-05`, montant: -45600, libelle: 'vir loyer fci inventé' })); // inventé
+  const jeu = (/** @type {boolean} */ range) => jeuBanqueEntite('FCI', AN, { lignes, releves: 'rel-x', avenants: [{ ...e, range }] }, new Date('2030-01-01T00:00:00Z')).jeu;
+  const [ouiCle, oui] = jeu(true), [nonCle, non] = jeu(false);
+  assert.equal(jeu(true)[0], ouiCle); // même entrée = même clé
+  assert.notEqual(ouiCle, nonCle);
+  const iR = oui.colonnes.indexOf('raison');
+  for (const l of oui.lignes) assert.ok(String(l[iR]).startsWith(`loyer du bureau : ${PARTIE_SEULE}`));
+  for (const l of non.lignes) assert.ok(!String(l[iR]).includes('rangé en base'));
+  // traçabilité : la fiche de pièce lue est portée par le jeu (rangée ou non)
+  assert.deepEqual(oui.pieces_avenant, [{ entree: e.id, piece: `piece_lue:${e.scan}`, rangee: true }]);
+  assert.deepEqual(non.pieces_avenant, [{ entree: e.id, piece: `piece_lue:${e.scan}`, rangee: false }]);
+  const sansRaison = (/** @type {any} */ c) => ({ ...c, pieces_avenant: null, lignes: c.lignes.map((/** @type {any[]} */ l) => l.filter((_, i) => i !== iR)) });
+  assert.deepEqual(sansRaison(oui), sansRaison(non));
+  // la raison seule change la clé : contenu « rangé » dont seule la colonne raison est remise à celle du « non rangé »
+  const memeRaison = { ...oui, lignes: oui.lignes.map((/** @type {any[]} */ l, k) => l.map((x, i) => (i === iR ? non.lignes[k][iR] : x))) };
+  assert.equal(cleJeu('classement-fci', AN, oui), ouiCle);
+  assert.notEqual(cleJeu('classement-fci', AN, memeRaison), ouiCle);
+});
+
+test('32-9 ligne 312 de ca3-entite.js inchangée (statut du trimestre) ; avenants lus par l\'api pour le classement', () => {
   const t = readFileSync(new URL('../compta/faits/ca3-entite.js', import.meta.url), 'utf8');
   assert.ok(t.includes("statut: ap.length ? 'a-prouver' : 'a-comparer : CA3 introuvable'"));
   const s = readFileSync(new URL('../api/_compta_faits_releves.js', import.meta.url), 'utf8');
   assert.ok(/avenantsRanges\(reglesDe\(entite\), faits\)/.test(s));
-  assert.ok(typeof jeuBanqueEntite === 'function');
 });
