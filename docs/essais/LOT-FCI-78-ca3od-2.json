@@ -1,0 +1,82 @@
+{
+  "lot": "FCI-78-ca3od-2",
+  "code": "3beca3b8e86d289b41ae7eb440b146f098aedb29",
+  "cas": [
+    {
+      "cas": "Trimestre dont la collectée et la déductible portées au journal (mouvements hors à-nouveaux) égalent au centime les cases du jeu, nette due non nulle, cases « a-prouver ».",
+      "conforme": true,
+      "resultat": "OD-2 vert (données inventées) : OD au 30/06 débit collectée, crédit déductible, crédit à décaisser, montants recopiés du jeu ; jambes « à prouver » avec la raison de leur case et « à comparer : CA3 introuvable » ; pièce manquante « déclaration CA3 déposée du T2 » ; OD-8 : ligne de banque du paiement reliée par la raison, statut inchangé. Essai réel (jeu de l'exercice, version forcée en mémoire) : 2 OD écrites (T2, T3), collectée et déductible égales au centime, équilibre gardé, 0 refusée."
+    },
+    {
+      "cas": "Frais bancaires passés toutes taxes comprises au compte de frais, dont la TVA imprimée est comptée dans la case déductible du jeu, aucun débit du compte déductible au journal dans le trimestre.",
+      "conforme": true,
+      "resultat": "OD-1 vert : aucune OD au T2, compte déductible jamais crédité, charge de frais inchangée (TTC), compte à décaisser non crédité ; statut « à prouver » avec « déductible : jeu / journal centimes, écart » et « OD non écrite pour ne pas compter la TVA deux fois » ; controles.tva_ca3.trimestres : ecrite false. Essai réel : le T4, dont la case déductible ne vient que de relevés de frais bancaires, est refusé (déductible du journal à 0, écart = TVA des frais)."
+    },
+    {
+      "cas": "Facture d'achat payée dans le trimestre, TVA virée au compte déductible à la date du paiement par le journal des achats, égale à la part achats de la case déductible, sans frais bancaires à TVA dans le trimestre.",
+      "conforme": true,
+      "resultat": "OD-2 (TVA portée au débit du compte déductible) et OD-7 (propriété) verts : OD écrite seulement à l'égalité, déductible du trimestre revenu à zéro ; jambes jamais meilleures que leur case (OD-16). Essai réel : T2 et T3, dont la déductible vient de factures d'achat virées par le journal des achats, ont l'égalité au centime et leur OD."
+    },
+    {
+      "cas": "Collectée du journal différente de la case du jeu (encaissement non relié, facture partiellement encaissée, ou écart d'un centime d'arrondi).",
+      "conforme": true,
+      "resultat": "OD-5 (encaissement non relié : collectée jeu ≠ journal) et OD-6 (un centime d'écart sur la collectée ou la déductible) verts : aucune OD, statut « à prouver » avec collectée jeu, journal et écart ; aucune tolérance."
+    },
+    {
+      "cas": "Trimestre à 0 : collectée, déductible et nette due à 0 dans le jeu et au journal, mais un prélèvement de TVA rattaché à ce trimestre.",
+      "conforme": true,
+      "resultat": "OD-8 vert : aucune écriture (jamais une OD à 0), statut « trimestre à 0 » « à prouver », prélèvement relié avec l'écart de paiement du jeu dans sa raison, statut de la ligne inchangé. Essai réel : T1 à 0, son prélèvement relié par la raison."
+    },
+    {
+      "cas": "Crédit de TVA : crédit reporté ou crédit à reporter non nul dans le jeu pour un trimestre.",
+      "conforme": true,
+      "resultat": "OD-9 vert : T3 en crédit et T4 avec crédit reporté : aucune OD, statut « règle du crédit de TVA en attente (CGI art. 271 à recopier) », compte de crédit jamais écrit. Essai réel : aucun crédit dans le jeu de l'exercice."
+    },
+    {
+      "cas": "T4 payé en janvier de l'exercice suivant, ou T4 sans OD parce que la garde l'a refusé.",
+      "conforme": true,
+      "resultat": "OD-10 vert : T4 écrit : solde du compte à décaisser au 31/12 comparé à la nette due du T4, écart et causes lues dans le jeu (écarts de paiement), statut « à prouver », aucune écriture qui solde l'écart ; T4 refusé : première cause « à prouver : OD du T4 non écrite : » avec la cause chiffrée. Essai réel : T4 refusé, contrôle (d′) « à prouver » avec cette cause, les écarts de paiement T1 à T4 du jeu et « CA3 introuvable »."
+    },
+    {
+      "cas": "Paiement d'un trimestre qui ne correspond pas à sa nette due, ou paiement de la CA3 du T4 de l'exercice précédent face à l'à-nouveau du compte à décaisser.",
+      "conforme": true,
+      "resultat": "OD-11 et OD-8 verts : paiement d'un trimestre relié avec l'écart du jeu, paiement du T4 de l'exercice précédent relié « (à-nouveau du compte à décaisser) », prélèvement non attribué dit tel ; statuts inchangés, aucune OD nouvelle. Essai réel : 3 lignes de banque du compte à décaisser reliées, 0 non trouvée, statut inchangé."
+    },
+    {
+      "cas": "TVA collectée jamais virée : à-nouveau créditeur du compte collectée que la CA3 du premier trimestre ne compte pas.",
+      "conforme": true,
+      "resultat": "OD-12 vert : à-nouveau créditeur du compte collectée exclu de la comparaison (l'OD du T2 reste écrite pour la seule collectée du trimestre), jamais liquidé (solde = à-nouveau seul), statut « à-nouveau de la TVA collectée » « à prouver ». Essai réel sans ouverture lue : statut non posé (rien à l'à-nouveau dans l'essai) ; fait false dans la fin."
+    },
+    {
+      "cas": "Jeu TVA absent, d'une autre version que le code (robot pas repassé), calculé sur un autre classement que le journal, ou mal formé (pas 4 trimestres, valeur non entière, cases non équilibrées).",
+      "conforme": true,
+      "resultat": "OD-13 vert : jeu absent, autre version, autre classement, illisible (base muette), 3 trimestres, valeur non entière ou null, cases non équilibrées : aucune OD, statut « OD de CA3 » « à prouver » avec la raison, refusées 0 ; OD-21 : panne de la base au chargeur = « illisible ». Essai réel sur le jeu en base (ca3-entite-7) : « jeu TVA d'une autre version (ca3-entite-7) : relancer le robot », 0 OD, journal identique hors statut."
+    },
+    {
+      "cas": "Société sans réglage od.ca3 (CHELSY, location meublée) ou exercice tenu par Mon QG (jeu TVA sans objet).",
+      "conforme": true,
+      "resultat": "OD-17 vert : journal sans réglage od.ca3 identique à l'octet à l'empreinte prise sur la base 4e333dff ; aucun autre bloc que FCI n'a le réglage. OD-14 : jeu « sans objet » : statut « sans objet » prouvé, aucune OD. Essai réel : CHELSY identique hors version ; FCI sans réglage = base hors version."
+    },
+    {
+      "cas": "OD de TVA du cabinet hors liquidation (régularisations) vues par la comparaison au grand livre du cabinet.",
+      "conforme": true,
+      "resultat": "OD-15 vert : régularisations du cabinet nommées par un statut « à prouver », jamais écrites ; seule la liquidation de l'appli est écrite. Essai réel : 4 OD du cabinet hors liquidation nommées, aucune écrite."
+    },
+    {
+      "cas": "Trimestre dont la case déductible du jeu additionne la TVA de factures d'achat, virée au compte déductible par le journal des achats, et la TVA imprimée de frais bancaires passés toutes taxes comprises au compte de frais",
+      "conforme": true,
+      "resultat": "OD-3 vert : TVA d'un achat virée par le journal des achats + TVA de frais dans la case : aucune OD, déductible du journal = part achats seule, écart = TVA des frais, compte déductible jamais créditeur, compte à décaisser non crédité, charge inchangée. OD-pannes en mémoire vert : garde retirée → OD-3 rouge ; garde réduite à « ≤ » → OD-3 rouge."
+    },
+    {
+      "cas": "Facture d'achat écrite par le chemin des factures à recevoir (fnp-tva), TVA restée à son compte d'attente, comptée par le jeu dans la case déductible à la date de son paiement",
+      "conforme": true,
+      "resultat": "OD-4 vert : TVA de la facture jamais portée au compte déductible : aucune OD, écart chiffré dans controles.tva_ca3, aucune écriture de l'appli sur le compte déductible."
+    },
+    {
+      "cas": "Facture d'achat comptée par le jeu (ligne de banque reliée) dont le journal des achats n'a pas viré la TVA (paiement non levé au centime, facture payée en deux fois sur deux trimestres, refus de la règle de déduction)",
+      "conforme": true,
+      "resultat": "OD-4 et OD-6 verts : déductible du journal plus petite que la case (virement manquant ou partiel) : aucune OD, écart chiffré, aucune écriture qui comble l'écart."
+    }
+  ],
+  "essai_reel": "Lecture seule (SELECT sur qg_etat : jeu TVA actif de l'exercice, classement, factures émises et factures d'achat de la société, journal rangé), code en mémoire, base 4e333dff contre lot ; chiffres détaillés hors dépôt (dossier du projet). Jeu TVA en base d'une version antérieure (ca3-entite-7) : « autre version », 0 OD, statut « relancer le robot » ; journal identique hors ce statut (227 lignes de banque des deux côtés). Même jeu, version forcée en mémoire à ca3-entite-9 (simulation du passage du robot) : T1 à 0 (aucune écriture), T2 et T3 écrits (collectée et déductible du journal égales au centime aux cases), T4 refusé (collectée égale ; déductible du journal à 0 contre une case faite de TVA de relevés de frais bancaires) ; contrôle (d′) « à prouver : OD du T4 non écrite » ; 3 paiements reliés par la raison, statut inchangé ; 4 régularisations du cabinet nommées, non écrites ; journal équilibré, 0 refusée, écritures hors CA3 identiques à la base. FEC de contrôle : 6 lignes de plus en « date-piece-piece-introuvable » (2 OD sans CA3 lue). Collectée du journal rangé (journal-3) relue par SELECT : égale aux cases T2 à T4. Autre société : identique hors version ; société sans réglage : identique à la base hors version."
+}
