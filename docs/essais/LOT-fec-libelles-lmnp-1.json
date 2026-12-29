@@ -1,6 +1,6 @@
 {
  "lot": "fec-libelles-lmnp-1",
- "code": "7d8c73227fe6548c631552938cec2e2807523cee",
+ "code": "1c3e9f1c7fef11230a20e0fb5b4ffa808272e61c",
  "cas": [
   {
    "cas": "Ligne d'un compte de banque de passage 512 de la location meublée",
@@ -45,7 +45,7 @@
   {
    "cas": "Libellé propre et libellé du FEC N-1 pour le même numéro",
    "conforme": true,
-   "resultat": "Libellé propre gagne ; FEC N-1 lu autre : alerte libelles-differents ; même libellé aux espaces et à la casse près : aucune alerte"
+   "resultat": "Libellé propre gagne ; FEC N-1 lu autre : alerte libelles-differents ; même libellé aux espaces et à la casse près : aucune alerte ; CompteLib écrit dans le texte du FEC = « Banque Zorglub », le libellé du cabinet n’y figure pas"
   },
   {
    "cas": "Compte non_rattache (sous-compte du 108 créé par la config)",
