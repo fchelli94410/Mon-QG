@@ -1,0 +1,210 @@
+{
+  "lot": "attente-cherchee-1",
+  "demande": [
+    "Fil Planifier, 29/12/2026 : une entrée sans papier dont la recherche est finie et sans aucun indice de loyer ne bloque plus la fin de l'étape ; elle reste « à prouver » et visible, avec une raison précise ; « c'est la règle 2, il ne demande pas son oui »",
+    "Message du même fil, 11 h 26 : une entrée qui ressemble à un loyer bloque « tant qu'on n'a pas comparé aux baux, aux réservations et aux relevés des plateformes » ; comparaison faite le 29/12 : trois remises de chèques et un virement sans émetteur ni motif lisible restent possibles, dits à part",
+    "Même message : les trois entrées qui sont des loyers retrouvés s'écriront à leur place dans le lot suivant ; ici elles ne sont pas dans la liste et bloquent encore. Aucune entrée rangée à part « non comptée en recettes » sans l'accord du propriétaire",
+    "Règle 2 de Franck : un papier manquant ne bloque la fin d'aucune étape ; le chiffre reste « à prouver ». Une dépense sans papier lui est montrée, c'est lui qui tranche : elle reste au compte d'attente jusque-là"
+  ],
+  "existant": "La liste en base papiers-lus:<an> (lots papiers-lus-1 et pieces-sans-usage-1) est lue et jugée dans compta/preuves/papiers-lus.js, une fois, contre le classement du jour ; le juge de fin d'étape (compta/preuves/journal-validable.js) met déjà « papier attendu », sans bloquer, une ligne dont la recherche automatique est finie, au débit seulement. À écrire : un troisième tableau « cherchees » de la même liste, pour les lignes cherchées à la main jusqu'au bout. Écartés : corriger la recherche automatique rangée (écrite par le robot, refaite à chaque passage) ; un second fichier de liste (deux contrôles à tenir) ; le lot recherche-main-1 (deux refus : il changeait la recherche rangée ; ses remarques sont reprises ici : pièces écartées nommées, scans tous lus, une ligne à la fois). Premier avis avant code « non » le 29/12 : les loyers retrouvés sortent de ce lot, sept corrections reprises ici. Second « non » avant code (deux corrections de rédaction) : lot recherche-finie-1 mis de côté sans code commité, repris ici sous un nom neuf avec ces corrections. Limite : un bail, un séjour ou un relevé de plateforme arrivé après la recherche n'est pas détecté ; la date de la recherche est dite.",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec ; sans le tableau « cherchees », journal et verdict du juge identiques au champ près. Au Classement LMNP 2025 qui suit : chaque ligne de la liste est au compte d'attente avec sa raison neuve, ou nommée avec sa raison de refus ; aucun compte, aucun solde, aucune charge ni aucun produit changé au centime.",
+  "cas_reels": [
+    {
+      "cas": "Virement reçu d'un particulier, recherche finie, rien n'indique un loyer",
+      "attendu": "Reste au compte d'attente, à prouver, raison « recherche finie : aucun papier, aucun indice de loyer » ; ne bloque plus, compté et additionné à part",
+      "piege": false
+    },
+    {
+      "cas": "Remise de chèques sans nom, ou virement d'une société inconnue au motif illisible",
+      "attendu": "Reste au compte d'attente, à prouver, raison « recherche finie : un loyer n'est pas exclu » ; ne bloque plus, dans une catégorie et un total séparés des autres",
+      "piege": false
+    },
+    {
+      "cas": "Dépense par carte ou virement, recherche finie, aucun papier",
+      "attendu": "Reste au compte d'attente, à prouver, raison « recherche finie : aucun papier » ; ne bloque plus, « papier attendu » ; elle n'est ni déduite ni mise à part",
+      "piege": false
+    },
+    {
+      "cas": "Entrée de la catégorie « loyer non exclu » comptée avec les autres",
+      "attendu": "Jamais : le juge rend deux nombres et deux totaux distincts",
+      "piege": true
+    },
+    {
+      "cas": "Pièce au même montant arrivée depuis, que la recherche n'a pas examinée",
+      "attendu": "Refusée et dite « papier possible » : la liste ne lève rien, la ligne est jugée comme avant ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Pièces écartées à la main, nommées dans la liste, seules citées par le juge des pièces",
+      "attendu": "Acceptée",
+      "piege": true
+    },
+    {
+      "cas": "Libellé, montant, date ou compte changés depuis la recherche",
+      "attendu": "Refusée et dite : la liste ne lève rien, la ligne est jugée comme avant ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Dépense cherchée dont le même montant est revenu ensuite",
+      "attendu": "Refusée et dite « remboursement possible » : jugée comme avant ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Ligne présente dans deux tableaux de la liste",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "L'utilisateur a tranché la ligne à l'écran",
+      "attendu": "Son choix gagne ; la ligne de la liste est refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Ligne qu'une règle ou une pièce range ailleurs",
+      "attendu": "Refusée et dite : la règle ou la pièce gagne",
+      "piege": true
+    },
+    {
+      "cas": "Dépense cherchée, encore à trancher par l'utilisateur",
+      "attendu": "Toujours proposée à l'écran des dépenses sans justificatif",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'attente fait seulement de lignes cherchées et de paires annulées",
+      "attendu": "Les deux raisons du compte d'attente tombent ; le journal n'est jamais dit prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Une seule ligne ni cherchée à la main, ni « papier attendu » par la recherche automatique finie",
+      "attendu": "Les deux raisons restent",
+      "piege": true
+    },
+    {
+      "cas": "Journal qui porte la cause neuve sur une ligne hors banque, sans montant ou sur un autre compte que l'attente",
+      "attendu": "Jamais levée : bloque comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Journal d'une société qui porterait la cause neuve",
+      "attendu": "Rien ne change : la levée ne vaut que pour la location meublée",
+      "piege": true
+    },
+    {
+      "cas": "Recette omise possible",
+      "attendu": "Le total des entrées où un loyer n'est pas exclu est rendu à part au journal : résultat sous-évalué d'au plus ce total",
+      "piege": true
+    },
+    {
+      "cas": "Débit marqué « loyer non exclu »",
+      "attendu": "Liste refusée en entier : ce constat ne vaut que pour une entrée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne présente aussi dans la liste acceptée des dépenses mises à part, admise là",
+      "attendu": "La mise à part gagne, écrite une fois au 108900 ; la recherche ne change rien et dit « déjà mise à part »",
+      "piege": true
+    },
+    {
+      "cas": "Entrée cherchée précédée, dans le délai de remboursement, d'une dépense du même montant",
+      "attendu": "Refusée et dite « remboursement possible », même si la dépense est déjà en charge, sauf si chaque dépense de ce montant dans le délai est nommée dans depenses_vues",
+      "piege": true
+    },
+    {
+      "cas": "Dépense cherchée du même montant qu'un crédit dit « annule une sortie » dans un autre tableau",
+      "attendu": "Elle reste rivale : la paire est refusée comme avant ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Ligne à deux causes, dont la cause neuve",
+      "attendu": "Jamais levée : la cause neuve doit être seule",
+      "piege": true
+    },
+    {
+      "cas": "Recherche automatique du robot absente ou illisible, lignes cherchées à la main présentes",
+      "attendu": "Les lignes cherchées sont quand même en attente ; les autres lignes du compte d'attente bloquent comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Nombre ou total de lignes à cause neuve différent du bilan rangé dans le journal",
+      "attendu": "Rien n'est levé : tout bloque comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Achat lu dans un relevé de carte (part #k)",
+      "attendu": "Même contrôle, à sa date d'achat",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'attente encore non soldé, raisons levées",
+      "attendu": "Le journal reste « prêt, avec des lignes en attente », jamais « validable » ni « validé » ; les cases de la liasse gardent leur manque",
+      "piege": true
+    },
+    {
+      "cas": "Liste qui n'a que des lignes cherchées",
+      "attendu": "Acceptée",
+      "piege": true
+    },
+    {
+      "cas": "Entrée cherchée dont toutes les dépenses du même montant dans le délai sont nommées dans depenses_vues, avec leur date et leur montant",
+      "attendu": "Acceptée",
+      "piege": true
+    },
+    {
+      "cas": "Une seule de ces dépenses non nommée, ou dépense nommée inconnue ou changée",
+      "attendu": "Refusée et dite : la liste ne lève rien, la ligne est jugée comme avant ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Lignes cherchées, lignes « papier attendu » automatiques et paires annulées mêlées",
+      "attendu": "Les deux raisons tombent ; chaque ligne comptée une fois",
+      "piege": true
+    },
+    {
+      "cas": "Dépense cherchée proche du 31 décembre, remboursement peut-être l'année suivante",
+      "attendu": "Acceptée, raison complétée par « remboursement après le 31/12 non vérifié »",
+      "piege": true
+    },
+    {
+      "cas": "Entrée de début d'année, dépense possible l'exercice précédent",
+      "attendu": "Acceptée, raison complétée par « dépense de l'exercice précédent non vérifiée »",
+      "piege": true
+    },
+    {
+      "cas": "Dépenses et entrées dans la même catégorie « papier absent »",
+      "attendu": "Débit et crédit rendus séparément, jamais un net ; la date de la recherche est au journal",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau « cherchees » d'une autre forme, constat inconnu, ligne en double, sans texte de recherche : liste refusée en entier, dite au journal (« papiers-lus-illisible », bloquant)",
+    "service_sature": "Lecture en base ratée ou liste changée pendant le calcul : rien n'est rangé, l'ancien journal reste (inchangé, lot papiers-lus-1)",
+    "donnee_absente": "Verdicts du juge des pièces non fournis : lignes cherchées refusées et dites, elles bloquent ; aucune liste ou pas de tableau « cherchees » : journal et verdict identiques"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a9aac477eb57c37ff",
+    "verdict": "pro",
+    "avis": "Quatre avis. Agent ad1d54eb7039da720 (règle) : 471 gardé, remises de chèques à part. Agent a627c3d5a5c027a9c : « non », sept points. Agent a66f1a21f46264ff3 : « non », deux points de rédaction. Tous repris sous un nom neuf. Agent a9aac477eb57c37ff : « pro », trois précisions reprises. Un brouillon de code non commité existait avant l'avis « pro » ; il est refait selon les corrections."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part de pieces-sans-usage-1 (bff6116fd), relu « pro » et remis pour la nuit ; recherche à la main finie le 29/12 (mails, OneDrive, textes, 131 scans)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/papiers-lus.js, sans-justificatif.js, journal-validable.js, config/causes.json, forme-journaux.json, decisions-compta.json : aucun autre fil ne les tient ce jour"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lignes du compte d'attente 2025 relues en base le 29/12, lecture seule"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Recette oubliée : total « loyer non exclu » à part et dit ; levée à tort : cause neuve seule, nombre et totaux recoupés, 471 jamais dit soldé ; aucun compte ni solde changé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, ou tableau « cherchees » retiré de la liste en base : journal et verdict d'avant"
+    }
+  }
+}

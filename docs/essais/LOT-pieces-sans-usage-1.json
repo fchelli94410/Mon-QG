@@ -1,0 +1,166 @@
+{
+ "lot": "pieces-sans-usage-1",
+ "code": "5ae9d3282273744a0a82c1501f823a747b921dc9",
+ "cas": [
+  {
+   "cas": "Achat relié à sa facture, équipement livré à un logement loué, aucun usage écrit",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « achat relié sans usage écrit », vert"
+  },
+  {
+   "cas": "Ligne payée pour deux ou trois factures, dont une adressée à la société du loueur ou sans logement",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « ligne payée pour trois factures », vert"
+  },
+  {
+   "cas": "Pièce notée « à vérifier » pour son destinataire, ouverte et nommée dans la liste",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « ligne payée pour trois factures », vert"
+  },
+  {
+   "cas": "Achat de ménage livré à un logement et rangé dans le dossier d'un autre",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « ménage livré à un logement », vert"
+  },
+  {
+   "cas": "Achat de ménage dont le bien et le dossier s'accordent, mais mis dans la liste",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « ménage livré à un logement », vert"
+  },
+  {
+   "cas": "Deux pièces reliées, une seule nommée dans la liste, ou une pièce nommée en trop",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « pièces nommées différentes », vert"
+  },
+  {
+   "cas": "Pièce dont la nature, le bien, la remarque, la date ou le montant a changé depuis la lecture",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « pièce changée depuis la lecture », vert"
+  },
+  {
+   "cas": "Seconde pièce datée d'un autre exercice, la première arrêtée pour sa nature",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « seconde pièce d'un autre exercice », vert"
+  },
+  {
+   "cas": "Somme des pièces différente du débit d'un centime",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « somme différente du débit », vert"
+  },
+  {
+   "cas": "Pièce au montant non vérifié, illisible, ou dans une autre devise",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « seconde pièce d'un autre exercice », vert"
+  },
+  {
+   "cas": "Avoir ou pièce d'énergie, d'assurance, de copropriété, d'impôt ou de conciergerie",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « avoir, énergie, eau », vert"
+  },
+  {
+   "cas": "Dépense au-dessus du plafond de consommable",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « somme différente du débit », vert"
+  },
+  {
+   "cas": "Même pièce reliée aussi à une autre ligne",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « même pièce reliée à une autre ligne », vert"
+  },
+  {
+   "cas": "Montant déjà compté ailleurs (charge ou dette écrite hors banque)",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « même pièce reliée à une autre ligne », vert"
+  },
+  {
+   "cas": "Crédit du même montant après l'achat, hors de la liste",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « crédit du même montant après l'achat », vert"
+  },
+  {
+   "cas": "Remboursement partiel, mail lu qui nomme la même commande, écrit avec sa sortie",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « remboursement partiel de la même commande », vert"
+  },
+  {
+   "cas": "Remboursement égal ou supérieur à sa sortie, antérieur, d'un autre exercice, ou nommé par deux sorties ; deux remboursements pour une sortie",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « remboursement égal, supérieur », vert"
+  },
+  {
+   "cas": "Remboursement partiel dont la sortie est refusée, ou l'inverse",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « remboursement partiel : une jambe », vert"
+  },
+  {
+   "cas": "Remboursement partiel plus tardif que le délai réglé, ou du même montant qu'une autre dépense qui le précède",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « remboursement partiel trop tardif », vert"
+  },
+  {
+   "cas": "Paire de la liste (achat et remboursement égaux) quand une autre dépense du même montant précède le crédit",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « paire de l'ancien tableau », vert"
+  },
+  {
+   "cas": "Ligne reliée portée dans l'ancien tableau, ou ligne sans pièce dans le nouveau",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « mauvais tableau », vert"
+  },
+  {
+   "cas": "Même ligne dans les deux tableaux",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « mauvais tableau », vert"
+  },
+  {
+   "cas": "L'utilisateur a tranché la ligne, ou elle règle une dette de l'exercice précédent",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « choix de l'utilisateur », vert"
+  },
+  {
+   "cas": "Libellé, montant, date ou compte de la ligne changés depuis la lecture ; achat par carte daté de l'année d'avant",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « choix de l'utilisateur », vert ; achat par carte de l'année d'avant : essai « achat relié payé par carte », vert"
+  },
+  {
+   "cas": "Verdict du juge absent, en double ou différent du classement",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « verdict absent », vert"
+  },
+  {
+   "cas": "Fin d'année : délai de remboursement qui dépasse le 31 décembre",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « crédit du même montant après l'achat », vert"
+  },
+  {
+   "cas": "Liste sans le tableau « reliees »",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « liste sans « reliees » », vert"
+  },
+  {
+   "cas": "Ligne à deux pièces, l'une donnant seule un compte de charge, l'autre non",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « ligne à deux pièces », vert"
+  },
+  {
+   "cas": "Pièce arrêtée pour un motif technique : biens, pièces ou verdict non fournis, pièce d'une autre entité, règle de prêt",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « motif technique », vert"
+  },
+  {
+   "cas": "Papier qui écrit l'usage locatif, ou doute qui porte sur le montant, la date ou l'article, mis dans la liste",
+   "conforme": true,
+   "resultat": "Contrôle à la main le 29/12/2026 : les 23 factures des 19 lignes n'écrivent aucun usage locatif ; les « à vérifier » portent sur le destinataire ; les deux factures dont l'article n'était pas noté en entier ont été ouvertes et lues"
+  },
+  {
+   "cas": "Refus en chaîne : une dépense refusée fait refuser le crédit d'une autre ligne du même montant",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « refus en chaîne », vert"
+  },
+  {
+   "cas": "Remboursement partiel hors de la liste",
+   "conforme": true,
+   "resultat": "tests/pieces-sans-usage-1.test.js : « remboursement partiel hors de la liste », vert"
+  }
+ ]
+}

@@ -73,6 +73,8 @@
       "sens": "donnée absente, périmée ou illisible : le contrôle n'a pas tourné",
       "bloque": true
     },
+    "papier-cherche": { "sens": "papier cherché à la main jusqu'au bout, jamais trouvé ; pour une entrée, aucun indice de loyer", "bloque": true },
+    "loyer-non-exclu": { "sens": "entrée sans papier après recherche finie, un loyer n'est pas exclu", "bloque": true },
     "cause-inconnue": {
       "sens": "raison sans code prévu",
       "bloque": true
