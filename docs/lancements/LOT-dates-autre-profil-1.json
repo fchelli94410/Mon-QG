@@ -1,0 +1,95 @@
+{
+  "lot": "dates-autre-profil-1",
+  "demande": [
+    "Fil Planifier, 29/12/2026 15 h 26 UTC : les lignes intermédiaires restent au fil Recettes ; à ce fil, seulement les lignes de l'autre profil (compta/preuves/journal-autre-profil.js), après les textes coupés",
+    "Fil Recettes, 29/12/2026 16 h 31 UTC : partir du commit du lot dates-papiers-2 et reprendre ses règles : Airbnb = colonne « Date » de l'export par dateAirbnb, jamais la fin du séjour ; Booking de l'autre profil = récapitulatifs : date d'émission imprimée si elle existe, sinon rien, jamais la fin de la période ; dans le doute, rien",
+    "Avis d'expert du 24/12/2026 (points 4, 5 et 6) : la date imprimée du papier, jamais la fin du mois ni une date déduite"
+  ],
+  "existant": "Écritures de l'autre profil posées par journal-autre-profil.js (od.push, date = fin du séjour, sans date de papier) : toutes comptées date-piece-non-rangee dans le calcul 2025 en base le 29/12. La forme du FEC prend la date rangée sur l'écriture (pieceDate). Le lot dates-papiers-2 du fil Recettes exporte dateAirbnb (journal-plateformes.js : date du fait si elle tombe entre l'arrivée et 31 jours après, sinon null) et dateLue (piece-ecriture.js : { pieceDate } seulement pour une date valide). Lignes Airbnb de l'autre profil : clé = clé du fait de l'export, faits déjà chargés (entreeAutreProfil › tous). Lignes Booking de l'autre profil : récapitulatif mensuel CSV (compta/faits/releves-taxe.js), colonnes lues : arrivée, départ, date du paiement par ligne ; aucune date d'émission n'est imprimée dans ce fichier. Écartés : date du paiement Booking comme date de papier (pas une date d'émission, règle du fil Recettes) ; fin du séjour ou du mois (date déduite) ; relire les fichiers.",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec ; mêmes écritures, montants, comptes, statuts et raisons qu'avant, seule la date de papier s'ajoute aux lignes Airbnb dont la date est bornée. Au calcul 2025 qui suit : date-piece-non-rangee baisse du nombre de lignes Airbnb datées, les lignes Booking restent comptées.",
+  "cas_reels": [
+    {
+      "cas": "Ligne Airbnb de l'autre profil : la date de l'écriture est la fin du séjour, la colonne « Date » de l'export est celle de l'opération",
+      "attendu": "Date de papier = colonne « Date » du fait de l'export, prise par dateAirbnb ; date d'écriture inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne Airbnb dont la colonne « Date » tombe avant l'arrivée ou plus de 31 jours après (mois et jour inversés, autre opération)",
+      "attendu": "Aucune date de papier : reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Ligne Airbnb dont le fait n'a pas de date valide (30 février, vide)",
+      "attendu": "Aucune date de papier, jamais corrigée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne Booking de l'autre profil, lue dans un récapitulatif mensuel de versements sans date d'émission imprimée",
+      "attendu": "Aucune date de papier : ni la date du paiement, ni le départ, ni la fin du mois ; reste en erreur date-piece-non-rangee",
+      "piege": true
+    },
+    {
+      "cas": "Séjour commencé en décembre de l'année d'avant : la colonne « Date » peut tomber avant le 1er janvier",
+      "attendu": "Date de papier gardée ; la forme du FEC compte l'alerte date-piece-avant-exercice, pas une erreur",
+      "piege": true
+    },
+    {
+      "cas": "Séjour court payé après le départ : la date de papier est après la date de l'écriture (fin du séjour)",
+      "attendu": "Date de papier gardée ; alerte date-piece-apres-ecriture comptée, pas une erreur",
+      "piege": true
+    },
+    {
+      "cas": "Clé de ligne Airbnb absente des faits de l'export lu",
+      "attendu": "Aucune date de papier, aucune exception",
+      "piege": true
+    },
+    {
+      "cas": "Séjour à cheval sur l'ouverture partagé par nuits",
+      "attendu": "Montants et réserves du partage inchangés ; date de papier ajoutée seulement si la règle Airbnb la donne",
+      "piege": false
+    },
+    {
+      "cas": "Ligne écartée (non écrite)",
+      "attendu": "Rien ne change : aucune écriture, aucune date",
+      "piege": false
+    },
+    {
+      "cas": "Bien refusé ou jeu « taxe-tva » absent",
+      "attendu": "Aucune écriture, comme avant",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fait de l'export illisible ou sans date valide : aucune date de papier, l'écriture est écrite comme avant et reste comptée en erreur date-piece-non-rangee.",
+    "service_sature": "Sans objet : aucun appel neuf, tout vient des faits déjà chargés par le calcul ; un fait non trouvé est traité comme absent.",
+    "donnee_absente": "Date absente ou hors de la borne : champ absent, erreur comptée ; jamais remplacée par la fin du séjour, du mois ou la date de la banque."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent de relecture indépendant a82332aae1617338b (expert-comptable et développeur), différent de l'auteur",
+    "verdict": "pro",
+    "avis": "« La fiche est complète et juste. Pour Airbnb, la date de pièce est la colonne « Date » de la ligne de l'export, bornée par dateAirbnb : c'est la date de la pièce justificative (BOI-CF-IOR-60-40-20 § 190, art. A47 A-1 LPF). Pour Booking, rien n'est posé : prudent et conforme à la règle du fil Recettes, le récapitulatif n'imprimant aucune date d'émission. » À fixer par des essais : alertes avant l'exercice et après l'écriture ; fait introuvable sans exception ; date du paiement Booking jamais prise ; avant et après identiques hors pieceDate."
+  },
+  "refus_precedents": [],
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part du commit 6ece1284 du lot dates-papiers-2 (relu pro), qui exporte dateAirbnb et dateLue"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Partage écrit par le fil Recettes le 29/12 : journal-autre-profil.js à ce fil ; forme-fec.js, journal-plateformes.js, piece-ecriture.js non touchés (seulement importés)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Comptées en base le 29/12, sans montant : écritures de l'autre profil du journal 2025, toutes sans date de papier ; colonnes du récapitulatif Booking lues dans compta/faits/releves-taxe.js"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Version du module augmentée ; seule la date de papier s'ajoute ; essai de comparaison avant et après sur les mêmes entrées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis recalcul : le journal est un brouillon refait en entier, aucune donnée de base changée à la main"
+    }
+  }
+}
