@@ -100,7 +100,7 @@ function achatsRembourses(libres, versLigne, contrats, reglage) {
 
 /**
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null, regle?: string|null }[]} lignes
- * @param {{ piece: string, ligne: string|null, lignes?: string[], regle?: string|null, raison?: string|null }[]} liens
+ * @param {{ piece: string, ligne: string|null, lignes?: string[], regle?: string|null, raison?: string|null, refusee?: string }[]} liens
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
  * @param {Record<string, any>} [contrats] lot A26d : règle → contrat de loyer (api/_compta_contrats.js)
  * @param {{ delai: number, mots: string[], comptesSansMode: string[] } | null} [reglage] lot achat-rembourse-1 : délai de remboursement et libellés refusés (configuration) ; absent : règle à 10 jours seule
@@ -116,6 +116,8 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
   for (const x of liens || []) if (x && x.ligne && pc.has(x.piece)) for (const id of new Set(Array.isArray(x.lignes) && x.lignes.length ? x.lignes : [x.ligne])) versLigne.set(id, [...(versLigne.get(id) || []), pc.get(x.piece)]);
   const regleLien = new Map((liens || []).filter((x) => x && x.ligne).map((x) => [x.piece, x.regle])), payees = new Set(regleLien.keys());
   const raisonLien = new Map((liens || []).filter((x) => x && !x.ligne).map((x) => [x.piece, x.raison || 'non reliée']));
+  // lot liens-2026-2 : pièces dont le lien vers la ligne a été refusé (délai) : nommées même si aucune n'est au montant de la ligne (paiement groupé)
+  const refusees = (/** @type {any} */ l) => (liens || []).filter((x) => x && !x.ligne && x.refusee === l.id && pc.has(x.piece)).map((x) => /** @type {any} */ (pc.get(x.piece)));
   // achat ↔ remboursement : contreparties possibles d'une ligne (même compte, montant opposé, marchand commun, crédit 0 à 10 jours après)
   const contreparties = (/** @type {any} */ l) => (!l.compte || !marchand(l) ? [] : ls.filter((m) => m !== l && m.compte === l.compte && m.montant === -l.montant && !versLigne.has(m.id) && !virement(m)
     && (() => { const [d, c] = l.montant < 0 ? [l, m] : [m, l]; const j = jour(c.date) - jour(d.date); return j >= 0 && j <= ANNULE_J; })()
@@ -150,8 +152,8 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null
     // lot A26d : règle liée à un contrat (aucune pièce reliée) : le contrat seul juge, jamais le chemin des pièces
     if (l.regle && contrats && Object.prototype.hasOwnProperty.call(contrats, l.regle)) return jugerParContrat(l, contrats[l.regle], ls);
     // pièces au montant (signe opposé) dont la fenêtre −10/+60 (+90 avis d'impôt) contient la ligne, non reliées
-    const au = (pieces || []).filter((p) => Number.isInteger(p.montant) && p.montant === -l.montant && p.date && raisonLien.has(p.cle)
-      && (() => { const j = jour(l.date_achat || l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })());
+    const refus = refusees(l), au = (pieces || []).filter((p) => Number.isInteger(p.montant) && p.montant === -l.montant && p.date && raisonLien.has(p.cle) && !refus.includes(p)
+      && (() => { const j = jour(l.date_achat || l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })()).concat(refus);
     if (au.length) return { ligne: l.id, verdict: 'a-prouver', raison: au.map((p) => `pièce ${decrit(p)} non reliée : ${raisonLien.get(p.cle)}`).join(' ; '), pieces: au.map((p) => p.cle) };
     return { ligne: l.id, verdict: 'a-prouver', raison: `${AUCUNE_PIECE} (date de la ligne entre −${AVANT_J} jours et le délai de paiement de la pièce : +${APRES_J} jours, +${APRES_AVIS_J} pour un avis d’impôt)`, pieces: [] };
   }).concat(illisibles);

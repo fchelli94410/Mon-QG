@@ -1,0 +1,81 @@
+{
+ "lot": "liens-2026-2",
+ "code": "453af419f3c6bc7e9cbd0d86e5d60d3cf6cdab53",
+ "cas": [
+  {
+   "cas": "Débit de carte passé quarante jours après la facture d'un vendeur payé à l'expédition",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « débit quarante jours après », vert"
+  },
+  {
+   "cas": "Factures d'un même paiement groupé, débit deux jours après la dernière facture",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « paiement groupé : relié deux jours après », vert"
+  },
+  {
+   "cas": "Paiement groupé trouvé au-delà du délai, compté depuis la dernière facture du groupe",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « paiement groupé : relié deux jours après, refus en entier », vert"
+  },
+  {
+   "cas": "Vendeur sans délai écrit (électricité, syndic), prélèvement quarante jours après la facture",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « vendeur sans délai écrit », vert"
+  },
+  {
+   "cas": "Avoir remboursé plus de dix jours après sa date",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « vendeur sans délai écrit, avoir », vert"
+  },
+  {
+   "cas": "Facture du 23 décembre payée le 8 janvier, relevé de décembre lu en entier mais sans ligne les 30 et 31",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « facture du 23 décembre payée en janvier », vert"
+  },
+  {
+   "cas": "Même facture, mais une ligne du relevé de décembre n'a pas été lue (somme différente des soldes) ou un jour manque entre deux relevés",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « ligne du relevé non lue, jour manquant », vert"
+  },
+  {
+   "cas": "Facture du 23 janvier de l'année, rangée dans l'année d'avant, payée en février",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « facture de janvier rangée dans l'année d'avant », vert"
+  },
+  {
+   "cas": "Débit refusé pour délai dépassé, et une facture de l'année d'avant du même vendeur au même montant",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « débit refusé pour délai dépassé », vert"
+  },
+  {
+   "cas": "Deux pièces du même vendeur au même montant, deux débits, une paire au-delà du délai",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « deux pièces au même montant, une paire au-delà du délai », vert"
+  },
+  {
+   "cas": "Paiement groupé de deux factures et d'un avoir, débité six semaines après la dernière facture",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « paiement groupé avec avoir : refusé trop tard », vert"
+  },
+  {
+   "cas": "Même paiement groupé avec avoir, débité deux jours après la dernière facture, avoir daté bien avant ou bien après",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « paiement groupé avec avoir : à temps », vert"
+  },
+  {
+   "cas": "État des factures : seul débit au montant refusé pour délai dépassé, ou trouvé au-delà du délai",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « état des factures : ligne refusée », vert"
+  },
+  {
+   "cas": "Facture au nom du vendeur écrit comme à la banque (nom abrégé du libellé), débit six semaines après",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « vendeur écrit comme à la banque », vert"
+  },
+  {
+   "cas": "Deux lignes du relevé de décembre non lues dont les montants s'annulent (somme juste, nombre d'opérations différent)",
+   "conforme": true,
+   "resultat": "tests/liens-2026-2.test.js : « deux lignes du relevé non lues qui s'annulent », vert"
+  }
+ ]
+}

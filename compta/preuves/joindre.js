@@ -33,12 +33,14 @@
 //     obligatoire (config) ; vendeur de plusieurs mots = tous ses mots dans le vendeur de la pièce ;
 //  lot A-15 : un moyen de paiement (« carte bancaire ») n'est pas une référence de paiement (vendeur non configuré : règles a/b) ;
 //     raisons plus précises pour les pièces sans ligne : raisonFine ;
+//  lot liens-2026-2 : vendeur payé à l'expédition (config › paiementsGroupes › delai_paiement_jours) : un lien des règles a, b, b bis ou c plus tardif
+//     que ce délai (depuis la dernière pièce du groupe) est refusé après tous les liens ; la ligne refusée reste réservée (refusee) ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
 import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
 
 export { pieceVerifiee, pieceLueOcr };
-export const VERSION_JOINDRE = 'joindre-7';
+export const VERSION_JOINDRE = 'joindre-8';
 /** lot 19 : ligne passée entre −2 et +4 jours de la date de prélèvement imprimée sur la pièce */
 export const PRELEVE_AVANT_J = 2;
 export const PRELEVE_APRES_J = 4;
@@ -105,12 +107,43 @@ export function motsDeBanque(alias) {
 }
 
 /**
- * Paiements groupés de la config (config/classement.json › paiementsGroupes) contrôlés : [{ vendeur, libelle: string[] }]
- * @param {any} cfg @returns {{ vendeur: string, libelle: string[] }[]}
+ * Paiements groupés de la config (config/classement.json › paiementsGroupes) contrôlés : [{ vendeur, libelle: string[], delai }]
+ * delai (lot liens-2026-2) : jours entiers entre la pièce et son paiement, null si absent ou illisible (aucun refus)
+ * @param {any} cfg @returns {{ vendeur: string, libelle: string[], delai: number | null }[]}
  */
 export function paiementsGroupes(cfg) {
   return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle))
-    .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) }));
+    .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3), delai: Number.isInteger(x.delai_paiement_jours) && x.delai_paiement_jours > 0 ? x.delai_paiement_jours : null }));
+}
+
+/**
+ * délai de paiement d'un vendeur payé à l'expédition, null sans délai écrit ; vendeur écrit sous son nom ou comme à la banque (› libelle)
+ * @param {{ vendeur: string, libelle: string[], delai: number | null }[]} pg @param {any} vendeur
+ */
+export const delaiDuVendeur = (pg, vendeur) => pg.find((c) => c.delai !== null && (motsDuVendeur(vendeur).includes(c.vendeur) || vendeurDans(c.libelle, vendeur)))?.delai ?? null;
+
+/**
+ * lot liens-2026-2 : liens trop tardifs refusés, une fois tous les liens faits (aucune nouvelle recherche). Règles « unique », « abonnement » et
+ * « mensuel » : dépenses seulement ; un lien trop tardif fait tomber tout le groupe (même vendeur, même montant : paires peut-être décalées).
+ * « ref_paiement » : toutes les pièces de la ligne tombent ensemble, avoirs compris ; délai compté depuis la dernière dépense, jamais depuis un avoir ;
+ * ligne d'avoirs seuls ou de somme nulle ou négative : exemptée. Jamais « prelevement » ni « contrat ». refusee = ligne réservée.
+ * @param {Map<string, any>} res @param {any[]} utiles @param {any[]} ls @param {{ vendeur: string, libelle: string[], delai: number | null }[]} pg @param {(v: any) => string[]} motsCles
+ */
+function refuserTardifs(res, utiles, ls, pg, motsCles) {
+  const parId = new Map(ls.map((l) => [l.id, l])), /** @type {Map<string, { p: any, ligne: string, delai: number | null }[]>} */ groupes = new Map();
+  for (const p of utiles) {
+    const x = res.get(p.cle), regle = String((x && x.regle) || '').replace(/\+ocr$/, ''), delai = delaiDuVendeur(pg, p.vendeur);
+    if (!x || !x.ligne || !(regle === 'ref_paiement' || (['unique', 'abonnement', 'mensuel'].includes(regle) && p.montant > 0 && delai !== null))) continue;
+    const k = regle === 'ref_paiement' ? `ligne|${x.ligne}` : `groupe|${[...motsCles(p.vendeur)].sort().join(' ')}|${p.montant}`;
+    groupes.set(k, [...(groupes.get(k) || []), { p, ligne: x.ligne, delai }]);
+  }
+  for (const g of groupes.values()) {
+    const delais = /** @type {number[]} */ (g.map((e) => e.delai).filter((d) => d !== null)), depenses = g.filter((e) => e.p.montant > 0);
+    if (!delais.length || g.reduce((s, e) => s + e.p.montant, 0) <= 0) continue;
+    const delai = Math.min(...delais), derniere = (/** @type {string} */ ligne) => Math.max(...depenses.filter((e) => e.ligne === ligne).map((e) => jour(e.p.date)));
+    if (!depenses.some((e) => jour(dateLigne(parId.get(e.ligne))) - derniere(e.ligne) > delai)) continue;
+    for (const { p, ligne } of g) res.set(p.cle, { piece: p.cle, ligne: null, regle: null, raison: `paiement trouvé trop tard : plus de ${delai} jours après la pièce, délai de ce vendeur (ou d’une pièce du même vendeur au même montant)`, refusee: ligne });
+  }
 }
 
 /** raisons d'une pièce dont le paiement est attendu après les lignes lues : reprises pour l'année suivante (pieces-reportees.js) */
@@ -142,7 +175,7 @@ function raisonFine(p, raison, fin, retenues) {
  * @param {{ cle: string, type?: any, vendeur?: any, date?: any, montant?: any, ref_paiement?: any, montant_verifie?: any }[]} pieces
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string }[]} lignes
  * @param {{ groupes?: any, alias?: any, retenues?: any }} [o] groupes = config/classement.json › paiementsGroupes (sans config : règle c non appliquée) ; alias = › libellesVendeurs (lot 19) ; retenues = › retenuesVersements (lot A-15)
- * @returns {{ piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null }[]} un résultat par pièce, dans l'ordre reçu
+ * @returns {{ piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null, refusee?: string }[]} un résultat par pièce, dans l'ordre reçu
  */
 export function joindre(pieces, lignes, { groupes = [], alias = [], retenues = [] } = {}) {
   const plateformes = retenuesVersements(retenues);
@@ -318,6 +351,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [], retenues = [
     if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date, apresDe(p)))) { for (const p of ps) sans(p, `ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −${AVANT_J}/+${APRES_J} jours (+${APRES_AVIS_J} pour un avis d’impôt) de sa pièce`); continue; }
     ps.forEach((p, i) => { prises.add(c[i].id); res.set(p.cle, { piece: p.cle, ligne: c[i].id, regle: suffixe(p, ps.length === 1 ? 'unique' : 'abonnement'), raison: null }); });
   }
+  refuserTardifs(res, utiles, ls, pg, motsCles);
   const fin = Math.max(-Infinity, ...ls.map((l) => jour(String(l.date))));
   return pieces.map((p) => { const r = /** @type {any} */ (res.get(p.cle)); return r.raison ? { ...r, raison: raisonFine(p, r.raison, ls.length ? fin : Infinity, plateformes) } : r; });
 }

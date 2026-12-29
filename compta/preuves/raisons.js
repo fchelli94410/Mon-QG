@@ -40,6 +40,7 @@ const MOTIFS = [
   [/^lignes du vendeur au montant déjà prises par d’autres pièces$/, 'lignes-deja-prises'],
   [/^ambigu : \d+ pièce\(s\) du vendeur au montant pour \d+ ligne\(s\) candidate\(s\) sur la période ; \d+ ligne\(s\) dans la fenêtre /, 'ambigu-mensuel'],
   [/^ambigu : \d+ pièce\(s\) du vendeur au montant pour \d+ ligne\(s\) candidate\(s\) sur la période$/, 'ambigu-nombre-lignes'],
+  [/^paiement trouvé trop tard : plus de \d+ jours après la pièce, /, 'paiement-trop-tardif'],
   [/^ambigu : une paire pièce ↔ ligne \(dans l’ordre des dates\) sort de la fenêtre /, 'ambigu-paire-hors-fenetre']
 ];
 
