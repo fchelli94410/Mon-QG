@@ -166,3 +166,17 @@ test('VS2-17 : corrections d\'une année validée : un recalcul avec des papiers
   const r = /** @type {any} */ (proposerCorrections({ entite: 'ZORGLUB', an: AN, valide: val, corrections: [], recalcul: val, jour: `${AN + 1}-01-01`, a_jour: true, cloture: 'ouvert', versions: { valide: 'a', recalcul: 'a' } }, { juger: (x) => jugerJournal(x, R) }));
   assert.equal(r.etat, 'bloque', JSON.stringify(r)); assert.deepEqual(r.blocages.map((/** @type {any} */ x) => [x.code, x.raisons, x.en_attente.nombre]), [['recalcul-non-validable', [], 1]]);
 });
+test('VS2-18 : gardes une par une : résultat, compte frère, numéro du cabinet cité, statut du point, jambe au débit et au crédit, ventes seules', () => {
+  const C = '.comparaison.lignes[].statut=a-prouver', RES = '.comparaison.resultat_avant_is.statut=a-prouver', ES = [paire('b1', 900, '622000', NOTAIRE), paire('b2', 5, '623000', 'faute inconnue')];
+  const lg = (/** @type {string} */ gl, appli = [gl]) => ({ gl, appli, egal: true, cause: null, statut: 'a-prouver' }), cmp = (/** @type {any[]} */ lignes) => ({ lignes, resultat_avant_is: { egal: true, cause: null, statut: 'a-prouver' } });
+  const deux = reste(juge(journal(ES, { comparaison: cmp([lg('622000'), lg('623000')]) }))); assert.equal(deux[C], 1); assert.equal(deux[RES], 1, 'une ligne 6 levée, l\'autre bloque : le résultat bloque');
+  const cite = { quoi: 'x', statut: 'a-prouver', raison: 'faute inconnue', comptes: ['622'] }, un = (/** @type {any[]} */ statuts) => reste(juge(journal([ES[0]], { statuts, comparaison: cmp([lg('622', ['622000'])]) })));
+  assert.equal(un([])[C], undefined); assert.equal(un([cite])[C], 1, 'numéro du cabinet cité par un point bloquant');
+  // deux comptes réglés vers le même numéro : le point cite l'un, l'autre bloque aussi
+  const R = reglages({ comptes_a_prouver: { 512200: DAT }, correspondance: { 512200: '503000', 508100: '503000' } }), faute = (/** @type {string} */ c) => att(juge(journal([e('b1', [l('512000', -900), l('512200', 900)])], { raisons: { 512200: DAT }, statuts: [{ ...cite, comptes: [c] }] }, R), R));
+  assert.deepEqual(faute('508100'), []); assert.deepEqual(faute('508200'), [[dit('P-CONV-DAT'), 1, null]]);
+  for (const statut of ['repris-cabinet', 'zut']) { const r = juge(journal([], { statuts: [{ quoi: 'q', statut, raison: CONV }] })); assert.deepEqual(att(r), [], statut); assert.ok(r.raisons.length, statut); }
+  assert.deepEqual(att(juge(journal([e('b1', [{ ...l('622000', 900, NOTAIRE), credit: 5 }, l('512000', -895)])]))), []);
+  const V = reglages({ ventes: { client: '411000' } }), v = journal([], {}, V); v.controles.ventes = { lu: true, ecrites: 1, exercice: 1, a_prouver: 7, sans_numero_date: 0 };
+  assert.equal(lectureValider({ entite: 'ZORGLUB', an: AN, gl: { maj: null, entite: 'ZORGLUB', lignes: 0, a_prouver: 0, comptes: [] }, jugement: juge(v, V), controle_le: 'x' }).papiers.mesure, 'au-moins');
+});
