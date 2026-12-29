@@ -13,7 +13,7 @@ import { RAISONS_TIERS } from '../compta/faits/notaire-tiers.js';
 import { RAISONS as RAISONS_BANQUE } from '../compta/faits/banque-entite.js';
 import { affectationN1 } from '../compta/faits/affectation.js';
 import { jeuJur } from '../compta/faits/juridique.js';
-import { preuvePvSci, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
+import { preuvePvSci, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE, DECISION_PERTE } from '../compta/faits/od-fin.js';
 import { casesEntite, VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { LIASSE_IS } from '../api/_config.js';
@@ -194,11 +194,11 @@ test('c2c-11 : PV (affectation, SCI) : textes rendus par les vraies fonctions', 
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-PV-SCI']);
   r = e38({ [A]: ap(`${seg}, statuts de la SCI`), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'attente');
-  r = e38({ [A]: ap(`${seg}, décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)`), [B]: ok, [C]: ok, [D]: ok });
+  r = e38({ [A]: ap(`${seg}, ${DECISION_PERTE}`), [B]: ok, [C]: ok, [D]: ok }); // lot chelsy-pv-sci3-4 : segment de perte renommé, toujours bloquant
   assert.equal(etat(r, A), 'bloquante');
   // gabarits lus dans les vrais fichiers
   const o = src('compta/faits/od-fin.js'), j = src('compta/faits/journal-entite.js'), c = src('compta/faits/corrections-fiscales.js');
-  for (const t of ['`aucune écriture (sans PV d\'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`', 'm.push(`PV d\'attribution de l\'AG ${an} sur les comptes ${an - 1}`)', 'm.push(\'statuts de la SCI\')', '`à fournir : ${m.join(\', \')}`']) assert.ok(o.includes(t), t);
+  for (const t of ['`aucune écriture (sans PV d\'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec, lu, qp)}`', 'm.push(`PV d\'attribution de l\'AG ${an} sur les comptes ${an - 1}`)', 'm.push(\'statuts de la SCI\')', '`à fournir : ${m.join(\', \')}`']) assert.ok(o.includes(t), t);
   assert.ok(j.includes('quoi: `quote-part SCI ${s.sci}`'));
   assert.ok(c.includes('`PV de l\'AG ${an} sur les comptes ${an - 1} de la SCI non lu (exercice de rattachement)`'));
   assert.equal(etat(e38({ [A]: ap(`PV de l'AG ${AN} sur les comptes ${AN - 1} de la SCI non lu (exercice de rattachement)`), [B]: ok, [C]: ok, [D]: ok }), A), 'attente');

@@ -239,7 +239,7 @@ test('471-2-14 : config : creances et remuneration_gerant validées ; config ré
   assert.ok(f.remuneration_gerant.cases.includes('2033-B|316') && f.remuneration_gerant.cases.includes('2065|C1-normal'));
   // lot FCI-34-attente-cg-1 : texte unique remplacé par une entrée par ligne (exercice, règle, cas, papier) ; aucune règle « à valider », aucun « ; »
   assert.ok(Array.isArray(f.leve_attente['471000']) && f.leve_attente['471000'].every((/** @type {any} */ x) => !/à valider/.test(x.papier) && !/;/.test(x.papier)));
-  assert.equal(VERSION_JOURNAL, 'journal-6');
+  assert.equal(VERSION_JOURNAL, 'journal-7');
 });
 
 // ---------- liasse ----------

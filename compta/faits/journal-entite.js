@@ -13,7 +13,7 @@
 import { createRequire } from 'node:module';
 import { construireJournal, aNouveauxDuFec, controleResultatN1 } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
-import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
+import { partExercice, regles408, don, quotesPartsLues, motifPerteLue } from './od-fin.js';
 import { rapprocherCc, raisonFamille10Lue, PLUSIEURS_CC } from './cc-sci.js'; // lot chelsy-cc-sci-3
 import { RAISONS as RAISONS_BANQUE } from './banque-entite.js';
 import { affectationN1 } from './affectation.js';
@@ -414,6 +414,7 @@ function journalCalcule(e) {
     if (!recus.length) statuts.push(entreeSansFait({ C: C.don, raison: 'aucun reçu de l\'exercice lu', cas: 'aucun-recu', choix: e.choix }));
   }
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
+  /** @type {any[]} */ const pertesLues = []; // lot chelsy-pv-sci3-4
   /** @type {any} */ let releveCc = null; // lot chelsy-cc-sci-3 : état du relevé du compte courant chez chaque SCI (contrôle releve_cc)
   if (C.sci) {
     // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
@@ -438,7 +439,13 @@ function journalCalcule(e) {
     }
     // lot FCI-71i : date de pièce = date de décision du PV de l'AG (lu à deux, citation contrôlée sur le texte du PDF), date de l'écriture
     od.push(...r.od.map((x) => (/^qp-/.test(String(x.source)) && vraieDate(x.date) ? { ...x, pieceDate: x.date } : x)));
-    for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
+    for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes, ...(s.perte_lue ? { perte_lue: s.perte_lue } : {}) });
+    // lot chelsy-pv-sci3-4 : quotes-parts de perte lues au PV rangé (aucune écriture) : motif des lignes de comparaison (comptes de la config)
+    for (const s of r.statuts) if (s.perte_lue) {
+      const x = C.sci.liste.find((/** @type {any} */ y) => y.id === s.sci) || {}, st = x.statuts || {};
+      pertesLues.push({ ...s.perte_lue, cc: [x.compte_courant, ...(x.compte_cabinet ? [x.compte_cabinet] : []), ...(Array.isArray(x.alternatives_cabinet) ? x.alternatives_cabinet : [])].filter(Boolean).map(String), charge: String(C.sci.charge),
+        statuts: st.lus === true ? 'lus' : typeof st.recherche === 'string' && st.recherche.trim() ? 'introuvables' : 'non lus' });
+    }
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
   if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts, fecSur ? e.fec || [] : null, { jur: e.jur || null, lu: e.tiers, suivis: e.suivis || SUIVIS_CONFIG }); // null : FEC de N-1 différent de l'ouverture lue, jamais cru ; lot chelsy-notaire-tiers-2 : banque du tiers
@@ -568,7 +575,7 @@ function journalCalcule(e) {
   // lot FCI-B3-78a-2b-1 : correspondance inverse : un compte du grand livre « à prouver » marque CHAQUE compte de l'appli qui y correspond
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
-  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0 && fecSur, anAppli: new Set(ouv.map((o) => String(o.compte))), notaire: statuts.find((s) => s.quoi === 'frais du notaire' && s.statut === 'prouve') || null }) }; // lot FCI-B3-33-1d-2 ; notaire : lot chelsy-notaire-v5
+  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0 && fecSur, anAppli: new Set(ouv.map((o) => String(o.compte))), ...(pertesLues.length ? { pertesLues } : {}), notaire: statuts.find((s) => s.quoi === 'frais du notaire' && s.statut === 'prouve') || null }) }; // lot FCI-B3-33-1d-2 ; notaire : lot chelsy-notaire-v5
 }
 
 /** solde d'à-nouveau par compte (débit − crédit, centimes) @param {any[]} ouv @returns {Record<string, number>} */
@@ -1391,6 +1398,25 @@ export function relierReglements(j, R, raisons, ambigu = () => false) {
  * @param {any} j journal @param {{ totaux: Record<string, { debit: number, credit: number, solde: number }>, ecritures?: { egaux?: string[] } } | null} gl @param {any} cfg
  * @param {Set<string>} [aProuver] comptes (de l'appli ou du grand livre) rendus « à prouver » par un statut
  */
+/**
+ * Lot chelsy-pv-sci3-4 : motif d'une ligne de comparaison par une quote-part de perte LUE (opts.pertesLues : { quote_part, date, fait,
+ * cc: comptes du compte courant de la SCI en config, charge, statuts }) : ligne du compte courant (écart appli − grand livre = − quote-part)
+ * ou de la charge (= quote-part), au centime ; une seule perte lue doit tenir ; sinon null. Aucun montant calculé : valeur imprimée du fait.
+ * @param {string} g @param {{ appli: string[], solde: number }} a @param {{ solde: number }} c @param {Record<string, string>} vers @param {any} opts
+ */
+function motifPerte(g, a, c, vers, opts) {
+  const ps = opts && Array.isArray(opts.pertesLues) ? opts.pertesLues : [];
+  const nus = a.appli.map((x) => String(x).split('/')[0]);
+  const ok = ps.filter((/** @type {any} */ p) => {
+    if (!Number.isInteger(p.quote_part) || p.quote_part >= 0) return false;
+    const cc = (p.cc || []).map(String), ch = String(p.charge);
+    const estCc = cc.includes(g) || nus.some((x) => cc.includes(x)), estCh = g === ch || g === String(vers[ch] || '') || nus.includes(ch);
+    if (estCc === estCh) return false;
+    return a.solde - c.solde === (estCc ? -p.quote_part : p.quote_part);
+  });
+  return ok.length === 1 ? motifPerteLue(ok[0]) : null;
+}
+
 export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ opts = null) {
   if (!gl) return { lignes: [], egaux: 0, ecarts: 0, sansCause: 0, absent: true };
   const vers = cfg.correspondance || {}; // compte de l'appli → compte du grand livre (même compte si absent)
@@ -1453,7 +1479,10 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     // seulement pour un compte prouvé ; la liasse ne reprend que les soldes
     const deuxCotes = a.appli.length > 0 && !!gl.totaux[g]; // un compte absent d'un côté n'est jamais « solde-egal » (flux manquant)
     const cause = egal ? null : repris && memes ? 'repris-cabinet' : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : anSoldeNul(g, a, c) ? 'an-solde-nul' : null;
-    lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut });
+    // lot chelsy-pv-sci3-4 : motif LU d'un écart déjà « a-prouver » : quote-part de perte lue au PV rangé (perte_lue du statut de la SCI),
+    // égale au centime, signe compris, à l'écart de la ligne du compte courant de la SCI (config) ou de la charge (correspondance comprise)
+    const motif = cause === 'a-prouver' ? motifPerte(g, a, c, vers, opts) : null;
+    lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut, ...(motif ? { motif } : {}) });
   }
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)
   const avantIs = (/** @type {Record<string, { solde: number }>} */ t) => Object.entries(t).filter(([c]) => /^[67]\d{3,}$/.test(c) && !/^69[59]/.test(c)).reduce((x, [, v]) => x - v.solde, 0);

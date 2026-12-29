@@ -215,7 +215,7 @@ test('cc-11 : QP au compte courant décidé, relevé lu : statut « a-prouver »
 
 test('cc-12 : liasse : la case de la QP reste « en attente » (P-QP-PAIEMENT), jamais bloquante ; liste version liasse-attente-8 ; versions du lot', () => {
   assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
-  assert.equal(VERSION_JOURNAL, 'journal-6'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(VERSION_JOURNAL, 'journal-7'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
   const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-QP-PAIEMENT');
   assert.ok(P && P.re.some((r) => r.test(PAPIER_QP_PAIEMENT)));
   const ctx = LIASSE_ATTENTE.contextes.find((c) => c.id === 'C-QP-RELEVE-CC');
