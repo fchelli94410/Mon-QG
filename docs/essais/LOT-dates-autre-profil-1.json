@@ -1,0 +1,66 @@
+{
+  "lot": "dates-autre-profil-1",
+  "code": "eb735e947d96cc7dcddb306e18d546543bbee1b9",
+  "cas": [
+    {
+      "cas": "Ligne Airbnb de l'autre profil : la date de l'écriture est la fin du séjour, la colonne « Date » de l'export est celle de l'opération",
+      "attendu": "Date de papier = colonne « Date » du fait de l'export, prise par dateAirbnb ; date d'écriture inchangée",
+      "conforme": true,
+      "resultat": "tests/dates-autre-profil-1.test.js, essai 1 : pieceDate = date du fait (2031-05-20), date d'écriture = fin du séjour (2031-05-15)."
+    },
+    {
+      "cas": "Ligne Airbnb dont la colonne « Date » tombe avant l'arrivée ou plus de 31 jours après (mois et jour inversés, autre opération)",
+      "attendu": "Aucune date de papier : reste en erreur",
+      "conforme": true,
+      "resultat": "essai 3 : « Date » avant l'arrivée (HA0) et 50 jours après (HA2) : pas de champ pieceDate ; essai 4 : 31 jours pile gardée, 32 rien."
+    },
+    {
+      "cas": "Ligne Airbnb dont le fait n'a pas de date valide (30 février, vide)",
+      "attendu": "Aucune date de papier, jamais corrigée",
+      "conforme": true,
+      "resultat": "essai 6 : fait daté du 30 février : aucune exception, pas de pieceDate ; dateLue refuse toute date invalide."
+    },
+    {
+      "cas": "Ligne Booking de l'autre profil, lue dans un récapitulatif mensuel de versements sans date d'émission imprimée",
+      "attendu": "Aucune date de papier : ni la date du paiement, ni le départ, ni la fin du mois ; reste en erreur date-piece-non-rangee",
+      "conforme": true,
+      "resultat": "essai 2 : B1 et B2 écrites sans champ pieceDate ; la date du paiement (2031-06-20) n'est jamais posée."
+    },
+    {
+      "cas": "Séjour commencé en décembre de l'année d'avant : la colonne « Date » peut tomber avant le 1er janvier",
+      "attendu": "Date de papier gardée ; la forme du FEC compte l'alerte date-piece-avant-exercice, pas une erreur",
+      "conforme": true,
+      "resultat": "essai 5 : séjour du 30/12 au 03/01 payé le 31/12 : pieceDate 2030-12-31 gardée, écriture au 03/01 ; l'alerte date-piece-avant-exercice relève de forme-fec.js, non touché (constat comptant du lot dates-papiers-2)."
+    },
+    {
+      "cas": "Séjour court payé après le départ : la date de papier est après la date de l'écriture (fin du séjour)",
+      "attendu": "Date de papier gardée ; alerte date-piece-apres-ecriture comptée, pas une erreur",
+      "conforme": true,
+      "resultat": "essai 1 : pieceDate (2031-05-20) après la date d'écriture (2031-05-15) gardée ; l'alerte date-piece-apres-ecriture relève de forme-fec.js, non touché."
+    },
+    {
+      "cas": "Clé de ligne Airbnb absente des faits de l'export lu",
+      "attendu": "Aucune date de papier, aucune exception",
+      "conforme": true,
+      "resultat": "Non reproductible par l'entrée publique : les lignes Airbnb sont tirées des mêmes faits (entree.tous) que la table de recherche ; garde par construction : faitsA.get absent → dateAirbnb(undefined) = null → dateLue(null) = {} (lu dans le code, journal-plateformes.js:44 et piece-ecriture.js:60)."
+    },
+    {
+      "cas": "Séjour à cheval sur l'ouverture partagé par nuits",
+      "attendu": "Montants et réserves du partage inchangés ; date de papier ajoutée seulement si la règle Airbnb la donne",
+      "conforme": true,
+      "resultat": "Essai avant/après (ancien module 6ece1284 contre nouveau, cinq entrées dont un séjour à cheval sur l'ouverture) : résultat identique hors pieceDate, montants et réserves du partage compris ; 30 essais de compta-lot-arles-brut-1 inchangés et verts."
+    },
+    {
+      "cas": "Ligne écartée (non écrite)",
+      "attendu": "Rien ne change : aucune écriture, aucune date",
+      "conforme": true,
+      "resultat": "Essai avant/après : une ligne écartée reste dans « ecartees », aucune écriture, aucune date ; compta-lot-arles-brut-1 vert."
+    },
+    {
+      "cas": "Bien refusé ou jeu « taxe-tva » absent",
+      "attendu": "Aucune écriture, comme avant",
+      "conforme": true,
+      "resultat": "Essais refus de compta-lot-arles-brut-1 (bien refusé, jeu absent) verts, sans écriture ; avant/après identique."
+    }
+  ]
+}
