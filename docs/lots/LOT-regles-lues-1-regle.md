@@ -29,4 +29,4 @@ Corrections demandées, reprises : le 108 ne dit pas que la dépense est privée
 Non relu par le second expert : le BOFiP (refusé par le réseau) ; extraits lus par le premier expert et par l'auteur le 29/12/2026.
 Incohérence provisoire, dite : la règle d'assurance d'un autre prêt (assur-pret-mi) reste au 616110 « à prouver » ; son offre est à relire de la même façon dans un lot suivant.
 
-Limite dite : les lignes de l'assurance et du syndic portent « à prouver » dans le journal seulement ; la liste des pièces attendues et le tableau de nuit les rangent en « perso ».
+Limite dite : les lignes de l'assurance et du syndic portent « à prouver » dans le journal seulement ; la liste des pièces attendues et le tableau de nuit les rangent en « perso », le compteur de lignes en « hors location ».
