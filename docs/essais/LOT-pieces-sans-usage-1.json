@@ -1,6 +1,6 @@
 {
  "lot": "pieces-sans-usage-1",
- "code": "f35ec8fc5089f0ee2a0b183353f731eda94c60c4",
+ "code": "cec36c7231df675aff614117954ed5d5e4025b7d",
  "cas": [
   {
    "cas": "Achat relié à sa facture, équipement livré à un logement loué, aucun usage écrit",
@@ -120,7 +120,7 @@
   {
    "cas": "Libellé, montant, date ou compte de la ligne changés depuis la lecture ; achat par carte daté de l'année d'avant",
    "conforme": true,
-   "resultat": "tests/pieces-sans-usage-1.test.js : « choix de l'utilisateur », vert"
+   "resultat": "tests/pieces-sans-usage-1.test.js : « choix de l'utilisateur », vert ; achat par carte de l'année d'avant : essai « achat relié payé par carte », vert"
   },
   {
    "cas": "Verdict du juge absent, en double ou différent du classement",
