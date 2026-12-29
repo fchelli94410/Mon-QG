@@ -87,11 +87,27 @@ test('C122 (R1), test de garde : « Aujourd’hui » du Résumé = les cartes de
   const sansColonne = nombres({ taches: [{ id: 'x', statut: 'ouverte', date: J(-3) }], relances: [{ id: 'y', statut: 'ouverte', genre: 'attente', prochaine: J(-2) }], evenements: [], liens: {} }, AUJ);
   assert.equal(sansColonne.find((x) => x.cle === 'tache').valeurs[0], 1, 'tâche en retard = aujourd’hui');
   assert.equal(sansColonne.find((x) => x.cle === 'relance').valeurs[1], 1, 'relance en retard = cette semaine aussi');
-  // relecture C122 : chaque ligne du tableau va croissant, Aujourd’hui ≤ Semaine ≤ Mois ≤ Année (« — » mis à part)
+  // relecture C122 : Aujourd’hui ≤ Semaine ; Aujourd’hui ≤ Mois ≤ Année (tout est ici d'aujourd'hui, en retard ou à venir). Semaine = J à J+6, Mois et
+  // Année civils (ECR21) : en fin de mois la semaine peut dépasser Mois (passage rouge du 29/12/2026), et Année en fin d'année
+  const memeMois = J(6).slice(0, 7) === AUJ.slice(0, 7), memeAn = J(6).slice(0, 4) === AUJ.slice(0, 4);
   for (const x of [...v.resume.genres, ...sansColonne]) {
-    const vals = x.valeurs.filter((n) => n != null);
-    for (let i = 1; i < vals.length; i++) assert.ok(vals[i - 1] <= vals[i], `${x.cle} : ${x.valeurs.join(' ≤ ')}`);
+    if (x.valeurs.includes(null)) { assert.ok(x.valeurs.every((n) => n === null), x.cle); continue; }
+    const [jour, semaine, mois, an] = x.valeurs, dit = `${x.cle} : ${x.valeurs.join(' ≤ ')}`;
+    assert.ok(jour <= semaine && jour <= mois && mois <= an, dit);
+    assert.ok((!memeMois || semaine <= mois) && (!memeAn || semaine <= an), dit);
   }
+});
+
+test('ECR21 à dates fixes : milieu de mois, fin d’année, fin de février ; J+6 dans la semaine, J+7 dehors', () => {
+  for (const [auj, attendu] of /** @type {[string, number[]][]} */ ([['2026-12-15', [2, 4, 6, 6]], ['2026-12-29', [2, 4, 2, 2]], ['2027-02-28', [2, 4, 2, 6]]])) {
+    const taches = [-1, 0, 3, 6, 7, 10].map((n) => ({ id: `t${n}`, statut: 'ouverte', date: ajouterJours(auj, n) }));
+    assert.deepEqual(nombres({ taches, relances: [], evenements: [], liens: {} }, auj).find((x) => x.cle === 'tache')?.valeurs, attendu, auj);
+  }
+  // exception écrite : l'échéance du lendemain est déjà dans la colonne du jour (E3), mais compte dans le mois et l'année civils de sa date
+  const relances = [{ id: 'e', statut: 'ouverte', genre: 'echeance', objet: 'Constat inventé', prochaine: '2027-01-01' }];
+  const jour0 = colonnes({ taches: [], relances }, {}, '2026-12-31')[0].cartes;
+  assert.deepEqual(jour0.map((k) => k.id), ['e']);
+  assert.deepEqual(nombres({ taches: [], relances, evenements: [], liens: {}, jour0 }, '2026-12-31').find((x) => x.cle === 'echeance')?.valeurs, [1, 1, 0, 0]);
 });
 
 test('TAC11 : glisser vers un autre jour change la date par le cœur (miroir, _cascade), jamais un PATCH Notion direct', async () => {

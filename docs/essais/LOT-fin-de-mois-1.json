@@ -1,0 +1,41 @@
+{
+ "lot": "fin-de-mois-1",
+ "code": "40b819d5f4fb5c4f937159102f89addbbd3602a5",
+ "cas": [
+  {
+   "cas": "29 décembre, tâche dans trois jours (1er janvier) : 3 tâches ce mois, 4 cette semaine",
+   "conforme": true,
+   "resultat": "tests/huit-jours.test.js, « C122 (R1) » vert, horloge au 29/12/2026 ; « ECR21 à dates fixes » : 2, 4, 2, 2"
+  },
+  {
+   "cas": "Milieu de mois, J+6 dans le même mois",
+   "conforme": true,
+   "resultat": "« ECR21 à dates fixes » au 15/12 : 2, 4, 6, 6 ; rouge quand le calcul est changé exprès (J+7 au lieu de J+6)"
+  },
+  {
+   "cas": "Fin d'année, J+6 dans l'année suivante",
+   "conforme": true,
+   "resultat": "« C122 (R1) » vert, horloge aux 30 et 31/12/2026"
+  },
+  {
+   "cas": "Début d'année : la seule case « mail » manquante n'a pas de date limite, boîte en panne depuis 400 jours",
+   "conforme": true,
+   "resultat": "tests/boites-lues.test.js vert, horloge aux 01/01 et 15/01/2027"
+  },
+  {
+   "cas": "Le reste de l'année : des cases « mail » manquantes avec date limite",
+   "conforme": true,
+   "resultat": "tests/boites-lues.test.js vert à la date du jour et au 15/06/2027, exigence jouée dès qu'une case datée manque"
+  },
+  {
+   "cas": "Dates fixes jouées sur le vrai calcul : 15/12/2026, 29/12/2026 et 28/02/2027 ; tâches en retard, du jour, à J+3, J+6 (comptée dans la semaine), J+7 (exclue) et J+10",
+   "conforme": true,
+   "resultat": "« ECR21 à dates fixes » : trois dates, quatre nombres exacts, vert"
+  },
+  {
+   "cas": "Dernier jour du mois, échéance due le lendemain, déjà montrée dans la colonne du jour",
+   "conforme": true,
+   "resultat": "« ECR21 à dates fixes » : colonne du 31/12 tirée de colonnes(), 1, 1, 0, 0, vert"
+  }
+ ]
+}

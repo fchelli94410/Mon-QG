@@ -33,7 +33,7 @@
   // ——— grand livre lu
   function ligneH(c, l, cle) {
     const m = R.mouvement(l), t = R.solde(l.solde), e = R.etat(l), ouverte = S.ligne === cle;
-    const det = ouverte ? `<dl class="det">${R.detail(S.g, S.index, c, l).map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${v.map((x) => `<span>${esc(x)}</span>`).join('')}</dd></div>`).join('')}</dl>` : '';
+    const det = ouverte ? `<dl class="det">${R.detail(S.g, S.index, c, l).map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${v.map((x) => (x.lien ? `<a href="${esc(x.lien)}" target="_blank" rel="noopener">${esc(x.texte)}</a>` : `<span>${esc(x)}</span>`)).join('')}</dd></div>`).join('')}</dl>` : '';
     return `<button class="l" data-l="${esc(cle)}" aria-expanded="${ouverte}"><span><b>${esc(l.libelle.trim() || 'sans libellé')}</b><span class="gris">${esc(R.jour(l.date))}${e ? ` · <span class="tag ${e === 'sans preuve' ? 'o' : 'g'}">${esc(e)}</span>` : ''}</span></span>`
       + `<span class="m">${esc(m.montant)}${m.sens ? `<small>${esc(m.sens)}</small>` : ''}<small>total ${esc(t.montant)} ${esc(t.sens)}</small></span></button>${det}`;
   }

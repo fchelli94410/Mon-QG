@@ -197,3 +197,9 @@ test('correction (e3) et clôture (e5) lisent le journal validé rendu', async (
     entrees: { recalcul: j, a_jour: true, suivantOuvert: false, versions: { valide: 'v1', recalcul: 'v1' } } }, { premiereAnnee: AN, societes: [] }, { juger: () => ({ validable: true, raisons: [] }) });
   assert.deepEqual(c.raisons, []); assert.equal(c.closable, true); assert.equal(c.fiche.valide.cle, b.v.fiche.cle);
 });
+
+test('lot valider-fraicheur-1 : année validée, passage complet accepté ou refusé : aucune trace du contrôle écrite ni annulée, réponse sans « verifie »', async () => {
+  const b = await validee(), factures = async () => ({ reponse: { ok: false, code: 'trop-long' }, valeur: null });
+  for (const o of [{}, AUTRE]) { const r = await b.lancer({ ...o, factures }); assert.equal(r.fige, true); assert.equal('verifie' in r, false); }
+  assert.equal(await b.depot.etatLire(`base-journal-controle:${AN}`), null); assert.ok(!b.ecrites.includes(`base-journal-controle:${AN}`));
+});

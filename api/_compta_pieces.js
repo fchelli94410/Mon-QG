@@ -147,13 +147,17 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
   };
 }
 
+/** identifiant de fichier accepté, et papier jamais ouvert ni nommé : locataire ou quarantaine ; mêmes règles pour les cases des locations (_compta_cases_locations.js) */
+export const idPieceOk = (/** @type {any} */ id) => /^[A-Za-z0-9!_-]{1,80}$/.test(String(id));
+export const pieceProtegee = (/** @type {any} */ l) => estLocataire(l) || /^quarantaine/.test(String(l.erreur || ''));
+
 /** Lien OneDrive d'une pièce suivie (op=pieces-ouvrir) : seulement un fichier qui a une ligne dans qg_pieces. @param {any} at @param {string} id */
 export async function lienPiece(at, id, { depot = depotSupabase(), fetch: f = fetch } = {}) {
-  if (!/^[A-Za-z0-9!_-]{1,80}$/.test(String(id))) return { erreur: 'identifiant refusé' };
+  if (!idPieceOk(id)) return { erreur: 'identifiant refusé' };
   const l = (await depot.lire([id])).get(id);
   if (!l) return { erreur: 'pièce inconnue' };
   // relecture du 08/12 (SEC2) : jamais un papier de locataire (sa ligne existe, en quarantaine), ni un fichier en quarantaine
-  if (estLocataire(l) || /^quarantaine/.test(String(l.erreur || ''))) return { erreur: 'pièce protégée' };
+  if (pieceProtegee(l)) return { erreur: 'pièce protégée' };
   const r = await f(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(id)}?$select=webUrl`, { headers: { Authorization: 'Bearer ' + at } });
   if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status };
   const j = await r.json();

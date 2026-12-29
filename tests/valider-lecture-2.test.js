@@ -114,12 +114,12 @@ test('société : lignes reprises de N-1 comptées à part, jamais prouvées ; p
 async function monde(/** @type {(x: any) => void} */ change = () => {}) {
   const depot = depotMemoire([]), cfgClassement = lireJson('config/classement.json'), cfg = lireJson('config/journal-entites.json').lmnp;
   const x = /** @type {any} */ ({ banque: { maj: MAJ, lignes: [{ id: 'r|1', libelle: 'LOYER' }] }, liens: { maj: MAJ }, bruts: { version: VERSION_VERDICTS, maj: MAJ, banque_maj: MAJ, verdicts: [] }, liasse: { maj: MAJ }, choix: null, cl: { cle: 'k1', valeur: { lignes: [] } }, releves: { cle: 'k2', valeur: {} },
-    cases: { an: AN, calcul: CALCUL, liasse_maj: MAJ }, comp: { an: AN, calcul: CALCUL, erreur: 'fec-absent' }, recherche: null, fiche: null });
+    cases: { an: AN, calcul: CALCUL, liasse_maj: MAJ }, comp: { an: AN, calcul: CALCUL, erreur: 'fec-absent' }, recherche: null, fiche: null, controle: null });
   const verdicts = verdictsDuJeu(x.bruts, MAJ, MAJ);
   x.v = { ...journalLmnp(), calcul: CALCUL }; x.v.sources = copie({ ...sourcesComparees({ cl: x.cl, verdicts, choix: null, libelles: { 'r|1': 'LOYER' }, cfgClassement, cfg, biensConnus: BIENS_LMNP }), releves: 'k2' });
   const st = stockageMemoire(), base = creerFaits(st);
   await change(Object.assign(x, { st }));
-  for (const [c, y] of [[CLES(AN)[0], x.v], [CLES(AN)[1], x.comp], [CLES(AN)[2], x.cases], [CLE_DECISIONS(AN), x.choix], [`recherche-papier:${AN}`, x.recherche], [`base-liasse:${AN}`, x.liasse], [`base-banque:${AN}`, x.banque], [`base-liens:${AN}`, x.liens], [`base-verdicts:${AN}`, x.bruts]]) if (y) await depot.etatEcrire(c, y);
+  for (const [c, y] of [[CLES(AN)[0], x.v], [CLES(AN)[1], x.comp], [CLES(AN)[2], x.cases], [CLE_DECISIONS(AN), x.choix], [`recherche-papier:${AN}`, x.recherche], [`base-journal-controle:${AN}`, x.controle], [`base-liasse:${AN}`, x.liasse], [`base-banque:${AN}`, x.banque], [`base-liens:${AN}`, x.liens], [`base-verdicts:${AN}`, x.bruts]]) if (y) await depot.etatEcrire(c, y);
   const faits = { ...base, jeuActif: async (/** @type {string} */ id) => (id === 'classement' ? x.cl : id === 'releves' ? x.releves : null) };
   return { depot, faits, x, appel: (q = `&e=lmnp&an=${AN}`, o = {}) => appel(q, { depot, faits, ...o }) };
 }
@@ -266,4 +266,34 @@ test('garde : sans connexion 401, robot de lecture 403 ; une ligne dans home.js 
   assert.equal(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('valider-annee')).length, 1);
   const src = ['compta/preuves/valider-annee.js', 'api/_compta_valider.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
   assert.doesNotMatch(src, /chelsy|fci|etatEcrire|ajouter\(|inserer/i);
+});
+
+// ── lot valider-fraicheur-1 : trace du contrôle complet (docs/lancements/LOT-valider-fraicheur-1.json) ───────────────────────────
+const LE = '2032-02-05T05:40:00.000Z', T = (/** @type {any} */ o = {}) => ({ an: AN, calcul: CALCUL, le: LE, ...o }), FRAIS = 'Fraîcheur du journal pas entièrement contrôlée';
+test('VFR-6 : trace du même calcul, d\'aujourd\'hui ou d\'hier (jour de Paris) : la seule raison en moins est la fraîcheur, mêmes nombres, heure rendue, aucune lecture de plus', async () => {
+  const sans = await (await monde()).appel(), dits = (/** @type {any} */ r) => vus(r.c).map((/** @type {any} */ x) => `${x.vu}|${x.ou}|${x.champ}|${x.nombre}`).sort();
+  for (const le of [LE, '2032-02-03T23:00:00.000Z']) {
+    const m = await monde((x) => { x.controle = T({ le }); }), r = await m.appel(); assert.deepEqual([r.s, r.c.etat, r.c.controle_le], [200, 'bloque', le]);
+    assert.deepEqual(dits(r), dits(sans).filter((/** @type {string} */ x) => !x.startsWith('attendu non fourni|général|à jour'))); assert.equal(dits(r).length, dits(sans).length - 1); assert.deepEqual([r.c.lignes, r.c.papiers], [sans.c.lignes, sans.c.papiers]);
+  }
+  assert.equal(sans.c.controle_le, null);
+});
+test('VFR-7 : trace absente, annulée, d\'un autre calcul, d\'une autre année, d\'avant-hier, du futur ou de forme inconnue : fraîcheur non contrôlée, heure tue', async () => {
+  for (const controle of [null, T({ calcul: null }), T({ calcul: 'd'.repeat(64) }), T({ an: AN - 1 }), T({ le: '2032-02-03T22:59:59.000Z' }), T({ le: '2032-02-05T09:00:00.001Z' }), T({ le: '2032-02-05' }), T({ le: 'x' }), T({ le: 5 }), [], 'x', {}]) {
+    const r = await (await monde((x) => { x.controle = controle; })).appel(); assert.deepEqual([r.s, r.c.etat, r.c.controle_le], [200, 'bloque', null], JSON.stringify(controle)); assert.ok(vus(r.c).some((/** @type {any} */ x) => x.texte === FRAIS));
+  }
+});
+test('VFR-8 : trace bonne mais source comparée changée depuis : « à recalculer » ; année validée : la trace n\'y change rien', async () => {
+  for (const f of [(/** @type {any} */ x) => { x.liasse.maj = '2032-02-05T08:00:00Z'; }, (/** @type {any} */ x) => { x.releves.cle = 'k9'; }, (/** @type {any} */ x) => { x.cl.cle = 'k8'; }, (/** @type {any} */ x) => { x.v.sources.versions = ['x']; }]) {
+    const r = await (await monde((x) => { x.controle = T(); f(x); })).appel(); assert.deepEqual([r.c.etat, r.c.controle_le, r.c.lignes, vus(r.c).map((/** @type {any} */ x) => x.texte)], ['bloque', null, null, ['Le journal est à recalculer']]);
+  }
+  const v = await (await monde(async (x) => { x.controle = T(); await valider(x); })).appel(); assert.deepEqual([v.c.etat, v.c.controle_le], ['valide', null]);
+});
+test('VFR-9 : « pret » seulement avec l\'heure du contrôle, aucune raison et des lignes comptées ; papiers attendus ou non', () => {
+  const vide = { ...JUG([]), validable: true }, attendus = { ...JUG([], [{ vu: PAP, nombre: 1, montant: 100 }]), pret: true }; // inventé
+  for (const [jugement, n] of /** @type {[any, number][]} */ ([[vide, 0], [attendus, 1]])) { const r = lecture({ jugement, controle_le: LE }); assert.deepEqual([r.etat, r.controle_le, r.groupes.map((/** @type {any} */ g) => g.points), r.papiers?.nombre, r.lignes?.total], ['pret', LE, [0, 0], n, GL.lignes]); }
+  assert.equal(lecture({ jugement: vide }).etat, 'bloque');
+  const d = lecture({ jugement: JUG([FRAICHE]), controle_le: LE }); assert.deepEqual([d.etat, d.controle_le, vus(d).length], ['bloque', null, 1], 'jugement qui dit la fraîcheur : il gagne');
+  const l = lecture({ jugement: vide, controle_le: LE, gl: { ...GL, a_prouver: GL.a_prouver + 1 } }); assert.deepEqual([l.etat, l.lignes, vus(l).map((/** @type {any} */ x) => [x.texte, x.nombre])], ['bloque', null, [['Lignes du grand livre non comptées', null]]]);
+  assert.equal(lecture({ jugement: JUG([R('zz')]), controle_le: LE }).etat, 'bloque');
 });
