@@ -16,19 +16,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageSauvegarde, PAGE } from '../api/_garde.js';
-import { demander } from './lire-base.mjs';
+import { lireRelus } from '../api/_secret_relu.js';
+import { demander, UN_ESSAI } from './lire-base.mjs';
 
 const TABLE = 'qg_etat', JOUR = 86_400_000, HEURE = 3_600_000, AGE_MAX = 8 * JOUR;
 const FAMILLES = ['cache-robot', 'jeu', 'fait', 'listefichiers', 'piece_lue', 'texte-piece', 'texte-ocr', 'ecran', 'reglages'];
 // un de ces fichiers change : les lignes gardées ont été masquées avec d'autres règles, tout est relu
-const REGLES = ['api/_garde.js', 'api/_secret.js', 'api/_reglages_copie.js', 'config/prives.json', 'scripts/copie-nouveau.mjs', 'scripts/lire-base.mjs', 'supabase/functions/sauvegarde/relais.js'];
+const REGLES = ['api/_garde.js', 'api/_secret.js', 'api/_secret_relu.js', 'config/secrets-relus.json', 'api/_reglages_copie.js', 'config/prives.json', 'scripts/copie-nouveau.mjs', 'scripts/lire-base.mjs', 'supabase/functions/sauvegarde/relais.js'];
 
 /** @typedef {{ maj: string, xmin: string | null, ligne: any, cases: any[] }} Fiche ligne masquée ; null = ligne écartée (clé de jeton) */
 /** @typedef {{ empreinte: string, complet: number, debut: number, lignes: Map<string, Fiche> }} Etat */
 class Doute extends Error {}
 const dire = (/** @type {string} */ t) => console.error(t);
 
-export const empreinteRegles = () => { const h = createHash('sha256'); for (const f of REGLES) h.update(readFileSync(new URL('../' + f, import.meta.url))).update('\0'); return h.digest('hex'); };
+const contenu = (/** @type {string} */ f) => { try { return readFileSync(new URL('../' + f, import.meta.url)); } catch { return 'absent'; } }; // un fichier absent ne fait pas échouer la copie
+export const empreinteRegles = (regles = REGLES) => { const h = createHash('sha256'); for (const f of regles) h.update(contenu(f)).update('\0'); return h.digest('hex'); };
 
 /** @param {Etat} e @param {string} cle 64 signes hexadécimaux */
 export function chiffrer(e, cle) {
@@ -72,9 +74,9 @@ export async function telecharger(env) {
   return null;
 }
 
-/** Une ligne de la base, masquée par la règle de la sauvegarde. @param {any} brute @param {string | null} xmin @returns {Promise<Fiche>} */
-async function fiche(brute, xmin) {
-  const p = await pageSauvegarde(TABLE, '', async () => [brute], null);
+/** Une ligne de la base, masquée par la règle de la sauvegarde. @param {any} brute @param {string | null} xmin @param {() => Promise<any>} relus @returns {Promise<Fiche>} */
+async function fiche(brute, xmin, relus) {
+  const p = await pageSauvegarde(TABLE, '', async () => [brute], null, relus);
   return { maj: brute.maj, xmin, ligne: p.lignes[0] ?? null, cases: p.cases };
 }
 
@@ -103,10 +105,10 @@ async function lister(dem) {
 }
 
 /** Copie refaite avec l'état et les seules lignes changées ; lève un Doute si une seule ligne n'est pas sûre.
- * @param {typeof demander} dem @param {Etat} etat @param {Map<string, { maj: string, xmin: string | null }>} liste */
-async function parDifferences(dem, etat, liste) {
+ * @param {typeof demander} dem @param {Etat} etat @param {Map<string, { maj: string, xmin: string | null }>} liste @param {() => Promise<any>} relus */
+async function parDifferences(dem, etat, liste, relus) {
   /** @type {Map<string, Fiche>} */ const relues = new Map(), lignes = new Map();
-  for (const b of (await pages(dem, { quoi: 'page', depuis: new Date(etat.debut - HEURE).toISOString() })).lignes) relues.set(b.cle, await fiche(b, liste.get(b.cle)?.xmin ?? null));
+  for (const b of (await pages(dem, { quoi: 'page', depuis: new Date(etat.debut - HEURE).toISOString() })).lignes) relues.set(b.cle, await fiche(b, liste.get(b.cle)?.xmin ?? null, relus));
   const absentes = [];
   for (const [k, l] of liste) {
     const r = relues.get(k), e = etat.lignes.get(k);
@@ -125,12 +127,14 @@ async function parDifferences(dem, etat, liste) {
 }
 
 /** @param {any} env @param {{ dem?: typeof demander, prendre?: typeof telecharger, maintenant?: number }} [o] */
-export async function copier(env, { dem = (q) => demander(q, env), prendre = telecharger, maintenant = Date.now() } = {}) {
+export async function copier(env, { dem = (q, plus = {}) => demander(q, { ...env, ...plus }), prendre = telecharger, maintenant = Date.now() } = {}) {
   const complet = env.COMPLET === 'true', empreinte = empreinteRegles();
   /** @type {string | null} */ let cle = null;
   /** @type {Etat | null} */ let etat = null;
   /** @type {{ lignes: any[], total: number } | null} */ let vue = null;
   let raison = '';
+  /** @type {Promise<any> | null} */ let liste1 = null;
+  const relus = () => (liste1 ??= lireRelus((q) => dem(/** @type {any} */ (q), UN_ESSAI))); // une fois, seulement si une ligne lue a une case
   try { cle = (await dem({ quoi: 'cle-etat' })).cle; if (!/^[0-9a-f]{64}$/.test(String(cle))) cle = null; } catch { /* ancien relais : lecture entière */ }
   if (!cle) raison = 'relais sans clé d’état';
   else {
@@ -148,7 +152,7 @@ export async function copier(env, { dem = (q) => demander(q, env), prendre = tel
   let total = 0, lues = 0;
   if (!complet && etat && vue) {
     try {
-      const d = await parDifferences(dem, etat, liste);
+      const d = await parDifferences(dem, etat, liste, relus);
       ({ lignes } = d); total = vue.total; lues = lignes.size;
       dire(`qg_etat : ${d.relues} lignes nouvelles ou changées relues, ${lues - d.relues} reprises de la nuit d’avant`);
     } catch (e) { raison = e instanceof Doute ? e.message : 'différences illisibles'; }
@@ -159,7 +163,7 @@ export async function copier(env, { dem = (q) => demander(q, env), prendre = tel
     const p = await pages(dem, { quoi: 'page' });
     if (!p.total) throw new Error('0 ligne dans la base');
     lignes = new Map(); total = p.total; lues = p.lignes.length;
-    for (const b of p.lignes) lignes.set(b.cle, await fiche(b, liste.get(b.cle)?.xmin ?? null));
+    for (const b of p.lignes) lignes.set(b.cle, await fiche(b, liste.get(b.cle)?.xmin ?? null, relus));
     if (etat) comparer(etat, lignes);
   }
   return { lignes, lues, total, cle: vue ? cle : null, etat: { empreinte, complet: entiere ? maintenant : /** @type {Etat} */ (etat).complet, debut: maintenant, lignes } };
@@ -189,6 +193,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     if (r.cle && process.env.ETAT) {
       try { mkdirSync(process.env.ETAT, { recursive: true }); writeFileSync(join(process.env.ETAT, 'etat.bin'), chiffrer(r.etat, r.cle)); } catch { dire('::warning::qg_etat : état pas gardé, lecture entière la nuit prochaine'); }
     }
-    process.stdout.write(JSON.stringify({ lues: r.lues, total: r.total, masquees: cases.length }) + '\n');
+    const relues = cases.filter((c) => c.relue).length;
+    if (relues) dire(`${TABLE} : ${relues} case(s) déjà relue(s), sans secret : pas comptées`);
+    process.stdout.write(JSON.stringify({ lues: r.lues, total: r.total, masquees: cases.length - relues }) + '\n');
   } catch { dire('qg_etat : copie en échec (détail non montré : journal public)'); process.exitCode = 1; }
 }

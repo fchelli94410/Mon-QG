@@ -40,7 +40,7 @@ function monde(n = 2300) {
   };
   const f = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init = {}) => {
     if (url.startsWith(EMETTEUR)) return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
-    const q = new URL(url).searchParams, cols = String(q.get('select')).split(','), sorte = (q.get('limit') === '1' ? 'compte' : q.has('maj') ? 'depuis' : cols.includes('*') ? 'tout' : 'cles');
+    const q = new URL(url).searchParams, cols = String(q.get('select')).split(','), sorte = (q.get('limit') === '1' ? 'compte' : q.get('cle') === 'gt.zz:textes-relus' ? 'relus' : q.has('maj') ? 'depuis' : cols.includes('*') ? 'tout' : 'cles');
     if (m.sansXmin && cols.includes('xmin')) return new Response('{}', { status: 400 });
     m.vus.push(sorte); m.avant(q, m.vus.length);
     const apres = (q.get('cle') || '').replace(/^gt\./, ''), depuis = Date.parse((q.get('maj') || '').replace(/^gte\./, '')) || 0;
@@ -172,6 +172,7 @@ test('secrets : ligne écartée jamais gardée ; case comptée même sans être 
   const x = await deux((y) => y.ecrire('fait:00003', 2), {}, m);
   assert.equal(x.tout, false); const p = await entiere(m);
   assert.ok(p.cases.length >= 1); assert.deepEqual([...x.r.lignes.values()].flatMap((f) => f.cases), p.cases);
+  assert.ok(x.un.vus.filter((v) => v === 'relus').length <= 1, 'liste des textes relus : demandée une fois au plus');
   const clef = x.r.lignes.get('note:Code: 4821XY'); assert.ok(clef?.ligne && !JSON.stringify(clef).includes('4821XY'), 'clé masquée : reprise par sa clé brute, une seule ligne');
   assert.ok(!texte(x.r).includes(T)); assert.ok(!x.dit.includes(T));
   assert.ok(!JSON.stringify([...x.r.lignes.values()]).includes(T), 'aucune ligne brute dans l’état');

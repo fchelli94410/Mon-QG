@@ -189,7 +189,7 @@ test('secret : masqué dans la sortie, absent du journal ; sa place va dans le f
   assert.equal(r.j.masquees, 1); assert.doesNotMatch(r.sortie + r.erreurs, /Hunter2xyz/);
   const c = JSON.parse(readFileSync(d + '/cases.jsonl', 'utf8'));
   assert.deepEqual([c.table, c.id, c.champ], ['qg_taches', id(7), 'titre']); assert.doesNotMatch(JSON.stringify(c), /Hunter/);
-  const n = Number(/^page qg_taches (\d+)\n$/.exec(readFileSync(d + '/octets.txt', 'utf8'))?.[1]);
+  const n = Number(/^page qg_taches (\d+)\n(?:page qg_etat \d+\n)?$/.exec(readFileSync(d + '/octets.txt', 'utf8'))?.[1]); // 2e ligne : la liste des textes relus, demandée une fois
   assert.ok(n > 0 && n < 100_000, 'octets compressés : ' + n);
 });
 
