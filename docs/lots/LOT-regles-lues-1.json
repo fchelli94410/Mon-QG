@@ -1,0 +1,129 @@
+{
+ "lot": "regles-lues-1",
+ "objet": "Assurance de prêt en partie facultative et syndic non déduits, eau mensualisée en charge",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a5a53129319e527d8",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "103b53213518b8191c8593a2b6ab526567f398a0",
+ "relu": "b6eedc6b6cad91922fbc17cdb46dea44a8ca27ef",
+ "rapport": "docs/lots/LOT-regles-lues-1-relecture.md",
+ "rapport_sha256": "861cabfb7b232a55153e416c19b7deb51abb12fd1528723cd1b387fbeb62febd",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-paiement-part-non-lue",
+  "lmnp-eau-mensualisee"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Planifier, 29/12/2026 : « ensuite le code des 37 lignes » du compte d'attente 2025 dont le papier est lu ; ce lot : l'assurance des deux prêts d'un bien (12 lignes), l'eau d'un bien (10 lignes) et le syndic d'une copropriété à quatre lots (11 lignes) ; les 4 lignes d'achats en ligne au bien douteux vont à un lot suivant",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : les trois familles quittent le compte d'attente, essais « assurance de prêts en partie facultative », « eau mensualisée » et « syndic payé pour plusieurs lots », verts ; les 4 achats en ligne vont au lot suivant, comme écrit dans la demande"
+   },
+   {
+    "demande": "Règle 2 de Franck : un chiffre pas entièrement prouvé reste « à prouver » : ces lignes quittent le compte d'attente, sans charge déduite quand les papiers lus ne disent pas la part déductible",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : chaque ligne reste « à prouver » avec sa raison, rien déduit quand la part n'est pas lue, vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Prélèvement mensuel de l'assurance de deux prêts, imposée en partie seulement par l'offre",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative », vert"
+   },
+   {
+    "cas": "Assurance non imposée par l'offre de prêt",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative », vert"
+   },
+   {
+    "cas": "Assurance d'un autre prêt, règle encore en attente de son certificat",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « assurance d'un autre prêt encore sans certificat », vert"
+   },
+   {
+    "cas": "Même assureur, autre prêt futur, libellé identique",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative, autre prêt du même assureur », vert"
+   },
+   {
+    "cas": "Mensualité d'eau prélevée, reliée ou non à l'échéance imprimée au calendrier",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau mensualisée », vert"
+   },
+   {
+    "cas": "Remboursement du trop-payé d'eau, au crédit du compte",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau mensualisée », vert"
+   },
+   {
+    "cas": "Facture d'eau semestrielle sans débit à son montant, ou soldée en janvier",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « facture d'eau semestrielle soldée en janvier », vert"
+   },
+   {
+    "cas": "Mensualité de décembre à valoir sur la facture de l'année suivante",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau mensualisée, ligne de décembre », vert"
+   },
+   {
+    "cas": "Eau de l'année d'avant déjà en dette ou en facture à recevoir dans les à-nouveaux",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau de l'année d'avant », vert"
+   },
+   {
+    "cas": "Eau du même fournisseur payée d'une autre banque que celle de la règle",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau mensualisée, autre banque », vert"
+   },
+   {
+    "cas": "Prélèvement du syndic pour quatre lots, dont un seul loué en meublé au réel",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « syndic payé pour plusieurs lots », vert"
+   },
+   {
+    "cas": "Prélèvement du syndic au montant exact d'un appel des quatre lots, relié à cet appel",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « syndic payé pour plusieurs lots », vert"
+   },
+   {
+    "cas": "Appels du syndic payés par le gérant et passés sur son compte rendu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js : syndic en banque non déduit, appel du gérant compté une fois, réserve tombée, vert"
+   },
+   {
+    "cas": "Dépense privée ordinaire, sans réserve écrite",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « dépense privée ordinaire », vert"
+   },
+   {
+    "cas": "Second contrat d'eau du même fournisseur, même banque, autre logement",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « eau mensualisée, réserve « contrat non contrôlé » », vert"
+   },
+   {
+    "cas": "Crédit du syndic ou remboursement de prime d'assurance",
+    "fait": true,
+    "preuve": "tests/regles-lues-1.test.js : « remboursement de prime, crédit du syndic », vert"
+   },
+   {
+    "cas": "Autres écrans pour une ligne non déduite « à prouver »",
+    "fait": true,
+    "preuve": "Limite écrite dans docs/lots/LOT-regles-lues-1-regle.md ; « à prouver » et raison au journal vérifiés par tests/regles-lues-1.test.js"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/regles-lues-1.test.js : « réserve illisible ou en double : à prouver, jamais une charge », vert",
+   "service_sature": "Sans objet : aucun service appelé en plus, seules la configuration et une branche de calcul changent",
+   "donnee_absente": "tests/regles-lues-1.test.js : sans pièce ni verdict, mêmes comptes et « à prouver » ; « configuration : les trois règles ont leur catégorie, leur réserve et leur source », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis Classement LMNP : les lignes reviennent au compte d'attente",
+  "controle_en_ligne": "Au Classement LMNP 2025 puis 2026 qui suivent la mise en ligne, sans rien modifier : 33 lignes de 2025 en moins au compte d'attente ; assurance et syndic au 108000 « à prouver » ; eau au 606100 pour son net ; l'appel du syndic chargé en entier au 614000 n'y est plus ; relever les deux empreintes « pieces » et 606100 du registre des écarts."
+ }
+}

@@ -1094,6 +1094,32 @@
       "relecteur": "agent a4f81b40ee8d70d96",
       "rapport": "docs/lots/LOT-a-part-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
+    },
+    {
+      "id": "lmnp-paiement-part-non-lue",
+      "date": "2026-12-29",
+      "choix": "Paiement d'un compte suivi dont les papiers lus disent qu'une part seulement peut être déduite, sans dire laquelle : prime d'assurance emprunteur en partie facultative ; paiement au syndic pour plusieurs lots dont un seul est loué en meublé au réel. À la date de la banque, il est écrit en entier au compte de l'exploitant (108), « à prouver », et rien n'est déduit. Le 108 ne dit pas que la dépense est privée. La part déductible (prime des garanties imposées par l'offre de prêt ; part du lot loué imprimée sur l'appel de fonds et non passée par le gérant) s'écrit quand un papier la donne, avant la validation de l'exercice ; après, par réclamation ou rectification de ce même exercice, jamais l'année où le papier est trouvé. Un remboursement va au crédit du même compte, jamais en produit.",
+      "source": "BOI-BIC-CHG-40-20-20 (08/04/2013) § 140 et 150, assurance garantissant un emprunt ; PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025, art. 1211-10 (compte 108), passage déjà rangé sous lmnp-non-rattache ; BOI-BIC-CHG-10 (23/01/2019), même renvoi ; jugement professionnel pour le 108 en attendant la part",
+      "passage": "§ 140 : « Si la souscription d'une police en vue de garantir le remboursement d'un prêt a été imposée à l'entreprise emprunteuse » ; « déduire les primes au fur et à mesure des échéances ». § 150 : « Dans ce cas, les primes d'assurances ne constituent pas une charge déductible des exercices » ; « retranchées globalement du résultat fiscal au moment du décès de l'assuré ». BOI-BIC-CHG-10 : « correspondre à une charge effective et être appuyées de justifications suffisantes »",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a111287749574db94",
+      "rapport": "docs/lots/LOT-regles-lues-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
+    },
+    {
+      "id": "lmnp-eau-mensualisee",
+      "date": "2026-12-29",
+      "choix": "Eau d'un contrat mensualisé d'un seul bien loué : mensualités et soldes prélevés au débit du 606100, trop-payé remboursé au crédit du même compte, à la date de la banque, « à prouver ». Cette règle à compte fixe passe avant lmnp-energie-eau-sur-piece : aucune facture de ce contrat n'est chargée en plus. À la clôture restent à ajuster l'eau consommée non facturée (408) et l'acompte qui dépasse la consommation (4091) : la réserve le dit, aucun des deux n'est calculé. Le contrat n'est pas contrôlé sur le libellé.",
+      "source": "Plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), site de l'ANC, intitulés des comptes 6061, 408 et 4091 ; jugement professionnel pour la charge aux paiements en cours d'exercice",
+      "passage": "6061 « Fournitures non stockables (eau, énergie, etc.) » ; 408 « Fournisseurs - Factures non parvenues » ; 4091 « Fournisseurs - Avances et acomptes versés sur commandes »",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a111287749574db94",
+      "rapport": "docs/lots/LOT-regles-lues-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     }
   ]
 }
