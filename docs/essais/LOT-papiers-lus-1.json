@@ -1,6 +1,6 @@
 {
  "lot": "papiers-lus-1",
- "code": "278e71523ed32f525eef8969af0bff7b7fad5395",
+ "code": "19ac0b1f3659b98e3a39db3315e7728b306c026b",
  "cas": [
   {
    "cas": "Achat payé pour la société du loueur, facture lue au centime, absent du journal",
@@ -115,7 +115,7 @@
   {
    "cas": "Retrait d'espèces lu sur le relevé",
    "conforme": true,
-   "resultat": "tests/papiers-lus-1.test.js : « achat de la société ou ticket sans usage écrit », vert"
+   "resultat": "tests/papiers-lus-1.test.js : « achat de la société ou ticket sans usage écrit », vert ; l'essai porte sur la nature « usage non écrit », celle donnée à un retrait d'espèces"
   },
   {
    "cas": "Paire que le juge des pièces dit « annulée »",
@@ -125,7 +125,7 @@
   {
    "cas": "Jambes sur deux exercices",
    "conforme": true,
-   "resultat": "tests/papiers-lus-1.test.js : « crédit du même montant après l'achat », vert"
+   "resultat": "tests/papiers-lus-1.test.js : « sortie de fin d'année », vert"
   }
  ]
 }
