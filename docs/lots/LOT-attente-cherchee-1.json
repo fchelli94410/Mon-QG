@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "bff6116fd1cbac2e391ce13d0e1fdb5005738fd1",
- "relu": "11b34e09bc4f0ef764773ef626ba4a0908ea3cc3",
+ "relu": "0b14574cb19487e99097a83cbbe691dc7de1cd01",
  "rapport": "docs/lots/LOT-attente-cherchee-1-relecture.md",
- "rapport_sha256": "5e8c69a252bbb69bfcab6c9653094f4313a60171c6af95ff0b9ecac23d406462",
+ "rapport_sha256": "1a49755dd3cf349fcc496551645c011b16a7127fb6ec7bed4f6f09d8455e2751",
  "refus": [
   {
    "relecteur": "agent af35ffec497b8c6cf",

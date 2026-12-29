@@ -1,5 +1,5 @@
 Verdict : pro
-Choix lmnp-recherche-finie : pro (agent a9aac477eb57c37ff, relecteur expert-comptable)
+Choix lmnp-recherche-finie : pro (expert-comptable, agent a9aac477eb57c37ff)
 
 # Règle du lot attente-cherchee-1 : avis avant le code
 
