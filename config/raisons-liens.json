@@ -26,6 +26,7 @@
     "lignes-deja-prises": "lignes du vendeur au montant déjà prises par d'autres pièces",
     "ambigu-mensuel": "ambigu : pièces mensuelles, plusieurs lignes dans la fenêtre d'une pièce",
     "ambigu-nombre-lignes": "ambigu : nombre de pièces du vendeur au montant différent du nombre de lignes candidates",
+    "paiement-trop-tardif": "paiement trouvé au-delà du délai de ce vendeur, payé à l'expédition",
     "ambigu-paire-hors-fenetre": "ambigu : une paire pièce ↔ ligne sort de la fenêtre de dates"
   },
   "_regles": "Lot A-15 (action 15 de la feuille de route, 22/12/2026) : liste FERMÉE des règles qui relient une pièce (« +ocr » : montant et date lus par OCR). Une règle hors de cette liste lève une erreur (compta/preuves/raisons.js › avecCodes) : 0 pièce classée hors règle.",

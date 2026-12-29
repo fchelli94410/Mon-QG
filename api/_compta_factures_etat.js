@@ -8,7 +8,7 @@ import { depotSupabase } from './_pieces.js';
 import { facturesEtat } from '../compta/preuves/factures-etat.js';
 import { APRES_J, net } from '../compta/preuves/joindre.js';
 import { CFG_RECUL } from '../compta/preuves/dettes-cloture.js';
-import { verdictsEtReportees } from './_compta_reportees.js';
+import { OPTIONS_LIENS, verdictsEtReportees } from './_compta_reportees.js';
 import { jourParis } from './_compta_veille.js';
 
 const req = createRequire(import.meta.url);
@@ -52,7 +52,7 @@ async function calculerEtRanger(an, d) {
   if (!Array.isArray(liens.liens) || !Array.isArray(banques[1].lignes)) return { refus: 'forme' };
   const reportees = await reporteesDuPassage(an, depot, { liens, suite, banque: banques[1], suivante: banques[2], pieces });
   const r = facturesEtat({ an, pieces: pieces.flat(), bases: [{ liens: liens.liens }, ...(suite ? [{ liens: suite.liens, reportees }] : [])], banques: Object.fromEntries(banques.map((b, i) => [an - 1 + i, b ? b.lignes : null])),
-    plateformes: PLATEFORMES, alias: LIBELLES_VENDEURS, geres: BIENS_GERES, intermediaires: INTERMEDIAIRES, datesGerant: await datesDesGerants(annees, faitsDe(depot)) });
+    plateformes: PLATEFORMES, alias: LIBELLES_VENDEURS, geres: BIENS_GERES, intermediaires: INTERMEDIAIRES, groupes: OPTIONS_LIENS.groupes, datesGerant: await datesDesGerants(annees, faitsDe(depot)) });
   const le = d.le || new Date().toISOString(), v = { le, sources: { liens: liens.maj || null, liens_suivants: suite ? suite.maj || null : null, banques: banques.map((b) => (b ? b.maj || null : null)) }, ...r };
   await depot.etatEcrire(CLE_FACTURES(an), v);
   const relu = await depot.etatLire(CLE_FACTURES(an));

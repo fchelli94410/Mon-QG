@@ -43,6 +43,7 @@ const EXEMPLES = [
   ['lignes du vendeur au montant déjà prises par d’autres pièces', 'lignes-deja-prises'],
   ['ambigu : 2 pièce(s) du vendeur au montant pour 3 ligne(s) candidate(s) sur la période ; 2 ligne(s) dans la fenêtre −10/+35 jours de la pièce', 'ambigu-mensuel'],
   ['ambigu : 2 pièce(s) du vendeur au montant pour 1 ligne(s) candidate(s) sur la période', 'ambigu-nombre-lignes'],
+  ['paiement trouvé trop tard : plus de 10 jours après la pièce, délai de ce vendeur (ou d’une pièce du même vendeur au même montant)', 'paiement-trop-tardif'], // lot liens-2026-2
   ['ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −10/+60 jours (+90 pour un avis d’impôt) de sa pièce', 'ambigu-paire-hors-fenetre']
 ];
 

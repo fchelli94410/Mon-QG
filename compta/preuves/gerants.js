@@ -125,7 +125,7 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     .map((l) => ({ ...l, source: g.source, d: dateDe(l), b: cle(l.bien), lib: ` ${net(l.libelle)} ` })));
   const lienDe = new Map((liens || []).map((x) => [x.piece, x]));
   const libres = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(String(p.type)) && (pieceVerifiee(p) || pieceLueOcr(p)) && Number.isInteger(p.montant) && p.montant > 0 && /^\d{4}-\d\d-\d\d$/.test(String(p.date || ''))
-    && (p.bien || p.bien_du_dossier) && lienDe.has(p.cle) && !lienDe.get(p.cle).ligne);
+    && (p.bien || p.bien_du_dossier) && lienDe.has(p.cle) && !lienDe.get(p.cle).ligne && !lienDe.get(p.cle).refusee); // lot liens-2026-2 : une pièce au lien refusé reste à prouver
   const dansFenetre = (/** @type {any} */ l, /** @type {any} */ p) => jours(l.d, p.date) >= fenetre[0] && jours(l.d, p.date) <= fenetre[1];
   const cands = new Map(libres.map((p) => {
     const tous = motsDuVendeur(String(p.vendeur || ''));

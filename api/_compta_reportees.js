@@ -15,5 +15,6 @@ export const OPTIONS_LIENS = { groupes: CLASSEMENT.paiementsGroupes || [], alias
 /** @param {number} an @param {{ pieces: any[], lignes: any[], liens: any[], faits: any, lire: (cle: string) => Promise<any>, lirePieces: (an: number) => Promise<any[]> }} e */
 export async function verdictsEtReportees(an, { pieces, lignes, liens, faits, lire, lirePieces }) {
   const contrats = await contratsDesRegles(an, faits), rendus = virementsRendus(lignes, VIREMENTS);
-  return relierReportees({ an, pieces, lignes, liens, options: OPTIONS_LIENS, juger: (l, p) => jugerLignes(lignes, l, p, contrats, REGLAGE_REMBOURSES, rendus), lire, lirePieces });
+  return relierReportees({ an, pieces, lignes, liens, options: OPTIONS_LIENS, juger: (l, p) => jugerLignes(lignes, l, p, contrats, REGLAGE_REMBOURSES, rendus), lire, lirePieces,
+    lireReleves: async (a) => { const j = faits && typeof faits.jeuActif === 'function' ? await faits.jeuActif('releves', a) : null; return j ? j.valeur : null; } });
 }
