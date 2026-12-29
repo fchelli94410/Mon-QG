@@ -1,0 +1,76 @@
+{
+  "lot": "FCI-78-achats-1",
+  "code": "767a7dbb867900feaf4d8de00640798a0e74b343",
+  "cas": [
+    {
+      "cas": "Facture de services payée plus tard par un seul virement du même montant, relié au classement",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : 10 écritures AC à la date de la facture ; ex. factures de portage payées plus tard par un virement du même montant : charge 604000 et 445880 au débit, 401000/FPORTIFY au crédit ; ligne de banque levée (état gardé « écriture AC non écrite » retiré, jambe 401000 avec auxiliaire « reliee ») ; OD 445880 → 445660 à la date du virement. Toutes les jambes à prouver (règle fci-achats-engagement sans verdict). Test 78A-1 et 78A-1b verts."
+    },
+    {
+      "cas": "Un seul virement qui paie plusieurs factures du même fournisseur, relié aux factures au classement",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : un virement du 16/09 relié à 4 factures du cabinet comptable : 4 AC, ligne levée (les 4 écrites, même auxiliaire FCAPEX), 4 OD de TVA virée à sa date. Test 78A-2 vert."
+    },
+    {
+      "cas": "Facture à plusieurs lignes imprimées allant à des comptes de charge différents",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : facture 00395716 à deux lignes imprimées : 622601 et 622700 au débit, montants égaux au débit du journal AC du cabinet pour cette pièce. Test 78A-3 vert (ligne sans motif ou à deux motifs : aucune écriture)."
+    },
+    {
+      "cas": "Facture qui correspond à une facture à recevoir de l'ouverture extournée au premier jour",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : facture 00395716 dont une ligne imprimée porte une période close avant le premier jour de l'exercice (le cabinet a une facture à recevoir de l'ouverture extournée au 01/01 pour le même compte et le même montant) : écrite en entier une seule fois, jambe de charge à prouver avec la raison « à rapprocher du 408 de l'ouverture extourné » ; chemin fnp-tva : 0 écriture (ouverture non lue), donc jamais deux écritures. Test 78A-4 vert (source fnp-tva-<n°> : sautée)."
+    },
+    {
+      "cas": "Virement dont le libellé cite le numéro d'une autre facture que celle du montant",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-5 (factures écrites, ligne à prouver, TVA en attente)."
+    },
+    {
+      "cas": "Facture de fin d'année payée l'année suivante, à cheval sur deux années",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : 3 factures non payées au 31/12 : 3 statuts « dette au 31/12 à prouver » et 1 statut « TVA des achats en attente au 31/12 », 445880 débiteur au 31/12 (écart attendu avec le cabinet, qui déduit à la facture). Test 78A-6 vert."
+    },
+    {
+      "cas": "Facture de l'exercice précédent payée dans l'exercice",
+      "conforme": true,
+      "resultat": "Aucune facture d'un exercice précédent dans le jeu des achats 2025 (10 factures, toutes de l'exercice) : aucune écriture AC hors exercice. Dans l'essai, sans journal AN (FEC N-1 non chargé), l'auxiliaire FCAPEX finit débiteur : à revoir sur le journal en ligne, qui a l'ouverture. Test 78A-7 vert sur données inventées."
+    },
+    {
+      "cas": "Avoir d'un fournisseur rangé avec les factures",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-8."
+    },
+    {
+      "cas": "Facture sans TVA (taxe nulle, hors taxe égal au total)",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-9."
+    },
+    {
+      "cas": "Fournisseur non reconnu : facture d'un fournisseur sans réglage, ou débit sans fournisseur reconnu",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : les 10 factures ont un fournisseur réglé (FCAPEX, FPORTIFY), 0 refusée ; 2 débits de banque au 401000 sans fournisseur reconnu restent à prouver avec leur raison (« fournisseur non reconnu… auxiliaire du tiers non lu »), inchangés avant/après. Tests 78A-10 et 78A-M5 (réglage réel) verts."
+    },
+    {
+      "cas": "Facture datée d'un autre exercice rangée dans le dossier de l'exercice",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-11."
+    },
+    {
+      "cas": "Deux factures du même fournisseur, même montant, numéros et dates différents",
+      "conforme": true,
+      "resultat": "Essai réel (SELECT, vrai code en mémoire, jeux FCI 2025 classement af84d80a… et achats cb794ac8…, 10 factures) : factures FC250272 et FC250273 du même fournisseur, même jour : deux écritures distinctes. Test 78A-12 vert."
+    },
+    {
+      "cas": "Ligne imprimée d'une prestation d'une période antérieure ou finissant après le 31/12",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-13 (charges toujours à prouver, raison de période)."
+    },
+    {
+      "cas": "Relance du fournisseur qui liste plusieurs numéros de factures, rangée avec les factures",
+      "conforme": true,
+      "resultat": "Cas absent des 10 factures réelles de l'exercice (essai réel : 10 écrites, 0 refusée, aucune facture d'un autre exercice, sans TVA, avoir ni relance dans le jeu) ; test sur données inventées vert : 78A-14 (relance jamais lue comme facture)."
+    }
+  ]
+}
