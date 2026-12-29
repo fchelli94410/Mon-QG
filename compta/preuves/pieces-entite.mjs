@@ -127,6 +127,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   if (j.fige) log(ligneFige(an, entite, j));
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver${Number.isInteger(j.repris) ? `, ${j.repris} solde(s) de départ repris des comptes approuvés` : ''} ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
+  if (j.verifie === false) log(`journal ${entite} ${an} : trace du calcul complet non gardée`); // lot valider-societe-1
   c = Math.max(c, j.controlesOk ? 0 : 1);
   const ln1 = ligneControleOuverture(an, entite, j, plaquetteN1EnErreur);
   if (ln1) log(ln1);

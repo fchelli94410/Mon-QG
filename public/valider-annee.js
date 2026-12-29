@@ -37,7 +37,7 @@
     const barre = l ? `<div class="barre" aria-hidden="true">${p.map((x) => `<i class="${x.couleur}" style="flex:${x.nombre}"></i>`).join('')}</div><ul class="leg">${p.map((x) => `<li><i class="${x.couleur}" aria-hidden="true"></i>${esc(x.dit)}</li>`).join('')}</ul>` : '<p class="gris">Nombre de lignes non mesuré</p>';
     return `<section class="carte resume" tabindex="-1"><span class="tag ${valide || pret ? 'v' : 'o'}">${valide ? 'Validée' : pret ? 'Prêt à valider' : 'Brouillon'}</span>${valide ? `<p class="gris">le ${esc(R.jour(v.valide_le))}</p>` : l ? `<p class="n">${pret ? `${R.nombre(l.prouvees)} <small>ligne${l.prouvees > 1 ? 's' : ''} prouvée${l.prouvees > 1 ? 's' : ''} sur ${R.nombre(l.total)}</small>` : `${R.nombre(l.a_prouver)} <small>ligne${l.a_prouver > 1 ? 's' : ''} sans preuve</small>`}</p>` : ''}${barre}${valide ? dateH(v) : ''}</section>`;
   }
-  const dateH = (v) => `<p class="gris">Journal calculé le ${esc(R.quand(v.maj))}${v.controle_le ? `<br>Contrôlé en entier le ${esc(R.quand(v.controle_le))}` : ''}</p>`;
+  const dateH = (v) => `<p class="gris">Journal calculé le ${esc(R.quand(v.maj))}${v.controle_le ? `<br>${esc(R.controle(v, ici))}` : ''}</p>`;
   const titreH = (titre, dit, sous = '') => `<div class="groupe"><h2>${esc(titre)}</h2>${dit ? `<span>${esc(dit)}</span>` : ''}${sous ? `<p>${esc(sous)}</p>` : ''}</div>`;
   function raisonH(x, cle) {
     const ouverte = S.ouverte === cle, det = ouverte ? `<dl class="det">${[['Ce qui est contrôlé', x.exige], ['Ce qui est vu', x.vu], ['Où', `${x.ou}, ${x.champ}`]].map(([n, t]) => `<div><dt>${n}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>` : '';

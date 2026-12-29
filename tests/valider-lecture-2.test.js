@@ -240,7 +240,8 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
 
 // ── adresse, société ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function societe(/** @type {any} */ o = {}) {
-  const st = stockageMemoire(), faits = creerFaits(st), v = jeuSociete('CHELSY'), k = cleJeu('journal-chelsy', AN, v); // nom d'une entité réglée, montants inventés
+  const st = stockageMemoire(), faits = creerFaits(st), v = /** @type {any} */ (jeuSociete('CHELSY')); v.sources = { classement: null, releves: null }; // lot valider-societe-1 : sources dites
+  const k = cleJeu('journal-chelsy', AN, v); // nom d'une entité réglée, montants inventés
   await faits.ajouter([[k, v], [cleFin('journal-chelsy', AN, new Date('2026-01-05T10:00:00Z')), { jeu: k, version_code: 'x', ecritures: v.ecritures.length }]]);
   if (o.gel) await st.inserer([[cleValidation('CHELSY', AN), { version: VERSION_GEL, entite: 'CHELSY', an: AN, jour: '2032-01-07', le: '2032-01-07T10:00:00.123Z', auteur: 'utilisateur', cle: k, empreinte: empreinteEcritures(AN, v.ecritures), ecritures: v.ecritures.length }]]);
   if (o.autre) { const w = copie(v); w.version_code = 'plus-recent'; const kw = cleJeu('journal-chelsy', AN, w); await faits.ajouter([[kw, w], [cleFin('journal-chelsy', AN, new Date('2026-01-06T10:00:00Z')), { jeu: kw, version_code: 'x', ecritures: w.ecritures.length }]]); }
