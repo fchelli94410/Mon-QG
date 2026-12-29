@@ -15,11 +15,11 @@ import { VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { empreinteReglagesSociete } from '../compta/preuves/reglages-societe.js';
 import { jugerJournal } from '../compta/preuves/journal-validable.js';
 import { rechercheRangee } from '../compta/preuves/sans-justificatif-liste.js';
-import { choixLus, controlesLus, lectureValider } from '../compta/preuves/valider-annee.js';
+import { choixLus, controlesLus, controlesSociete, lectureValider } from '../compta/preuves/valider-annee.js';
 import { CLE_CONTROLE, CLE_CONTROLE_SOCIETE, controleLe } from '../compta/preuves/controle-complet.js';
 
 const req = createRequire(import.meta.url), LMNP = 'LMNP';
-const ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites), JUGE = req('../config/pieces-juge.json');
+export const ENTITES = /** @type {Record<string, any>} */ (req('../config/journal-entites.json').entites), JUGE = req('../config/pieces-juge.json');
 export const MESSAGES = /** @type {Record<string, string>} */ ({ ...DU_GRAND_LIVRE, 'journal-valide-illisible': 'Le journal validé de cette année est illisible ou a été modifié.', 'journal-valide-different': 'Le journal gardé n’est plus le journal validé.' });
 const refus = (/** @type {string} */ code) => ({ code });
 
@@ -52,13 +52,17 @@ function conclureMeuble(an, lus, gel, maintenant, reglages) {
 }
 
 /** société : même découpe ; dernières clés de classement et de relevés sans leur contenu @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
-async function societe(E, an, o, maintenant) {
+export async function societe(E, an, o, maintenant) {
   const faits = o.faits || creerFaits(stockageQgEtat()), e = E.toLowerCase(), k = CLE_CONTROLE_SOCIETE(E, an);
   const plus = Promise.all([faits.cleActive(`classement-${e}`, an), faits.cleActive(`releves-${e}`, an), faits.lire([k])]).then((l) => ({ l, x: null }), (x) => ({ l: /** @type {any[]} */ ([null, null, new Map()]), x }));
-  const [actif, gel] = await Promise.all([faits.jeuActifDate(`journal-${e}`, an), etatGel(faits, E, an)]), { l: [classement, releves, trace], x } = await plus;
+  const jeu = faits.jeuActifDate(`journal-${e}`, an).then((/** @type {any} */ a) => ({ a, x: null }), (/** @type {any} */ y) => ({ a: null, x: y }));
+  const [{ a: actif, x: panne }, gel] = await Promise.all([jeu, etatGel(faits, E, an)]), { l: [classement, releves, trace], x } = await plus;
+  if (panne && gel.etat !== 'erreur') throw panne; // jeu validé absent : dit par la fiche, pas « la base ne répond pas »
   if (x && gel.etat === 'absente') throw x; // année validée : ces lectures ne servent pas, leur panne non plus
-  return () => conclureSociete(E, an, actif, gel, maintenant, { classement, releves }, trace.get(k), o.reglages || empreinteReglagesSociete);
+  return Object.assign(() => conclureSociete(E, an, actif, gel, maintenant, { classement, releves }, trace.get(k), o.reglages || empreinteReglagesSociete), { actif, gel });
 }
+/** empreinte du jeu affiché, fin de sa clé : ce que le clic renvoie @param {string} cle */
+export const calculDe = (cle) => cle.slice(cle.lastIndexOf(':') + 1);
 /** lot valider-societe-1 : « perime » = une source comparée ou la version du journal a changé ; sans source ni jeu actif, rien à comparer : « muet », la trace ne vaut pas @param {any} v @param {Record<string, string | null>} actives */
 function sourcesSociete(v, actives) {
   const s = v.sources || {}, etats = Object.entries(actives).map(([k, cle]) => (s[k] === undefined || (s[k] ?? null) !== cle ? 'perime' : cle === null ? 'muet' : 'egal'));
@@ -70,12 +74,13 @@ function conclureSociete(E, an, actif, gel, maintenant, actives, trace, reglages
   if (gel.etat === 'ok' && (!actif || actif.cle !== gel.fiche.cle)) return refus('journal-valide-different');
   const gl = grandLivreEntite(actif, an, E, { cfg: ENTITES[E], gel });
   if (gl.code) return refus(gl.code);
-  if (gel.etat === 'ok') return lectureValider({ entite: E, an, gl, valide_le: jourParis(new Date(gel.fiche.le)) });
+  if (gel.etat === 'ok') return lectureValider({ entite: E, an, gl, valide_le: jourParis(new Date(gel.fiche.le)), papiers: gel.fiche.papiers ?? null });
   const sources = sourcesSociete(actif.valeur, actives);
   if (sources === 'perime') return lectureValider({ entite: E, an, gl, perime: true });
   const controle_le = sources === 'egal' && trace && trace.reglages === reglages(E) ? controleLe(trace, { an, calcul: actif.cle, maintenant, jourDe: jourParis }) : null;
   const jugement = jugerJournal({ entite: E, an, jour: jourParis(maintenant), a_jour: /** @type {any} */ (controle_le ? true : undefined), journal: actif.valeur });
-  return lectureValider({ entite: E, an, gl, jugement, controle_le });
+  const r = lectureValider({ entite: E, an, gl, jugement, controle_le, controles: controlesSociete(actif.valeur, an) });
+  return r.etat === 'pret' ? { ...r, calcul: calculDe(actif.cle) } : r;
 }
 
 /** @param {any} requete @param {any} res

@@ -120,11 +120,11 @@ test('VC2-E6 : validée ailleurs, même calcul : date de la première fois ; 401
   const v = await mondePret(), b = await ouvrir(v, { post: async (/** @type {any} */ vrai) => vrai({ porte: async () => { throw new Error('x'); } }) }); await b.clic(); await alerte(b); assert.match(await b.bas(), /La sauvegarde est trop vieille/); assert.equal(await fiche(v), null); await b.fermer();
 });
 
-test('VC2-1 règles : demande seulement d’une année prête de la location meublée, avec un calcul lisible ; phrase sous le bouton', async () => {
+test('VC2-1 règles : demande seulement d’une année prête, avec un calcul lisible ; phrase sous le bouton', async () => {
   const m = await mondePret(); /** @type {any} */ let c; const log = console.log; console.log = () => {}; try { await opValider({ url: `/x?e=lmnp&an=${AN}`, method: 'GET', headers: {} }, {}, { send: (/** @type {any} */ _r, /** @type {number} */ _s, /** @type {any} */ x) => { c = copie(x); }, ...deps(m) }); } finally { console.log = log; }
   assert.deepEqual(R.demande(R.lire(c, ICI), ICI), { e: 'lmnp', an: AN, calcul: CALCUL }); const { calcul, ...sans } = c; assert.equal(calcul, CALCUL);
   assert.equal(R.demande(R.lire(sans, ICI), ICI), null); assert.match(R.sousBouton(sans, ICI), /validation impossible/); for (const x of ['', 'abc', 'C'.repeat(64), 7, null]) assert.equal(R.lire({ ...c, calcul: x }, ICI), null, String(x));
-  const Z = { entite: 'zeta', an: AN }, z = R.lire({ ...c, entite: 'ZETA' }, Z); assert.ok(z); assert.equal(R.demande(z, Z), null); assert.match(R.sousBouton(z, Z), /Valider une société n’est pas encore possible/);
+  const Z = { entite: 'zeta', an: AN }, z = R.lire({ ...c, entite: 'ZETA' }, Z); assert.ok(z); assert.deepEqual(R.demande(z, Z), { e: 'zeta', an: AN, calcul: CALCUL }); assert.match(R.sousBouton(z, Z), /demande une confirmation/);
   assert.equal(R.demande({ ...c, etat: 'bloque' }, ICI), null); assert.equal(R.demande({ ...c, etat: 'valide' }, ICI), null); assert.equal(R.demande(null, ICI), null);
   const ok = { version: 'x', entite: 'LMNP', an: AN, maj: MAJ, controle_le: null, etat: 'valide', valide_le: '2032-02-06', lignes: null, groupes: [] };
   assert.equal(R.lire({ ...ok, papiers: null }, ICI).papiers, null); assert.equal(R.lire(ok, ICI).papiers, null, 'réponse d’avant'); assert.equal(R.lire({ ...ok, papiers: c.papiers }, ICI).papiers, c.papiers);
