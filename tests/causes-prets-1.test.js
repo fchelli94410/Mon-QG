@@ -16,14 +16,22 @@ const S = 'detail-a-sortir', P = 'paiement-non-trouve';
 /** classement d'une ligne d'attente (journal-validable.js) : code avant choix avant papier */
 const classe = (/** @type {string[] | undefined} */ c) => (!c || !c.length ? 'code' : c.some((x) => CODES_ATTENTE.code.includes(x)) ? 'code' : c.some((x) => CODES_ATTENTE.choix.includes(x)) ? 'choix' : 'papier');
 
-/** empreintes du journal sans causes, version ni empreinte des écritures, calculées sur la base du lot (d68f3ed6), avant tout code : rien d'autre ne change */
+/** empreintes du journal sans causes, version ni empreinte des écritures, calculées sur la base du lot (d68f3ed6), avant tout code : rien d'autre ne change ;
+    fusion du lot FCI-34-attente-cg-2 : seul le champ « moteur » passe de journal-3 à journal-4 (version du moteur du journal de ce lot), chaque jeu vérifié égal à l'ancienne empreinte avec moteur journal-3 ;
+    lot FCI-34-portefeuille-1 : moteur journal-4 → journal-5, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-4 ;
+    lot chelsy-cc-sci-3 : moteur journal-5 → journal-6, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-5 ;
+    lot chelsy-pv-sci3-4 : moteur journal-6 → journal-7, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-6 ;
+    lot chelsy-qp-prouve-1 : moteur journal-7 → journal-10, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-7 ;
+    lot entite-achat-paye-1 : moteur journal-10 → journal-12, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-10 ;
+    lot FCI-34-471-causes-1 (journal-8) fusionné avec la tête du fil Chelsy : moteur journal-10 → journal-11, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-10 ;
+    fusion de entite-achat-paye-1 (journal-12) avec FCI-34-471-causes-1 (journal-11) : moteur journal-12, chaque jeu vérifié égal à l'empreinte de chaque côté avec le moteur de ce côté */
 const FIGE = {
-  'deux-debits': 'a4e55ab134c643257e632476086f3bd7220b5f9e860bc007c924a01055f439d8', 'debit-different': '4d0aa188c63b06f831abd9e07d889ffac4052a8d0223931cf1fa5f09b58a2118',
-  'autre-jour': 'f7a7a2afc0495b43b950032fc19c5d6f4c041fe9a3007551fc4d4defa51d9b8b', 'echeance-nulle': 'b7270c9747bed758560c598ed6c12c0e1b7f8bc1e85a21b69bab114c61757042',
-  'pas-ecrit': '40f737d30295b789fdb2482215fb5485773fc00f457ca5b0b3120ba5a03ff102', 'rendu': '1683a6ca0209b73afed3ce37ff200362dffb0164d830042dc56a6127f501a3f9',
-  'fenetre-somme': 'e657363a4f8e510420f74f739cbfddfaa4c95d05a9f07da51b5f14627521edd0', 'credit-refuse': '615d6f16551da192548086e6fa811db7bc8c16c6695bf8f13910f4e3d049e1c9',
-  'fenetre-pas-ecrit': '154a8b2a580d6e48e9f240e16098ec69da2887a8f0daf09d032318435cf9d971', 'fin-exercice': '3cda4a5c0665845adb124898e321d38a2f477b3e90ede6e47316f4bb6d09fb68',
-  'refuse': 'e7261bd8b2f5adce68f6c593e0b35876bb22d1e3402134be162335dd2619b2d4', 'partage': '780f5047281e26f23eb0b44730d05db4481258cfa7358ce5036ad3c252232a53'
+  'deux-debits': '22e4f008fd16941eedd643d3263837446aa4d7bdbb54078e9df879d1b22e1946', 'debit-different': '7c28b8c4ea1a55e4527bf080c4f81a0c2fef096bb5d816ea0dec3e9bcf17a888',
+  'autre-jour': '9bf9650f6a80b093f914104fc7f82fdc4a9edd65b85b9609d51aa848eca40c30', 'echeance-nulle': '53202645890e809ad659037e229554d3af4c6df5764a06c13c2e81e4bc8ac43a',
+  'pas-ecrit': 'c99837f29ea8ab97beeeb6797eb7b37f1ae498451e85e76e3e5356b1d94e0054', 'rendu': 'bbc97b31faa4c5eb1a9bf566bc80237fa3215ec9159efc8d48302ab6df8a1e5d',
+  'fenetre-somme': '2ad035c240e09579f50ea0560f0b3409c64e5da16e178ac93d4559c19fa130d9', 'credit-refuse': '88e06a4cb2435c9bf42c7bbf50e54d37c5ab569099b49cffc0b99d81cc1f97fa',
+  'fenetre-pas-ecrit': 'fb23f26cc05f59f8d4ef659ebeb317c6c21aa6ac414a41614ef85f1aade0010f', 'fin-exercice': 'e306699bcb66fe9b8c277d9a58f7ba7dca50c1f2ef7936dab3f7068a28b56d37',
+  'refuse': '744cba2f4fd547930e344c3504a79eebae35d78cd17dcfe7a41d8b8c42f54a42', 'partage': '5253ea1d8080d8e2de37761e2bb3886e83d04528b9e320c112d4a832669313ca'
 };
 /** codes des lignes à prouver avant le lot (base d68f3ed6) : la cause d'origine seule */
 const AVANT = { 'deux-debits': [S, S], 'debit-different': [S], 'autre-jour': [S], 'echeance-nulle': [S], 'pas-ecrit': [['controle-non-fait']], 'rendu': [S, ['controle-non-fait']], 'fenetre-somme': [S, S, S], 'credit-refuse': [S, S, S, S, S], 'fenetre-pas-ecrit': [S, S, ['controle-non-fait']], 'fin-exercice': [S, S], 'refuse': [S, S], 'partage': [] };

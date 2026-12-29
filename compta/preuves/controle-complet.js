@@ -3,6 +3,8 @@
 // chaque passage complet ; lue par api/_compta_valider.js. « le » = début du passage : une source changée ensuite n'est pas couverte, l'écran
 // montre donc toujours cette heure. Fonctions pures : rien n'est lu ni écrit ici.
 export const CLE_CONTROLE = (/** @type {number} */ an) => `base-journal-controle:${an}`;
+/** société (lot valider-societe-1) : « calcul » = clé du jeu « journal-<e> » rangé, « reglages » = compta/preuves/reglages-societe.js @param {string} entite @param {number} an */
+export const CLE_CONTROLE_SOCIETE = (entite, an) => `base-journal-controle:${String(entite).toLowerCase()}:${an}`;
 /** @param {number} an @param {string | null} calcul « calcul » du journal rangé ; null = trace annulée @param {string} le début du passage */
 export const traceDe = (an, calcul, le) => ({ an, calcul, le });
 

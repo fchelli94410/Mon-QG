@@ -178,7 +178,7 @@ test('471-2-10 : M1 : relevé annuel (forme « releve ») et attestation de paie
   const pay = { doc: 'doc:p1', lecture: { contrat: '000000000000333', annee: '2025', forme: 'paiement', nature: null, total: { cle: 'tp', montant: 2000 }, versements: [{ cle: 'w1', date: '2025-01-01', montant: 1000 }, { cle: 'w2', date: '2025-02-01', montant: 1000 }] } }; // inventé
   const p = juge([L('x1', '2025-01-03', -1000, 'Prlv AXA France Vie SA | I1-CONTRAT000000000000333AX1'), L('x2', '2025-02-03', -1000, 'Prlv AXA France Vie SA | I2-CONTRAT000000000000333AX1')], [ASS([pay])]); // inventé
   assert.equal(p.x1.statut, 'reliee'); assert.equal(p.x1.raison, PAR_TOTAL_CONTRAT);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-14');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
 });
 
 // ---------- (c) journal ----------
@@ -237,8 +237,9 @@ test('471-2-14 : config : creances et remuneration_gerant validées ; config ré
   const pr = f.compte_libelle.find((/** @type {any} */ x) => x.regles.includes('fci-prevoyance'));
   assert.ok(pr.creances.length && pr.creances.every((/** @type {string} */ n) => /^4/.test(n)));
   assert.ok(f.remuneration_gerant.cases.includes('2033-B|316') && f.remuneration_gerant.cases.includes('2065|C1-normal'));
-  assert.ok(!/à valider/.test(f.leve_attente['471000']) && !/;/.test(f.leve_attente['471000']));
-  assert.equal(VERSION_JOURNAL, 'journal-3');
+  // lot FCI-34-attente-cg-1 : texte unique remplacé par une entrée par ligne (exercice, règle, cas, papier) ; aucune règle « à valider », aucun « ; »
+  assert.ok(Array.isArray(f.leve_attente['471000']) && f.leve_attente['471000'].every((/** @type {any} */ x) => !/à valider/.test(x.papier) && !/;/.test(x.papier)));
+  assert.equal(VERSION_JOURNAL, 'journal-12');
 });
 
 // ---------- liasse ----------
@@ -267,7 +268,7 @@ test('471-2-15 : liasse : statut à cases → chaque case nommée et ses totaux 
   const cr = liasse(jl({ statuts: [{ quoi: 'ligne de banque b', statut: 'a-prouver', raison: 'trop-perçu possible (inventé)', comptes: ['646002', '467000'] }] }));
   assert.match(raisons(cr, '2033-A|072'), /trop-perçu possible/);
   assert.ok(!/trop-perçu possible/.test(raisons(liasse(jl()), '2033-A|072')), 'panne : sans statut, 072 sans cette cause');
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
 });
 
 test('471-2-16 : compte d\'attente : ligne restante au 471000 → cause globale qui reste, avec la pièce qui la lève (F1)', () => {

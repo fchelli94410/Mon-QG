@@ -1,0 +1,137 @@
+{
+ "lot": "valider-societe-3",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 29/12/2026, lot valider-societe-3)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b53bdc6949ec41259a092bf359484d9f3ca55a30",
+ "relu": "2f534134e4b2772fe01e92c1d044d907b0257499",
+ "rapport": "docs/lots/LOT-valider-societe-3-relecture.md",
+ "rapport_sha256": "5de69d26d425861f0ea6c5b69b47cb9d8a65ffa555406e4cfa41e0b198d3de41",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change ; écritures validées non modifiables, docs/REFERENCE.md règle 15 (PCG art. 921-3 et 921-4)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 29/12 : « Oui, prends la validation de l'année d'une société : personne d'autre ne l'a. » « La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+    "fait": true,
+    "preuve": "VS3-1 à VS3-3 : l'année d'une société se valide ; un papier manquant est en attente et ne bloque pas"
+   },
+   {
+    "demande": "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société ; dernier de trois lots (fraîcheur et papiers faits) : le clic.",
+    "fait": true,
+    "preuve": "Points 77 e, 78b et 79b : dernier des trois lots, le clic ; VS3-1 à VS3-10"
+   },
+   {
+    "demande": "Franck, 28/12, image des écrans validée (« Oui, comme sur l'image »), et consigne de Planifier : le clic « Valider » est réservé à Franck ; essais sur données inventées seulement, aucune vraie année validée.",
+    "fait": true,
+    "preuve": "VS3-10 : écrans de l'image validée, montrés pour une société ; essais sur données inventées, aucune vraie année validée"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société sans aucune raison qui bloque, papiers en attente ou non",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-1 : « prêt », quatre contrôles, empreinte du jeu actif, papiers en attente rendus."
+   },
+   {
+    "cas": "Contrôle banque",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-2 : solde faux, autre date, liste vide ou illisible : jamais « prêt »."
+   },
+   {
+    "cas": "Contrôle équilibre et contrôle expert",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-2 : équilibre, lignes, résultat et nombre sans cause, chacun faux, absent ou illisible : jamais « prêt »."
+   },
+   {
+    "cas": "Contrôle emprunts",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-1 et VS3-2 : aucun compte 16 : dit sans coche ; compte 164 : « Contrôle non lu » ; dépôt reçu 165 accepté."
+   },
+   {
+    "cas": "Choix écrits (dépenses sans facture tranchées)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-1 : choix null, aucune phrase ; la page le refuse pour la location meublée."
+   },
+   {
+    "cas": "Clic sur une société prête",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-3 : une fiche, clé et empreinte du jeu, jour de Paris, papiers de la page, aucune copie ; page « validée » ensuite."
+   },
+   {
+    "cas": "Des points bloquent, contrôle trop vieux, journal à recalculer, année pas finie, journal absent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-4 : 409, rien d'écrit, pour chaque raison ; journal absent : même code que la page."
+   },
+   {
+    "cas": "Autre calcul que celui affiché ; journal changé entre les deux lectures",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-4 et VS3-5 : « journal-change » avant ou entre les deux lectures, aucune fiche."
+   },
+   {
+    "cas": "Deux clics ensemble ou l'un après l'autre, deux serveurs",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-6 : une seule fiche, la première date gardée ; autre calcul : 409."
+   },
+   {
+    "cas": "Le robot range un autre journal pendant ou après la fiche",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-7 : le validé redevient l'actif et est relu ; remise ratée ou fin dans le futur : 503 ; même envoi refait : validée."
+   },
+   {
+    "cas": "Même année d'une autre entité cliquée en même temps",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-6 : une société lente ne retient pas l'autre, chacune sa fiche."
+   },
+   {
+    "cas": "La sauvegarde masquerait un libellé du journal ou de la fiche",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-4 : libellé inventé que la sauvegarde masquerait : 409 « copie-masquee », rien d'écrit."
+   },
+   {
+    "cas": "Fiche de validation illisible, jeu validé absent ou modifié",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-9 : fiche illisible, jeu modifié ou absent : 409 nommé à la page et au clic, fiche jamais remplacée."
+   },
+   {
+    "cas": "Entité inconnue, prototype, casse mêlée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-4 et VCL-7 : entité inconnue, prototype, vide : 400 sans lecture ; VS3-3 : majuscules ou minuscules."
+   },
+   {
+    "cas": "Pas de session, autre site, corps faux ou trop grand",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-4 et VCL-7 : 401, 403, 400 avant toute lecture."
+   },
+   {
+    "cas": "Page d'une société prête",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS3-10 : Chromium, 390 et 1440 : confirmation refusée puis acceptée, une demande, « Validée » en moins de 5 s ; VS3-1 : sans calcul, bouton gris."
+   },
+   {
+    "cas": "Location meublée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : Essais valider-clic-1, valider-clic-2, valider-ecran et valider-lecture-2 réussis ; seules les deux attentes nommées sur les sociétés changent."
+   },
+   {
+    "cas": "Statut d'un point repris du cabinet au texte de papier de la liste (essai demandé par la relecture du lot 2)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-3.json : VS2-18 : texte de papier de la liste, statut repris du cabinet ou inconnu : jamais levé ; l'essai tombe si la garde est retirée."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VS3-2 : contrôle de forme inconnue, jamais « prêt » ; VS3-9 : fiche illisible, 409 nommé",
+   "service_sature": "VS3-8 : lecture 503, sauvegarde 423, fiche perdue ou relecture ratée : jamais « validée » à tort",
+   "donnee_absente": "VS3-2 et VS3-4 : contrôle, comparaison, trace ou journal absents : rien n'est écrit"
+  },
+  "tests": "Passage « Essais » 52485111856 sur 2f534134e : 12 234 essais, 0 échec ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : le clic d'une société redevient impossible ; une fiche déjà écrite reste lue",
+  "controle_en_ligne": "Lecture seule, sans aucun clic : aucune clé journal-valide de société en base ; mêmes raisons qu'avant pour chaque société, 2025",
+  "reste": [
+   "Contrôle du reste dû dans le journal d'une société qui a un emprunt",
+   "Essais des comptes 161 et 168 et d'une fiche masquée",
+   "Commentaire d'en-tête à ajuster"
+  ]
+ }
+}

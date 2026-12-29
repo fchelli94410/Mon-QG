@@ -1,0 +1,97 @@
+{
+  "lot": "chelsy-cause-455-1",
+  "code": "eaef2cfc0c5f220e52e22313a129675a1a8e4af8",
+  "cas": [
+    {
+      "cas": "Cas réel Chelsy 2025, case 2033-A 173 : cabinet = son 455 de la SCI sci-1 (créditeur) ; appli = 4551 du notaire seul (prouvé, absent du grand livre du cabinet) ; le 455 de sci-1 est en 468 de sci-1 dans l'appli (décision « prouve », R-468), classé en 175.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt /tmp/ess-455/run.mjs) : causeEcartCase du code de base (23bf1f2d) et du code du lot sur les mêmes entrées lues en base par clé exacte (jeu journal-chelsy 2025 actif, version journal-3 : lignes de comparaison, balance, décisions « compte SCI », statut « frais du notaire », écritures notaire et courus ; imprimés du jeu liasse-appli-chelsy 2025 actif), réglage cfgSelonJournal du réglage réel. 2033-A 173 : base null ; lot « classement-different », justeParDocument faux. Raison : ligne de classement (455 du cabinet de sci-1 en 2033-A 173 → 468 de sci-1 de l'appli en 2033-A 175, choix chelsy-sci-compte-2, décision « compte SCI sci-1 » prouvée, R-468, ligne « a-prouver » citée telle que lue) et ligne du 4551 du notaire expliquée par les écritures notaire-correction prouvées. Somme des parts = appli − grand livre de la case au centime (vrai) ; grand livre arrondi = imprimé (vrai). Avertissement écrit. Test c455-1 sur données inventées : case dans compteur.classements, appli et imprimé inchangés."
+    },
+    {
+      "cas": "Cas réel Chelsy 2025, case 2033-A 199 (renvoi « dont comptes courants d'associés débiteurs », dans 072) : cabinet = ses 455 débiteurs de sci-2 et sci-3 ; appli 0 (aucun 455 débiteur) ; comptes de l'appli 467 de sci-2 et sci-3 classés en 072.",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt /tmp/ess-455/run.mjs) : causeEcartCase du code de base (23bf1f2d) et du code du lot sur les mêmes entrées lues en base par clé exacte (jeu journal-chelsy 2025 actif, version journal-3 : lignes de comparaison, balance, décisions « compte SCI », statut « frais du notaire », écritures notaire et courus ; imprimés du jeu liasse-appli-chelsy 2025 actif), réglage cfgSelonJournal du réglage réel. 2033-A 199 : base null ; lot « classement-different », justeParDocument faux. Case lue dans dontA (grand livre = somme des 455 débiteurs de sci-2 et sci-3 du cabinet, arrondie = imprimé : vrai ; appli 0) ; écart = − cette somme au centime (vrai) ; deux lignes de classement (467 de sci-2 et de sci-3 en 2033-A 072), ligne de sci-3 citée « a-prouver » avec « montant du compte à prouver, compté hors de cette case » et la différence lue. Motif absent du jeu en ligne (journal-3, avant chelsy-pv-sci3-4) : rien recopié ; recopie testée en c455-8."
+    },
+    {
+      "cas": "Décision d'une SCI au statut « a-prouver » (R-HISTO, R-MIXTE, R-PASSAGES) : l'appli garde le compte du cabinet en 455.",
+      "conforme": true,
+      "resultat": "Test c455-4 : décision « a-prouver » (R-HISTO) → null, jamais « classement-different »."
+    },
+    {
+      "cas": "Ligne dont l'appli porte plusieurs comptes, ou un compte autre que le compte choisi de la décision, ou correspondance absente en config.",
+      "conforme": true,
+      "resultat": "Tests c455-4 : deux comptes de l'appli sur la ligne, compte de l'appli autre que le compte choisi, correspondance absente ou non chaîne, règle du choix illisible, décision sans compte → null."
+    },
+    {
+      "cas": "Compte choisi de l'appli classé AUSSI dans la case cible (même case des deux côtés) ou non classé du tout.",
+      "conforme": true,
+      "resultat": "Test c455-5 : compte choisi classé aussi dans la case cible (même case des deux côtés) → null ; compte choisi à solde nul (non classé) → null."
+    },
+    {
+      "cas": "Écart de case différent, au centime, de la somme des parts (une ligne non expliquée de plus dans la case, ou arrondi du grand livre ≠ imprimé).",
+      "conforme": true,
+      "resultat": "Test c455-6 : imprimé ≠ grand livre arrondi → null ; ligne de plus au seul grand livre, non expliquée → null."
+    },
+    {
+      "cas": "Case mêlée : une ligne de classement et une ligne à écart non expliquée (cause « a-prouver » ou non revérifiée sur les écritures).",
+      "conforme": true,
+      "resultat": "Test c455-6 : ligne expliquée devenue « a-prouver » à côté de la ligne de classement → null pour toute la case."
+    },
+    {
+      "cas": "Case où toutes les lignes sont « prouve » et expliquées sans classement (2033-B 242, 244, 300, 280, 2033-E 125).",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt /tmp/ess-455/run.mjs) : causeEcartCase du code de base (23bf1f2d) et du code du lot sur les mêmes entrées lues en base par clé exacte (jeu journal-chelsy 2025 actif, version journal-3 : lignes de comparaison, balance, décisions « compte SCI », statut « frais du notaire », écritures notaire et courus ; imprimés du jeu liasse-appli-chelsy 2025 actif), réglage cfgSelonJournal du réglage réel. 2033-B 242, 244, 280 et 300 : retour de causeEcartCase « ecarts-des-comptes » identique à l'octet entre base et lot ; seules 173 et 199 changent parmi les cases lues. Tests chelsy-cause-case, chelsy-cause-case-2 et liasse-ecarts-2 verts sans changement d'attendu (version seule)."
+    },
+    {
+      "cas": "Case avec une ligne de classement dont toutes les lignes sont « prouve » (ex. 199 si sci-3 devenait prouvée).",
+      "conforme": true,
+      "resultat": "Test c455-8 : lignes de 199 toutes « prouve » → toujours « classement-different », justeParDocument faux. Essai réel : justeParDocument faux sur 173 et 199."
+    },
+    {
+      "cas": "Case « dont » sans aucune ligne de classement (ex. 2033-A 169 TVA en écart).",
+      "conforme": true,
+      "resultat": "Test c455-9 : « dont » sans ligne de classement (correspondance absente ; ou seule ligne expliquée par une OD prouvée) → null comme avant."
+    },
+    {
+      "cas": "Totaux 176 et 180 : le solde de sci-1 passe de 173 à 175 dans le même total.",
+      "conforme": true,
+      "resultat": "Test c455-3 (deepEqual) : avec et sans ligne de classement, la liasse entière est égale hors cause, raison et avertissement de 173 et 199 et compteur.sans_cause / classements (totaux 176 et 180 compris). Essai réel : aucun montant calculé par le lot (parts lues dans details du même centimesIS)."
+    },
+    {
+      "cas": "Autre entité (FCI) et année close : aucune décision de SCI rangée dans son journal.",
+      "conforme": true,
+      "resultat": "Test c455-11 : année close sans décision de SCI : liasse deepEqual avec ou sans correspondance, aucun compteur.classements."
+    },
+    {
+      "cas": "Étape 38 et compteur : raison de 173 et 199 changée.",
+      "conforme": true,
+      "resultat": "Test c455-3 : compteur hors sans_cause et classements deepEqual (étape 38 et par_statut compris) ; 173 et 199 restent « ecart », donc bloquantes. Jeu en ligne (version 39) : par_statut ecart 4, sans_cause 2 ; essai : 173 et 199 causées, 280 déjà causée, 146 causée par causeEcart146 : sans_cause attendu 0 au passage suivant."
+    },
+    {
+      "cas": "Case « dont » dont le compte du cabinet est classé côté grand livre dans la cible et dans DEUX cases du groupe bilan, ou dans une autre case « dont » ou une case de résultat (avis MOYEN 2).",
+      "conforme": true,
+      "resultat": "Test c455-10 : case de bilan en « dont » d'une règle d'essai côté grand livre → null ; témoin bilan pur → accepté ; case 173 dont le compte du cabinet est aussi dans un « dont » → null. Deux cases du même groupe bilan : impossible par construction (classer range un compte dans une seule case par groupe) ; taille au plus 2 contrôlée dans le code."
+    },
+    {
+      "cas": "Case « dont » d'essai où details.bilan seul rendrait la case du grand livre nulle (comme 199 avant ce lot) (avis MOYEN 1).",
+      "conforme": true,
+      "resultat": "Test c455-2 : 199 lue par cG.dontA (199 absente de details.bilan) ; c sans dontA → null."
+    },
+    {
+      "cas": "Outil chiffres_compta (api/_compta_liasse_entite.js) sur un jeu d'essai où 173 porte cause « classement-different » et un avertissement (avis MOYEN 3).",
+      "conforme": true,
+      "resultat": "Test c455-12 : chercherLiasseEntite rend la ligne de 173 statut « ecart », cause « classement-different », avertissement recopié ; api/_compta_liasse_entite.js non modifié."
+    },
+    {
+      "cas": "Ligne de sci-3 avec le champ « motif » posé par chelsy-pv-sci3-4 (quote-part de perte lue au PV), statut « a-prouver ».",
+      "conforme": true,
+      "resultat": "Test c455-8 : ligne « a-prouver » à motif → ligne de classement, statut cité, motif recopié tel quel ; aucun montant calculé."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Lignes non entières ou décision sans compte / correspondance non chaîne : null (tests c455-4) ; essai réel sans donnée illisible.",
+    "service_sature": "Sans objet : fonction pure, aucune lecture nouvelle en base.",
+    "donnee_absente": "Aucune décision rangée → null (c455-4, c455-11) ; c sans dontA → null (c455-2)."
+  },
+  "limite": "Liasse entière non recalculée hors ligne : le bac à sable n'a aucun accès direct à la base (lecture par l'outil seulement, jeu journal trop gros pour être recopié) ; essai réel limité à causeEcartCase sur les entrées qu'elle lit, et deepEqual de la liasse prouvé par test (c455-3). Écart de version : jeu en ligne en 39, base du lot en 42."
+}

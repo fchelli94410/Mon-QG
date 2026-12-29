@@ -1,0 +1,92 @@
+{
+ "lot": "fec-forme-2025-1",
+ "objet": "Forme du FEC de contrôle 2025 : achat non payé (paiement non relié) listé dans pieces_a_relier sans changer la date de pièce ni ajouter d'alerte ; affectation du résultat N-1 et extourne d'ouverture de la location meublée = pièces internes dites (forme-fec-9) ; aucune règle comptable changée.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent addca9fb085d9280a puis agent ae6d1a8aebc58333a (indépendants)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "209eccd993c061a74ce58a2e56baf103dd69311b",
+ "relu": "bf7139bccff3f29afdbf5052f1ce7ce75fde9a48",
+ "rapport": "docs/lots/LOT-fec-forme-2025-1-relecture.md",
+ "rapport_sha256": "6ad1028e783463c9b8582ea0b0da85819e60b2f2f7f7b4d920cc58d4883c8586",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seule la forme du FEC de contrôle (brouillard, jamais transmissible) dit autrement deux pièces internes et le papier d'un paiement non relié.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré, sauté ni changé ; nouveau fichier tests/fec-forme-2025-1.test.js.",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. Le fil FCI retire le journal BR, qui porte 9 des 11 erreurs de FCI : ne touche pas à celles-là. Le fil Chelsy a signalé que « paiement-non-relie » manque dans forme-fec (CAS_MANQUE) : prends-le. »",
+    "fait": false,
+    "raison": "Fait dans ce lot : paiement-non-relie pris (sans entrer dans CAS_MANQUE : il ne donne pas la date de la facture) ; LMNP affectation et extourne d'ouverture (4 lignes) ; journal BR de FCI non touché. Restent, triés dans la fiche : LMNP libellés des comptes (2007 + 1811 lignes, code : FEC N-1 rangé sans libellés, lot fec-libelles-lmnp-1) ; LMNP 813 lignes PG, carte et tva-commission (code, date du document à porter par les modules, plateformes et conciergerie tenus par le fil Recettes) ; LMNP fec-nom (papier : SIREN) ; FCI 2 relevés (papier) ; Chelsy libelle-a-verifier 1 (compte à alternative, choix)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Écriture AC de Chelsy non payée (pieceManque cas paiement-non-relie, papier dit) avec une date de pièce lue",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Écriture AC de Chelsy non payée (pieceManque cas paiement-non-relie, papier dit) avec une date de pièce lue » vert : tests/fec-forme-2025-1.test.js : date lue prise (date-piece-lue), aucune alerte piece-manque-et-date, entrée dans pieces_a_relier ; hors exercice : alertes avant-exercice et après-écriture comme avant"
+   },
+   {
+    "cas": "Même écriture sans date de pièce lue",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Même écriture sans date de pièce lue » vert : date-piece-non-rangee gardée, aucun code date-piece-paiement-non-relie, aucune alerte piece-manque-illisible, entrée dans pieces_a_relier"
+   },
+   {
+    "cas": "pieceManque paiement-non-relie avec papier vide ou cas inconnu",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « pieceManque paiement-non-relie avec papier vide ou cas inconnu » vert : papier vide, espaces, cas inconnu, papier absent, texte au lieu d'objet : comme avant (non rangée + alerte ; avec date : alerte piece-manque-et-date), aucune entrée"
+   },
+   {
+    "cas": "pieceManque releve-non-relie et lecture-ia (FCI)",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « pieceManque releve-non-relie et lecture-ia (FCI) » vert : releve-non-relie et lecture-ia inchangés : avec date alerte et aucune entrée ; sans date date-piece-<cas> et entrée"
+   },
+   {
+    "cas": "LMNP : écriture d'affectation du résultat N-1 (source exactement « affectation|<an> », journal des OD lu dans config/fin-lmnp.json › regularisation.journal_od)",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « LMNP : écriture d'affectation du résultat N-1 (source exactement « affectation|<an> », journal des OD lu dans config/fin-lmnp.json › regularisation.journal_od) » vert : affectation|<an> au journal des OD (lu dans config/fin-lmnp.json) : date-piece-interne, aucune erreur ni alerte"
+   },
+   {
+    "cas": "LMNP : extourne au 1er janvier d'une charge à payer de N-1 (source « extourne-ouverture-<an-1>-… », même journal des OD)",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « LMNP : extourne au 1er janvier d'une charge à payer de N-1 (source « extourne-ouverture-<an-1>-… », même journal des OD) » vert : extourne-ouverture-<an-1>-… au journal des OD : date-piece-interne"
+   },
+   {
+    "cas": "LMNP : écriture « tva-commission » (pièce = facture de commission) et écritures PG des intermédiaires, CB carte",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « LMNP : écriture « tva-commission » (pièce = facture de commission) et écritures PG des intermédiaires, CB carte » vert : tva-commission, PG plateforme/gérant/conciergerie, carte : date-piece-non-rangee inchangé"
+   },
+   {
+    "cas": "Source proche sans être la nature : « affectation-x », « affectation|<an-1> », « affectation|<an>x », « extourne-x », extourne d'une autre année « extourne-ouverture-<an-2>-… », bon début dans un autre journal",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Source proche sans être la nature : « affectation-x », « affectation|<an-1> », « affectation|<an>x », « extourne-x », extourne d'une autre année « extourne-ouverture-<an-2>-… », bon début dans un autre journal » vert : 10 sources proches (affectation-x, affectation|<an-1>, affectation|<an>x, affectation|<an>|, extourne-x, extourne d'une autre année ou de l'année même, préfixe seul, bon début dans un autre journal) : toutes date-piece-non-rangee"
+   },
+   {
+    "cas": "Contrôle commun des champs obligatoires avec une erreur date-piece-non-rangee d'un paiement non relié",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Contrôle commun des champs obligatoires avec une erreur date-piece-non-rangee d'un paiement non relié » vert : fec-obligatoires absent avec un paiement non relié sans date"
+   },
+   {
+    "cas": "Sociétés (FCI, Chelsy) : liste natures_pieces de leur config",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Sociétés (FCI, Chelsy) : liste natures_pieces de leur config » vert : config.entites FCI et CHELSY (exigées) : aucune nature affectation, listes lisibles, affectation non interne ; achat non payé daté sur leur config : aucune alerte, une entrée pieces_a_relier ; cfgFormeLmnp porte { interne, journal OD, exacts [affectation|<an>], debuts [extourne-ouverture-<an-1>-] }"
+   },
+   {
+    "cas": "Champ « exacts » mal formé (vide, texte vide, pas une liste) ou entrée sans « debuts » ni « exacts »",
+    "fait": true,
+    "preuve": "tests/fec-forme-2025-1.test.js « Champ « exacts » mal formé (vide, texte vide, pas une liste) ou entrée sans « debuts » ni « exacts » » vert : exacts vide, texte vide, texte au lieu de liste, nombre, entrée sans debuts ni exacts, debuts vide : natures-pieces-illisibles ; exacts seul : lisible"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "pieceManque mal formé : comme avant (non rangée + alerte) ; natures_pieces mal formée (exacts vide, texte vide, pas une liste, entrée sans debuts ni exacts) : natures-pieces-illisibles (cas 11).",
+   "service_sature": "Aucun appel extérieur : calcul pur sur le journal rangé ; base saturée : rien d'écrit, comme avant.",
+   "donnee_absente": "Aucune écriture de ces sources ou aucun pieceManque : forme inchangée hors version (tests voisins verts)."
+  },
+  "reste": "FAIBLE : journal_od absent de la config non signalé ; écriture interne et paiement non relié à la fois perdrait l'alerte ; cfgFormeLmnp sans année. Effet 2025 attendu après le calcul : LMNP date-piece-non-rangee 817 → 813 lignes, date-piece-interne + 4 lignes ; FCI : 11 erreurs inchangées, pieces_a_relier plus les achats non payés datés ; Chelsy : aucune alerte piece-manque-et-date due au paiement non relié.",
+  "tests": "tests/fec-forme-2025-1.test.js 12/12 ; 17 fichiers voisins (forme, FCI 71a-71h, LMNP date de pièce, Chelsy, sociétés) : 276 verts, 0 échec (base 264, même liste sans le nouveau fichier) ; tsc et eslint sans erreur.",
+  "retour_arriere": "git revert des commits du lot : forme-fec-8, le paiement non relié redonne l'alerte, affectation et extourne redeviennent date-piece-non-rangee.",
+  "controle_en_ligne": "Après le calcul suivant de la forme 2025 (base-fec-forme:<e>:2025, version forme-fec-9), sans rien modifier ni envoyer : LMNP date-piece-non-rangee 817 → 813, date-piece-interne + 4 ; FCI date-piece-releve-non-relie 11 inchangé, pieces_a_relier avec cas paiement-non-relie ; Chelsy : pas d'alerte piece-manque-et-date ni piece-manque-illisible venue d'un paiement non relié."
+ }
+}

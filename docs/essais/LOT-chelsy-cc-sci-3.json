@@ -1,0 +1,92 @@
+{
+  "lot": "chelsy-cc-sci-3",
+  "code": "16450044206e020640d4c508724def71fc5cb4ea",
+  "cas": [
+    {
+      "cas": "Cas réel sci-1 : relevé trouvé (extrait du grand livre de la SCI) : à-nouveau au 01/01 (journal imprimé AN), inscription de la quote-part au 30/06 (date de l'AG du PV), mouvement de novembre, Total.",
+      "conforme": true,
+      "resultat": "Essai refait le 29/12/2026 après l'élargissement de la fiche, sur le VRAI relevé (texte pdftotext -layout du PDF OneDrive, lecture seule), le vrai fait pv-sci de sci-1 (clé exacte) et les vraies lignes du jeu journal Chelsy 2025 actif, config réelle (od.sci.cc.formes_tete, od.sci.cc.formes_associe), SANS forçage. lireReleveCc : accepté (période = exercice, un seul bloc, compte imprimé = compte réglé, Total = somme des lignes au centime, dernier solde progressif = solde du Total, à-nouveau en journal AN). rapprocherCc : sci-1 « lu » (identité contrôlée : segment après le dernier « - » de la tête, forme sociale de la liste fermée retirée, égal au nom du PV ; libellé du compte contient l'associé du PV sans son préfixe de forme ; SIREN du fait = SIREN de config) ; quote-part rapprochée (date égale à l'AG, pièce imprimée, montant au centime, sens opposé) ; ligne famille 10 rapprochée (écart d'un jour, sens opposé) ; à-nouveau jamais pris ; sci-2 et sci-3 « absent ». Raisons obtenues : QP « à prouver : contrepartie du produit au compte courant, sans paiement en banque ; relevé du compte courant de la société chez la SCI lu : inscription du <date de l'AG>, pièce « <pièce> », même montant au centime en sens opposé ; à fournir : paiement en banque de la quote-part (il peut ne jamais exister …), ou décision de l'utilisateur sur la règle soumise … ; l'écriture reste « à prouver » … ; produit seul prouvé » ; famille 10 « mouvement lu au relevé du compte courant chez la SCI (<date>, pièce <pièce>) ; à fournir : convention d'avance en compte courant signée ». Statuts : rapprocherCc ne touche aucun statut (QP et famille 10 restent « a-prouver »)."
+    },
+    {
+      "cas": "Cas réel sci-2 : aucun relevé ; seul le solde au 31/12 est imprimé dans le rapport spécial du PV.",
+      "conforme": true,
+      "resultat": "Vrai jeu essayé : sci-2 « absent » (« relevé du compte courant chez la SCI non rangé »), aucun résultat ; test cc-9 vert."
+    },
+    {
+      "cas": "Cas réel sci-3 : perte de la SCI, aucun relevé, aucune écriture de quote-part.",
+      "conforme": true,
+      "resultat": "Vrai jeu essayé : sci-3 « absent », rien rapproché, aucune écriture créée (rapprocherCc ne crée rien)."
+    },
+    {
+      "cas": "Relevé sans SIREN imprimé : seuls la dénomination de la SCI en tête et le libellé du compte (nom de la société) sont imprimés.",
+      "conforme": true,
+      "resultat": "Vrai relevé (sans SIREN imprimé) : identité contrôlée par valeurs lues seulement (dénomination du fait pv-sci, associé du fait, SIREN du fait = config) : acceptée sans forçage après l'élargissement. Tests cc-4, cc-5 et cc-forme-1 à 3 verts (fait absent, autre SIREN, autre associé, PV non listé : refus)."
+    },
+    {
+      "cas": "Dénomination imprimée avec un chiffre et une lettre séparés d'un espace (forme inventée « SCI LES 9 X ») alors que le PV lu porte la forme collée (« LES 9X »), ou avec la forme sociale en tête d'un seul côté.",
+      "conforme": true,
+      "resultat": "Tests cc-4 (espace chiffre-lettre égal ; forme d'un seul côté refusée sans liste en config) et cc-forme-1/2 verts (forme d'un seul côté acceptée seulement si dans od.sci.cc.formes_tete ; forme hors liste et deux formes refusées) ; cc-5 et cc-forme-3 (formes distinctes, y compris une fois la forme retirée). Vrai relevé : forme sociale d'un seul côté, dans la liste fermée : accepté."
+    },
+    {
+      "cas": "Forme réelle (essai du 29/12/2026) : tête imprimée « <code du dossier du cabinet> - <forme sociale> <nom> » alors que le fait pv-sci porte « <nom> » seul ; associé du fait « <forme> <nom de la société> » (ex. « Société … ») alors que le libellé du compte imprime « C/C <nom de la société> ».",
+      "conforme": true,
+      "resultat": "Vrai relevé (tête avec code de dossier, tiret, forme sociale puis nom ; PV au nom seul ; associé du PV préfixé de sa forme ; libellé « C/C » + nom) : identité acceptée sans forçage avec la config réelle. Tests cc-forme-1 (forme réelle anonymisée, vue rouge avant le code ; sans listes en config : refus), cc-forme-2 (forme hors liste, deux formes, autre nom, préfixe d'associé hors liste, liste illisible : refus ; associé sans préfixe : accepté) et cc-forme-3 (listes lues en config réelle) verts. Statuts inchangés."
+    },
+    {
+      "cas": "Date de banque J+1 par rapport à l'écriture de la SCI (cas réel de novembre) ; N = 3 jours calendaires lu en config (od.sci.cc.ecart_jours).",
+      "conforme": true,
+      "resultat": "Vraie ligne de banque et vraie écriture de la SCI : écart d'un jour, rapprochée sans forçage (essai refait après élargissement) ; tests cc-7 et 51t verts (N et N+1, N absent ou illisible)."
+    },
+    {
+      "cas": "Ligne d'à-nouveau du relevé (01/01, journal imprimé AN) du même montant qu'une ligne de banque famille 10 de début janvier, ou qu'une quote-part.",
+      "conforme": true,
+      "resultat": "Vrai relevé : la ligne du 01/01 est lue avec le journal AN (layout -layout à espaces simples lu correctement), jamais prise ; test cc-7 vert (à-nouveau jamais rapprochable, journal illisible le premier jour = refus)."
+    },
+    {
+      "cas": "Libellé « remboursement » alors que le sens lu augmente la dette de la société (cas réel de novembre).",
+      "conforme": true,
+      "resultat": "Vrai relevé : sens lu par le solde progressif (débit chez la SCI), libellé non lu pour le sens ; sens opposé à la ligne de banque vérifié sans forçage (essai refait). Test cc-6 vert (même sens = rien)."
+    },
+    {
+      "cas": "Deux écritures de la SCI du même montant au centime dans la fenêtre (ou deux lignes de banque pour une écriture).",
+      "conforme": true,
+      "resultat": "Test cc-8 vert (ambigu, « plusieurs », une écriture ne sert qu'une fois)."
+    },
+    {
+      "cas": "Inscription du même montant que la QP mais à une autre date que l'AG.",
+      "conforme": true,
+      "resultat": "Test cc-6 vert ; vrai relevé : inscription à la date de l'AG du PV (égale)."
+    },
+    {
+      "cas": "Relevé d'une autre année (période imprimée ≠ exercice) ou période non imprimée.",
+      "conforme": true,
+      "resultat": "Test cc-2 vert ; vrai relevé : période imprimée lue et égale à l'exercice."
+    },
+    {
+      "cas": "Relevé d'une autre SCI, ou ligne d'un compte d'une autre SCI.",
+      "conforme": true,
+      "resultat": "Tests cc-5 et cc-6 verts (autre compte : rien)."
+    },
+    {
+      "cas": "PDF scanné sans texte.",
+      "conforme": true,
+      "resultat": "Test cc-2 (texte vide : refus) vert ; le vrai PDF porte du texte."
+    },
+    {
+      "cas": "Total imprimé ≠ somme des lignes, ou solde final ≠ dernier solde progressif, ou une ligne du bloc refusée.",
+      "conforme": true,
+      "resultat": "Test cc-2 vert ; vrai relevé : contrôles passés (lignes « Total Classe », « Total des Mouvements », « Total du Grand-Livre » sans effet)."
+    },
+    {
+      "cas": "Deux copies du même relevé dans deux dossiers OneDrive.",
+      "conforme": true,
+      "resultat": "Essai hors dépôt (rangerPiecesEntite avec liste et base simulées, aucune écriture) : deux fichiers au motif = « plusieurs pièces au motif du relevé … : rien écrit » ; motif réel de config testé sur le nom réel : un seul fichier capté, dossier réglé = dossier réel."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tests cc-2 (texte vide, sans période, sans bloc, sans Total) et cc-3 (refus gardé dans un fait, aucun relevé au jeu) verts.",
+    "service_sature": "Essai hors dépôt : base simulée muette à la lecture du jeu = rangerPiecesEntite échoue avec l'erreur, rien écrit. Pas de test du dépôt pour ce cas.",
+    "donnee_absente": "Tests cc-9 (jeu absent, relevé absent), cc-7 (N absent) et cc-4 (fait pv-sci absent) verts ; réglage cc absent : test cc-14 (reglagesPiece rend null)."
+  },
+  "reprise": "Mêmes essais que chelsy-cc-sci-2 (code bc0a3ff0abe56ba6990de584c167b7f7e4cfa812, vrai relevé lu, identité acceptée) : le code de ce lot n'en diffère que par le nom du lot dans les textes (git diff bc0a3ff0..code hors docs : noms seuls)."
+}

@@ -9,7 +9,7 @@ import { comparer } from '../faits/journal-entite.js';
 import { causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
-export const VERSION_FEC_COMPTES = 'fec-comptes-5';
+export const VERSION_FEC_COMPTES = 'fec-comptes-7'; // fusion : lot causes-pret-expliquees-1 (liste de pièces d'une cause, tableaux des prêts) et lot a-part-1, tous deux en 6
 export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
@@ -35,16 +35,17 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
   const vues = new Set(), solde = (/** @type {string} */ c) => (journal.balance[c] ? journal.balance[c].solde : 0);
   const remplaces = new Set(Object.values(cfg.comptes).map(String));
   if (cfg.carte && solde(cfg.carte) === 0) remplaces.add(String(cfg.carte));
+  const aPart = cfg.non_rattache ? String(cfg.non_rattache.compte) : null, au108 = (/** @type {any} */ c) => remplaces.has(String(c)) || String(c) === aPart; // lot a-part-1 : dépenses mises à part, relues au 108
   const lignes = journal.ecritures.flatMap((/** @type {any} */ e) => {
     if (!e || typeof e.source !== 'string' || !e.source || vues.has(e.source)) throw new Error('journal de l\'appli : source d\'écriture absente ou en double');
     vues.add(e.source);
     if (!dateOk(e.date) || !e.date.startsWith(`${an}-`) || !Array.isArray(e.lignes) || !e.lignes.length) throw new Error('journal de l\'appli : écriture illisible ou hors de l\'exercice');
     if (!e.lignes.every((/** @type {any} */ y) => y && /^\d{3,}$/.test(String(y.compte)) && montantsOk(y)) || total(e.lignes, net) !== 0) throw new Error('journal de l\'appli : écriture illisible ou déséquilibrée');
-    return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: remplaces.has(String(y.compte)) ? String(cfg.exploitant) : String(y.compte),
+    return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: au108(y.compte) ? String(cfg.exploitant) : String(y.compte),
       debit: y.debit, credit: y.credit, prouve: (y.statut === 'prouve' || y.statut === 'reliee') && (ouvertures || !e.source.startsWith('ouverture-')) })); // à-nouveau repris du cabinet = copie
   });
   const passage = [...remplaces].filter((c) => lignes.some((/** @type {any} */ l) => l.origine === c));
-  if (total(lignes.filter((/** @type {any} */ l) => l.compte === String(cfg.exploitant)), net) !== solde(cfg.exploitant) + passage.reduce((s, c) => s + solde(c), 0)) throw new Error('moteur faux : solde du compte de l\'exploitant changé par le remplacement');
+  if (total(lignes.filter((/** @type {any} */ l) => l.compte === String(cfg.exploitant)), net) !== solde(cfg.exploitant) + (aPart ? solde(aPart) : 0) + passage.reduce((s, c) => s + solde(c), 0)) throw new Error('moteur faux : solde du compte de l\'exploitant changé par le remplacement');
   // un 512 qui n'est pas soldé par le virement de clôture : banque non contrôlée, même si le journal ne le dit pas
   return { lignes, passage, ouverts: Object.values(cfg.comptes).filter((c) => solde(String(c)) !== 0).length };
 }
@@ -116,6 +117,8 @@ function refusType(k, ls, x) {
   const tous = (/** @type {RegExp} */ re) => ls.every((l) => re.test(l.compte)), classe = (/** @type {any[]} */ c, /** @type {RegExp} */ re) => total(c.filter((l) => re.test(l.compte)), net);
   const sens = grouper(ls, (l) => `${l.compte}|${l.debit ? 'D' : 'C'}`);
   if (k.jumelles !== undefined && k.type !== 'charge-et-immobilisation') return 'jumelles : réservées au type « charge et immobilisation »';
+  if (k.pieces !== undefined && (k.piece !== undefined && k.piece !== null)) return 'pièce unique et liste de pièces : une seule forme';
+  if (k.pieces !== undefined && (!Array.isArray(k.pieces) || !k.pieces.length || !k.pieces.every((/** @type {any} */ p) => typeof p === 'string' && p))) return 'liste de pièces illisible';
   if (total(ls, signe) !== 0) return 'somme non nulle : la ligne en face (108 compris) doit être citée';
   switch (k.type) {
     case 'oubli': return K.length ? 'oubli : lignes de l\'appli seulement' : ls.every(exploitant) ? 'oubli : 108 seul' : new Set(ls.map((l) => l.ecriture)).size > 1 ? 'oubli : une seule écriture par cause' : !ls.some(exploitant) ? 'oubli : jambe 108 non citée' : null;
@@ -162,7 +165,7 @@ function trierCauses(/** @type {any} */ causes, /** @type {Map<string, any>} */ 
     const ls = raison ? [] : k.lignes.map((/** @type {string} */ c) => parCle.get(c));
     raison = raison || refusType(k, ls, { ...x, cites, jumelles, parCle });
     if (raison) refusees.push({ id: lisible ? k.id : '?', raison });
-    else admises.push({ id: k.id, type: k.type, motif, piece: k.piece || null, ...(k.jumelles ? { jumelles: k.jumelles } : {}), lignes: ls, statut: k.type !== 'a-prouver' && x.pieces.has(k.piece) && ls.every((/** @type {any} */ l) => l.prouve) ? 'explique' : 'a-prouver' });
+    else admises.push({ id: k.id, type: k.type, motif, piece: k.piece || null, ...(Array.isArray(k.pieces) ? { pieces: k.pieces } : {}), ...(k.jumelles ? { jumelles: k.jumelles } : {}), lignes: ls, statut: k.type !== 'a-prouver' && (Array.isArray(k.pieces) ? k.pieces.every((/** @type {string} */ p) => x.pieces.has(p)) : x.pieces.has(k.piece)) && ls.every((/** @type {any} */ l) => l.prouve) ? 'explique' : 'a-prouver' });
   }
   return { admises: admises.sort((a, b) => parTexte(a.id, b.id)), refusees: refusees.sort((a, b) => parTexte(a.id, b.id) || parTexte(a.raison, b.raison)) };
 }
@@ -181,7 +184,7 @@ function calculer(/** @type {any} */ e, /** @type {any[]} */ recues, /** @type {
   let avant = etat(recues);
   const prets = Array.isArray(e.journal.prets) ? e.journal.prets.map((/** @type {any} */ p) => (p && p.compte ? { ...p, compte: convertir(p.compte) } : p)) : null;
   const manquantes = e.dotationsEcartees ? e.dotationsEcartees.map((/** @type {any} */ d) => (d && d.compte28 ? { ...d, compte28: convertir(d.compte28) } : d)) : null;
-  const calcul = causesCalculees({ an: e.an, exploitant: String(e.cfg.exploitant), lignes, seules: avant.seules, prets, dotationsEcartees: manquantes, delai });
+  const calcul = causesCalculees({ an: e.an, exploitant: String(e.cfg.exploitant), lignes, seules: avant.seules, prets, dotationsEcartees: manquantes, delai, tableauxPrets: e.tableauxPrets || null });
   const nommees = new Set(recues.flatMap((/** @type {any} */ k) => [k && k.lignes, k && k.jumelles].flatMap((l) => (Array.isArray(l) ? l : [])))), non = [...calcul.non_calculees], retenues = [];
   for (const k of calcul.causes.sort((a, b) => parTexte(a.id, b.id))) {
     const { compte, ...cause } = k, apres = etat([...recues, ...retenues, cause]), siennes = new Set(k.lignes);
@@ -260,7 +263,8 @@ function construire(/** @type {any} */ e) {
 /**
  * Comparaison du FEC du cabinet au journal de l'appli, ou { erreur } : jamais une comparaison partielle, jamais une exception.
  * @param {{ an: number, cfg: any, journal: any, fec: any[] | null, causes?: any[] | null, calculees?: boolean, dotationsEcartees?: any[] | null, pieces?: { id: string, date?: string }[] | null, annulees?: { cote: string, ecritures: string[] }[] | null,
- *   correspondance?: Record<string, string>, biensQuotePart?: string[] | null, ouverturesProuvees?: boolean } | null} e
+ *   correspondance?: Record<string, string>, biensQuotePart?: string[] | null, ouverturesProuvees?: boolean, tableauxPrets?: Record<string, string[]> | null } | null} e
+ *   tableauxPrets : prêt → empreintes de ses tableaux lus (tableauxDesPrets de fec-causes.js, lot causes-pret-expliquees-1)
  *   cfg : config/journal-entites.json › lmnp ; journal : journalLmnp() ; fec : lignes { cle, journal, ecriture, date, compte, debit, credit } ;
  *   causes : { id, type (CAUSES_FEC), motif, piece, bien, lignes : identifiants « appli:<source>#<rang> » ou « cabinet:<cle> » } ;
  *   calculees : true = causes de fec-causes.js ajoutées (journal.prets et dotationsEcartees : dotationsManquantes(), null = non fournie) ;

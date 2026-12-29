@@ -52,7 +52,9 @@ const NOMS = new Set(['denomination', 'organisme', 'donateur', 'associe']);
 const sansBlanc = (/** @type {any} */ x) => String(x ?? '').replace(/\s/g, '');
 /** même valeur pour un champ : nom comparé sans casse ni ponctuation, SIREN sans espaces @param {string} k @param {any} va @param {any} vb */
 export const memeValeur = (k, va, vb) => (NOMS.has(k) ? normaliserNom(va) === normaliserNom(vb) : k === 'siren' ? sansBlanc(va) === sansBlanc(vb) : JSON.stringify(va) === JSON.stringify(vb));
-const nomAgent = (/** @type {any} */ s) => normaliserNom(s).replace(/ /g, '');
+/** nom comparé sans casse, ponctuation ni espaces (normaliserNom puis espaces retirés) ; exporté pour le relevé du compte courant chez la SCI
+ * (lot chelsy-cc-sci-3 : « SCI LES 9 X » = « SCI LES 9X », aucune seconde normalisation) */
+export const nomAgent = (/** @type {any} */ s) => normaliserNom(s).replace(/ /g, '');
 
 /** @param {{ entite: any, exercice: any, sorte: any, empreinte: any }} f @returns {string | null} */
 export function cleFaitEnregistre({ entite, exercice, sorte, empreinte }) {

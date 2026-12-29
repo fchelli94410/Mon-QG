@@ -320,7 +320,7 @@ const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
   'lmnp.json': /^biens\.\d+\.docs\.\d+\.(?:(?:parAn\.\d{4}\.)?(?:mois\.\d+|limite)|jour|marge)$/ // papiers attendus de chaque bien : mois, jour et mois limite (case attendue ou manquante, année d'un papier annuel), jamais un montant ; tout autre nombre est suivi
 });
 /** numéros de page d'un document : seuls nombres admis sans essai */
-const SANS_EFFET = [0, 1].map((i) => `journal-entites.json${OU}entites.CHELSY.od.sci.liste.${i}.pv.2024.0.page`);
+const SANS_EFFET = [0, 1, 2].map((i) => `journal-entites.json${OU}entites.CHELSY.od.sci.liste.${i}.pv.2024.0.page`); // lot chelsy-pv-sci3-4 : PV de sci-3 listé
 /** changés dans un seul sens, avec la raison ; tous les autres le sont en plus ET en moins */
 const UN_SENS = /** @type {Record<string, { sens: 'plus' | 'moins', pas: number, raison: string }>} */ ({
   [`classement.json${OU}fenetreJours`]: { sens: 'moins', pas: 2, raison: 'deux dates d\'un même exercice ont au plus 365 jours d\'écart : 365, 366 ou plus donnent le même résultat' },

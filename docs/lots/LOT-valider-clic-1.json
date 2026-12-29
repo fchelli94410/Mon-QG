@@ -1,0 +1,142 @@
+{
+ "lot": "valider-clic-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot valider-clic-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0d2eb79d0c1361f2c280e9ad5efb236a04315f1e",
+ "relu": "a6170da826804b309c1eb5fe084dfb4897f7f0cc",
+ "rapport": "docs/lots/LOT-valider-clic-1-relecture.md",
+ "rapport_sha256": "055ca2e7c5e10aef3988a25cc32c9eb508c898527dd87d3d953a1aefac3cdcbd",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant ni compte ne change",
+ "maquettes": "aucun écran changé dans ce lot",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'enregistrement de la validation d'une année de la location meublée, côté serveur. Le bouton de la page est le lot d'après.",
+    "fait": true,
+    "preuve": "POST op=valider-annee : copie, fiche, relecture entière (VCL-1 à VCL-6)"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « « Valider » lit jugerJournal et le lot V : un papier attendu ne bloque pas, une raison de code ou de choix bloque. »",
+    "fait": true,
+    "preuve": "Seul critère : l'état « prêt » relu au clic, qui vient de jugerJournal ; un papier attendu ne bloque pas (VCL-1, VCL-2)"
+   },
+   {
+    "demande": "« Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+    "fait": true,
+    "preuve": "Réservé à la session de la personne : robots, autre site, cookie abîmé refusés (VCL-7) ; essais en mémoire seulement, aucune vraie année validée"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année prise dans la demande ; rien de propre à Franck ; une société : « pas encore possible »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Année prête, papiers attendus ou non, personne connectée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-1 : GET « pret », POST 200 « validée », copie et fiche en base, GET suivant « valide », mêmes écritures, même nombre de lignes"
+   },
+   {
+    "cas": "Papiers attendus au moment de la validation",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-1 : trois papiers inventés, la fiche et la réponse portent exactement les papiers de la page ; sans papier compté : « non-mesure », nombre null"
+   },
+   {
+    "cas": "Une raison bloque encore, au moment du clic",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-2 : neuf causes différentes, chacune 409 avec sa phrase, base sans fiche ni copie"
+   },
+   {
+    "cas": "Le contrôle complet date d'avant-hier, ou un des quatre contrôles n'est pas lu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-2 : contrôle vieux de deux jours, contrôle absent, solde faux, comparaison absente : 409, rien d'écrit"
+   },
+   {
+    "cas": "Le journal a été recalculé entre l'affichage et le clic",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-3 : calcul demandé différent : 409 « journal-change », rien d'écrit"
+   },
+   {
+    "cas": "Double clic, deux onglets, ou réponse perdue puis nouvel essai",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-4 : deux clics ensemble puis un troisième trois jours après : une fiche, première date gardée ; autre calcul 409 ; VCL-5 : remise ratée 503, puis « déjà validée » une fois remis"
+   },
+   {
+    "cas": "Deux serveurs en même temps",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-4 : la fiche de l'autre serveur arrive juste avant la nôtre : sa date est rendue, sa fiche reste"
+   },
+   {
+    "cas": "Le rangement de nuit écrit un autre journal entre la lecture et la fiche",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-3 : journal, trace ou liasse changés après la copie : 409 sans fiche ; VCL-5 : changés après la fiche : remis depuis la copie, ou 503"
+   },
+   {
+    "cas": "Copie écrite mais fiche ratée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-6 : copie seule en base, réponse 503, page toujours « prêt »"
+   },
+   {
+    "cas": "Fiche écrite mais relecture ratée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-6 : 503 « a-verifier », puis la page dit « valide »"
+   },
+   {
+    "cas": "Robot, clé de robot, ou personne non connectée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-7 : sans session, clé de robot, cookie abîmé, fonction de session absente : 401, aucune lecture"
+   },
+   {
+    "cas": "Demande venue d'un autre site (Origin d'un autre hôte, Sec-Fetch-Site autre que same-origin) ou corps qui n'est pas du JSON",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-7 : six cas d'origine ou d'hôte : 403 ; quatre types de contenu : 400 ; aucune lecture ; navigateur sans Sec-Fetch-Site : accepté si l'origine est juste"
+   },
+   {
+    "cas": "Journal de la taille réelle : environ 2 Mo pour journal et comparaison, mesurés en base le 28/12, copie envoyée en une fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-9 : plus de 1,9 Mo de copie : validée et relue, moins de 5 secondes en mémoire ; la durée sur la vraie base n'est pas mesurée"
+   },
+   {
+    "cas": "Sauvegarde puis restauration de la base",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-8 : copie et fiche passées par copierEtat, remises dans une base vide : « valide » ; libellé masqué : 409 « copie-masquee » ; fiche sans copie : 409 « journal-valide-illisible »"
+   },
+   {
+    "cas": "Validation faite entre minuit et 1 h, heure de Paris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-1 : clic à 0 h 30 heure de Paris : jour de Paris dans la fiche, la réponse et la page"
+   },
+   {
+    "cas": "Société, entité inconnue, année illisible, corps illisible, champ en trop",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-7 : douze corps faux, trop grand, trois sociétés ou noms inconnus : 400, aucune lecture"
+   },
+   {
+    "cas": "Année pas finie, ou fiche de validation illisible",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-2 : clic avant la fin de l'année : 409 ; VCL-8 : fiche illisible : 409, laissée telle quelle"
+   },
+   {
+    "cas": "GET de la page, après ce lot",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-clic-1.json : VCL-1 : « calcul » absent quand l'année est validée, présent quand « pret » ; essais de lecture précédents toujours verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VCL-7 : corps faux : 400 ; VCL-6 : relecture ratée : 503 « à vérifier »",
+   "service_sature": "VCL-6 : lecture 503, sauvegarde 423, écriture 503 ; jamais « validée » à tort",
+   "donnee_absente": "VCL-2 : journal, comparaison ou contrôle absent : 409, rien d'écrit"
+  },
+  "tests": "npm test du 28/12/2026 sur 3d15b7478 : 12071 tests, 11817 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : plus aucune validation possible ; une fiche déjà posée reste lue, elle n'est jamais effacée par l'appli",
+  "controle_en_ligne": "Lecture seule : aucune clé « journal-valide:lmnp: » en base ; une demande sans session est refusée",
+  "reste": [
+   "Compter les libellés que la sauvegarde masquerait avant la première vraie validation",
+   "Validation des sociétés"
+  ]
+ }
+}

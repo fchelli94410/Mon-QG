@@ -1,0 +1,112 @@
+{
+  "lot": "causes-pret-expliquees-1",
+  "objet": "Cause calculée de prêt « mêmes montants, écrits autrement » : cite les empreintes des tableaux d'échéances lus de tous les prêts du compte et passe « explique » quand elles sont fournies et toutes ses lignes prouvées ou reliées ; montants différents inchangés (à prouver).",
+  "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent ac6d7d8604d875beb (indépendant)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f366551826883f91a7ad06290266a84620c5d2d1",
+  "relu": "cf59b95e6d924dc560c372a7814f67c781d575f8",
+  "rapport": "docs/lots/LOT-causes-pret-expliquees-1-relecture.md",
+  "rapport_sha256": "25c4cff9bb8bb25d47cb606f31fde936f0831dbf2a9700a94839bc24f627b960",
+  "refus": [],
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; la preuve d'une cause de la comparaison au FEC garde sa règle (pièces toutes fournies, lignes prouvées ou reliées), étendue à une liste de pièces.",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": "aucun retiré ni sauté. Recalés : version fec-comptes-6 dans compta-lotA63f et compta-lotA63f2 ; empreinte de la liste figée dans forme-journaux (donnée .comparaison.causes_calculees[].pieces ajoutée).",
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « Fais de même ensuite pour les écarts « à prouver » de la comparaison, quand leur seule cause est un papier nommé. »",
+        "fait": false,
+        "raison": "Pas dans ce lot : les écarts dont la seule cause est un papier nommé relèvent du lot « en attente de papiers » (accord du fil Planifier 7 h 11 UTC, point 3 de son ordre), fait ensuite."
+      },
+      {
+        "demande": "Même fil, 29/12 7 h 07 UTC : « Même méthode pour les 19 écarts « à prouver » de la comparaison : ce sont des calculs, donc des causes à prouver par nos propres tableaux de prêt et d'amortissement. »",
+        "fait": false,
+        "raison": "Fait pour les prêts seulement (2 des 19 comptes à prouver, 164120 et 164121, attendus hors des écarts à prouver). Restent à prouver avec leur raison : 164100 (1re échéance à cheval sur deux années, ligne à prouver), comptes d'intérêts courus (aucun tableau ne couvre le 31/12) et causes d'amortissement (estimations du cabinet, lot juge-dotations-1 en pause)."
+      },
+      {
+        "demande": "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. »",
+        "fait": true,
+        "preuve": "Mesure faite (7 comptes touchés par les causes de prêt) : cause de code = causes calculées sans pièce et appel sans pièces ; corrigée par ce lot (essais 1 à 13)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Prêt dont les échéances de l'appli (toutes reliées à la banque) et celles du cabinet donnent les mêmes soldes, écrites autrement (cause « mêmes montants, écrits autrement »), tableaux du prêt rangés et lus",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 1 » vert : cause calcul|pret|164100 « mêmes montants » cite l'empreinte du tableau, statut « explique », compteur a_prouver 0, raison ecarts-a-prouver absente, version fec-comptes-6."
+      },
+      {
+        "cas": "Même prêt, mais une ligne de l'appli citée encore « à prouver » (1re échéance de l'exercice à cheval sur deux années)",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 2 » vert : une échéance de l'appli « a-prouver » : la cause garde ses pièces mais reste « a-prouver » (a_prouver 2)."
+      },
+      {
+        "cas": "Cause « montants différents » (soldes différents d'un côté à l'autre)",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 3 » vert : échéance différée ajoutée côté appli, motif « montants différents », aucune liste de pièces, « a-prouver »."
+      },
+      {
+        "cas": "Compte qui porte deux prêts",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 4 » vert : deux prêts sur un compte : les deux empreintes citées et « explique » ; un prêt sans tableau ou à liste vide : aucune pièce, « a-prouver »."
+      },
+      {
+        "cas": "Prêt à deux tableaux enchaînés (tableau remplacé dans l'année)",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 5 » vert : deux tableaux enchaînés cités (triés) ; un seul fourni dans les pièces : « a-prouver »."
+      },
+      {
+        "cas": "Tableau d'attestation (lecteur d'attestation) rattaché au prêt",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 6 » vert : tableauxDesPrets écarte le lecteur d'attestation : seule l'empreinte du tableau d'échéances est retenue."
+      },
+      {
+        "cas": "Empreinte du tableau absente (document non lu, texte vide) ou non hexadécimale",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 7 » vert : document absent, texte vide, empreinte absente, non hexadécimale ou en majuscules : liste vide ; entrée nulle : rien ; cause « a-prouver »."
+      },
+      {
+        "cas": "Même empreinte fournie deux fois dans les pièces",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 8 » vert : empreinte fournie deux fois : non fournie, « a-prouver »."
+      },
+      {
+        "cas": "Cause qui porte à la fois une pièce unique et une liste de pièces",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 9 » vert : pièce et liste ensemble : refusée « pièce unique et liste de pièces » ; liste non tableau : « liste de pièces illisible »."
+      },
+      {
+        "cas": "Causes reçues d'ailleurs (non calculées) et autres types calculés (amortissement, intérêts courus, brut ou net, regroupement)",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 10 » vert : cause d'amortissement calculée sans liste de pièces, « a-prouver » ; cause reçue sans pièce « a-prouver », avec pièce unique « explique » (règle d'avant) ; voisins compta-lotA63* verts (seule la version attendue changée)."
+      },
+      {
+        "cas": "Prêt refusé en amont (incomplet, attestation contraire, restant dû différent)",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 11 » vert : prêt incomplet, avec attestation ou restant dû différent : aucune cause de prêt calculée, lignes sans cause."
+      },
+      {
+        "cas": "Compte 108 et 661 touchés par une cause « mêmes montants » expliquée et par une autre cause à prouver",
+        "fait": true,
+        "preuve": "tests/causes-pret-expliquees-1.test.js « cas 12 » vert : un second prêt sans tableau garde sa cause « a-prouver » sur les comptes communs ; le compte reste compté à prouver."
+      },
+      {
+        "cas": "Effet en 2025 (mesure en base du 29/12 : causes calcul|pret|164120 et 164121 en « mêmes montants », 35/35 et 32/32 lignes de l'appli reliées)",
+        "fait": true,
+        "preuve": "Mesure en base 29/12 (lecture seule) : base-juge-prets:2025 › docs courbevoie-ca-1 et courbevoie-ca-2 lus (texte non vide, empreinte hexadécimale), seuls tableaux de ces prêts dans la liasse déposée (lecteur « ca ») ; prêts du journal courbevoie-ca-1 → 164120, courbevoie-ca-2 → 164121, complets ; lignes de l'appli citées 35/35 et 32/32 reliées. Arles (164100) garde une ligne « a-prouver » : reste. Compteur 19 → 17 à lire au controle_en_ligne après le passage."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Tableau illisible, texte vide ou empreinte non hexadécimale : liste vide, aucune pièce, « a-prouver » (essai cas 7).",
+      "service_sature": "Base saturée, tableaux non lus (lus vide ou null) : aucune pièce, tout reste « a-prouver » ; aucune lecture ni écriture ajoutée (diff, essai cas 7 entrée nulle).",
+      "donnee_absente": "Pièces ou tableaux non fournis (appel d'avant), prêt sans tableau : « a-prouver » comme avant (essais cas 4 et 13)."
+    },
+    "reste": "MOYEN : test du cas 12 à renforcer (108000 avec une cause expliquée et une à prouver, a_prouver attendu). FAIBLE : Object.create(null) pour tableauxPrets ; ids non chaîne ; date de lecture et non du document ; liste de pièces limitée au type prêt. Les pièces viennent du même instantané que les tableaux (garde-fou = tableau lu, texte non vide, empreinte valide), pas d'une seconde source.",
+    "tests": "tests/causes-pret-expliquees-1.test.js 13/13 ; compta-lotA63*, forme-journaux, journal-validable : 159/159 (relecteur) ; voisins (72 fichiers qui touchent la comparaison) : mêmes échecs qu'avant le lot (réglages privés absents en local) ; compta-lot51e : mêmes 2 échecs d'environnement. Après le refus tsc de la recette : type JSDoc corrigé, tsc 0 erreur (relu). Fusion de l'envoi du soir (81ce805e) : fec-comptes-7, empreinte de forme-journaux des deux lots, relue « pro ».",
+    "retour_arriere": "git revert des commits du lot : fec-comptes-5 revient, causes de prêt sans pièce, toutes « a-prouver ».",
+    "controle_en_ligne": "Après le prochain passage LMNP 2025 : base-fec-comptes:2025 › comparaison.version fec-comptes-6 ; causes_calculees calcul|pret|164120 et 164121 avec pieces (empreintes des tableaux courbevoie-ca-1 et -2) au statut « explique » ; compteurs.a_prouver lu avant (19) et après (17 attendu) ; 164100 et 108000 toujours à prouver."
+  }
+}

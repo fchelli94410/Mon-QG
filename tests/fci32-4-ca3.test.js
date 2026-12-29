@@ -22,7 +22,7 @@ const PREL = [P('p0', '2025-01-23', -9000, '012025'), P('p1', '2025-04-25', -400
 test('FCI32-4-1 : version 3, les 28 cases ont toujours une valeur (jamais vide) quand le motif est en config', () => {
   const r = calculerCa3(base({ lignes: [...PREL, L('x', '2025-05-28', 9000, 12, 'a-prouver'), L('y', '2025-06-03', -2700, 15, 'a-prouver')] })); // inventé
   assert.equal(r.version, VERSION_CA3);
-  assert.equal(VERSION_CA3, 'ca3-entite-7');
+  assert.equal(VERSION_CA3, 'ca3-entite-9');
   for (const q of r.trimestres) for (const c of CASES) assert.equal(typeof q.cases[c].valeur, 'number', `T${q.t} ${c}`);
 });
 
@@ -199,7 +199,7 @@ test('FCI32-4-17 : rangerTvaEntite lit le classement de l\'exercice suivant (dé
   assert.ok(lus.includes('classement-fci:2026') && lus.includes('classement-provisoire-fci:2026'));
   assert.equal(jeu.trimestres[3].cases.paiement.valeur, 300);
   assert.equal(jeu.paiement_suivant_cle, 'jeu:classement-provisoire-fci:2026:x');
-  assert.equal(jeu.version_code, 'ca3-entite-7');
+  assert.equal(jeu.version_code, 'ca3-entite-9');
   assert.ok(r.controle && 'ecart' in r.controle);
   const sha1 = jeu.config_sha;
   ({ jeu } = await essai({ 'classement-provisoire-fci:2026': { cle: 'jeu:classement-provisoire-fci:2026:y', valeur: prov } }));

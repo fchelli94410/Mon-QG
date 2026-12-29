@@ -12,7 +12,7 @@ import { raisonInventaireEcarte } from './_compta_faits_inventaire.js';
 import { QUOI_CCA } from '../compta/faits/cca-ouverture.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
-import { annuelsControles, achatsDuJeu, ventesDuJeu } from './_compta_faits_documents.js';
+import { annuelsControles, annuelDuJeu, achatsDuJeu, ventesDuJeu, portefeuilleControle } from './_compta_faits_documents.js';
 import { empreinteTva } from '../compta/faits/fnp-tva.js';
 import { depotSupabase } from './_pieces.js';
 import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
@@ -21,6 +21,9 @@ import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/jour
 import { controleAnouveaux, controleAnouveauxActif } from '../compta/preuves/ouverture-entite.js';
 import { demandeTiers, LIMITE_TIERS } from '../compta/faits/notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 import { LIMITES_DON } from '../compta/faits/don-fait.js'; // lot chelsy-don-fait
+import { CLE_CONTROLE_SOCIETE, traceDe } from '../compta/preuves/controle-complet.js'; // lot valider-societe-1
+import { empreinteReglagesSociete } from '../compta/preuves/reglages-societe.js';
+import { porteEcriture } from './_porte.js';
 import { sciAJuger } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 (refus du 27/12, FAIBLE 4)
 
 const req = createRequire(import.meta.url);
@@ -113,7 +116,7 @@ const jeuPerdu = (x) => { if (/: jeu .* introuvable$/.test(String(x && x.message
 
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, controle?: (an: number, E: string, jeux: { releves: any, classement: any }) => Promise<any>, calcul?: typeof journalEntite }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, controle?: (an: number, E: string, jeux: { releves: any, classement: any }) => Promise<any>, calcul?: typeof journalEntite, range?: (cle: string) => void }} [d]
  *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests) ;
  *   provisoire : voir demanderJournalProvisoire ; controle : passage « depuis la base », refus rendu tel quel, jours des relevés dans la réponse seulement
  */
@@ -135,7 +138,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   if (d.provisoire && !ouverture) return { ok: false, code: 'avant-premiere-annee', erreur: 'journal provisoire : ouverture prise au FEC avant la première année réglée' };
   const base = d.base || rest;
   const e = E.toLowerCase();
-  const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur] = await Promise.all([faits.jeuActif(`classement-${e}`, an), d.controle ? faits.jeuActif(`releves-${e}`, an).catch(jeuPerdu) : faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an)]); // lot C2-AFF : + jur
+  const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur, cc] = await Promise.all([faits.jeuActif(`classement-${e}`, an), d.controle ? faits.jeuActif(`releves-${e}`, an).catch(jeuPerdu) : faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an), cfg.od && cfg.od.sci && cfg.od.sci.cc ? faits.jeuActif(`cc-${e}`, an) : null]); // lot C2-AFF : + jur ; lot chelsy-cc-sci-3 : + cc (relevé du compte courant chez une SCI), lu seulement si od.sci.cc est réglé
   // lot VR-1 : plusieurs grands livres différents = comme s'il n'y en avait aucun, et l'inventaire tiré d'un grand livre n'est pas repris
   const doute = grandsLivresEnDoute(gl && gl.valeur), glSur = doute ? null : gl;
   const ecarte = inv && !doute ? raisonInventaireEcarte(inv.valeur, gl && gl.valeur) : null, invSur = doute || ecarte ? null : inv; // lot VR-1d
@@ -165,6 +168,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const it = ann && ann.lecture && ann.lecture.interets;
   const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
   const ventes = cfg.ventes ? await ventesDuJeu(an, E, faits) : null; // lot FCI-B3-78a-3a
+  const clotureTitres = await clotureTitresDe(base, faits, cfg, E, an); // lot FCI-34-portefeuille-1
   // lot fnp-tva-1 : factures reçues, lues seulement s'il y a un 408 d'ouverture à solder
   const T = cfg.fnp_tva, achats = T && ouverture && ouverture.lignes.some((/** @type {any} */ l) => l.compte.startsWith('408')) ? await achatsDuJeu(an, E, T.entree, (no) => !no || T.fournisseur_tva_sha256.includes(empreinteTva(no)), faits) : null;
   // lot FCI-B3-33-1c : type de contrat lu sur chaque document d'assureur contrôlé de l'exercice (faits rangés, aucune relecture)
@@ -176,7 +180,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot reprise-n1-2 : sans ouverture rangée, chaque solde de départ est jugé contre la plaquette N-1 et son texte rangés en base ; absents = à prouver
   const lN1 = ouverture ? null : await faits.jeuActif(`liasse-${e}`, an - 1);
   const repriseN1 = ouverture ? undefined : { liasse: lN1 && lN1.valeur, plaquette: await textePlaquette(lN1 && lN1.valeur, faits), libelles: Object.fromEntries(Object.entries((fe && fe.valeur && fe.valeur.totaux) || {}).map(([k, t]) => [k, t && t.lib])) };
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, ...(cc ? { cc: cc.valeur } : {}), inventaire: invSur && invSur.valeur, ventes, ...(clotureTitres ? { clotureTitres } : {}), jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -186,7 +190,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E, ...(d.provisoire ? { provisoire: true } : {}),
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), ...(fecHisto ? { fec_historique: fecHisto.cles } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
+    sources: { classement: cl ? cl.cle : null, ...(clotureTitres && clotureTitres.portefeuille.jeu ? { portefeuille: clotureTitres.portefeuille.jeu } : {}), releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(repriseN1 ? { liasse_n1: lN1 ? lN1.cle : null } : {}), ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), ...(achats && achats.cle ? { achats: achats.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, ...(cc ? { cc: cc.cle } : {}), inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, ...(donLu(r.statuts) ? { don: donLu(r.statuts) } : {}), ...(fecHisto ? { fec_historique: fecHisto.cles } : {}), suivants: suivants.length, ...(tiers && tiers.lignes ? { tiers: tiers.lignes.length } : {}) },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,
@@ -210,7 +214,30 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // relue après l'écriture : une fiche apparue entre-temps sur un autre jeu remet le jeu validé actif
   const gel3 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg, true);
   if (gel3 && gel3.reponse) return { ...gel3.reponse, ms: Date.now() - t0 };
+  if (d.range) d.range(jeu[0]); // lot valider-societe-1 : clé du jeu rangé par CE passage, pour sa trace
   return { ...reponseJournal(contenu, cfg), deja, ecrites, ms: Date.now() - t0 };
+}
+
+/**
+ * Lot FCI-34-portefeuille-1 : données du contrôle de clôture des titres (compta/faits/journal-entite.js › clotureTitres), seulement avec le
+ * réglage od.inventaire.titres.cloture : relevé de portefeuille de l'exercice (faits rangés, portefeuilleControle, aucune relecture du PDF),
+ * historique des titres de N et de N+1 (annuelDuJeu, jeu de l'exercice N, faits rangés), lignes du compte espèces titres (date d'opération) et relevés
+ * chargés de ce compte du 01/01/N+1 au 31/12/N + delai_jours (version du lecteur en vigueur). undefined sans réglage ; une panne remonte.
+ * @param {(c: string) => Promise<any>} base @param {any} faits @param {any} cfg @param {string} E @param {number} an
+ */
+async function clotureTitresDe(base, faits, cfg, E, an) {
+  const T = cfg.od && cfg.od.inventaire && cfg.od.inventaire.titres, C = T && T.cloture;
+  if (!C) return undefined;
+  const portefeuille = await portefeuilleControle(an, E, String(C.entree), faits);
+  // historique de N+1 : document de l'année N+1 du jeu de l'exercice N (aucun jeu d'un autre exercice lu)
+  const histo = async (/** @type {number} */ a) => { const x = await annuelDuJeu(an, E, String(C.historique), faits, a); return x ? { lu: true, luLe: x.lecture.luLe, operations: x.lecture.operations.map((/** @type {any} */ o) => ({ cle: o.cle, date: o.date, type: o.type })) } : { lu: false, operations: [] }; };
+  const n = C.delai_jours, ok = Number.isInteger(n) && n >= 0 && n <= 366;
+  const du = `${an + 1}-01-01`, au = ok ? new Date(Date.parse(`${an}-12-31T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10) : du;
+  const banque = ok && n > 0 ? {
+    lignes: await lignesBanque(base, { comptes: [String(T.banque)], du, au }),
+    releves: (await base(`compta_releves?version_lecteur=eq.${encodeURIComponent(VERSION_LECTEUR)}&compte=eq.${encodeURIComponent(String(T.banque))}&du=lte.${au}&au=gte.${du}&select=du,au&order=au&limit=1000`)) || []
+  } : { lignes: [], releves: [] };
+  return { portefeuille, historique: await histo(an), suivant: await histo(an + 1), banque };
 }
 
 /**
@@ -334,7 +361,30 @@ const juge = (an, d) => aJuger(an, d.jour || jourDuPassage(), d.annees || ANNEES
  */
 export async function demanderJournal(an, entite, d = {}) {
   if (Number.isInteger(an) && !juge(an, d)) return { ok: false, code: 'exercice-pas-a-juger', erreur: 'exercice pas encore à juger : journal provisoire seulement' };
-  return rangerJournalEntite(an, entite, d);
+  return tracer(an, entite, d);
+}
+
+/**
+ * Lot valider-societe-1 : passage complet = trace du calcul (compta/preuves/controle-complet.js), à l'heure du début ; annulée avant le
+ * calcul, bonne seulement après une réponse « ok » non figée. Une année validée, ou une fiche de validation non lue : trace ni annulée ni
+ * écrite. Aucune faute de trace ne change le résultat du journal : « verifie » dit seulement si elle est gardée.
+ * @param {number} an @param {string} entite @param {any} d depot, porte, reglages, horloge : remplacés par les tests
+ */
+async function tracer(an, entite, d) {
+  const E = String(entite || '').toUpperCase(), le = (d.horloge || (() => new Date()))().toISOString(), faits = d.faits || creerFaits(stockageQgEtat());
+  let libre = false; try { libre = !!journalDe(E) && Number.isInteger(an) && (await etatGel(faits, E, an)).etat === 'absente'; } catch { /* le calcul le dira */ }
+  if (!libre) return rangerJournalEntite(an, entite, { ...d, faits });
+  const ecrire = async (/** @type {string | null} */ calcul) => {
+    try { const reglages = (d.reglages || empreinteReglagesSociete)(E), depot = d.depot || depotSupabase(); await (d.porte || porteEcriture)(); await depot.etatEcrire(CLE_CONTROLE_SOCIETE(E, an), { ...traceDe(an, calcul, le), reglages }); return true; } catch { return false; }
+  };
+  /** @type {string | null} */ let cle = null;
+  const annulee = await ecrire(null);
+  try {
+    const r = await rangerJournalEntite(an, entite, { ...d, faits, range: (/** @type {string} */ c) => { cle = c; } });
+    if (r.ok === true && !r.fige && cle) return { ...r, verifie: await ecrire(cle) };
+    if (!annulee && !r.fige) await ecrire(null);
+    return r.fige ? r : { ...r, verifie: false };
+  } catch (x) { if (!annulee) await ecrire(null); throw x; }
 }
 
 /**

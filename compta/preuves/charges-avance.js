@@ -18,9 +18,10 @@ const COMPTE = '486', NON_CALCULES = ['401', '408'];
 /** réserves d'un montant retenu : règle citée ailleurs, montant de la pièce égal au débit entier de la banque ; toute autre raison l'écarte */
 const ADMISES = ['definition-source-non-lue', 'prorata-source-non-lue', 'montant-non-verifie'];
 /** période en toutes lettres (« 1er décembre au 31 décembre ») : vue, jamais lue */
-const EN_LETTRES = /(?:\d{1,2}(?:er)?\s+(MOIS)\.?\s*(?:\d{4}\s*)?|(?<![a-z])du\s+\d{1,2}(?:er)?\s+)(?:jusqu['’]au|au|à|-|–)\s*\d{1,2}(?:er)?\s+(MOIS)/.source
+// lot periode-en-lettres-1 : appliqué au texte sans accents (« à » devient « a ») ; « 1 er » avec espace
+const EN_LETTRES = /(?:\d{1,2}(?:\s*er)?\s+(MOIS)\.?\s*(?:\d{4}\s*)?|(?<![a-z])du\s+\d{1,2}(?:\s*er)?\s+)(?:jusqu['’]au|au|à|a|-|–)\s*\d{1,2}(?:\s*er)?\s+(MOIS)/.source
   .replaceAll('MOIS', '?:janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?');
-export const VERSION_CHARGES_AVANCE = 'charges-avance-1';
+export const VERSION_CHARGES_AVANCE = 'charges-avance-2'; // lot periode-en-lettres-1
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
 const colle = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const effetDe = (/** @type {any} */ p) => (Object.prototype.hasOwnProperty.call(CFG.types_pieces, p.type) ? CFG.types_pieces[p.type] : null);
@@ -36,7 +37,33 @@ export function periodesImprimees(texte) {
     const du = iso(m[1], m[3], m[4]), au = iso(m[5], m[7], m[8]);
     if (!dateOk(du) || !dateOk(au) || du > au || jour(au) - jour(du) + 1 > 366) illisible = true; else out.set(`${du}/${au}`, { du, au });
   }
+  for (const x of lettres(texte).lues) { if (!x) illisible = true; else out.set(`${x.du}/${x.au}`, x); }
   return illisible ? null : [...out.values()];
+}
+
+// lot periode-en-lettres-1 : périodes écrites en lettres, trois formes seulement, jamais une année reconstituée : tout écrit ; jour et mois,
+// année une fois à la fin (mois du début au plus celui de la fin) ; « du » jour « au » jour, mois et année une fois à la fin
+const MOIS_L = [['janv(?:ier)?', 1], ['fevr?(?:ier)?', 2], ['mars', 3], ['avr(?:il)?', 4], ['mai', 5], ['juin', 6], ['juil(?:let)?', 7], ['aout', 8], ['sept(?:embre)?', 9], ['oct(?:obre)?', 10], ['nov(?:embre)?', 11], ['dec(?:embre)?', 12]];
+const M_L = `(${MOIS_L.map(([m]) => m).join('|')})(?![a-z])\\.?`, J_L = '(?<![\\d/.-])(\\d{1,2})(?:\\s*er)?', A_L = '(\\d{4})(?![\\d/.-])', ENTRE = '\\s*(?:inclus\\s*)?(?:jusqu[\'’]au|au|a|-|–)\\s*';
+const FORMES_L = [new RegExp(`${J_L}\\s+${M_L}\\s+${A_L}${ENTRE}${J_L}\\s+${M_L}\\s+${A_L}`, 'g'), new RegExp(`${J_L}\\s+${M_L}${ENTRE}${J_L}\\s+${M_L}\\s+${A_L}`, 'g'),
+  new RegExp(`(?<![a-z])du\\s+${J_L}${ENTRE}${J_L}\\s+${M_L}\\s+${A_L}`, 'g')];
+const numMois = (/** @type {string} */ m) => /** @type {number} */ (MOIS_L.find(([r]) => new RegExp(`^(?:${r})$`).test(m))?.[1]);
+/** périodes en lettres lues (null = date impossible) et reste du texte en lettres non lu @param {string} texte
+ * @returns {{ lues: ({ du: string, au: string } | null)[], reste: boolean }} */
+export function lettres(texte) {
+  let t = String(texte).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /** @type {({ du: string, au: string } | null)[]} */ const lues = [];
+  const iso = (/** @type {string} */ j, /** @type {number} */ m, /** @type {string} */ a) => `${a}-${String(m).padStart(2, '0')}-${j.padStart(2, '0')}`;
+  FORMES_L.forEach((re, k) => {
+    t = t.replace(re, (tout, ...g) => {
+      const [j1, m1, a1, j2, m2, a2] = k === 0 ? g : k === 1 ? [g[0], g[1], g[4], g[2], g[3], g[4]] : [g[0], g[2], g[3], g[1], g[2], g[3]];
+      if (k === 1 && numMois(m1) > numMois(m2)) return tout; // année du début non écrite : non lue
+      const du = iso(j1, numMois(m1), a1), au = iso(j2, numMois(m2), a2);
+      lues.push(!dateOk(du) || !dateOk(au) || du > au || jour(au) - jour(du) + 1 > 366 ? null : { du, au });
+      return ' '.repeat(tout.length);
+    });
+  });
+  return { lues, reste: new RegExp(EN_LETTRES, 'i').test(t) };
 }
 
 /** empreintes des textes à lire : dépenses de l'entité, un fichier une fois @param {any[]} pieces @returns {string[]} */
@@ -94,7 +121,7 @@ export function chargesAvance({ an, fec, journauxOuverture, pieces, liens, ligne
     else if (p.date > fin) rs.push('datée après la clôture : ni 486 ni 408 calculé');
     else if (!dansAn) rs.push('datée avant l’exercice');
     if (x.raison) rs.push(x.raison);
-    else if (new RegExp(EN_LETTRES, 'i').test(String(x.texte))) rs.push('période absente : écrite en toutes lettres, non lue');
+    else if (lettres(String(x.texte)).reste) rs.push('période absente : écrite en toutes lettres, non lue');
     else if (ps === null) rs.push('période illisible');
     else if (!ps.length) { if (dansAn) { compter(sansPeriode, p); continue; } rs.push('période absente'); }
     else if (ps.every((y) => y.au <= fin)) { if (dansAn) { compter(finies, p); continue; } } else if (!une) rs.push('plusieurs périodes');

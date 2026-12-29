@@ -13,7 +13,7 @@ import { RAISONS_TIERS } from '../compta/faits/notaire-tiers.js';
 import { RAISONS as RAISONS_BANQUE } from '../compta/faits/banque-entite.js';
 import { affectationN1 } from '../compta/faits/affectation.js';
 import { jeuJur } from '../compta/faits/juridique.js';
-import { preuvePvSci, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE } from '../compta/faits/od-fin.js';
+import { preuvePvSci, RAISON_QP_CONTREPARTIE, PAPIER_QP_CONTREPARTIE, DECISION_PERTE } from '../compta/faits/od-fin.js';
 import { casesEntite, VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { LIASSE_IS } from '../api/_config.js';
@@ -42,7 +42,7 @@ test('c2c-1 : liste fermée commune, aucune clé par société, chargée et cont
   for (const n of noms) assert.ok(!new RegExp(`"${n}"`).test(texte), `clé ou valeur propre à une société : ${n}`);
   assert.ok(LIASSE_ATTENTE.papiers.length >= 8);
   for (const p of LIASSE_ATTENTE.papiers) { assert.match(p.id, /^P-[A-Z0-9-]+$/); assert.ok(p.papier.trim() && p.source.trim()); }
-  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS', 'P-QP-CONTREPARTIE'].sort());
+  assert.deepEqual(LIASSE_ATTENTE.papiers.map((p) => p.id).sort(), ['P-AIDES-238BIS', 'P-ATTESTATION', 'P-BANQUE-TIERS', 'P-CONV-CC', 'P-CONV-DAT', 'P-FEC-HISTO', 'P-NOTAIRE', 'P-OPTION-IS', 'P-PRELEVEMENTS', 'P-PROVISIONS-ND', 'P-PV-APPROB', 'P-PV-SCI', 'P-RELEVES-BANQUE', 'P-SOUSCRIPTION', 'P-TVA-DECL', 'P-REGIME-ZONE', 'P-JEI', 'P-OUTREMER', 'P-TONNAGE', 'P-BREVETS', 'P-SIIC', 'P-39DECIES', 'P-TRANSFERT-DEFICITS', 'P-QP-CONTREPARTIE', 'P-APPEL-ASSUREUR', 'P-DECOMPTE-DETTE'].sort()); // lot chelsy-qp-prouve-1 : P-QP-PAIEMENT retiré (code mort) ; lot FCI-34-attente-cg-1 : deux papiers des lignes du compte d'attente ; lot chelsy-cc-sci-3 : P-QP-PAIEMENT
 });
 
 test('c2c-2 : liste illisible refusée au chargement (erreur claire)', () => {
@@ -194,11 +194,11 @@ test('c2c-11 : PV (affectation, SCI) : textes rendus par les vraies fonctions', 
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-PV-SCI']);
   r = e38({ [A]: ap(`${seg}, statuts de la SCI`), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'attente');
-  r = e38({ [A]: ap(`${seg}, décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)`), [B]: ok, [C]: ok, [D]: ok });
+  r = e38({ [A]: ap(`${seg}, ${DECISION_PERTE}`), [B]: ok, [C]: ok, [D]: ok }); // lot chelsy-pv-sci3-4 : segment de perte renommé, toujours bloquant
   assert.equal(etat(r, A), 'bloquante');
   // gabarits lus dans les vrais fichiers
   const o = src('compta/faits/od-fin.js'), j = src('compta/faits/journal-entite.js'), c = src('compta/faits/corrections-fiscales.js');
-  for (const t of ['`aucune écriture (sans PV d\'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`', 'm.push(`PV d\'attribution de l\'AG ${an} sur les comptes ${an - 1}`)', 'm.push(\'statuts de la SCI\')', '`à fournir : ${m.join(\', \')}`']) assert.ok(o.includes(t), t);
+  for (const t of ['`aucune écriture (sans PV d\'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec, lu, qp)}`', 'm.push(`PV d\'attribution de l\'AG ${an} sur les comptes ${an - 1}`)', 'm.push(\'statuts de la SCI\')', '`à fournir : ${m.join(\', \')}`']) assert.ok(o.includes(t), t);
   assert.ok(j.includes('quoi: `quote-part SCI ${s.sci}`'));
   assert.ok(c.includes('`PV de l\'AG ${an} sur les comptes ${an - 1} de la SCI non lu (exercice de rattachement)`'));
   assert.equal(etat(e38({ [A]: ap(`PV de l'AG ${AN} sur les comptes ${AN - 1} de la SCI non lu (exercice de rattachement)`), [B]: ok, [C]: ok, [D]: ok }), A), 'attente');
@@ -213,7 +213,7 @@ test('c2c-12 : pieceManque (M5) : vaut papier seulement si son cas est dans la l
   const liste = verifierAttente({ version: 'v', papiers: [{ id: 'P-RECU', papier: 'reçu fiscal', source: 's', motifs: ['^jamais$'], cas_piece_manque: ['lecture-ia'] }], contextes: [] });
   const r = e38({ [A]: ap(`compte ${n} à prouver`), [B]: ok, [C]: ok, [D]: ok }, { journal: J([ligne], [], undefined, ecr), attente: liste });
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-RECU']);
-  assert.ok(LIASSE_ATTENTE.papiers.every((p) => !(p.cas_piece_manque || []).length), 'aucun cas de pieceManque listé dans ce lot');
+  assert.deepEqual(LIASSE_ATTENTE.papiers.flatMap((p) => p.cas_piece_manque || []).sort(), ['attente-appel-assureur', 'attente-decompte-dette'], 'seuls les cas des lignes du compte d\'attente sont listés (lot FCI-34-attente-cg-1) ; lecture-ia jamais');
 });
 
 test('c2c-13 : statuts autres que juste et à prouver = bloquants ; juste compté une fois ; champs anciens inchangés', () => {
@@ -255,7 +255,7 @@ test('c2c-15 : FCI et Chelsy, même liste : même objet et même étape 38 pour 
   assert.deepEqual(sorties[0], sorties[1]);
   const st = { [A]: ap(SCI('FEC 2026 non rangé')), [B]: ap('convention non rangée'), [C]: ap('lot suivant'), [D]: ok }; // inventé
   assert.deepEqual(compterEtape38(st, L, { comptes_a_prouver: {} }), compterEtape38(st, L, { comptes_a_prouver: {} }));
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
   assert.ok(!src('compta/faits/liasse-entite.js').includes('liasse-attente'), 'aucune liste propre au calcul d\'une société');
 });
 
@@ -457,7 +457,7 @@ test('c2c-qp (lot chelsy-notaire-ordre-2) : papier P-QP-CONTREPARTIE rendu par l
   assert.ok(segs.includes(PAPIER_QP_CONTREPARTIE));
   const ctx = LIASSE_ATTENTE.contextes.find((c) => c.id === 'C-QP-CONTREPARTIE');
   assert.deepEqual([...ctx.textes].sort(), segs.filter((x) => x !== PAPIER_QP_CONTREPARTIE).sort(), 'textes = segments de la vraie constante');
-  assert.deepEqual(ctx.papiers, ['P-QP-CONTREPARTIE']);
+  assert.deepEqual(ctx.papiers, ['P-QP-CONTREPARTIE']); // lot chelsy-cc-sci-3 : papiers permis élargis à P-QP-PAIEMENT ; lot chelsy-qp-prouve-1 : retiré (code mort)
   // raison fixe seule : en attente du papier nommé
   let r = e38({ [A]: ap(RAISON_QP_CONTREPARTIE), [B]: ok, [C]: ok, [D]: ok });
   assert.equal(etat(r, A), 'attente'); assert.deepEqual(papiersDe(r, A), ['P-QP-CONTREPARTIE']); somme(r);

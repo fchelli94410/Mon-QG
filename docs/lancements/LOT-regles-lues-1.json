@@ -1,0 +1,128 @@
+{
+ "lot": "regles-lues-1",
+ "demande": [
+  "Fil Planifier, 29/12/2026 : « ensuite le code des 37 lignes » du compte d'attente 2025 dont le papier est lu ; ce lot : l'assurance des deux prêts d'un bien (12 lignes), l'eau d'un bien (10 lignes) et le syndic d'une copropriété à quatre lots (11 lignes) ; les 4 lignes d'achats en ligne au bien douteux vont à un lot suivant",
+  "Règle 2 de Franck : un chiffre pas entièrement prouvé reste « à prouver » : ces lignes quittent le compte d'attente, sans charge déduite quand les papiers lus ne disent pas la part déductible"
+ ],
+ "existant": "config/classement.json a déjà les trois règles (assur-pret-caae, eau-arles, copro-mtv), qui finissent au 471 faute de pièce au montant du débit ou de part louée ; config/journal-entites.json › reserves_regles sait déjà garder une ligne « à prouver » avec sa raison, pour les règles de charge. À écrire : une ligne de contrepartie() pour qu'une règle « perso » avec réserve aille au 108000 « à prouver » ; le reste est de la configuration (catégorie des trois règles, trois réserves, regles_en_attente) et des tableaux de tests. Écartés : 616110 pour la prime entière (part facultative non déductible, BOI-BIC-CHG-40-20-20 § 150) ; relier une facture d'eau à plusieurs débits (code neuf pour le même total, à l'acompte de décembre près) ; part du studio calculée par un taux (elle se lit appel par appel : lot suivant).",
+ "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec. Au Classement LMNP 2025 puis 2026 qui suivent : 33 lignes de 2025 quittent le 471 ; assurance et syndic au 108000 « à prouver », sans charge ; eau au 606100 pour son net ; une ligne du syndic, chargée en entier au 614000, n'est plus une charge ; aucun autre montant ne bouge.",
+ "cas_reels": [
+  {
+   "cas": "Prélèvement mensuel de l'assurance de deux prêts, imposée en partie seulement par l'offre",
+   "attendu": "Débit 108000, « à prouver », la réserve dit que la part imposée n'est pas lue ; plus au 471 ; aucune charge",
+   "piege": false
+  },
+  {
+   "cas": "Assurance non imposée par l'offre de prêt",
+   "attendu": "Jamais une charge de l'exercice : la prime entière reste hors des charges tant que la part imposée n'est pas prouvée",
+   "piege": true
+  },
+  {
+   "cas": "Assurance d'un autre prêt, règle encore en attente de son certificat",
+   "attendu": "Inchangée : reste au 471, pièce attendue",
+   "piege": true
+  },
+  {
+   "cas": "Même assureur, autre prêt futur, libellé identique",
+   "attendu": "Rien déduit non plus : 108000 « à prouver », aucune charge au mauvais bien",
+   "piege": true
+  },
+  {
+   "cas": "Mensualité d'eau prélevée, reliée ou non à l'échéance imprimée au calendrier",
+   "attendu": "Débit 606100, bien du contrat, « à prouver » avec sa réserve, une seule charge",
+   "piege": false
+  },
+  {
+   "cas": "Remboursement du trop-payé d'eau, au crédit du compte",
+   "attendu": "Crédit 606100, « à prouver » : il diminue la charge, jamais un produit",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'eau semestrielle sans débit à son montant, ou soldée en janvier",
+   "attendu": "Jamais chargée en plus des mensualités, ni par la pièce ni en dette à la clôture",
+   "piege": true
+  },
+  {
+   "cas": "Mensualité de décembre à valoir sur la facture de l'année suivante",
+   "attendu": "À sa date, 606100, « à prouver » : la réserve dit l'ajustement de fin d'année",
+   "piege": true
+  },
+  {
+   "cas": "Eau de l'année d'avant déjà en dette ou en facture à recevoir dans les à-nouveaux",
+   "attendu": "Si le débit solde exactement la dette, il va au 401 comme pour les autres dettes ; sinon la ligne reste « à prouver » avec la raison du double possible",
+   "piege": true
+  },
+  {
+   "cas": "Eau du même fournisseur payée d'une autre banque que celle de la règle",
+   "attendu": "La règle ne s'applique pas : compte d'attente",
+   "piege": true
+  },
+  {
+   "cas": "Prélèvement du syndic pour quatre lots, dont un seul loué en meublé au réel",
+   "attendu": "Débit 108000, « à prouver » avec sa réserve ; aucune charge ; la part du lot loué reste à écrire",
+   "piege": false
+  },
+  {
+   "cas": "Prélèvement du syndic au montant exact d'un appel des quatre lots, relié à cet appel",
+   "attendu": "Même traitement : jamais les quatre lots en 614000",
+   "piege": true
+  },
+  {
+   "cas": "Appels du syndic payés par le gérant et passés sur son compte rendu",
+   "attendu": "Montant inchangé : la part du lot loué reste une charge, une seule fois ; la réserve « appels peut-être payés aussi en banque » tombe pour ce bien, puisque la banque ne charge plus rien",
+   "piege": true
+  },
+  {
+   "cas": "Dépense privée ordinaire, sans réserve écrite",
+   "attendu": "Inchangée : 108000, reliée, sans raison",
+   "piege": true
+  },
+  {
+   "cas": "Second contrat d'eau du même fournisseur, même banque, autre logement",
+   "attendu": "La règle ne lit pas le contrat : la réserve dit que le contrat n'est pas contrôlé, la ligne reste « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du syndic ou remboursement de prime d'assurance",
+   "attendu": "Syndic : la règle ne vaut qu'au débit, le crédit reste au compte d'attente ; prime : crédit au 108000, « à prouver », jamais un produit",
+   "piege": true
+  },
+  {
+   "cas": "Autres écrans pour une ligne non déduite « à prouver »",
+   "attendu": "Limite écrite : la liste des pièces attendues et le tableau de nuit la rangent en « perso » ; le journal porte seul le « à prouver » et sa raison",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liste des réserves illisible ou réserve en double : la ligne reste « à prouver » avec « réserve de la règle illisible » ; jamais dite prouvée, jamais une charge",
+  "service_sature": "Sans objet : aucun service appelé en plus, seules la configuration et une ligne de calcul changent",
+  "donnee_absente": "Aucune pièce, aucun verdict : assurance et syndic restent au 108000 « à prouver » ; l'eau reste au 606100 « à prouver » et dit qu'aucune pièce n'est reliée ; réserve absente : un essai exige qu'elle existe pour ces trois règles"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a111287749574db94",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a4d8b79188213030d) : eau « pro » avec texte corrigé ; assurance « pro » seulement si l'offre impose la prime ; fiche « non » (cas de l'assurance non imposée absent). L'offre a été lue ensuite : une part seulement est imposée, règle changée. Second avis, sur les trois règles et cette fiche : pro, aucun point grave. À traiter dans le code : libellé neutre et code de cause pour la ligne non déduite « à prouver » ; garder l'assurance dans regles_en_attente ; remplacer la réserve du syndic sans la doubler ; adapter l'essai des gérants qui citait cette règle ; dire dans les choix que la part déductible s'écrit avant la validation, sinon par rectification du même exercice ; dire que la règle sœur d'un autre prêt reste à relire."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de 103b53213 (tête du fil Chelsy, avec a-part-1) ; papiers lus : refaire-zero/caae-2025.md, offre des deux prêts lue le 29/12, 471-tri-191-2912.md, matera-trois-sources.md"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/journal-lmnp.js (une ligne de contrepartie), config/classement.json, journal-entites.json, decisions-compta.json et tableaux de tests ; aucun autre fil n'a annoncé de lot dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base le 29/12, lecture seule : 12, 10 et 11 lignes au 471 en 2025, une ligne du syndic au 614000 ; les deux factures d'eau en état « à prouver », sans dette ni charge"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Charge oubliée plutôt que charge en trop : la part déductible non lue est dite sur chaque ligne ; double charge d'eau et du syndic couvertes par des essais ; le résultat change, chiffré au passage"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis Classement LMNP : les lignes reviennent au 471"
+  }
+ }
+}

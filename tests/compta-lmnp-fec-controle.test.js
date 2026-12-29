@@ -61,7 +61,10 @@ test('cas 1 : le cas réel — trois erreurs exactement, brouillard jamais trans
   assert.equal(CLE_FORME('LMNP', AN), `base-fec-forme:lmnp:${AN}`);
   assert.equal(r.ok, true); assert.equal(r.deja, false); assert.equal(r.statut, 'forme-en-erreur'); assert.equal(r.transmissible, false); assert.equal(r.ordre_validation, 'non-verifiable');
   assert.equal(r.ecritures, es.length); assert.equal(r.lignes, nb(es, () => true));
-  assert.deepEqual(r.erreurs, { 'date-piece-non-rangee': nb(es, (e) => SANS_DATE.has(e.origine)), 'libelle-a-verifier': nb(es, (_e, y) => REPRISE.has(y.compte)), 'compte-sans-libelle': nb(es, (_e, y) => !REPRISE.has(y.compte)) });
+  // lot fec-libelles-lmnp-1 : comptes de Mon QG (reprise) = libellé de config (libelle-propre) ; attente et virement interne = PCG (libelle-pcg)
+  const PCGL = new Set([String(LM.attente), String(LM.virement_interne)]);
+  assert.deepEqual(r.erreurs, { 'date-piece-non-rangee': nb(es, (e) => SANS_DATE.has(e.origine)), 'compte-sans-libelle': nb(es, (_e, y) => !REPRISE.has(y.compte) && !PCGL.has(y.compte)) });
+  assert.equal(r.dits['libelle-propre'], nb(es, (_e, y) => REPRISE.has(y.compte)));
   assert.deepEqual(v.forme, (({ ok: _o, deja: _d, ...x }) => x)(r)); assert.equal(v.entite, 'LMNP'); assert.equal(v.sources.journal, 'c1'); assert.equal(v.sources.fec_avant, b.fecCle);
   const s = await lancer(await base(), { siren: undefined }); assert.equal(s.erreurs['fec-nom'], 1); // plan-comptable-lmnp.json › siren null
 });
@@ -105,14 +108,18 @@ test('cas 6 : code de journal inconnu de la config : journal-sans-libelle compt�
 
 test('cas 7 et 16 : FEC N-1 absent : a-nouveaux-non-verifiables seulement si aucun AN ; reprise = libelle-a-verifier ; 108, 471, 580 sans libellé', async () => {
   const es = ECRITURES().slice(1), r = await lancer(await base({ avant: null, journal: { ecritures: es } }));
-  assert.equal(r.erreurs['a-nouveaux-non-verifiables'], 1); assert.equal(r.erreurs['libelle-a-verifier'], nb(es, (_e, y) => REPRISE.has(y.compte)));
-  assert.equal(r.erreurs['compte-sans-libelle'], nb(es, (_e, y) => !REPRISE.has(y.compte))); assert.deepEqual(r.dits, {});
+  // lot fec-libelles-lmnp-1 : reprise = libellé de config (libelle-propre), 471 et 580 = PCG (libelle-pcg), 108 seul sans libellé
+  const PCGL = new Set([String(LM.attente), String(LM.virement_interne)]);
+  assert.equal(r.erreurs['a-nouveaux-non-verifiables'], 1); assert.equal(r.erreurs['libelle-a-verifier'], undefined);
+  assert.equal(r.erreurs['compte-sans-libelle'], nb(es, (_e, y) => !REPRISE.has(y.compte) && !PCGL.has(y.compte)));
+  assert.deepEqual(r.dits, { 'libelle-propre': nb(es, (_e, y) => REPRISE.has(y.compte)), 'libelle-pcg': nb(es, (_e, y) => PCGL.has(y.compte)) });
   for (const c of [...BQ, ...INT, LM.carte]) assert.ok(REPRISE.has(c), c);
   for (const c of [LM.exploitant, LM.attente, LM.virement_interne]) assert.ok(!REPRISE.has(c), c);
   const nomme = (/** @type {string} */ c) => { const x = FA(c, 0); return { ...x, champs: { ...x.champs, compte_lib: 'AUTRE CHOSE CHEZ LE CABINET' } }; }; // lot FCI-71e (relecture) : libellé lu au FEC N-1
   const cab = await lancer(await base({ avant: [...AVANT(), nomme(BQ[0]), nomme(INT[0])] })); // même numéro chez le cabinet : jamais emprunté
   assert.equal(cab.dits['libelle-correspondance'], undefined);
-  assert.equal(cab.erreurs['libelle-a-verifier'], nb(ECRITURES(), (_e, y) => REPRISE.has(y.compte)));
+  assert.equal(cab.erreurs['libelle-a-verifier'], undefined); // lot fec-libelles-lmnp-1 : libellé de Mon QG, le cabinet en lit un autre : alerte
+  assert.equal(cab.alertes['libelles-differents'], nb(ECRITURES(), (_e, y) => y.compte === BQ[0] || y.compte === INT[0]));
 });
 
 test('cas 8 et 24 : FEC N-1 partiel ou faux : fec-avant-illisible rangé', async () => {

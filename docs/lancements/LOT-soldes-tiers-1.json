@@ -1,0 +1,184 @@
+{
+ "lot": "soldes-tiers-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 : la raison « solde pas comparé au papier de l'intermédiaire » est à ce fil ; petits lots, le plus grand nombre de raisons levées d'abord",
+  "Règle 2 du projet : un papier manquant ne bloque pas, il est « à prouver » ; tout ce qui vient du code continue de bloquer",
+  "Rien n'est deviné : le bien d'une facture qui ne l'imprime pas n'est retenu que s'il est prouvé au centime"
+ ],
+ "existant": "Mesuré en base le 29/12 sur le journal 2025 : deux comptes sur quatre restent « pas comparés ». (1) GÉRANT À AUTRES LOTS : journal-gerants.js calcule déjà le solde attendu quand les 12 virements sont rapprochés des récapitulatifs, que les soldes imprimés se suivent, que les à-nouveaux du compte sont lus et nuls, et que les virements imprimés en janvier, datés de l'année d'avant dans leur libellé, règlent exactement le solde imprimé du 1er janvier ; mais le fait « ouverture_reprise » reste faux (rien n'est à reprendre) et journal-validable.js › gerantCompare refuse. (2) FACTURE ANNUELLE DE CONCIERGERIE : journal-conciergerie.js refuse d'écrire la facture (« bien non noté sur la pièce ») car elle n'imprime pas le bien ; or taxe-releves.js › loyerPercu prouve déjà, pour les loyers, que le total perçu imprimé sur cette même facture est égal au centime aux versements Airbnb et Booking du seul bien. CE LOT : (1) nouveau fait rangé « ouverture_reglee_avant » (vrai seulement dans la branche où l'attendu est calculé, avec un début imprimé positif, aucun autre virement imprimé en janvier, et aucun crédit de banque non rapproché d'un récapitulatif, du montant de ce solde ou au nom du gérant, entre le 1er janvier et la fin du délai de virement réglé) ; le juge compare alors le solde au solde attendu : égal = en attente d'un papier (relevé de banque de l'année d'avant qui montre ce crédit), jamais « comparé » ; différent = bloque. (2) journal-autre-profil.js rend, hors du journal rangé, la preuve { bien, jeu, clé du jeu } quand aucun refus du bien n'existe (jeux et liasse à jour, loyerPercu compris) et que le total perçu est positif ; journal-conciergerie.js l'utilise pour la seule facture annuelle du même jeu et de la même clé, quand la pièce ne porte aucun bien et que le dossier où elle est rangée ne dit pas un autre bien, ni le texte imprimé ; toute la pièce est alors rejugée avec ce bien (montant vérifié, exercice, devise, entité, doutes de lecture), aucun contrôle n'est sauté ; réserve écrite sur la ligne ; la facture passe alors en charge au 622, à prouver, selon la règle existante.",
+ "preuve_de_fin": "Essais d'abord, données inventées, un par cas et par panne. Suite complète à 0 échec. En ligne après le recalcul de 2025 : plus de raison « solde pas comparé » ni de « solde imprimé à trancher » ; une seule écriture ajoutée (la facture annuelle, 622 contre son 467, à prouver) ; aucune autre écriture ni solde changé.",
+ "cas_reels": [
+  {
+   "cas": "Gérant à autres lots : début imprimé différent de 0, réglé par des virements imprimés en janvier et datés de l'année d'avant, à-nouveaux lus et nuls, 12 virements rapprochés, compte égal au solde attendu",
+   "attendu": "fait « ouverture_reglee_avant » vrai ; une fois en attente du relevé de banque de l'année d'avant ; ni « pas comparé » ni « à trancher »",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : même gérant, compte différent d'un centime du solde attendu",
+   "attendu": "raison bloquante « écart entre le solde du compte et le papier du gérant »",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : virements de janvier datés de l'année d'avant d'un autre montant que le solde du 1er janvier, ou sans date lisible",
+   "attendu": "fait faux ; reste « pas comparé », bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : à-nouveaux non lus, ou compte ouvert dans les à-nouveaux alors que le solde a été réglé l'année d'avant",
+   "attendu": "fait faux ; reste « pas comparé », bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : un mois de récapitulatif manque, ou les soldes imprimés ne se suivent pas",
+   "attendu": "attendu non calculé, fait faux ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "Gérant à autres lots avec un début imprimé à 0 et gérant sans récapitulatif",
+   "attendu": "rien ne change : comparés comme avant, fait nouveau faux",
+   "piege": false
+  },
+  {
+   "cas": "PIÈGE : journal rangé avant ce lot, sans le fait nouveau, ou fait qui n'est pas exactement vrai",
+   "attendu": "jugé comme avant : bloque",
+   "piege": true
+  },
+  {
+   "cas": "Facture annuelle de conciergerie sans bien imprimé, total perçu prouvé égal au centime aux versements du bien, rangée dans le dossier de ce bien",
+   "attendu": "écrite au 622 pour son total contre le 467 de la conciergerie, à prouver, réserve « bien non imprimé, prouvé par le total perçu » ; solde du compte = cette facture : en attente",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : preuve du total perçu refusée (écart d'un centime, export absent, facture à prouver)",
+   "attendu": "facture non écrite, raison « bien non noté sur la pièce » comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : preuve calculée sur une autre clé du jeu de la conciergerie, sur un autre jeu ou pour un autre bien",
+   "attendu": "preuve ignorée, facture non écrite",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : pièce rangée dans le dossier d'un autre bien, ou pièce qui porte un autre bien",
+   "attendu": "facture non écrite, raison d'avant ; le bien noté n'est jamais remplacé",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : facture mensuelle d'une conciergerie sans bien noté",
+   "attendu": "jamais concernée : non écrite comme avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : janvier imprime un autre virement daté de l'exercice en plus de celui de l'année d'avant",
+   "attendu": "fait faux ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : un crédit du montant du solde d'ouverture, ou au nom du gérant, non rapproché d'un récapitulatif, est en banque début janvier, classé sous une autre règle ou non classé",
+   "attendu": "fait faux ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : solde imprimé du 1er janvier négatif (l'exploitant doit au gérant)",
+   "attendu": "fait faux ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : aucun virement du gérant rapproché en janvier (relevé de janvier peut-être non lu)",
+   "attendu": "fait faux : « aucun crédit » ne se dit pas sans relevé ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : libellé du virement de janvier qui ne porte pas une date complète (jour, mois, année)",
+   "attendu": "fait faux ; bloque",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : texte imprimé de la facture annuelle absent ou illisible en base",
+   "attendu": "le contrôle « autre bien nommé » n'est pas possible : facture non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Solde d'ouverture réglé par deux virements imprimés, tous deux datés de l'année d'avant",
+   "attendu": "fait vrai : leur somme fait le solde",
+   "piege": false
+  },
+  {
+   "cas": "PIÈGE : bien prouvé, mais pièce au montant non vérifié ou différent, d'un autre exercice, en autre devise, notée « à vérifier » ou d'une autre entité",
+   "attendu": "facture non écrite, avec la raison du contrôle qui refuse",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : bien prouvé, mais facture déjà au 401, reliée à un débit, ou de même montant ailleurs",
+   "attendu": "facture non écrite, raison d'avant",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : le texte imprimé de la facture nomme un autre bien",
+   "attendu": "preuve ignorée, facture non écrite",
+   "piege": true
+  },
+  {
+   "cas": "PIÈGE : total perçu nul, ou jeu « taxe-tva » ou liasse périmés",
+   "attendu": "aucune preuve, facture non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Bien prouvé à quote-part",
+   "attendu": "facture écrite, réserve « part privée à retirer au 31/12 » gardée",
+   "piege": true
+  },
+  {
+   "cas": "Bien prouvé, dossier de la pièce absent",
+   "attendu": "facture écrite : la preuve au centime suffit ; dossier inconnu de la configuration : non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Réserve nouvelle sur la ligne",
+   "attendu": "sa cause est connue de causes.js (« bien-non-lu »), elle ne bloque pas",
+   "piege": false
+  },
+  {
+   "cas": "PIÈGE : deux copies de la facture annuelle notées différemment, l'une avec le bien, l'autre sans",
+   "attendu": "non écrite : copies notées différemment, à trancher",
+   "piege": true
+  },
+  {
+   "cas": "Facture annuelle dont la pièce porte déjà le bien",
+   "attendu": "rien ne change, sans réserve ajoutée",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Soldes, attendu ou fait nouveau illisibles : jugés « pas comparés », bloque, jamais une exception ; preuve du total perçu illisible ou de mauvaise forme : ignorée, facture non écrite.",
+  "service_sature": "sans objet : aucun appel réseau nouveau, les jeux et pièces sont déjà lus par le passage",
+  "donnee_absente": "Jeu « taxe-tva » périmé, export Airbnb absent, classement non lu : aucune preuve, facture non écrite avec sa raison d'avant ; à-nouveaux non lus : fait faux."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aede06fd54321e01c",
+  "verdict": "pro",
+  "avis": "1er avis (agent a2471bae094aa67ff) : « non », quatre GRAVE (2e virement de janvier, crédit du solde d'ouverture en banque, pièce à rejuger en entier, doubles comptes) ajoutés aux cas. 2e avis : « pro », règles A et B « pro », aucun point bloquant ; MOYEN repris dans les cas : relevé de janvier lu, date complète dans le libellé, texte imprimé absent ; pour le code : nouvelle attente mesurée par le juge, copie de la pièce rejugée après la comparaison des copies, pièce d'origine jamais modifiée"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "restes-plateformes-1, conciergerie-annuelle-1 et arles-brut-1 en ligne (main f36655182) ; factures-delai-1 fini, branche de départ de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-gerants.js, journal-conciergerie.js, journal-autre-profil.js, journal-validable.js, forme-journaux.json : branches poussées depuis le 28/12 regardées, aucune autre ne les change"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal 2025 du 29/12 lu en base : début réglé, attendu calculé et égal au solde pour le gérant ; loyers du bien écrits par le journal de l'autre profil, donc total perçu prouvé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "une charge comptée deux fois : les contrôles existants (401, pièce reliée, même montant ailleurs, débit en charge) restent avant l'écriture ; une charge au mauvais bien : preuve au centime, même jeu et même clé, sinon rien"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les deux comptes redeviennent « pas comparés », la facture n'est plus écrite au calcul suivant"
+  }
+ }
+}

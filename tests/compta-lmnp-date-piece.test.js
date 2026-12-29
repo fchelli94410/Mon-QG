@@ -25,7 +25,7 @@ const PS = LM.passage.code, EP = LM.journal_prets.code;
 
 test('cas 1 et 7 : banque = date du relevé, à-nouveaux inchangés ; aucun dit nouveau', () => {
   const r = forme([AN_E(), { ...E(CODE(B1), D('02-03'), `${B1}|r|1`), origine: 'banque', lignes: [L('627000', 5), L(BQ[0], -5)] }]);
-  assert.equal(r.erreurs['date-piece-non-rangee'], undefined); assert.deepEqual(r.dits, { 'date-piece-enregistrement': 2 }); assert.deepEqual(r.alertes, {});
+  assert.equal(r.erreurs['date-piece-non-rangee'], undefined); assert.deepEqual(r.dits, { 'date-piece-enregistrement': 2, 'libelle-propre': 1 }); assert.deepEqual(r.alertes, {}); // lot fec-libelles-lmnp-1 : le 512 de passage porte le libellé de son journal
 });
 
 test('cas 2 : échéance de prêt (journal des prêts, « echeance| » ou « echeance-differee| ») = date de l\'échéancier, dite', () => {

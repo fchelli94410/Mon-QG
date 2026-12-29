@@ -63,10 +63,14 @@ test('A24d : texte absent, vide ou coupé : à part avec son montant', () => {
 });
 
 test('A24d : dates voisines, en lettres : pas une période ; impossible, inversée, plus de 366 jours : illisible', () => {
-  assert.deepEqual(periodesImprimees('17/12/2025 01/12/2025 ; du 01 décembre au 31 décembre 2025'), []);
+  // lot periode-en-lettres-1 : les périodes en lettres sont lues (trois formes) ; les dates voisines restent non lues ;
+  // une période en lettres lue à côté de celle de l'assurance = plusieurs périodes (avant : « toutes lettres »)
+  assert.deepEqual(periodesImprimees('17/12/2025 01/12/2025 ; du 01 décembre au 31 décembre 2025'), [{ du: '2025-12-01', au: '2025-12-31' }]);
+  assert.deepEqual(periodesImprimees('17/12/2025 01/12/2025'), []);
   for (const t of ['31/02/2025 au 01/03/2026', '30/04/2026 au 01/05/2025', '01/05/2025 au 30/04/2027']) { assert.equal(periodesImprimees(t), null); hors(calcul([P('i', { texte: t })]), /période illisible/); }
-  for (const t of ['du 1er décembre au 31 décembre 2025', '1 janvier 2025 au 31 décembre 2025', ASSUR + ' puis du 01 octobre au 31 déc. 2025']) hors(calcul([P('l', { texte: t })]), /toutes lettres/);
-  hors(calcul([P('l', { texte: ASSUR + ' puis du 1er au 31 décembre 2025' })]), /toutes lettres/);
+  for (const t of ['du 1er décembre au 31 décembre 2025', '1 janvier 2025 au 31 décembre 2025']) assert.equal(calcul([P('l', { texte: t })]).periode_finie.nb, 1);
+  for (const t of [ASSUR + ' puis du 01 octobre au 31 déc. 2025', ASSUR + ' puis du 1er au 31 décembre 2025']) hors(calcul([P('l', { texte: t })]), /plusieurs périodes/);
+  hors(calcul([P('l', { texte: ASSUR + ' puis du 16 au 31 décembre inclus' })]), /toutes lettres/);
   // avis d'assurance ordinaire : « garantie » datée et « impayé » sans somme due ne l'écartent pas
   for (const t of ['Période de garantie du 01/12/2025 au 30/11/2026', ASSUR + ' Garantie loyers impayés : non souscrite. En cas d’impayé']) assert.equal(calcul([P('a', { type: 'assurance', texte: t })]).retenues.length, 1, t);
   hors(calcul([P('g', { texte: 'Garantie du 10/11/2025 au 09/11/2026' })]), /garantie/);

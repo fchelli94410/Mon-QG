@@ -1,0 +1,96 @@
+{
+ "lot": "valider-ecran-3",
+ "code": "c02360eeeb5dcbedd8b62f19ae957e1b7ffa2fe0",
+ "cas": [
+  {
+   "cas": "Année prête avec des papiers attendus",
+   "conforme": true,
+   "resultat": "VE3-E1, captures 390 et 1440 regardées : pastille, « 10 lignes prouvées sur 13 », barre et trois nombres lus, bouton grisé, « Le bouton arrive. »"
+  },
+  {
+   "cas": "Légende de la maquette : « 12 sans facture, par choix écrit », « 36 papier attendu »",
+   "conforme": true,
+   "resultat": "VE3-E1 : barre = lignes du grand livre seulement ; papiers et choix écrits dits à part, avec les mots de la route"
+  },
+  {
+   "cas": "Carte « Papier attendu »",
+   "conforme": true,
+   "resultat": "VE3-E1 : nombre et montant rendus, « pas prouvées », phrase de la maquette, « montant non mesuré », « hors motifs non mesurés » ; VE3-E2 : recherche non lue « Pas mesuré » ; flèche de la maquette retirée"
+  },
+  {
+   "cas": "Aucun papier compté mais un motif non mesuré (cas courant : opérations hors comptes suivis)",
+   "conforme": true,
+   "resultat": "VE3-E2, capture regardée : motif et « montant non mesuré », ni « 0 ligne » ni « 0,00 »"
+  },
+  {
+   "cas": "Aucun papier attendu et aucun motif non mesuré",
+   "conforme": true,
+   "resultat": "VE3-E2 : pas de carte, « Aucune ligne comptée en papier attendu. »"
+  },
+  {
+   "cas": "Dépenses sans facture tranchées par choix écrit",
+   "conforme": true,
+   "resultat": "VE3-3 et VE3-5 : nombre lu, absent = rien d'écrit, illisible = pas prêt (VE3-4)"
+  },
+  {
+   "cas": "Contrôlé par l'appli : les quatre phrases de la maquette",
+   "conforme": true,
+   "resultat": "VE3-1 et VE3-2 : chaque champ lu faux, absent ou d'un autre jour retire les quatre coches ; champs lus présents dans la liste des exigences du juge"
+  },
+  {
+   "cas": "Aucun emprunt dans l'année",
+   "conforme": true,
+   "resultat": "VE3-2 et VE3-E2 : « Aucun emprunt dans le journal. », sans coche, trois coches à l'écran"
+  },
+  {
+   "cas": "Emprunt réglé sans compte, donc absent du journal",
+   "conforme": true,
+   "resultat": "VE3-1 : phrase « de chaque emprunt du journal », vue à l'écran"
+  },
+  {
+   "cas": "Un des contrôles absent, faux ou de forme inconnue alors que le jugement ne le dit pas",
+   "conforme": true,
+   "resultat": "VE3-4 : « Contrôle non lu » dans le groupe de l'appli, seule ; absente dès qu'une autre raison existe"
+  },
+  {
+   "cas": "Ce que fait « Valider »",
+   "conforme": true,
+   "resultat": "VE3-E1 : trois phrases de la maquette avec l'année affichée, bouton grisé"
+  },
+  {
+   "cas": "Bouton touché, ou Entrée au clavier",
+   "conforme": true,
+   "resultat": "VE3-E1 : bouton forcé : aucun appel de plus, tous en GET"
+  },
+  {
+   "cas": "Heure du contrôle",
+   "conforme": true,
+   "resultat": "VFR-E1 et capture : « Journal calculé le … » et « Contrôlé en entier le … »"
+  },
+  {
+   "cas": "Voir le grand livre depuis l'écran prêt",
+   "conforme": true,
+   "resultat": "VE3-E1 et capture : lien du grand livre, « À relire avant de valider »"
+  },
+  {
+   "cas": "Écran 2 et année validée",
+   "conforme": true,
+   "resultat": "VAE-1 à VAE-E5 et VFR-10 verts ; seuls les milliers séparés changent (VAE-E1)"
+  },
+  {
+   "cas": "Au clavier, raison ou lien choisi en bas de page",
+   "conforme": true,
+   "resultat": "VE3-E3 : 26 touches Tab sur 24 raisons, jamais sous la barre du bas"
+  },
+  {
+   "cas": "Société, quelle que soit l’année",
+   "conforme": true,
+   "resultat": "api/_compta_valider.js : une société n'a pas d'heure de contrôle, donc pas « prêt » (VFR-9 et essais des sociétés de valider-lecture-2 verts)"
+  },
+  {
+   "cas": "Texte long, nombre à quatre chiffres, écran de 390",
+   "conforme": true,
+   "resultat": "VE3-E1, VE3-E2 et VAE-E2 : rien ne déborde à 390 ; VE3-5 : milliers séparés"
+  }
+ ]
+}

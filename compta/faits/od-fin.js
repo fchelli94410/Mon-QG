@@ -3,7 +3,8 @@
 // source ; aucune valeur déduite. Une règle sans sa valeur lue n'écrit rien et rend « à prouver » avec la raison.
 // Sortie : écritures au format de construireJournal (compta/faits/journal.js, entrée « od ») + statuts. Fonctions pures.
 
-import { faitEnregistre } from './fait-enregistre.js';
+import { faitEnregistre, cleFaitEnregistre } from './fait-enregistre.js';
+import { rapprocherCc, segmentReleveCc, lireSegmentReleveCc, PLUSIEURS_CC } from './cc-sci.js';
 
 /** lot chelsy-notaire-ordre-2 : papier attendu pour la contrepartie d'une quote-part au compte courant décidé (segment propre de la raison,
  * papier P-QP-CONTREPARTIE de config/liasse-attente.json, règle 2 des 8 règles) ; statut inchangé */
@@ -11,6 +12,21 @@ export const PAPIER_QP_CONTREPARTIE = 'à fournir : relevé du compte courant de
 /** lot grand-livre-entite-1 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé : ce qui manque d'abord ;
  * lot chelsy-notaire-ordre-2 : puis le papier attendu (segments : contrepartie ; papier ; règle ; produit seul prouvé) */
 export const RAISON_QP_CONTREPARTIE = `à prouver : contrepartie du produit au compte courant, sans paiement en banque ; ${PAPIER_QP_CONTREPARTIE} ; l'écriture reste « à prouver » tant que sa contrepartie l'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé`;
+
+/** lot chelsy-qp-prouve-1 (règle chelsy-qp-sci-cc-releve) : segment de la raison d'une contrepartie de quote-part prouvée par le relevé du
+ * compte courant chez la SCI ; SEULE construction de ce texte. @param {string} date @param {string} piece */
+export function segmentQpProuvee(date, piece) {
+  return `${segmentReleveCc(date, piece)}, égal à la quote-part imprimée du PV : contrepartie prouvée (règle chelsy-qp-sci-cc-releve)`;
+}
+/** lot chelsy-qp-prouve-1 : SEULE décision de la règle chelsy-qp-sci-cc-releve. Vraie seulement si le rapprochement est « lu » (identité, date
+ * de l'AG, sens opposé, même montant : cc-sci.js › rapprocherCc), avec une pièce imprimée, à la date de l'AG, et si le montant LU de l'écriture
+ * du relevé est égal au centime à la quote-part IMPRIMÉE du PV (deux valeurs lues, aucune recalculée).
+ * @param {any} z résultat de rapprocherCc pour la quote-part @param {{ date: string, quotePart: unknown }} pv date de l'AG et quote-part imprimée */
+export function contrepartieQpProuvee(z, pv) {
+  if (!z || z.etat !== 'lu' || typeof z.piece !== 'string' || !z.piece || z.date !== pv.date) return false;
+  if (!lireSegmentReleveCc(segmentReleveCc(z.date, z.piece))) return false;
+  return Number.isInteger(z.montant) && Number.isInteger(pv.quotePart) && z.montant === pv.quotePart;
+}
 
 /** lot chelsy-qp-preuve-pv-1 : segment « preuve du PV » de la raison d'une quote-part prouvée par le PV de l'AG de la SCI ; SEULE
  * construction de ce texte (preuvePvSci l'utilise, lirePreuvePv le reconnaît en le reconstruisant). @param {string} date @param {string} signature
@@ -224,10 +240,12 @@ export function quotePartSci(x, champ) {
  * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any, decide?: boolean, compte_cabinet?: string, alternatives_cabinet?: string[] }[],
  *   jeu: { sci: any[], a_prouver: string[] } | null, rattachement?: string | null, pvSci?: { cle: string, valeur: any }[], entite?: string,
  *   fecN1?: { compte_fec: string, champs: { debit: number, credit: number } }[] | null, alternatives?: Record<string, string[]>,
- *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1)
+ *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null, cc?: { releves: any, reglage: any } | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1) ;
+ *   cc (lot chelsy-cc-sci-3) : jeu « cc-<e> » et réglage od.sci.cc : raison de la jambe de compte courant d'une quote-part au compte courant décidé dont l'inscription est lue au relevé
  */
-export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date(), fecEcarte = null }) {
-  const od = [], statuts = [];
+export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date(), fecEcarte = null, cc = null }) {
+  const od = [], statuts = /** @type {{ sci: string, statut: string, raison: string | null, comptes: string[], perte_lue?: { quote_part: number, date: string, fait: string | null } }[]} */ ([]);
+  /** @type {{ s: any, o: any, st: any, quotePart: unknown, preuve: string }[]} */ const auCc = []; // lot chelsy-cc-sci-3 : quotes-parts au compte courant décidé, cherchées au relevé
   for (const s of sci) {
     const tous = [s.compte_courant, comptes.produit, comptes.charge];
     const pas = (/** @type {string} */ raison) => statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: tous });
@@ -242,6 +260,7 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
     const sens = qp > 0 ? [s.compte_courant, comptes.produit] : [s.compte_courant, comptes.charge];
     // lot chelsy-qp-ag2 (règle chelsy-qp-sci-sans-pv, GRAVE de l'expert du lot chelsy-qp-ag) : écriture SEULEMENT si le PV d'attribution
     // est lu et prouvé ; sinon aucune écriture (perte comprise : jamais tenue pour nulle), « a-prouver » avec la vraie raison et ce qui manque
+    /** @type {any} */ let lu = null;
     let echec = 'exercice de rattachement à prouver : décision d\'attribution non lue (option de rattachement par PV absente en config)';
     if (rattachement === 'decision-ag') {
       const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte });
@@ -253,42 +272,95 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
           // l'écriture reste « à prouver » tant que sa contrepartie l'est (aucun flux de banque) ; seule la ligne de produit est prouvée
           lignes: [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null, statut: 'a-prouver', raison: rr }, { compte: comptes.produit, debit: 0, credit: qp, statut: 'prouve', raison: p.raison }] });
         statuts.push({ sci: s.id, statut: 'prouve', raison: p.raison, comptes: [comptes.produit] });
+        if (s.decide) auCc.push({ s, o: od[od.length - 1], st: statuts[statuts.length - 1], quotePart: p.quote_part, preuve: p.raison });
         continue;
       }
       echec = p.raison;
+      // lot chelsy-pv-sci3-4 (règle unique) : lecture rendue par preuvePvSci réutilisée (jamais relue, son échec est déjà la raison) ; sinon,
+      // perte et UN SEUL PV listé (unPvListe) : le PV listé est lu même quand les statuts arrêtent preuvePvSci ; aucun PV listé ou plus d'un :
+      // aucune lecture, raison d'avant à l'octet
+      const deP = /** @type {any} */ (p).lu || null;
+      if (deP) lu = deP;
+      else if (qp < 0 && !unPvListe(s, an).raison) lu = lirePvSci({ an, s, x, qp, pvSci, entite, maintenant });
+      if (lu && !deP) echec = `${echec} ; ${lu.ok ? segmentPerteLue(lu.valeurs.date_decision, String(lu.cle)) : lu.raison}`;
+      else if (lu && lu.ok && qp < 0) echec = `${echec} ; ${segmentPerteLue(lu.valeurs.date_decision, String(lu.cle))}`;
     }
-    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`, comptes: sens });
+    const perteLue = lu && lu.ok && qp < 0 ? { perte_lue: { quote_part: lu.valeurs.quote_part, date: lu.valeurs.date_decision, fait: lu.cle } } : {};
+    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec, lu, qp)}`, comptes: sens, ...perteLue });
   }
-  return { od, statuts };
+  if (!cc) return { od, statuts };
+  // lot chelsy-cc-sci-3 : inscription de la quote-part cherchée au relevé du compte courant chez la SCI ; lot chelsy-qp-prouve-1 (règle
+  // chelsy-qp-sci-cc-releve) : lue et égale à la quote-part imprimée du PV (contrepartieQpProuvee) : jambe du compte courant, écriture et statut
+  // de la SCI « prouve » ; ambigu : raison actuelle + « plusieurs » ; sinon statut et raison d'avant. Montants et dates inchangés
+  /** @type {string[]} */ const prises = [];
+  const m = auCc.length ? rapprocherCc({ an, releves: cc.releves || null, sci, pvSci, entite, maintenant, reglage: cc.reglage || null, exclues: [],
+    candidats: auCc.map((y) => ({ cle: `qp-${y.s.id}`, sorte: /** @type {'qp'} */ ('qp'), compte: String(y.s.compte_courant), date: y.o.date, debit: y.o.lignes[0].debit, credit: 0 })) }) : null;
+  for (const y of auCc) {
+    const z = m ? m.resultats[`qp-${y.s.id}`] : null;
+    if (contrepartieQpProuvee(z, { date: y.o.date, quotePart: y.quotePart })) {
+      const seg = segmentQpProuvee(/** @type {any} */ (z).date, /** @type {any} */ (z).piece), rr = `${y.preuve} ; ${seg}`;
+      y.o.statut = 'prouve'; y.o.raison = rr; y.o.lignes[0].statut = 'prouve'; y.o.lignes[0].raison = seg;
+      y.st.raison = rr; y.st.comptes = [...y.st.comptes, String(y.s.compte_courant)];
+      prises.push(/** @type {any} */ (z).ecriture);
+    } else if (z && z.etat === 'ambigu') { const rr = `${RAISON_QP_CONTREPARTIE} ; ${PLUSIEURS_CC} ; ${y.preuve}`; y.o.raison = rr; y.o.lignes[0].raison = rr; }
+  }
+  return { od, statuts, cc: { prises, releves: m ? m.releves : {} } };
+}
+
+/** lot chelsy-pv-sci3-4 : ce qui manque pour une quote-part de PERTE dont le PV est lu : une décision de l'utilisateur, pas un papier
+ * (segment bloquant de la liasse) ; remplace « décision mettant la perte à la charge des associés » */
+export const DECISION_PERTE = 'décision de l\'utilisateur sur une règle de quote-part de perte (aucune règle validée : chelsy-qp-sci-decision-ag ne couvre que le bénéfice)';
+/** lot chelsy-pv-sci3-4 : segment de la raison quand le PV listé d'une SCI en perte est lu (lirePvSci) @param {string} date @param {string} cle */
+export function segmentPerteLue(date, cle) {
+  return `PV de l'AG du ${date} lu (fait ${cle}, deux lectures, texte du PDF vérifié, signature vue) : perte attribuée aux associés lue, quote-part imprimée égale au centime à celle des comptes lus de la SCI`;
+}
+/** lot chelsy-pv-sci3-4 : motif d'une ligne de comparaison « a-prouver » dont l'écart vaut au centime la quote-part de perte lue (SEULE
+ * construction de ce texte) @param {{ date: string, fait: string, statuts?: string }} p statuts : « lus », « introuvables » ou « non lus » */
+export function motifPerteLue(p) {
+  const st = p.statuts === 'lus' ? '' : ` ; statuts ${p.statuts === 'introuvables' ? 'introuvables' : 'non lus'}`;
+  return `écart égal au centime à la quote-part de perte lue au PV de l'AG du ${p.date} (fait ${p.fait}), non passée : règle de quote-part de perte non validée (décision de l'utilisateur)${st}`;
 }
 
 /** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config et rangé lu à deux, statuts lus,
- * preuve d'une perte). @param {any} s @param {number} an @param {string} echec raison du contrôle en échec */
-function aFournirSci(s, an, echec) {
+ * preuve d'une perte). Lot chelsy-pv-sci3-4 (règle unique) : TOUT texte nouveau n'existe que si le PV listé a été lu (lu de lirePvSci, appelée
+ * seulement quand unPvListe passe) : « lecture à deux » testée sur la raison de cette lecture, statuts cherchés en vain (statuts.recherche
+ * en config) nommés, perte : décision de l'utilisateur (DECISION_PERTE) ; sans lecture (aucun PV listé ou plus d'un) : texte d'avant à l'octet.
+ * @param {any} s @param {number} an @param {string} echec raison du contrôle en échec @param {any} [lu] @param {number} [qp] */
+function aFournirSci(s, an, echec, lu = null, qp = 0) {
   const m = [];
   if (!(s.pv && Array.isArray(s.pv[String(an - 1)]) && s.pv[String(an - 1)].length)) m.push(`PV d'attribution de l'AG ${an} sur les comptes ${an - 1}`);
-  else if (/fait enregistré absent|fichier changé/.test(echec)) m.push('lecture à deux du PV listé (fait pv-sci rangé)');
-  if (!(s.statuts && s.statuts.lus === true)) m.push('statuts de la SCI');
-  if (/^PV de l'AG de la SCI : perte/.test(echec)) m.push('décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)');
+  else if (/fait enregistré absent|fichier changé/.test(lu ? (lu.ok ? '' : lu.raison) : echec)) m.push('lecture à deux du PV listé (fait pv-sci rangé)');
+  if (!(s.statuts && s.statuts.lus === true)) {
+    const rech = lu && s.statuts && typeof s.statuts.recherche === 'string' ? s.statuts.recherche.trim() : '';
+    if (rech) m.push(`statuts de la SCI (introuvables : ${rech})`);
+    else m.push('statuts de la SCI');
+  }
+  if (lu && qp < 0) m.push(DECISION_PERTE);
   return m.length ? `à fournir : ${m.join(', ')}` : 'pièces fournies : lever le contrôle nommé ci-dessus';
 }
 
 const ISO_J = /^\d{4}-\d\d-\d\d$/;
-const PREFIXES_QP = ['761', '755', '655', '661'];
-/**
- * Lot chelsy-qp-ag : preuve du rattachement d'une quote-part N-1 par le PV de l'AG de la SCI (voir quotesPartsLues).
- * @param {{ an: number, s: any, x: any, qp: number, pvSci: { cle: string, valeur: any }[], entite: string, fecN1: any[] | null,
- *   alternatives: Record<string, string[]>, comptes: { produit: string, charge: string }, maintenant: Date, fecEcarte?: string | null }} e
- * @returns {{ ok: true, date: string, raison: string } | { ok: false, raison: string }}
- */
-export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte = null }) {
-  const non = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `PV de l'AG de la SCI : ${r}` });
+const PREFIXE_PV = 'PV de l\'AG de la SCI : ';
+/** lot chelsy-pv-sci3-4 (avis M1) : SEUL contrôle « un seul PV listé en config pour les comptes N-1 » (preuvePvSci et lirePvSci)
+ * @param {any} s @param {number} an @returns {{ c: any, raison?: undefined } | { raison: string, c?: undefined }} */
+export function unPvListe(s, an) {
   const liste = s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : [];
-  if (!liste.length) return non(`aucun PV sur les comptes ${an - 1} listé en config`);
-  if (liste.length > 1) return non('plusieurs PV listés pour le même exercice : lequel fait foi n\'est pas sourcé');
-  const c = liste[0] || {};
-  const st = s.statuts;
-  if (!st || st.lus !== true || st.clause_cloture !== false || typeof st.source !== 'string' || !st.source.trim() || !/^\d{4}(-\d\d-\d\d)?$/.test(String(st.date || '')) || String(st.date) > `${an - 1}-12-31`) return non('statuts de la SCI non lus, datés après la clôture, ou clause d\'attribution à la clôture non exclue');
+  if (!liste.length) return { raison: `aucun PV sur les comptes ${an - 1} listé en config` };
+  if (liste.length > 1) return { raison: 'plusieurs PV listés pour le même exercice : lequel fait foi n\'est pas sourcé' };
+  return { c: liste[0] || {} };
+}
+/**
+ * Lot chelsy-pv-sci3-4 : lecture du PV listé de la SCI (fait « pv-sci » revalidé, texte vérifié, AG dans N, signature vue, SIREN, exercice
+ * N-1, approbation et attribution, résultat, parts et quote-part IMPRIMÉE égaux au centime aux comptes lus) : contrôles sortis de
+ * preuvePvSci, même code et même ordre ; ne juge ni les statuts, ni le sens (perte), ni le FEC N-1. Aucune valeur calculée.
+ * @param {{ an: number, s: any, x: any, qp: number, pvSci: { cle: string, valeur: any }[], entite: string, maintenant: Date }} e
+ * @returns {{ ok: true, c: any, f: any, valeurs: any, cle: string | null } | { ok: false, raison: string }}
+ */
+export function lirePvSci({ an, s, x, qp, pvSci, entite, maintenant }) {
+  const non = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `${PREFIXE_PV}${r}` });
+  const u = unPvListe(s, an);
+  if (u.raison) return non(u.raison);
+  const c = u.c;
   const f = faitEnregistre(pvSci, entite, an - 1, 'pv-sci', c.sha256, maintenant);
   if (f.raison) return non(f.raison);
   if (f.texte_verifie !== true) return non('texte du PDF non vérifié (scan ou OCR) : fait à recouper');
@@ -301,7 +373,26 @@ export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, 
   if (v.resultat_net !== x.resultat_n1) return non('résultat du PV ≠ résultat N-1 des comptes lus de la SCI');
   if (v.parts !== x.parts) return non('parts imprimées sur la ligne de l\'entité ≠ parts lues dans les comptes de la SCI');
   if (v.quote_part !== qp) return non('quote-part du PV ≠ quote-part calculée sur les comptes lus (au centime)');
-  if (qp <= 0) return non('perte : mise à la charge définitive des associés non lue (jamais prouvée ici)');
+  return { ok: true, c, f, valeurs: v, cle: cleFaitEnregistre({ entite, exercice: an - 1, sorte: 'pv-sci', empreinte: c.sha256 }) };
+}
+const PREFIXES_QP = ['761', '755', '655', '661'];
+/**
+ * Lot chelsy-qp-ag : preuve du rattachement d'une quote-part N-1 par le PV de l'AG de la SCI (voir quotesPartsLues).
+ * @param {{ an: number, s: any, x: any, qp: number, pvSci: { cle: string, valeur: any }[], entite: string, fecN1: any[] | null,
+ *   alternatives: Record<string, string[]>, comptes: { produit: string, charge: string }, maintenant: Date, fecEcarte?: string | null }} e
+ * @returns {{ ok: true, date: string, quote_part: unknown, raison: string } | { ok: false, raison: string, lu?: any }} quote_part (lot chelsy-qp-prouve-1) : quote-part IMPRIMÉE du PV, lue ; lu (lot chelsy-pv-sci3-4) : résultat de lirePvSci quand il a été appelé
+ */
+export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte = null }) {
+  const non = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `${PREFIXE_PV}${r}` });
+  const u = unPvListe(s, an);
+  if (u.raison) return non(u.raison);
+  const st = s.statuts;
+  if (!st || st.lus !== true || st.clause_cloture !== false || typeof st.source !== 'string' || !st.source.trim() || !/^\d{4}(-\d\d-\d\d)?$/.test(String(st.date || '')) || String(st.date) > `${an - 1}-12-31`) return non('statuts de la SCI non lus, datés après la clôture, ou clause d\'attribution à la clôture non exclue');
+  // lot chelsy-pv-sci3-4 : contrôle du fait (même code, même ordre) dans lirePvSci ; son résultat est rendu (lu une fois par SCI, avis M2)
+  const lu = lirePvSci({ an, s, x, qp, pvSci, entite, maintenant });
+  if (!lu.ok) return { ...lu, lu };
+  const { c, f, valeurs: v } = lu;
+  if (qp <= 0) return { ...non('perte : mise à la charge définitive des associés non lue (jamais prouvée ici)'), lu };
   if (!Array.isArray(fecN1) || !fecN1.length) return non(fecEcarte || 'FEC N-1 absent : doublon non exclu');
   // lot chelsy-sci-compte-2 : compte courant renvoyé au compte choisi : l'anti-doublon voit aussi le compte du cabinet du FEC N-1 et ses
   // alternatives (retirées du réglage dérivé, gardées dans alternatives_cabinet ; 3e relecture, MOYEN 1)
@@ -314,5 +405,5 @@ export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, 
   if (doublon) return non('montant égal (± 1 €) déjà passé au FEC N-1 : doublon possible');
   const reserve = typeof c.reserve === 'string' && c.reserve.trim() ? ` ; réserve : ${c.reserve.trim()}` : '';
   const limite = f.limite ? ` ; limite de la lecture : ${f.limite}` : '';
-  return { ok: true, date: v.date_decision, raison: `${segmentPreuvePv(v.date_decision, c.source.trim(), st.source.trim())}${reserve}${limite}` };
+  return { ok: true, date: v.date_decision, quote_part: v.quote_part, raison: `${segmentPreuvePv(v.date_decision, c.source.trim(), st.source.trim())}${reserve}${limite}` };
 }

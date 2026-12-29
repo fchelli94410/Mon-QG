@@ -1,0 +1,86 @@
+{
+ "lot": "liste-suivie-1",
+ "demande": [
+  "Fil Sécurité, 29/12 : refaire la liste des papiers suivis au début du Classement complet, avant la lecture des papiers, pour l'année du passage ; pas de nouveau robot ni de nouvel horaire",
+  "Par l'appli de secours, avec les octets comptés comme les autres appels",
+  "Ajouter ou mettre à jour les fichiers vus dans OneDrive, sans retirer une fiche ni relire un papier",
+  "OneDrive muet ou liste partielle : garder l'ancienne liste et le dire au journal",
+  "Écrire au journal le nombre de fichiers ajoutés, sans aucun nom"
+ ],
+ "existant": "La liste « pieces-liste:<domaine>:<année> » (qg_etat) n'est refaite que par api/_pieces.js › fichiersSuivis, appelée par le robot « Fiches des pièces », éteint : elle date du 20/12 (2025) et du 22/12 (2026), et noter_pieces refuse « hors de la liste suivie » tout papier rangé depuis. Réutilisé : api/_pieces.js › fichiersLMNP (même source, même filtre, une lecture OneDrive ratée = erreur, jamais une liste partielle), depot.etatLireMaj et etatEcrireSi (écriture seulement si la liste n'a pas changé entre-temps), porteEcriture (sauvegarde de moins de 26 h), la table des ops (api/_compta_acces.js) et l'appel compté du robot « Classement ». Autres façons : (a) rallumer le robot des fiches : refusé, il relit des papiers avec une IA ; (b) reprendre la liste déjà faite par op=piecesbiens : autres dossiers, sans les documents attendus par bien. ANNÉE : celle du passage, par demande écrite (reprise 2025, puis passage 2026) ; noter_pieces reçoit toujours son année (2025 pour l'avis du 29/12). VOIE : l'appel du robot « Classement », donc l'appli de secours quand le passage est lancé par le secours, avec ses octets comptés. NUIT : la tâche de nuit ne lit pas OneDrive (décidé le 28/12, octets) : la liste ne se refait donc qu'aux passages complets, par demande écrite. RETENU : une op « listesuivie » de plus, POST, robot « Classement » seul, appelée une fois au tout début du passage complet (avant tout ce que le plafond d'octets peut couper).",
+ "preuve_de_fin": "Essais verts : fichier neuf ajouté, ancien gardé, panne = ancienne liste intacte. En ligne : au Classement LMNP qui suit, la ligne « liste des papiers suivis » donne le nombre ajouté, et l'avis d'assurance rangé le 29/12 est accepté par noter_pieces.",
+ "cas_reels": [
+  {
+   "cas": "Un papier rangé dans OneDrive depuis la dernière liste",
+   "attendu": "Ajouté à la liste avec son bien ; compté « 1 ajouté » ; noter_pieces ne le refuse plus",
+   "piege": false
+  },
+  {
+   "cas": "Un fichier déjà suivi, modifié, renommé ou rangé sous un autre bien",
+   "attendu": "Sa ligne est remplacée par la nouvelle, même identifiant, compté « mis à jour », jamais en double ; seuls les champs rangés sont comparés, un par un, quel que soit l'ordre des clés rendu par la base",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier de l'ancienne liste qui n'est plus vu dans OneDrive (supprimé, archivé ou dossier déplacé)",
+   "attendu": "Gardé dans la liste et compté « gardé non vu » ; sa fiche et ses pièces lues intactes",
+   "piege": true
+  },
+  {
+   "cas": "Un dossier entier introuvable (404) alors que ses fichiers étaient dans l'ancienne liste",
+   "attendu": "Aucune erreur n'est levée par la lecture : ses fichiers sont gardés et comptés « gardés non vus » au journal, jamais retirés en silence",
+   "piege": true
+  },
+  {
+   "cas": "Rien n'a changé depuis la dernière liste",
+   "attendu": "Fichiers, documents attendus et biens identiques : aucune écriture en base, le journal dit zéro ajouté ; un document attendu ou un bien changé seul est écrit",
+   "piege": false
+  },
+  {
+   "cas": "La liste change en base pendant que OneDrive est lu",
+   "attendu": "Écriture refusée, liste en base gardée, code « changee-entre-temps » au journal",
+   "piege": true
+  },
+  {
+   "cas": "Aucune liste encore faite pour l'année du passage",
+   "attendu": "Liste créée ; tous ses fichiers comptés ajoutés",
+   "piege": false
+  },
+  {
+   "cas": "Un bien de l'ancienne liste qui n'est plus au catalogue de l'année",
+   "attendu": "Ses documents attendus et son nom restent, réunis bien par bien avec les nouveaux",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Un dossier OneDrive illisible en route, ou aucun fichier rendu : rien n'est écrit, ancienne liste gardée, code « onedrive » ou « liste-vide » ; ancienne liste de forme inattendue en base : rien n'est écrit, code « forme »",
+  "service_sature": "OneDrive ou la base muets : codes « onedrive », « lecture-ratee » ou « ecriture-ratee » ; côté robot, un délai propre de 3 minutes, puis « trop-long », toute erreur attrapée ; le Classement continue dans tous les cas, sans erreur bloquante",
+  "donnee_absente": "Pas de jeton OneDrive : réponse 503 comme les autres ops, ancienne liste gardée ; sauvegarde trop ancienne : code « sauvegarde », rien écrit"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant aafba22040d1b44a2 (sonnet), après un premier « non » de l'agent a7fdd80c8146e6882",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (année et nuit non écrites, délai du robot, comparaison des champs, dossier introuvable, réunion des documents) : fiche complétée. Second avis « pro », 0 grave ; ses trois points moyens sont repris ici : voie du secours écrite, délai par une course, documents et biens comparés aussi."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de soldes-tiers-1 (relu « pro », PR 279), qui part dans le même envoi"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fichier neuf api/_compta_liste_suivie.js ; ajouts d'une ligne dans api/compta.js, api/_compta_acces.js, compta/preuves/classement.mjs ; le fil Sécurité, qui tient les robots, a demandé ce lot"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Dates, taille (450 Ko au plus) et nombre de fichiers des listes lus en base le 29/12 ; essais avec des fichiers inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Le taux des fiches affiché baisse, car des papiers neufs sans fiche sont comptés : c'est exact. Un fichier supprimé reste listé jusqu'à la prochaine liste entière du robot des fiches. Un fichier gardé non vu peut redevenir « frais » 30 minutes pour le robot des fiches, éteint : il le dirait illisible, sans rien effacer. Octets : une lecture et une écriture de la liste (moins de 1 Mo) et une réponse de quelques nombres"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; la liste en base reste lisible par l'ancien code (même forme)"
+  }
+ }
+}

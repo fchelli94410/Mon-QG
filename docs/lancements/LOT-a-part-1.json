@@ -1,0 +1,129 @@
+{
+ "lot": "a-part-1",
+ "demande": [
+  "Franck, 29/12/2026, 8 h 39 (carte « Mettre à part ces 110 dépenses 2025 sans papier ? ») : « Oui, à part, rien déduit » ; la carte précisait : elles vont sur une ligne « non rattaché, à prouver » au 31/12/2025 ; un papier retrouvé plus tard se rattache toujours",
+  "Fil Planifier, 29/12 : seulement ces lignes, repérées par leur référence de banque et rangées en base, jamais de nom ni de montant dans le dépôt ; chaque ligne garde sa date, son montant et son « à prouver »",
+  "Fil Planifier, 29/12 : une dépense de la liste qui trouve son papier sort de la ligne ; les liens incertains, les recherches pas finies et les entrées d'argent n'y vont pas"
+ ],
+ "existant": "L'appli sait déjà écarter une dépense sans la déduire : compta/preuves/sans-justificatif.js, choix « ne-pas-compter » (contrepartie 108000, « à prouver »), pris à l'écran par la personne connectée, clé sans-justificatif:<an>, qu'aucun robot n'écrit ; journal-validable.js › leverPapiers retire ces choix du compte des lignes à prouver. Écartés : écrire dans la clé de l'utilisateur (réservée à la personne connectée) ; lui demander de cliquer (déjà répondu) ; solder le 471 au 31/12 (deux écritures et un lettrage par dépense pour le même bilan). RETENU : clé à part non-rattache:<an> = { version, accord: { le, question, reponse, nombre, total }, lignes: [{ ligne, compte, date, date_achat, montant, libelle }] }. Écrite UNE fois par ce fil, à la main en base, sur l'accord écrit de Franck, jamais remplacée, relue ensuite avec le lecteur du code ; aucune route d'écran ne l'écrit. Lue dans _compta_journal_lmnp.js › lireTete avec les choix, relue avant l'écriture, son empreinte rangée dans sources.non_rattache_sha. Elle n'entre pas dans sourcesComparees : comme plateformes, gérants et relevés, elle est dite dans LIMITES (sans-justificatif-liste.js) et rattrapée par le calcul de nuit ; donc aucun écran « à recalculer » à vie, aucun autre lecteur à changer. Même juge (contrôles communs), contrepartie = config/journal-entites.json › lmnp.non_rattache.compte (108900) à la date de banque. Lignes acceptées rangées dans non_comptees avec a_part: true (déjà comprises par leverPapiers et la réserve « sans-justificatif », non bloquante). Refus dans une liste propre sans_justificatif.a_part.refusees, sans raison bloquante de plus : la ligne refusée reste au 471 et y compte comme avant, ou suit son papier. Un choix de l'utilisateur, même refusé, passe avant : la ligne n'est pas mise à part. Comparaison au cabinet : fec-comptes.js › lignesAppli relit 108900 au 108000 dès l'entrée, contrôle du solde du 108 compris. Écran : une ligne mise à part n'est plus posée comme question ; pour la trancher autrement, ranger son papier (pas d'écran neuf dans ce lot). Règle lmnp-non-rattache inscrite dans config/decisions-compta.json et tests/regles-choix.json ; versions du journal, du branchement et du comparateur montées.",
+ "preuve_de_fin": "Essais d'abord, données inventées. Suite complète à 0 échec. Au Classement LMNP 2025 qui suit : le 108900 porte les lignes acceptées, chacune à sa date et « à prouver » ; le 471 baisse du même nombre et du même total ; charges, produits et résultat inchangés au centime. Attendu aujourd'hui : 108 lignes sur les 110 acceptées ; 2 ont un crédit du même montant et restent au 471, l'écart est dit à Franck.",
+ "cas_reels": [
+  {
+   "cas": "Virement à une personne, sans papier, dans la liste acceptée",
+   "attendu": "Débit 108900 à la date de la banque, statut « à prouver », raison « non rattaché, à prouver » ; plus au 471 ; aucune charge ; le total est celui du 31/12, comme sur la carte acceptée",
+   "piege": false
+  },
+  {
+   "cas": "Achat payé dans un relevé de carte (part #k) de la liste",
+   "attendu": "Même traitement, à la date d'achat comme les autres parts de carte",
+   "piege": true
+  },
+  {
+   "cas": "Une dépense de la liste a trouvé son papier depuis (pièce reliée, ou papier cité par le juge des pièces)",
+   "attendu": "Elle suit son papier : jamais au 108900 ; la décision est dite refusée (papier-retrouve ou papier-possible)",
+   "piege": true
+  },
+  {
+   "cas": "Le libellé, le montant, la date ou le compte de la ligne ne sont plus ceux de l'accord",
+   "attendu": "Refusée (ligne-changee), reste au 471",
+   "piege": true
+  },
+  {
+   "cas": "Un crédit du même montant existe dans le délai (deux lignes réelles)",
+   "attendu": "Remboursement possible : refusée, reste au 471 et comptée, tant que le crédit n'est pas expliqué",
+   "piege": true
+  },
+  {
+   "cas": "Une entrée d'argent glissée dans la liste",
+   "attendu": "Refusée (recette), jamais mise à part",
+   "piege": true
+  },
+  {
+   "cas": "Deux achats du même jour, même marchand, même montant, un seul dans la liste",
+   "attendu": "Seule la référence de banque écrite est mise à part",
+   "piege": true
+  },
+  {
+   "cas": "Exercice sans liste (2026)",
+   "attendu": "Journal identique à celui d'avant le lot, au centime et au champ près",
+   "piege": false
+  },
+  {
+   "cas": "Contrôle de validation de l'exercice",
+   "attendu": "Les lignes du 108900 ne comptent plus dans les lignes d'attente ni dans les lignes à prouver bloquantes ; elles restent listées, jamais « prouvées »",
+   "piege": true
+  },
+  {
+   "cas": "Écran des dépenses sans justificatif",
+   "attendu": "Une ligne mise à part n'est plus posée comme question ; pour la trancher autrement, ranger son papier (aucun écran neuf dans ce lot)",
+   "piege": false
+  },
+  {
+   "cas": "L'utilisateur a choisi lui-même « compter » ou « ne pas compter » pour une ligne de la liste, choix accepté ou refusé",
+   "attendu": "Son choix passe avant, la mise à part est ignorée pour cette ligne et dite « choix-de-l-utilisateur »",
+   "piege": true
+  },
+  {
+   "cas": "La ligne règle une facture de l'exercice précédent (dette lue)",
+   "attendu": "Le règlement de la dette passe avant ; refus dit « deja-en-charge-possible »",
+   "piege": true
+  },
+  {
+   "cas": "Achat par carte daté de l'exercice précédent, prélevé dans l'exercice",
+   "attendu": "Refusé (autre-annee) : écriture d'avant le lot, jamais au 108900",
+   "piege": true
+  },
+  {
+   "cas": "Une règle de classement range désormais la ligne (sans objet), ou elle a disparu du relevé",
+   "attendu": "Refusée (sans-objet, ligne-inconnue) ; la ligne suit sa règle",
+   "piege": true
+  },
+  {
+   "cas": "Exercice déjà validé et papier retrouvé après",
+   "attendu": "Journal figé remis tel quel (journal-fige-lmnp-1) : rien n'est reclassé tout seul",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture de 2026",
+   "attendu": "Le 108900 n'est pas repris : l'ouverture vient des comptes déposés du cabinet, inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison au cabinet, qui n'a pas de 108900",
+   "attendu": "Relu au 108000 : mêmes comptes, mêmes écarts que si la ligne était au 108000",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Clé d'une autre forme, ligne en double, nombre ou total différent de l'accord, accord sans date, montant positif : aucune mise à part, code « non-rattache-illisible » bloquant au journal, avec sa phrase d'écran ; les lignes restent au 471, les totaux restent justes",
+  "service_sature": "Lue avec les autres clés de tête : une lecture ratée lève, rien n'est écrit, l'ancien journal reste ; la clé relue avant l'écriture, un changement en route arrête le passage comme pour les choix",
+  "donnee_absente": "Pas de liste pour l'exercice : journal identique à avant ; réglage du compte absent : « reglages-absents » pour chaque ligne, rien mis à part ; champs neufs du journal facultatifs (2026 n'en a pas)"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a4f81b40ee8d70d96",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a88eb601ae3ca1446) : non, quatre points graves : charge reclassée l'année où le papier est retrouvé ; refus de la liste mis dans une raison bloquante que personne ne peut lever ; 108900 pas relu au 108 avant la neutralisation du comparateur ; clé neuve absente des lecteurs d'écran. Plan refait. Second avis, sur la règle et sur cette fiche : pro, aucun point grave, les quatre réglés. À traiter dans le code : ajouter le 108900 au contrôle du solde du 108 (fec-comptes.js) ; champs neufs facultatifs et code neuf dans forme-journaux.json et journal-message.js ; une ligne n'est dite mise à part que si son écriture finit vraiment au 108900 (dettes de l'exercice précédent, achat de carte d'avant) ; clé relue avant l'écriture ; intitulé du 108900 ; compte réglé 108xxx différent du 108000. Texte de la fiche corrigé après l'avis : ligne mise à part tranchée autrement par son papier seulement."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de liste-suivie-1 (PR 281), remis pour le même envoi ; accord de Franck écrit le 29/12 à 8 h 39"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Code : compta/preuves/sans-justificatif.js, sans-justificatif-liste.js, journal-lmnp.js, journal-message.js, fec-comptes.js, api/_compta_journal_lmnp.js, public/sans-justificatif-regles.js, config/journal-entites.json, forme-journaux.json, decisions-compta.json ; aucun autre fil n'a annoncé de lot dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Mesuré en base le 29/12, lecture seule : les 110 lignes sont toutes des débits à prouver du 471, cause unique « nature non lue » ; 108 passent les contrôles communs du juge, 2 ont un crédit du même montant ; aucune n'a de papier cité ; essais avec des chiffres inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucune charge touchée : le résultat ne peut pas changer ; un seul compte de bilan remplacé par un autre ; la liste ne vaut que pour l'exercice de sa clé ; la clé se retire pour revenir en arrière"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, ou retrait de la clé non-rattache:<an>, puis Classement LMNP ; les lignes reviennent au 471"
+  }
+ }
+}

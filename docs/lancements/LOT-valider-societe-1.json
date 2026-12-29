@@ -1,0 +1,141 @@
+{
+ "lot": "valider-societe-1",
+ "demande": [
+  "Planifier la livraison, 29/12 : « Oui, prends la validation de l'année d'une société : personne d'autre ne l'a. (…) La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+  "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société.",
+  "Ce lot, le premier de trois : savoir si le journal d'une société est à jour. Papiers en attente d'une société, puis clic « Valider » : deux lots à part. Aucun bouton ne s'allume ici.",
+  "Franck, règle 2 : jamais « probable », jamais deviné : la fraîcheur est dite avec la date du contrôle, ou pas dite."
+ ],
+ "existant": "Location meublée : trace du dernier calcul complet (lot valider-fraicheur-1 : compta/preuves/controle-complet.js, traceDe et controleLe), lue par api/_compta_valider.js. Société : rangerJournalEntite (api/_compta_journal_entite.js) refait tout le journal chaque nuit ; contenu identique = même clé de jeu, rien d'écrit, et aucune trace ; conclureSociete donne donc toujours la raison « fraîcheur pas entièrement contrôlée ». Le jeu dit ses sources (sources.classement, sources.releves) et la version du code (version_code).",
+ "methodes": "1) refaire le journal à l'ouverture : trop long. 2) comparer à l'ouverture chacune des quinze sources : second calcul à tenir à jour à chaque lot. 3) même trace que la location meublée, mêmes deux fonctions, avec la clé du jeu rangé à la place de « calcul » : choisie, gratuite, une petite clé en base par société et par année.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées : vraie opération du journal d'une société sur une base en mémoire, puis vraie route. npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule, après la première nuit : trace 2025 présente pour chaque société, même clé que le jeu actif, raison « fraîcheur » absente, autres raisons inchangées.",
+ "cas_reels": [
+  {
+   "cas": "Passage qui refait un journal identique (« deja »)",
+   "attendu": "trace base-journal-controle:<société en minuscules>:<année> écrite : année, clé du jeu actif, heure du DÉBUT du passage ; jeu et marque de fin non réécrits ; réponse du robot inchangée, plus « verifie : true »",
+   "piege": false
+  },
+  {
+   "cas": "Passage qui range un nouveau journal",
+   "attendu": "trace écrite après l'ajout et après la dernière relecture de la fiche de validation, avec la clé du nouveau jeu",
+   "piege": false
+  },
+  {
+   "cas": "Passage qui s'arrête avant la fin : ouverture illisible, base coupée, calcul en erreur",
+   "attendu": "trace annulée (« calcul » nul) dès que la fiche de validation est lue à l'état « absente » (etatGel, jamais le seul nul de gelEntite), avant l'ouverture et le calcul ; bonne seulement à la fin, après une réponse « ok » non figée ; une exception est rendue inchangée, après une nouvelle annulation si la première a manqué ; heure prise avant la première lecture ; fiche de validation non lue : trace précédente gardée, avec son heure, deux jours au plus",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé dont un contrôle est faux (soldes, équilibre, écart sans cause : controlesOk faux)",
+   "attendu": "trace écrite : elle dit « refait en entier », jamais « juste » ; le contrôle faux reste une raison de jugerJournal, sur son nombre",
+   "piege": true
+  },
+  {
+   "cas": "Trace impossible à annuler ou à écrire (base fermée à l'écriture, sauvegarde trop vieille)",
+   "attendu": "le journal se range comme aujourd'hui, même résultat ; réponse « verifie : false », dite par le robot en une phrase sans nombre ni nom ; l'annulation manquée est retentée à la fin",
+   "piege": true
+  },
+  {
+   "cas": "Journal provisoire d'un exercice en cours",
+   "attendu": "aucune trace, ni annulée ni écrite ; réponse inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Année validée, journal figé, ou fiche de validation illisible",
+   "attendu": "trace ni annulée ni écrite, réponse inchangée ; l'écran montre « validée » sans regarder la trace",
+   "piege": true
+  },
+  {
+   "cas": "Fiche de validation apparue pendant le calcul",
+   "attendu": "aucune bonne trace pour un jeu autre que le validé ; réponse du gel inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Écran : trace de la clé du jeu actif, faite aujourd'hui ou hier (jour de Paris), même version du code, mêmes classement et relevés actifs que ceux du journal, mêmes réglages",
+   "attendu": "jugement rendu avec a_jour vrai : la raison « fraîcheur » disparaît, toutes les autres restent, mêmes nombres ; réponse avec « controle_le » ; la page écrit pour une société « Recalculé le <jour, heure>, avec les papiers déjà lus » (la nuit, relevés, papiers et FEC ne sont pas relus) ; phrase de la location meublée inchangée",
+   "piege": false
+  },
+  {
+   "cas": "Réglages de la société changés depuis le passage (compte, règle, PV listé, choix comptable, nom du donateur cité), sans nouvelle version du journal",
+   "attendu": "la trace porte l'empreinte des réglages que lit le journal d'une société, écrite et comparée par une seule fonction : fichiers nommés dans une liste fermée (journal, classement, liasse IS (liasse_is.json), cases de la liasse (liasse-cases.json), choix comptables, versions des lecteurs, comptes suivis, ouvertures, formats de relevés) et valeurs citées par od.don.donateurs ; différente ou absente = raison « fraîcheur » ; aucune clé de journal ne change ; un essai suit les imports de compta/faits/journal-entite.js (hors api/), plus les réglages lus directement par api/_compta_journal_entite.js, _compta_journal.js et ouverture-lue.js ; il échoue sur tout réglage hors liste, sauf exceptions nommées avec leur raison (annees-jugees.json : décide seulement si l'on calcule)",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages en même temps (le robot redemande après une réponse perdue)",
+   "attendu": "la trace porte la clé rendue par le passage lui-même ; trace d'un jeu qui n'est plus actif, ou annulée par l'autre passage : pas fraîche",
+   "piege": true
+  },
+  {
+   "cas": "Journal pas demandé la nuit (préparation refusée, classement en échec), ou source non comparée à l'ouverture changée après le passage (inventaire, grand livre, FEC, ouverture, pièces)",
+   "attendu": "l'heure du dernier recalcul est montrée, deux jours au plus, jamais « à jour maintenant » ; le clic, lot à part, refera tout le calcul",
+   "piege": true
+  },
+  {
+   "cas": "Trace absente, d'un autre jeu, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+   "attendu": "raison « Fraîcheur du journal pas entièrement contrôlée », comme aujourd'hui ; heure non rendue",
+   "piege": true
+  },
+  {
+   "cas": "Classement ou relevés rangés de nouveau après le journal (jeu actif différent de sources.classement ou sources.releves), ou version du code du journal différente de celle de l'appli",
+   "attendu": "état « bloque », une seule raison « Le journal est à recalculer », aucun nombre ni papier, comme la location meublée ; comparé avant la trace",
+   "piege": true
+  },
+  {
+   "cas": "Journal ancien sans sources.classement, sources.releves ou version_code",
+   "attendu": "champ absent = « à recalculer », jamais une erreur de page ; champ présent à nul et aucun jeu actif = pas de trace fraîche, raison « fraîcheur », les autres raisons restent ; nul et un jeu actif = « à recalculer »",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison des sources à l'ouverture",
+   "attendu": "seule la clé du dernier jeu est lue (marques de fin), jamais son contenu : un classement entier n'est pas téléchargé pour une page",
+   "piege": true
+  },
+  {
+   "cas": "Trace fraîche et plus aucune raison pour une société",
+   "attendu": "jamais « prêt » dans ce lot : controlesLus et choixLus ne lisent que la location meublée, la raison « Contrôle non lu » reste ; aucun bouton, aucune clé « calcul » rendue ; le clic refuse toujours une société (400)",
+   "piege": true
+  },
+  {
+   "cas": "Trace d'une société lue pour une autre société, ou pour la location meublée",
+   "attendu": "impossible : la clé porte la société ; la clé de la location meublée (base-journal-controle:<année>) ne change pas",
+   "piege": true
+  },
+  {
+   "cas": "Autre société et autre année, réglages inventés",
+   "attendu": "même comportement ; aucune société, année ni compte dans le code ou les tests",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Trace de forme inconnue : comptée absente, raison « fraîcheur ».",
+  "service_sature": "Écriture de la trace refusée ou ratée : résultat du journal gardé, « verifie : false » dit par le robot ; lecture de la trace ou d'une marque de fin ratée à l'écran : 503 et phrase, comme les autres lectures.",
+  "donnee_absente": "Aucune trace (première nuit, autre année) : raison « fraîcheur », jamais « prêt »."
+ },
+ "avis_avant_code": {
+  "relecteur": "deux agents indépendants neufs (29/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : réglages non comparés, un réglage changé sans nouvelle version aurait laissé dire « à jour » ; corrigé par une empreinte des réglages. Second avis « pro », 0 grave : liste des réglages complétée, périmètre de l'essai, sources nulles, fiche de validation non lue ; tous repris dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots valider-lecture-2, valider-fraicheur-1 et grand-livre-entite-1 en ligne depuis le 29/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_journal_entite.js (demanderJournal ; une ligne dans rangerJournalEntite pour rendre la clé rangée), compta/preuves/controle-complet.js, un module des réglages, api/_faits.js (lecture de la clé du dernier jeu), api/_compta_valider.js, compta/preuves/pieces-entite.mjs (une phrase), public/valider-annee-regles.js et valider-annee.js (une phrase), tests. Fils Chelsy et FCI prévenus le 29/12 ; branches comparées juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Une clé de plus par société et par année, moins de 400 octets, toujours écrasée, par depot.etatEcrire après porteEcriture (sauvegarde vérifiée), remplaçables dans les tests ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire frais un journal qui ne l'est pas : même clé de jeu, heure du début, deux jours au plus, sources et réglages comparés. Code du calcul changé sans nouvelle version du journal : pas vu à l'écran avant le passage de la nuit, même limite que la location meublée. Casser le calcul de nuit : l'échec de la trace ne change pas le résultat du journal. Aucun chiffre, aucune version de journal ne change."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la raison « fraîcheur » revient ; la clé en base reste sans lecteur, sans effet."
+  }
+ }
+}

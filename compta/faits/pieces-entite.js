@@ -14,11 +14,12 @@ import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { jugeLiasseA1, pageDe, ENTETES } from '../preuves/liasse-is-pages.js';
 import { LIASSE_CASES } from './liasse-cases.js';
 import { lireComptesSci } from './comptes-sci.js';
+import { lireReleveCc } from './cc-sci.js';
 import { lireAttestation, champsAttestation, lireStatuts, champsStatuts, lirePvAffectation, lirePvDecisions, champsPv, jeuJur } from './juridique.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
-export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'], liasse: LECTEURS['liasse-entite'], sci: LECTEURS['sci-entite'], jur: LECTEURS['jur-entite'] }; // sci : lot C2-SCI-A ; jur : lot C2-FG1a-1 (attestation de détention du capital)
+export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'], liasse: LECTEURS['liasse-entite'], sci: LECTEURS['sci-entite'], jur: LECTEURS['jur-entite'], cc: LECTEURS['cc-entite'] }; // cc : lot chelsy-cc-sci-3 (relevé du compte courant chez une SCI) ; sci : lot C2-SCI-A ; jur : lot C2-FG1a-1 (attestation de détention du capital)
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MT = String.raw`-?\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}`;
 /** « -1 234,56 » → centimes entiers */ // inventé
@@ -244,7 +245,7 @@ export function lireReleveNotaire(texte) {
 }
 
 /**
- * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string, sci?: { id: string, an: number, siren_entite: string, siren_sci: string } }} p
+ * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur' | 'cc'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string, sci?: { id: string, an: number, siren_entite: string, siren_sci: string }, cc?: { id: string, an: number, compte: string } }} p
  */
 /** Lot FCI-B2-3-3a-1 (gl-entite-v3) : libellé imprimé du compte, mention de suite de page « (Suite) » et espaces en trop retirés, rien d'autre */
 export const libCompte = (/** @type {string} */ l) => String(l || '').replace(/\(\s*Suite\s*\)\s*$/i, '').replace(/\s+/g, ' ').trim();
@@ -288,6 +289,18 @@ export function faitsPiece(sorte, p) {
       champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, rf_associe: r.rf_associe, raison_rf: r.raison_rf, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
   }
+  if (sorte === 'cc') { // lot chelsy-cc-sci-3 : relevé du compte courant chez une SCI ; position 0 = tête (ou refus du relevé entier), puis une écriture par fait
+    if (!p.cc) throw new Error('SCI du relevé non réglée');
+    const r = lireReleveCc(p.texte, { an: p.cc.an, compte: p.cc.compte });
+    const k = (/** @type {number} */ i) => cleFait({ type: 'cc', sha: p.empreinte, position: i, version });
+    if (r.refus.length) { faits.push([k(0), { reference: p.cc.id, date: null, champs: { sci: p.cc.id, refus: r.refus.join(' ; ') }, texte_sha: ts }]); return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) }; }
+    const t = /** @type {{ debit: number, credit: number, solde: number }} */ (r.total);
+    faits.push([k(0), { reference: p.cc.id, date: r.au, periode_imprimee: `${r.du}/${r.au}`, libelle_imprime: r.lib, montant: t.solde,
+      champs: { sci: p.cc.id, denomination: r.denomination, compte: r.compte, du: r.du, au: r.au, debit: t.debit, credit: t.credit, solde: t.solde }, texte_sha: ts }]);
+    for (const x of r.ecritures) faits.push([k(x.position), { reference: r.compte, date: x.date, libelle_imprime: x.libelle, montant: x.debit || x.credit,
+      champs: { etiquette: 'ecriture', sci: p.cc.id, piece: x.piece, journal: x.journal, debit: x.debit, credit: x.credit, solde: x.solde }, texte_sha: ts }]);
+    return { doc: docDe(p, version, ts), faits, refus: [] };
+  }
   if (sorte === 'jur') { // lot C2-FG1a-1 / FG1a-3 : chaque pièce passée à TOUS les lecteurs (0 = attestation, 1 = statuts, 2 = PV à résolutions, 3 = PV de l'associé unique), refus dans les faits ;
     // le jeu classe la pièce par son nom actuel (un renommage ne demande aucune relecture) ; contrôles dans le jeu
     faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 0, version }), { date: null, champs: champsAttestation(lireAttestation(p.texte)), texte_sha: ts }]);
@@ -326,7 +339,8 @@ export function grandsLivresEnDoute(gl) {
  * l'exercice. Valeur absente ou en double = « à prouver ».
  * fac : factures lues sans refus (n°, date, T.T.C., taux, lignes) ; une facture refusée ou un n° en double = « à prouver ».
  * sci (lot C2-SCI-A) : une ligne par SCI attendue (attendus = ids réglés) ; aucune pièce, deux pièces ou une pièce refusée = « à prouver ».
- * @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant @param {string[]} [attendus] @param {any} [jur] config jur (siren_entite, signes), lot C2-FG1a-1
+ * cc (lot chelsy-cc-sci-3) : un relevé du compte courant par SCI attendue ; aucun, plusieurs ou refusé = « à prouver ».
+ * @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur' | 'cc'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant @param {string[]} [attendus] @param {any} [jur] config jur (siren_entite, signes), lot C2-FG1a-1
  */
 export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = [], jur = null) {
   const mot = `${sorte}-${String(entite).toLowerCase()}`, version = VERSIONS[sorte];
@@ -400,6 +414,19 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = [], jur
     }
     for (const x of lus) if (!x.faits.some(([, v]) => v.champs && attendus.includes(v.champs.sci))) aProuver.push(`pièce ${x.doc[1].nom} : SCI non réglée`);
     contenu = { regle: 'comptes annuels des SCI dont l\'entité est associée (lus par programme) : résultat N et N-1 en centimes, régime (2072), parts de l\'entité sans mouvement, affectation du résultat N-1 lue dans les capitaux propres ; aucune écriture', version_code: version, docs: lus.map((x) => x.doc[0]), sci, a_prouver: aProuver };
+  } else if (sorte === 'cc') { // lot chelsy-cc-sci-3 : un relevé par SCI attendue ; aucun, plusieurs ou refusé = « à prouver »
+    /** @type {any[]} */ const releves = [];
+    const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));
+    for (const id of attendus) {
+      const ls = lus.filter((x) => x.faits.some(([k, v]) => pos(k) === 0 && v.champs && v.champs.sci === id));
+      if (ls.length !== 1) { aProuver.push(`SCI ${id} : ${ls.length ? 'plusieurs relevés du compte courant chez la SCI rangés' : 'relevé du compte courant chez la SCI non rangé'}`); continue; }
+      const [kt, t] = /** @type {[string, any]} */ (ls[0].faits.find(([k]) => pos(k) === 0));
+      if (t.champs.refus) { aProuver.push(`SCI ${id} : ${t.champs.refus}`); continue; }
+      const ecritures = ls[0].faits.filter(([k]) => k !== kt).sort(([a], [b]) => pos(a) - pos(b))
+        .map(([k, v]) => ({ date: v.date, piece: v.champs.piece, journal: v.champs.journal, libelle: v.libelle_imprime, debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde, fait: k }));
+      releves.push({ sci: id, doc: ls[0].doc[0], fait: kt, denomination: t.champs.denomination, lib: t.libelle_imprime, compte: t.champs.compte, du: t.champs.du, au: t.champs.au, debit: t.champs.debit, credit: t.champs.credit, solde: t.champs.solde, ecritures });
+    }
+    contenu = { regle: 'relevé du compte courant de l\'entité chez chaque SCI réglée (extrait du grand livre de la SCI : dénomination en tête, période = exercice, un compte, écritures lues par le solde progressif, Total = somme des lignes) ; aucune écriture', version_code: version, docs: lus.map((x) => x.doc[0]), releves, a_prouver: aProuver };
   } else if (sorte === 'not') {
     /** @type {any[]} */ const releves = [];
     const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));

@@ -1,0 +1,155 @@
+{
+  "lot": "valider-societe-2",
+  "demande": [
+    "Planifier la livraison, 29/12 : « La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+    "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société ; deuxième de trois lots (fraîcheur faite, clic ensuite).",
+    "Franck, règle 2 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente ; jamais « probable », jamais deviné ; un chiffre à prouver reste à prouver."
+  ],
+  "existant": "jugerJournal (compta/preuves/journal-validable.js) : location meublée, un papier attendu va dans en_attente (classerAttente, leverPapiers) ; société, tout « à prouver » bloque et l'écran dit les papiers « Pas mesuré ». Le jugement d'un papier manquant d'une société existe déjà pour les cases de la liasse : liste fermée et commune config/liasse-attente.json, lue par compterEtape38 (compta/faits/liasse-etape38.js : juger, compte). Vu en base le 29/12 (lecture seule) : Chelsy 2025, 6 jambes à prouver, 4 comptes, 1 point sans écriture ; FCI 2025, 140 jambes, 41 comptes ; presque toutes les raisons de FCI sont hors de la liste.",
+  "methodes": "1) une seconde liste de papiers pour le journal : deux jugements d'un même papier, refusé. 2) lever tout « à prouver » qui cite une pièce : une nature inconnue ou une lecture ratée passerait pour un papier manquant, refusé. 3) même liste et mêmes fonctions que l'étape 38, sorties de compterEtape38 sans changer leur calcul, appliquées aux jambes, comptes et points du journal : choisie, gratuite ; un papier ajouté à la liste par les fils des sociétés vaut aussitôt aux deux endroits.",
+  "preuve_de_fin": "Tests écrits avant le code, un par cas, données inventées, plus tous les tests existants de l'étape 38 inchangés ; vraie route de l'écran ; npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : mêmes montants et mêmes statuts au journal, nombre de lignes, de comptes et de points en attente de chaque société égal au décompte fait à part en base.",
+  "cas_reels": [
+    {
+      "cas": "Jambe « à prouver » dont la raison est entièrement dans la liste (au moins un papier nommé, autres segments liés)",
+      "attendu": "comptée une fois dans en_attente avec le nom du papier de la liste (texte générique, jamais un nom de tiers ni un compte ; deux papiers sur une raison : une ligne, les deux noms) et son montant ; retirée du nombre des lignes à prouver ; reste « à prouver » au grand livre",
+      "piege": false
+    },
+    {
+      "cas": "Jambe dont la pièce manquante est un cas nommé (pieceManque de l'écriture, cas de la liste, posé sur son compte)",
+      "attendu": "en attente seulement si la raison de la jambe est exactement la constante RAISON_SANS_TIERS (journal-entite.js), que la source est celle d'une seule écriture et que la pièce est posée sur ce compte ; toute autre raison garde sa cause : bloque ; un cas hors liste (relevé non relié) reste bloquant",
+      "piege": false
+    },
+    {
+      "cas": "Raison à moitié dans la liste : un papier et un segment inconnu, une réserve, une lecture ratée",
+      "attendu": "bloque, comme à l'étape 38 (règle du pire)",
+      "piege": true
+    },
+    {
+      "cas": "Raison qui cite une « pièce à fournir » hors de la liste (avance entre sociétés, loyer du bureau, cotisation, note de frais)",
+      "attendu": "bloque encore ; la liste n'est pas élargie ici : chaque papier y entre par le lot de sa société, avec sa source",
+      "piege": true
+    },
+    {
+      "cas": "Compte de la balance « à prouver »",
+      "attendu": "levé seulement si la fonction compte de l'étape 38 le dit en attente, ET si chacune de ses jambes à prouver est levée, ET si chaque point à prouver qui le cite, sous son numéro, son numéro du grand livre ou celui d'un compte de même correspondance (réglage correspondance, dans les deux sens), est lui-même en attente ; une seule cause bloquante et il bloque ; un compte à prouver seulement parce qu'un point cite son compte de correspondance reste bloquant, ses lignes de comparaison aussi (l'élargir : autre lot)",
+      "piege": true
+    },
+    {
+      "cas": "Compte « à prouver » par le seul réglage (convention d'un dépôt à terme non rangée), avec ou sans jambe à prouver, compte de banque suivi compris",
+      "attendu": "le réglage (comptes_a_prouver des réglages reçus par jugerJournal) est une cause parmi les autres : compte levé seulement si toutes les conditions du cas « Compte de la balance » tiennent, une jambe de banque à prouver le bloque ; papier du réglage compté une fois par compte, à part des jambes, montant non mesuré",
+      "piege": false
+    },
+    {
+      "cas": "Point « à prouver » (élément de statuts, avec ou sans écriture ; exemple : quote-part sans PV d'attribution)",
+      "attendu": "texte jugé « quoi : raison », comme à l'étape 38 ; en attente, un point, montant non mesuré ; hors liste (banque reprise du cabinet comprise) : bloque",
+      "piege": false
+    },
+    {
+      "cas": "Ligne de comparaison au grand livre de l'expert-comptable, montants égaux, « à prouver » seulement parce que son compte l'est",
+      "attendu": "levée seulement si egal est vrai et que chaque compte de l'appli de la ligne est prouvé, repris ou levé, un au moins étant levé ; « compte/auxiliaire » jugé sur son compte ; compte introuvable ou liste vide : bloque ; jamais comptée une seconde fois en attente",
+      "piege": false
+    },
+    {
+      "cas": "Ligne de comparaison en écart « à prouver », sans cause, ou de cause « explique » avec un statut « à prouver »",
+      "attendu": "bloque toujours, même règle que la location meublée : un papier manquant n'explique pas un écart ; Franck en est averti (règle 17)",
+      "piege": true
+    },
+    {
+      "cas": "Statut du résultat avant impôt « à prouver »",
+      "attendu": "levé seulement si chaque ligne de comparaison des classes 6 et 7 est prouvée, reprise ou levée, une au moins étant levée",
+      "piege": true
+    },
+    {
+      "cas": "Jambe de banque, de carte ou de virement interne « à prouver »",
+      "attendu": "jamais levée : faute du moteur, pas un papier, comme pour la location meublée ; banque = comptes suivis, banque reprise du cabinet (banque_cabinet.compte), carte, virement interne et tout compte 512 ou 58",
+      "piege": true
+    },
+    {
+      "cas": "Ligne au compte d'attente (471 à 475 ou compte d'attente réglé)",
+      "attendu": "levée si sa jambe est en attente d'un papier de la liste ; sinon la raison « opération en face pas encore reliée » reste, sur le nombre restant ; jamais les deux",
+      "piege": true
+    },
+    {
+      "cas": "Mouvement repris du cabinet, jambe reprise de N-1, statut inconnu",
+      "attendu": "inchangé : le repris du cabinet bloque, la reprise de N-1 ne bloque pas",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs jambes de la même écriture en attente ; deux à-nouveaux de sens contraire, même papier",
+      "attendu": "chaque jambe est une ligne ; montant par écriture = le plus grand du total des débits et du total des crédits en attente ; papiers différents dans la même écriture : lignes comptées, « montant non mesuré » ; aucun montant négatif. Écriture d'origine « ouverture » : ses jambes ne se répondent pas, montant = somme des |débit − crédit| de chaque jambe levée, chacune sous son papier (la règle des papiers différents ne vaut pas pour elle)",
+      "piege": true
+    },
+    {
+      "cas": "Le journal ne se recoupe pas : liste rangée des lignes à prouver différente des jambes douteuses du journal (repris du cabinet compris : ni prouvées, ni reliées, ni reprises de N-1), par numéro, compte, montant et raison",
+      "attendu": "rien n'est levé, tout bloque comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Nombres des raisons restantes",
+      "attendu": "chaque champ « à prouver » (jambes, balance, points, comparaison) baisse du nombre levé et disparaît à zéro ; la liste rangée des lignes à prouver, comptée un, disparaît seulement si toutes les jambes sont levées",
+      "piege": false
+    },
+    {
+      "cas": "Papier levé et plus aucune autre raison",
+      "attendu": "jamais « validable » : tout papier levé figure dans en_attente, avec son nom ; le même papier, mesuré (jambe) et non mesuré (compte ou point), sort en deux motifs ; total levé = total des motifs rendus ; journal-corrections.js, qui lit ce jugement, rend toujours « recalcul-non-validable » pour une société qui a des papiers en attente",
+      "piege": true
+    },
+    {
+      "cas": "Autres contrôles de la société : ventes à prouver, relevé non contrôlé, écart sans cause, solde de banque faux",
+      "attendu": "bloquent toujours, sur leur nombre",
+      "piege": true
+    },
+    {
+      "cas": "Écran d'une société",
+      "attendu": "papiers en attente : nombre et montant du jugement, « au moins » tant qu'une raison restante porte le code a-prouver ou repris-cabinet, dit « virement interne à prouver », ou porte sur la liste des lignes ou des ventes à prouver, papiers sans montant dits « montant non mesuré » ; plus jamais « Pas mesuré » ; jamais « prêt » dans ce lot (raison « Contrôle non lu »), aucun bouton",
+      "piege": false
+    },
+    {
+      "cas": "Année validée ou journal à recalculer",
+      "attendu": "réponse inchangée, aucun papier recompté",
+      "piege": true
+    },
+    {
+      "cas": "Location meublée et compteur de l'étape 38",
+      "attendu": "résultats identiques, à l'octet, avant et après : mêmes essais, plus un essai qui compare les deux sorties sur un journal inventé",
+      "piege": true
+    },
+    {
+      "cas": "Autre société, autre année, réglages vides, sans comptes_a_prouver",
+      "attendu": "même comportement, aucune erreur ; aucune société, année ni compte dans le code",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jambe, raison, point ou balance de forme inconnue : la forme (listes, objets, balance) est contrôlée dans journal-validable.js avant tout appel aux fonctions de l'étape 38 ; forme inconnue : rien n'est levé, jamais une exception.",
+    "service_sature": "Aucune lecture nouvelle : jugement fait sur le journal déjà lu ; lecture ratée = 503, inchangé.",
+    "donnee_absente": "Liste rangée des lignes à prouver absente ou raison absente : rien n'est levé."
+  },
+  "avis_avant_code": {
+    "relecteur": "trois agents indépendants neufs (29/12/2026)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : papier levé mais non rendu, compte cité sous son numéro du grand livre, pièce nommée qui cachait une autre raison. Deuxième « non » : montant faux sur les à-nouveaux de sens contraire. Troisième « pro », 0 grave : forme contrôlée avant tout appel, correspondance, ouverture à deux papiers. Tout est repris dans les cas."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot valider-societe-1 relu « pro », essais de la branche à 0 échec le 29/12 ; liste de l'étape 38 version 8 dans recette."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Touchés : compta/faits/liasse-etape38.js (jugement d'une jambe, d'un point et d'un compte nommés et exportés, règles et résultats inchangés), compta/preuves/journal-validable.js, compta/preuves/valider-annee.js, api/_compta_valider.js, tests. config/liasse-attente.json non touché. Fils Chelsy et FCI prévenus."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée ni accès nouveau ; rien n'est écrit en base."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Dire en attente une vraie faute : liste fermée, règle du pire, recoupement complet du journal, banque et écarts jamais levés. Changer le compteur de l'étape 38 : mêmes règles, fonctions nommées, essais existants inchangés. Aucun statut, montant ni version de jeu ne change."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : toutes les raisons redeviennent bloquantes ; rien en base."
+    }
+  }
+}

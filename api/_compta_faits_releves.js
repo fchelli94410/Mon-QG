@@ -14,7 +14,7 @@ import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { facturesControlees, annuelsControles, fraisControles, ventesControlees, achatsControles, ventesEtapeC, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
 import { soldesClientsN1 } from '../compta/faits/ventes-entite.js';
-import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
+import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS, entreesAvenant } from '../compta/faits/banque-entite.js';
 import { jeuBanqueProvisoire, nomJeuClassementProvisoire, STATUT_PROVISOIRE } from '../compta/faits/banque-entite.js'; // lot 2026-prov-2
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { rangerTvaEntite } from './_compta_faits_tva.js';
@@ -149,6 +149,7 @@ export const manqueSeulementLaFin = (/** @type {any} */ v) => Array.isArray(v.a_
  * Population = lignes du journal de banque des relevés du jeu « releves-<entité> » actif, qui doit être complet (sinon rien écrit).
  * @param {number} an @param {string} entite
  * @param {{ faits?: ReturnType<typeof creerFaits>, journal?: typeof journalDesReleves, autres?: (an: number, entite: string) => Promise<any[]>, maintenant?: Date }} [d]
+ *   lot FCI-34-471-causes-1 : état des relevés des autres comptes (etatAutresComptes, même lecteur du journal) passé au classement
  */
 export async function rangerClassementEntite(an, entite, d = {}) {
   if (entite === 'LMNP' || !reglesDe(entite)) return { ok: false, erreur: 'entité sans règles de classement' };
@@ -164,6 +165,7 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   if (docs.some((x) => !journal.has(x.doc.split(':')[1]))) return { ok: false, erreur: 'relevé absent du journal de banque : classement non calculé' };
   const lignes = docs.flatMap((x) => { const sha = x.doc.split(':')[1]; return /** @type {any} */ (journal.get(sha)).lignes.map((/** @type {any} */ l) => ({ id: `${x.compte}|${sha}|${l.rang}`, compte: x.compte, date: l.date_op, montant: l.montant, libelle: l.libelle })); });
   const autres = await (d.autres || lignesAutresComptes)(an, entite);
+  const autresEtat = await etatAutresComptes(an, entite, faits, autres, d.journal || journalDesReleves); // lot FCI-34-471-causes-1 (C1)
   const docs2 = await facturesControlees(an, entite, faits); // lot FCI-31b-1 : relevés de factures contrôlés (famille 2)
   const annuels = await annuelsControles(an, entite, faits); // lot FCI-31b-2 : relevés annuels et historique des titres contrôlés (familles 13, 14)
   const frais = await fraisControles(an, entite, faits); // lot FCI-31c-2b-1 : notes de frais et relevés de km (famille 7)
@@ -178,7 +180,8 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
   const documents = entrees.length ? Object.fromEntries(await Promise.all(entrees.map(async (x) => [x.id, x.id === 'factures' ? docs2.documents : (annuels.find((a) => a.id === x.id) || { jeu: (await faits.jeuActif(nomJeuDocuments(entite, x.id), an))?.cle ?? null }).jeu]))) : null;
-  const entrees2 = { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes, achats, ventesC };
+  const avenants = await avenantsRanges(reglesDe(entite), faits); // lot FCI-32-9 : avenant signé rangé en base (une clé lue, jamais le scan)
+  const entrees2 = { lignes, autres, autresEtat, releves: rel.cle, ...docs2, documents, annuels, frais, ventes, achats, ventesC, avenants };
   const { jeu, fin, juge } = prov ? jeuBanqueProvisoire(entite, an, entrees2, d.maintenant || new Date(), rel.valeur) : jeuBanqueEntite(entite, an, entrees2, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   if (prov) return { ok: true, provisoire: true, code: 'fin-annee', statut: STATUT_PROVISOIRE, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: null, sansLigne: null, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
@@ -186,6 +189,22 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   let tva;
   if (reglesDe(entite).tva) try { tva = await rangerTvaEntite(an, entite, { faits, classement: jeu, ventes, factures: docs2.factures, achats: achats ? achats.factures : [], maintenant: d.maintenant }); } catch (e) { tva = { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) }; }
   return { ok: true, tva, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, achatsRelies: juge.achatsRelies, ecrites };
+}
+
+/**
+ * Lot FCI-32-9 : pour chaque entrée de documents qui porte l'empreinte d'un avenant signé (entreesAvenant), lit la seule clé
+ * « piece_lue:<empreinte> » (écrite par lire_piece_jointe) : rangé = objet avec noms non vides (même test que raisonEmpreinte).
+ * Le scan n'est jamais relu, son texte (texte-piece:) jamais lu. Aucune entrée = aucune lecture. Base muette : l'erreur remonte
+ * (classement non calculé pour ce passage, jeu précédent gardé), jamais lue comme « non rangé ».
+ * @param {any} cfg @param {{ lire: (c: string[]) => Promise<Map<string, any>> }} faits
+ */
+export async function avenantsRanges(cfg, faits) {
+  const out = [];
+  for (const e of entreesAvenant(cfg)) {
+    const cle = `piece_lue:${e.scan}`, v = (await faits.lire([cle])).get(cle);
+    out.push({ ...e, range: !!v && typeof v === 'object' && Array.isArray(v.noms) && v.noms.length > 0 });
+  }
+  return out;
 }
 
 /** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */
@@ -201,11 +220,69 @@ export async function lignesAutresComptes(/** @type {number} */ an, /** @type {s
 }
 
 /**
+ * Lot FCI-34-471-causes-1 (C1, avis G1 et M8) : relevés de l'exercice de chaque AUTRE compte suivi complets ou non, sans 2e calcul de
+ * complétude : états par soldesDuJeu (même calcul que lignesSoldes), relevés du champ docs de la même valeur de jeu. Compte « complet »
+ * seulement si : un jeu actif d'une de ses entités est « complet » (true) et le porte « prouve » avec au moins un relevé ; aucun jeu actif
+ * d'une de ses entités ne le porte non prouvé ; CHAQUE relevé du compte dans ces jeux est au journal de banque à la version du lecteur
+ * (journalDesReleves, même garde que rangerClassementEntite) ; chaque ligne lue du compte vient d'un de ces relevés. Valeur illisible :
+ * jamais complet. Fonction pure. @param {{ an: number, comptes: any[], jeux: Map<string, any>, journal: Set<string> | Map<string, any>, lignes: any[] }} e
+ * @returns {Record<string, { complet: boolean, cle: string | null }>}
+ */
+export function jugerAutresReleves({ an, comptes, jeux, journal, lignes }) {
+  /** @type {Record<string, { complet: boolean, cle: string | null }>} */ const out = {};
+  const deLexercice = (/** @type {any} */ c) => (!c.debut || String(c.debut) <= `${an}-12-31`) && (!c.fin || String(c.fin) >= `${an}-01-01`);
+  for (const c of comptes.filter(deLexercice)) {
+    let prouve = null, non = null;
+    /** @type {Set<string>} */ const shas = new Set();
+    for (const E of c.entites || []) {
+      const a = jeux.get(E);
+      if (!a) continue;
+      const v = a.valeur && typeof a.valeur === 'object' ? a.valeur : null;
+      const docs = v && Array.isArray(v.docs) ? v.docs.filter((/** @type {any} */ d) => d && d.compte === c.id) : null;
+      let s = null;
+      try { s = v && Array.isArray(v.comptes) && Array.isArray(v.a_prouver) ? soldesDuJeu(a) : null; } catch { s = null; }
+      const l = s ? s.lignes.find((/** @type {any} */ x) => x.compte === c.id) : null;
+      const porte = !!l || !!(docs && docs.length);
+      if (!porte && s && docs) continue; // jeu lisible qui ne porte pas ce compte
+      const bon = !!s && v.complet === true && !!l && l.statut === 'prouve' && !!docs && docs.length > 0
+        && docs.every((/** @type {any} */ d) => typeof d.doc === 'string' && journal.has(d.doc.split(':')[1]));
+      if (bon) { prouve = prouve || a.cle; for (const d of /** @type {any[]} */ (docs)) shas.add(d.doc.split(':')[1]); } else non = non || a.cle || null;
+    }
+    const lu = lignes.filter((x) => x && x.compte === c.id).every((x) => shas.has(String(x.id).split('|')[1]));
+    const complet = !!prouve && !non && lu;
+    out[c.id] = { complet, cle: complet ? prouve : (non ?? prouve ?? null) };
+  }
+  return out;
+}
+
+/**
+ * Lot FCI-34-471-causes-1 : état des relevés des autres comptes suivis d'une entité (jugerAutresReleves) ; jeu de chaque entité lu UNE
+ * fois, journal de banque lu une fois. Erreur de lecture : remonte (classement non calculé, jeu précédent gardé).
+ * @param {number} an @param {string} entite @param {any} faits @param {any[]} autres lignes lues (lignesAutresComptes) @param {typeof journalDesReleves} [lire]
+ */
+export async function etatAutresComptes(an, entite, faits, autres, lire = journalDesReleves) {
+  const comptes = SUIVIS.comptes.filter((/** @type {any} */ c) => !comptesDe(entite).some((x) => x.id === c.id));
+  /** @type {Map<string, any>} */ const jeux = new Map();
+  for (const E of [...new Set(comptes.flatMap((/** @type {any} */ c) => c.entites || []))]) jeux.set(E, await faits.jeuActif(nomJeu(E), an));
+  const ids = new Set(comptes.map((/** @type {any} */ c) => c.id));
+  const shas = [...new Set([...jeux.values()].flatMap((a) => (a && a.valeur && Array.isArray(a.valeur.docs) ? a.valeur.docs : []).filter((/** @type {any} */ d) => d && ids.has(d.compte) && typeof d.doc === 'string').map((/** @type {any} */ d) => d.doc.split(':')[1])))];
+  const journal = shas.length ? await lire(shas) : new Map();
+  return jugerAutresReleves({ an, comptes, jeux, journal, lignes: autres });
+}
+
+/**
  * chercher_base, table « soldes » : solde au 31/12 de chaque compte suivi, lu dans le jeu actif « releves » (aucun calcul ici).
  * @param {number} an @param {ReturnType<typeof creerFaits>} [faits] @param {string} [entite] lot FCI-30 (LMNP par défaut)
  */
 export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat()), entite = 'LMNP') {
-  const actif = await faits.jeuActif(nomJeu(entite), an);
+  return soldesDuJeu(await faits.jeuActif(nomJeu(entite), an));
+}
+
+/**
+ * Lot FCI-34-471-causes-1 : calcul de lignesSoldes sur la valeur du jeu actif déjà lue (une seule lecture par entité, aucun 2e calcul).
+ * @param {any} actif jeu actif « releves[-entité] » ({ cle, valeur }) ou null
+ */
+export function soldesDuJeu(actif) {
   if (!actif) return { jeu: null, complet: false, compteurs: null, a_prouver: [], lignes: [] };
   const j = actif.valeur;
   // relecture lot 4a (MOYEN 1) : « prouvé » seulement si le solde est calculé ET qu'aucun point à prouver de ce compte ne reste ouvert

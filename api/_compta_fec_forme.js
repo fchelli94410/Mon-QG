@@ -23,6 +23,7 @@ import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
 import { cfgSelonJournal } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 : comptes courants des SCI décidés au journal
 
 const req = createRequire(import.meta.url);
+/** @type {any} */ const REG_LMNP = req('../config/fin-lmnp.json').regularisation;
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 const LMNP = req('../config/journal-entites.json').lmnp;
 const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
@@ -80,11 +81,30 @@ export function cfgFormeLmnp(cfg = LMNP, an = 0) {
   c.natures_pieces = [
     { nature: 'interne', journal: null, debuts: [`dotation-${an}-`, 'regul-1648-', 'regul-418-'] },
     { nature: 'interne', journal: c.passage && c.passage.code ? String(c.passage.code) : '?', debuts: ['passage-ouverture|', 'passage-cloture|'] },
+    // lot fec-forme-2025-1 : affectation du résultat N-1 (affectation.js, égalité exacte) et extournes au 1er janvier des charges à payer de N-1
+    // (extournes-ouverture.js), toutes deux au journal des OD de la config ; entreprise individuelle : pas d'assemblée, la pièce est l'écriture
+    { nature: 'interne', journal: String(REG_LMNP.journal_od), exacts: [`affectation|${an}`], debuts: [`extourne-ouverture-${an - 1}-`] },
     { nature: 'echeancier', journal: c.journal_prets && c.journal_prets.code ? String(c.journal_prets.code) : '?', debuts: [...SOURCES_PRETS] }
   ];
+  // lot fec-libelles-lmnp-1 : libellé que Mon QG donne lui-même à ses comptes (banque = libellé de son journal, intermédiaire = libellé du journal
+  // des intermédiaires et clé, carte = libellé du journal carte) ; vide ou deux libellés pour un numéro = aucun (libelle-a-verifier)
+  c.libelles_propres = libellesPropres(c);
   const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : [])].map(String);
   c.reprise = Object.fromEntries(nums.map((n) => [n, n]));
   return c;
+}
+
+/** @param {any} c config de la location meublée @returns {Record<string, string>} */
+function libellesPropres(c) {
+  const t = (/** @type {any} */ x) => (typeof x === 'string' ? x.trim() : '');
+  /** @type {[string, string][]} */ const l = [];
+  for (const [k, n] of Object.entries(c.comptes || {})) l.push([String(n), t(((c.journaux || {})[k] || {}).lib)]);
+  const ji = t((c.journal_intermediaires || {}).lib);
+  for (const [k, n] of Object.entries(c.intermediaires || {})) l.push([String(n), ji && t(k) ? `${ji} - ${t(k)}` : '']);
+  if (c.carte) l.push([String(c.carte), t((c.journal_carte || {}).lib)]);
+  /** @type {Map<string, Set<string>>} */ const m = new Map();
+  for (const [n, lib] of l) { const s = m.get(n) || new Set(); s.add(lib); m.set(n, s); }
+  return Object.fromEntries([...m].filter(([n, s]) => /^\d{3,}$/.test(n) && s.size === 1 && [...s][0] !== '').map(([n, s]) => [n, [...s][0]]));
 }
 
 /** @param {number} an @param {string} entite @param {any} d */
@@ -129,10 +149,10 @@ async function rangerLmnp(an, d) {
   const v = complet ? j.journal : null;
   const erreur = vals.every((x) => !x) ? 'journal-illisible' : !complet ? 'journal-incomplet' : !lisible(v) ? 'journal-illisible' : f.perdu || !avant ? 'fec-avant-illisible' : null;
   const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp(LMNP, an);
-  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP };
+  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP };
   /** @type {any} */ let contenu = { sources, erreur };
   if (!erreur) {
-    const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren });
+    const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren, libellesPcg: PCG });
     // FEC N-1 lu maintenant différent de celui des à-nouveaux du journal : dit, les libellés ne viennent pas du même FEC
     if (((j.sources && j.sources.fec_precedent) ?? null) !== (f.jeu ? f.jeu.cle : null)) forme.dits['fec-avant-change'] = 1;
     contenu = { sources, forme };

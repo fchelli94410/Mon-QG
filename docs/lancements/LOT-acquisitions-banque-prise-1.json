@@ -1,0 +1,124 @@
+{
+ "lot": "acquisitions-banque-prise-1",
+ "demande": [
+  "Fil « Planifier la livraison », 28/12 16 h 49 UTC : « À toi : fin d'année (achats comparés au tableau, sorties et cessions, familles non calculées), comparaison avec le cabinet, comptes sans cause (d'abord les 14 dus à l'appli et les 8 faux écarts), causes des prêts. »",
+  "Même message : « Commence par la fin d'année et les comptes sans cause : ce sont elles qui tiennent aussi les dotations. […] Enchaîne sans accord ; écris-moi demain à 8 h avec le nombre de raisons levées, mesuré sur le passage LMNP 2025 de la nuit. »"
+ ],
+ "existant": "Mesure en base (lecture seule, 28/12 ~17 h UTC, passage du 28/12 0 h 07 UTC) : famille « dotations » de base-journal-lmnp:2025 › fin_annee incomplète pour une seule raison, « achats de l'exercice non comparés au tableau » (compta/preuves/journal-fin-annee.js:94), posée parce que acquisitionsLues (api/_compta_journal_lmnp.js:113) est faux : controle, raisons et gerants_sans_jeu de base-liasse:2025 › fin_lmnp.acquisitions sont vides, mais UNE acquisition a source « banque ». Cette ligne de banque (virement, compte d'immobilisation) est exactement la ligne de paiement d'une acquisition source « fec » du même montant, au même compte, dont le verdict de paiement est « prouve-banque » ; l'acquisition fec reste « a-prouver » pour une autre raison (durée de la source non lue). compta/preuves/acquisitions.js:604-611 (acquisitions-23) ne retire de la liste « banque » que les lignes d'une acquisition au statut « prouvee » : la même dépense est donc listée deux fois, la seconde comme achat vu seulement en banque. CE LOT : une ligne de banque est aussi « prise » quand elle est une des lignes de paiement d'une acquisition dont le verdict de paiement est « prouve-banque », sans la raison paiement-ligne-reutilisee, et que son compte (pcg) est celui de l'acquisition ; rien d'autre ne change (statuts, plans, verdicts, raisons des autres acquisitions, écritures). VERSION_ACQUISITIONS monte (acquisitions-24). Effet attendu en 2025 : la famille dotations perd cette raison ; aucun chiffre écrit ne change (l'achat de banque n'est jamais écrit, immobilisations-journal.js:59). Cherché aussi : comparerComptes et totauxPaiements reçoivent la liste sans le double ; tests existants de banque-non-reliee (tests/compta-lotA5a2a2-acquisitions.test.js:168, compta-lotA5a3b-correction.test.js:41) : ligne reliée à rien, inchangés. Fichiers touchés : acquisitions.js (règle et commentaire de la ligne 603), config/fin-lmnp.json (phrase de banque-non-reliee et fin du texte de règle « Plus toute ligne de banque… »), 7 tests qui fixent acquisitions-23 (version seulement, modifiés, jamais retirés), docs/PLAN-RECONSTRUCTION.md section Avancement. Limite connue : un terrain garde le verdict « a-prouver » (paiement-terrain-non-juge), sa ligne de banque reste en double tant que l'achat n'est pas « prouvee ».",
+ "preuve_de_fin": "tests/acquisitions-banque-prise-1.test.js vert (cas ci-dessous, valeurs inventées) ; tests voisins des acquisitions, de fin-lmnp, de journal-fin-annee et de l'immobilisation verts sauf mêmes échecs d'environnement qu'avant ; relecture indépendante « pro » ; après le passage suivant en ligne : base-liasse:2025 › fin_lmnp.acquisitions sans acquisition source « banque » et famille dotations sans « achats de l'exercice non comparés au tableau ». controlerAcquisitions rend une liste vide sur chaque cas du nouveau test. Après le passage : compteurs de la comparaison au FEC (base-fec-comptes:2025 › comparaison.compteurs : sans_cause, prouves, egaux) lus avant et après.",
+ "cas_reels": [
+  {
+   "cas": "Ligne de banque d'immobilisation qui paie au centime un achat du FEC au verdict « prouve-banque », achat encore à prouver pour sa durée",
+   "attendu": "la ligne n'est pas listée une seconde fois en source « banque » ; l'achat du FEC inchangé (statut, raisons, verdict, paiement)",
+   "piege": false
+  },
+  {
+   "cas": "Ligne de banque d'immobilisation reliée à aucun achat",
+   "attendu": "listée « banque », raison banque-non-reliee, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Ligne de banque d'un achat dont le verdict est « a-prouver » (paiement non prouvé : montant différent, autre bien, compte non suivi)",
+   "attendu": "encore listée « banque » : un lien non prouvé ne prend pas la ligne",
+   "piege": true
+  },
+  {
+   "cas": "Même ligne de banque citée par deux achats (paiement-ligne-reutilisee)",
+   "attendu": "encore listée « banque » pour les deux, raisons des achats inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Achat au verdict « prouve-gerant » (fait de gérant, sans ligne de banque) et ligne de banque d'immobilisation du même montant",
+   "attendu": "la ligne reste listée « banque » : seul un paiement par cette ligne la prend",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque au crédit d'un compte d'immobilisation (remboursement)",
+   "attendu": "toujours listée, avec banque-credit-immobilisation : un crédit n'est jamais ligne de paiement d'un achat « prouve-banque » (paiement-non-debit)",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque d'une autre année ou d'une autre entité",
+   "attendu": "ignorée comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Achat au statut « prouvee »",
+   "attendu": "sa ligne reste prise, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Verdict de paiement absent ou illisible (null, autre forme)",
+   "attendu": "rien n'est pris de plus : la ligne reste listée « banque »",
+   "piege": true
+  },
+  {
+   "cas": "Effet sur la fin d'année : acquisitions sans source « banque », contrôles vides",
+   "attendu": "acquisitionsLues vrai ; la famille dotations n'a plus « achats de l'exercice non comparés au tableau » ; toute autre raison de la famille reste",
+   "piege": false
+  },
+  {
+   "cas": "Comparaison des comptes et totaux avant et après le lot",
+   "attendu": "la ligne en double disparaît de la liste, de compte.total et compte.a_prouver et des causes banque-non-reliee de son compte ; totauxPaiements inchangé (les lignes « banque » n'y entrent pas) ; aucun autre achat ne change",
+   "piege": false
+  },
+  {
+   "cas": "Compte de la ligne de banque différent du compte de l'achat du FEC",
+   "attendu": "la ligne n'est pas prise : elle reste listée « banque » à son compte",
+   "piege": true
+  },
+  {
+   "cas": "Achat payé par plusieurs lignes (acompte et solde) au verdict « prouve-banque »",
+   "attendu": "toutes ses lignes au même compte sont prises",
+   "piege": false
+  },
+  {
+   "cas": "Verdict « prouve-banque » avec réserves (bien non écrit en banque, crédits non justifiés, après le 31/12 non prouvé)",
+   "attendu": "la ligne est prise, réserves et verdict inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Terrain payé par acte (verdict « a-prouver », paiement-terrain-non-juge)",
+   "attendu": "la ligne reste listée « banque » (limite connue)",
+   "piege": true
+  },
+  {
+   "cas": "Effet sur la comparaison au FEC : achats lus, dotationsManquantes rend une liste au lieu de null",
+   "attendu": "un compte 28 peut changer de cause (amortissement ou autre « non ») ; essai sur valeurs inventées de comparerFec ; aucun montant écrit ne change",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Verdict de paiement ou lignes de paiement illisibles : la ligne n'est pas prise, elle reste listée « banque » (blocage d'avant).",
+  "service_sature": "Sans objet : calcul pur sur des données déjà lues, aucune lecture ni écriture ajoutée.",
+  "donnee_absente": "Liste des lignes de banque absente : rien listé comme avant ; achats sans paiement : rien pris."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a8d3f34cfaf2c4c63 (neuf, ni auteur ni relecteur de ce lot)",
+  "verdict": "pro",
+  "avis": "0 GRAVE : règle juste (ligne de paiement lue d'un verdict prouve-banque = règlement de l'achat, pas un second achat ; verdict sans raison de la famille paiement, donc débit, somme au centime, non réutilisée ; ordre filet puis verdict puis prises correct ; aucune fausse preuve : dotationsJours ne compare que la source fec). MOYEN repris : même compte exigé (cas 12) ; effet sur comparerFec ajouté (cas 16, preuve de fin). FAIBLE repris : cas 6 et 11 corrigés, cas 13 à 15, fichiers et tests touchés nommés, controlerAcquisitions dans la preuve de fin."
+ },
+ "refus_precedents": "Aucun refus sur ce sujet. Lot voisin juge-dotations-1 en pause (refaire-zero/preparation/lot-juge-dotations-1-en-pause.md) : ce lot ne juge aucune dotation, il retire seulement un double de la liste des achats.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "acquisitions-23 et verdict de paiement (lot A23b) en ligne ; mesure en base faite avant la fiche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/acquisitions.js : aucun autre fil n'y travaille ce soir (branches du jour lues : causes, prêts, recherche-immo)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Fonction pure ; essais sur valeurs inventées ; mesure en lecture seule."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Fausse prise : seule une ligne de paiement d'un verdict « prouve-banque » sans réutilisation est prise ; tout le reste reste listé (blocage d'avant)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; recalcul suivant refait la liste d'avant."
+  }
+ }
+}

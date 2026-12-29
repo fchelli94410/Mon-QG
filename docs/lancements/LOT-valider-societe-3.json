@@ -1,0 +1,136 @@
+{
+  "lot": "valider-societe-3",
+  "demande": [
+    "Planifier la livraison, 29/12 : « Oui, prends la validation de l'année d'une société : personne d'autre ne l'a. » « La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+    "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société ; dernier de trois lots (fraîcheur et papiers faits) : le clic.",
+    "Franck, 28/12, image des écrans validée (« Oui, comme sur l'image »), et consigne de Planifier : le clic « Valider » est réservé à Franck ; essais sur données inventées seulement, aucune vraie année validée."
+  ],
+  "existant": "Location meublée : clic complet (api/_compta_valider_ecrire.js, page public/valider-annee.js : confirmation, une seule demande, relecture). Société : POST refusé (« societe ») ; GET jamais « prêt », car « Contrôle non lu » (contrôles et choix lus pour la location meublée seulement). Déjà écrits et en ligne : fiche de validation d'une société (journal-fige.js : validerJournal, etatGel, remettreValide), rangement du robot qui ne réécrit jamais un journal validé (api/_compta_journal_entite.js, gelEntite). Le jeu journal-<société> est déjà en base, jamais modifié : aucune copie à faire. Vu en base le 29/12 : une société sans compte d'emprunt, l'autre avec un compte 164 repris de N-1 ; aucun contrôle du reste dû dans le journal d'une société.",
+  "methodes": "1) une route à part pour les sociétés : second ordre des contrôles, refusé. 2) même route, même ordre (lecture entière comme la page, sauvegarde, seconde lecture, fiche par ajout sans écrasement, relecture qui seule dit « validée »), avec les fonctions de gel des sociétés déjà en ligne : choisie, gratuite. 3) écrire aussi une copie du journal comme pour la location meublée : inutile, le jeu est déjà gardé sous l'empreinte de son contenu.",
+  "maquette": "Aucun nouvel écran : écrans 2 et 3 de maquette-locations-valider.png, validés par Franck le 28/12, montrés pour une société.",
+  "preuve_de_fin": "Tests écrits avant le code, un par cas, par la vraie route et la vraie page, société inventée ou nom d'entité réglée avec contenu inventé ; essais existants de la location meublée inchangés ; essais de la branche à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : aucun clic, aucune fiche journal-valide en base, mêmes raisons qu'avant pour les deux sociétés.",
+  "cas_reels": [
+    {
+      "cas": "Société sans aucune raison qui bloque, papiers en attente ou non",
+      "attendu": "GET : « prêt », quatre contrôles lus dans le journal, calcul = empreinte (64 caractères) de la clé du jeu actif, papiers en attente rendus",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle banque",
+      "attendu": "chaque compte suivi : solde du journal égal au relevé, au 31/12 de l'année ; un seul faux, d'une autre date, liste vide ou illisible : pas « prêt », « Contrôle non lu »",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle équilibre et contrôle expert",
+      "attendu": "équilibre lu vrai ; comparaison lue : au moins une ligne, chaque ligne et le résultat avant impôt égaux ou avec une cause écrite (« a-prouver » n'en est pas une), nombre d'écarts sans cause lu à zéro ; absent ou autre forme : pas « prêt »",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle emprunts",
+      "attendu": "aucun compte 16 dans la balance hors dépôts reçus (165) : « Aucun emprunt dans le journal », sans coche ; un compte d'emprunt présent : le journal d'une société ne porte aucun contrôle du reste dû, donc pas « prêt » (« Contrôle non lu »), jamais supposé juste ; limite connue : la société qui a un emprunt attend un lot qui contrôle son reste dû",
+      "piege": true
+    },
+    {
+      "cas": "Choix écrits (dépenses sans facture tranchées)",
+      "attendu": "le journal d'une société n'en porte pas le nombre : rendu null, aucune phrase, jamais 0 ; la page n'accepte null que pour une société",
+      "piege": true
+    },
+    {
+      "cas": "Clic sur une société prête",
+      "attendu": "une seule fiche journal-valide:<société>:<année>, même clé de jeu, même empreinte d'écritures, jour de Paris, papiers de la page gardés dans la fiche ; aucune copie écrite ; réponse « validée » seulement après relecture ; la page dit ensuite « validée » avec ces papiers",
+      "piege": false
+    },
+    {
+      "cas": "Des points bloquent, contrôle trop vieux, journal à recalculer, année pas finie, journal absent",
+      "attendu": "409, rien d'écrit ; « pas-pret » dit en phrase générale, la page relit et montre les raisons ; absent ou à recalculer : même code que la page",
+      "piege": true
+    },
+    {
+      "cas": "Autre calcul que celui affiché ; journal changé entre les deux lectures",
+      "attendu": "409 « journal-change », aucune fiche",
+      "piege": true
+    },
+    {
+      "cas": "Deux clics ensemble ou l'un après l'autre, deux serveurs",
+      "attendu": "une seule fiche, jamais remplacée ; le second dit « déjà validée » à la date de la première ; autre calcul : 409",
+      "piege": true
+    },
+    {
+      "cas": "Le robot range un autre journal pendant ou après la fiche",
+      "attendu": "le journal validé est remis actif par ajout, sauvegarde contrôlée avant ; le jeu actif est relu égal à la fiche avant de dire « validée » ; sauvegarde contrôlée seulement si une remise est nécessaire ; remise ratée ou dernière fin dans le futur : 503 « à vérifier », la page dit ce qu'elle relit ; le prochain passage du robot sur cette année, ou le même envoi refait, remet le journal ; le robot ne réécrit jamais l'année validée (gel en ligne)",
+      "piege": true
+    },
+    {
+      "cas": "Même année d'une autre entité cliquée en même temps",
+      "attendu": "la file d'attente du serveur porte l'entité et l'année ; chaque entité a sa fiche ; aucune ne bloque ni ne valide l'autre",
+      "piege": true
+    },
+    {
+      "cas": "La sauvegarde masquerait un libellé du journal ou de la fiche",
+      "attendu": "409 « copie-masquee », rien d'écrit",
+      "piege": true
+    },
+    {
+      "cas": "Fiche de validation illisible, jeu validé absent ou modifié",
+      "attendu": "409 « journal-valide-illisible » à la page comme au clic, fiche jugée avant la panne de lecture du jeu actif (jeu validé absent : jamais « la base ne répond pas ») ; fiche jamais remplacée",
+      "piege": true
+    },
+    {
+      "cas": "Entité inconnue, prototype, casse mêlée",
+      "attendu": "entité absente des réglages : 400 « entite », rien lu ni écrit ; casse mêlée acceptée comme la page",
+      "piege": true
+    },
+    {
+      "cas": "Pas de session, autre site, corps faux ou trop grand",
+      "attendu": "mêmes refus que la location meublée, avant toute lecture",
+      "piege": true
+    },
+    {
+      "cas": "Page d'une société prête",
+      "attendu": "bouton actif, même confirmation, même demande unique avec le nom de la société, mêmes phrases d'effet ; « Recalculé le … avec les papiers déjà lus » ; réponse sans calcul lisible : bouton gris",
+      "piege": false
+    },
+    {
+      "cas": "Location meublée",
+      "attendu": "aucune réponse, fiche ni phrase changée ; deux attentes d'essais sur les sociétés changent, nommées : tests/valider-clic-1.test.js (VCL-7, « societe » devient « entite » pour une entité inconnue) et tests/valider-clic-2.test.js (société prête : demande envoyée, phrase « pas encore possible » retirée)",
+      "piege": true
+    },
+    {
+      "cas": "Statut d'un point repris du cabinet au texte de papier de la liste (essai demandé par la relecture du lot 2)",
+      "attendu": "jamais levé : bloque ; essai qui tombe si la garde est retirée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Contrôles, comparaison ou balance de forme inconnue : pas « prêt ». Réponse du clic illisible : la page relit et dit seulement ce qui est relu.",
+    "service_sature": "Lecture ratée : 503 « base », rien d'écrit. Fiche dont la réponse se perd : la relecture dit si elle existe. Sauvegarde trop vieille : 423.",
+    "donnee_absente": "Trace du contrôle, contrôle ou comparaison absents : pas « prêt »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant neuf (avis du 29/12/2026, lot valider-societe-3)",
+    "verdict": "pro",
+    "avis": "« Pro », 0 grave. Cinq points repris dans les cas : fiche en erreur jugée avant la panne de lecture du jeu actif, suite d'une remise ratée dite telle qu'elle est, jeu actif relu après une remise, attentes d'essais changées nommées, résultat avant impôt et chaque ligne de la comparaison lus par le contrôle expert. Limite écrite : compte d'emprunt sans contrôle du reste dû."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots valider-societe-1 et valider-societe-2 relus « pro » le 29/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Touchés : api/_compta_valider.js, api/_compta_valider_ecrire.js, compta/preuves/journal-fige.js, compta/preuves/valider-annee.js, public/valider-annee-regles.js, public/valider-annee.html (version), tests. api/_compta_journal_entite.js (lot FCI-78-achats-1) et config/liasse-attente.json (fil Chelsy) non touchés."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucun accès nouveau. Écriture : une fiche par ajout, seulement au clic de la personne connectée ; aucun essai sur les vraies données."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Valider un journal faux : seul critère, l'état « prêt » de la page, relu deux fois. Validation définitive : confirmation avant, journal gardé tel quel, corrections datées ensuite. Aucune société n'est prête aujourd'hui."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : le clic d'une société redevient impossible ; une fiche déjà écrite reste lue par le code en ligne."
+    }
+  }
+}
