@@ -10,7 +10,7 @@
  "rapport": "docs/lots/LOT-causes-pret-expliquees-1-relecture.md",
  "rapport_sha256": "d54811fe1a3bb8d21774740cf8de1791913ae0ae4525a0c21deee218ca091814",
  "refus": [],
- "regles_comptables": "aucune règle de config/decisions-compta.json créée ni changée ; règle de preuve d'une cause (comparaison au FEC) : liste de pièces = toutes fournies, lignes prouvées ou reliées (même règle que la pièce unique).",
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; la preuve d'une cause de la comparaison au FEC garde sa règle (pièces toutes fournies, lignes prouvées ou reliées), étendue à une liste de pièces.",
  "regles_en_attente": [],
  "sans_test": "",
  "tests_retires": "aucun retiré ni sauté. Recalés : version fec-comptes-6 dans compta-lotA63f et compta-lotA63f2 ; empreinte de la liste figée dans forme-journaux (donnée .comparaison.causes_calculees[].pieces ajoutée).",
@@ -19,12 +19,12 @@
    {
     "demande": "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « Fais de même ensuite pour les écarts « à prouver » de la comparaison, quand leur seule cause est un papier nommé. »",
     "fait": false,
-    "preuve": "Pas dans ce lot : les écarts dont la seule cause est un papier nommé relèvent du lot « en attente de papiers » (accord du fil Planifier 7 h 11 UTC, point 3 de son ordre), fait ensuite."
+    "raison": "Pas dans ce lot : les écarts dont la seule cause est un papier nommé relèvent du lot « en attente de papiers » (accord du fil Planifier 7 h 11 UTC, point 3 de son ordre), fait ensuite."
    },
    {
     "demande": "Même fil, 29/12 7 h 07 UTC : « Même méthode pour les 19 écarts « à prouver » de la comparaison : ce sont des calculs, donc des causes à prouver par nos propres tableaux de prêt et d'amortissement. »",
     "fait": false,
-    "preuve": "Fait pour les prêts seulement (2 des 19 comptes à prouver, 164120 et 164121, attendus hors des écarts à prouver). Restent à prouver avec leur raison : 164100 (1re échéance à cheval sur deux années, ligne à prouver), comptes d'intérêts courus (aucun tableau ne couvre le 31/12) et causes d'amortissement (estimations du cabinet, lot juge-dotations-1 en pause)."
+    "raison": "Fait pour les prêts seulement (2 des 19 comptes à prouver, 164120 et 164121, attendus hors des écarts à prouver). Restent à prouver avec leur raison : 164100 (1re échéance à cheval sur deux années, ligne à prouver), comptes d'intérêts courus (aucun tableau ne couvre le 31/12) et causes d'amortissement (estimations du cabinet, lot juge-dotations-1 en pause)."
    },
    {
     "demande": "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. »",
