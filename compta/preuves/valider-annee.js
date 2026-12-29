@@ -43,11 +43,13 @@ const grouper = (raisons) => GROUPES.map((g) => {
  */
 export function papiersDe(jugement, rechercheLue, societe = false) {
   const par = jugement.en_attente.par_raison, non_mesures = par.filter((/** @type {any} */ x) => x.mesure === false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, dit: 'montant non mesuré' }));
-  if (!rechercheLue && !societe) return { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures, phrase: 'Pas mesuré.' };
-  const motifs = par.filter((/** @type {any} */ x) => x.mesure !== false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, montant: x.montant })), partiel = jugement.raisons.some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver' || (societe && (RESTE.vus.includes(x.vu) || RESTE.champs.includes(x.champ))));
+  // lot attente-cherchee-1 : lignes cherchées à la main, jugées sans la recherche automatique : elles se disent, le compte est un minimum
+  const seules = !rechercheLue && !societe;
+  if (seules && !par.some((/** @type {any} */ x) => x.mesure !== false)) return { mesure: 'non-mesure', nombre: null, montant: null, motifs: [], non_mesures, phrase: 'Pas mesuré.' };
+  const motifs = par.filter((/** @type {any} */ x) => x.mesure !== false).map((/** @type {any} */ x) => ({ vu: x.vu, nombre: x.nombre, montant: x.montant })), partiel = seules || jugement.raisons.some((/** @type {any} */ x) => x.vu === 'lignes-a-prouver' || (societe && (RESTE.vus.includes(x.vu) || RESTE.champs.includes(x.champ))));
   const somme = (/** @type {'nombre' | 'montant'} */ k) => motifs.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x[k], 0);
   return { mesure: partiel ? 'au-moins' : 'mesure', nombre: somme('nombre'), montant: somme('montant'), motifs, non_mesures,
-    phrase: `${partiel ? 'Au moins : d’autres lignes restent à prouver. ' : ''}Somme des montants, sans signe${non_mesures.length ? ', hors motifs non mesurés' : ''}. Ne bloque pas.` };
+    phrase: `${seules ? 'Recherche automatique des papiers non lue. ' : ''}${partiel ? 'Au moins : d’autres lignes restent à prouver. ' : ''}Somme des montants, sans signe${non_mesures.length ? ', hors motifs non mesurés' : ''}. Ne bloque pas.` };
 }
 
 /**

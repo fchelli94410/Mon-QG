@@ -22,3 +22,5 @@ Après l'avis « pro », seule la dernière partie du choix a été ajoutée (li
 Les textes officiels n'ont pas été rouverts : le passage est celui déjà rangé sous lmnp-non-rattache.
 
 Limite : un bail, un séjour ou un relevé de plateforme arrivé après la recherche n'est pas vu ; la date de la recherche est au journal.
+
+Limite : le bouton « Valider » n'exige pas un 471 soldé (comme pour les lignes « papier attendu », avant ce lot) ; la règle, elle, l'exige avant toute liasse ou tout bilan définitif, et les cases de la liasse gardent leur manque. L'écran montre le nombre et le total des entrées où un loyer n'est pas exclu.

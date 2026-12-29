@@ -7,18 +7,21 @@ import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { AVANT_NON_VERIFIE, CONSTATS, NON_VERIFIE, VERSION_PAPIERS_LUS, lirePapiersLus } from '../compta/preuves/papiers-lus.js';
 import { REGLAGES, jugerJournal } from '../compta/preuves/journal-validable.js';
 import { casesDuJournal } from '../compta/preuves/cases-lmnp.js';
+import { VERSION_PAYPAL_BANQUE } from '../compta/faits/paypal-banque.js';
+import { papiersDe } from '../compta/preuves/valider-annee.js';
+import { LIGNE_ILLISIBLE } from '../compta/preuves/verdicts.js';
 import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { copie, juste, sansLimite } from './monde-journaux-justes.js';
 
 const req = createRequire(import.meta.url), CFG0 = req('../config/journal-entites.json').lmnp, CAUSES = req('../config/causes.json').codes;
 const AN = 2031, ATTENTE = '471000', DELAI = CFG0.comptes_pieces.delai_remboursement_jours;
 const CFG = { ...CFG0, comptes: { A: '512910', B: '512920' }, journaux: { A: { code: 'BA', lib: 'Banque A' }, B: { code: 'BB', lib: 'Banque B' } }, intermediaires: {} };
-const CFGC = { prets: [], quotesParts: {}, regles: [{ id: 'piece', categorie: { type: 'piece' } }, { id: 'charge', sens: 'debit', categorie: { type: 'lmnp', compte: '614000', bien: 'b1' } }] };
+const CFGC = { prets: [], quotesParts: {}, regles: [{ id: 'piece', categorie: { type: 'piece' } }, { id: 'interne', categorie: { type: 'interne' } }, { id: 'charge', sens: 'debit', categorie: { type: 'lmnp', compte: '614000', bien: 'b1' } }] };
 const BIENS = [{ id: 'b1', nom: 'Bien Un', nomCourt: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', nomCourt: 'Bien Deux', type: 'bien' }];
 const AN_VIDE = [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }]; // inventé
 const L = (rang, montant, o = {}) => ({ compte: 'A', releve: 'r1', rang, date: '2031-06-10', montant, libelle: `ZORGLUB ${rang}`, ...o });
 const cle = (l) => `${l.compte}|${l.releve}|${l.rang}`;
-const U = (l, o = {}, part = 0) => ({ id: `${cle(l)}#${part}`, compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'pièce attendue : aucune', journal_ok: true, pieces: [], ...o });
+const U = (l, o = {}, part = 0) => ({ id: `${cle(l)}#${part}`, compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'pièce attendue : aucune', verdict: 'a-prouver', journal_ok: true, pieces: [], ...o });
 const V = (u, o = {}) => ({ ligne: u.id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [], ...o });
 const parLigne = (vs) => ({ ok: true, sha: 'x', parLigne: new Map(vs.map((v) => [v.ligne, [v]])) });
 /** ligne du tableau « cherchees », telle que rangée en base */
@@ -29,9 +32,10 @@ const J = (banque, us, liste, { vs = us.map((u) => V(u)), ...o } = {}) => journa
 const jambe = (j, l) => { assert.equal(j.erreur, undefined); const e = j.ecritures.filter((x) => x.source === cle(l)); assert.equal(e.length, 1); return e[0].lignes.find((x) => !/^512/.test(x.compte)); };
 const codes = (x) => (x.causes || []).map((c) => c.code);
 /** une ligne cherchée seule : montant, champs de la liste, options du journal */
-const une = (montant, c = {}, { l1 = {}, u = {}, v = {}, avec = [], ...o } = {}) => { const l = L(1, montant, l1), a = U(l, u); const j = J([l, ...avec], [a, ...avec.map((x) => U(x))], LISTE([C(a, c)]), { vs: [V(a, v), ...avec.map((x) => V(U(x)))], ...o }); return { j, a, x: jambe(j, l), s: j.sans_justificatif.papiers_lus }; };
+const une = (montant, c = {}, { l1 = {}, u = {}, v = {}, avec = [], ...o } = {}) => { const l = L(1, montant, l1), a = U(l, { ...(v.pieces ? { pieces: v.pieces } : {}), ...(v.verdict ? { verdict: v.verdict } : {}), ...u }); const j = J([l, ...avec], [a, ...avec.map((x) => U(x))], LISTE([C(a, c)]), { vs: [V(a, v), ...avec.map((x) => V(U(x)))], ...o }); return { j, a, x: jambe(j, l), s: j.sans_justificatif.papiers_lus }; };
 const admise = (r, code, raison) => { assert.deepEqual(r.s.refusees, []); assert.deepEqual([r.x.compte, r.x.statut, codes(r.x), r.x.raison], [ATTENTE, 'a-prouver', [code], raison]); };
 const refusee = (r, code) => { assert.deepEqual(r.s.refusees, [{ ligne: r.a.id, code }]); assert.ok(!codes(r.x).some((c) => c === 'papier-cherche' || c === 'loyer-non-exclu')); assert.equal(r.s.cherchees.reduce((t, x) => t + x.nombre, 0), 0); };
+const JEU_PAYPAL = ({ date, montant }) => ({ cle: 'jPB', valeur: { version_code: VERSION_PAYPAL_BANQUE, mouvements: [{ fait: 'f1', date, sens: 'vers-banque', montant: -montant, achat: null, raison: null }], a_prouver: [], complet: true } });
 const S = CONSTATS['papier-absent'].sortie, E = CONSTATS['papier-absent'].entree, LNE = CONSTATS['loyer-non-exclu'].entree;
 
 test('virement d\'un particulier, dépense sans papier, remise de chèques : au compte d\'attente, chacun sa raison, sa cause et son total', () => {
@@ -126,6 +130,27 @@ test('achat lu dans un relevé de carte (part #k) : même contrôle, à sa date 
   assert.deepEqual(J([l], p, LISTE([C(p[0], { date_achat: '2031-05-21' })])).sans_justificatif.papiers_lus.refusees, [{ ligne: p[0].id, code: 'ligne-changee' }]);
 });
 
+test('crédit déjà expliqué par un retrait PayPal : la règle gagne, prouvé au compte de l\'exploitant, la liste est refusée et dite', () => {
+  const REGLE = 'paypal-compte', cfgClassement = { ...CFGC, regles: [...CFGC.regles, { id: REGLE, sens: 'credit', categorie: { type: 'piece', raison: 'virement du compte PayPal' } }] };
+  const l = L(1, 5000), u = U(l, { regle: REGLE }), paypalBanque = JEU_PAYPAL({ date: '2031-06-09', montant: 5000 }), sans = J([l], [u], null, { cfgClassement, paypalBanque });
+  for (const constat of ['papier-absent', 'loyer-non-exclu']) {
+    const j = J([l], [u], LISTE([C(u, { constat })]), { cfgClassement, paypalBanque }); assert.deepEqual([jambe(j, l).compte, jambe(j, l).statut], [CFG.exploitant, 'reliee']);
+    assert.deepEqual(j.balance, sans.balance); assert.deepEqual(j.sans_justificatif.papiers_lus.refusees, [{ ligne: u.id, code: 'sans-objet' }]); assert.equal(j.sans_justificatif.papiers_lus.cherchees[1].nombre, 0);
+  }
+});
+
+test('classement et juge des pièces en désaccord, ou ligne illisible : contrôle à refaire, jamais caché par la recherche', () => {
+  refusee(une(-2300, {}, { u: { pieces: ['f9#1'] } }), 'recherche-a-refaire'); refusee(une(-2300, {}, { u: { verdict: null } }), 'recherche-a-refaire'); refusee(une(-2300, {}, { v: { raison: LIGNE_ILLISIBLE } }), 'recherche-a-refaire');
+});
+
+test('entrée : dépense au classement illisible, dépense achetée avant le délai mais débitée dedans, virement interne et délai dépassé', () => {
+  const avec = (d, ud) => { const l = L(1, 1500), a = U(l); return { a, ...(() => { const j = J([l, d], [a, ...(ud ? [ud] : [])], LISTE([C(a)]), { vs: [V(a)] }); return { j, x: jambe(j, l), s: j.sans_justificatif.papiers_lus }; })() }; };
+  const d = L(2, -1500, { date: '2031-06-05' }), loin = L(2, -1500, { date: '2031-01-02' });
+  refusee(avec(d, null), 'remboursement-possible'); refusee(avec(d, U(d)), 'remboursement-possible');
+  admise(avec(loin, U(loin)), 'papier-cherche', E); admise(avec(d, U(d, { regle: 'interne', type: 'interne', statut: 'classee', raison: null })), 'papier-cherche', E);
+  admise(avec(d, U(d, { date_achat: '2031-01-02' })), 'papier-cherche', E); // achat trop ancien : c'est la date d'achat qui compte
+});
+
 test('verdicts du juge des pièces absents : lignes cherchées refusées et dites', () => { refusee(une(-2300, {}, { vs: null, verdicts: null }), 'recherche-a-refaire'); });
 
 test('compte d\'attente non soldé : les cases de la liasse gardent leur manque', () => {
@@ -182,9 +207,16 @@ test('juge : deux causes sur une ligne, source hors banque, autre compte, montan
 });
 
 test('juge : nombre ou total différents du bilan rangé, bilan absent, source en double, solde différent : rien n\'est levé', () => {
-  for (const bilan of [(b) => b.map((x, i) => (i ? x : { ...x, nombre: 3 })), (b) => b.map((x, i) => (i ? x : { ...x, debit: 24 })), (b) => b.map((x, i) => (i ? { ...x, credit: 46 } : x)), () => null, (b) => b.slice(0, 1), (b) => [b[0], b[0]]]) assert.deepEqual(bloque(juger(monde(TROIS, { bilan }))), RIEN(3));
+  for (const bilan of [(b) => b.map((x, i) => (i ? x : { ...x, nombre: 3 })), (b) => b.map((x, i) => (i ? x : { ...x, debit: 24 })), (b) => b.map((x, i) => (i ? { ...x, credit: 46 } : x)), () => null, (b) => b.slice(0, 1), (b) => [...b, { constat: 'autre', nombre: 1, debit: 1, credit: 0 }], (b) => [b[0], b[0]]]) assert.deepEqual(bloque(juger(monde(TROIS, { bilan }))), RIEN(3));
   assert.deepEqual(bloque(juger(monde([TROIS[0], [`${SRC(1)}#0`, 5, ['papier-cherche']]]))), RIEN(2));
   assert.deepEqual(bloque(juger(monde(TROIS, { solde: 1 }))).codes, [ANS]); assert.deepEqual(bloque(juger(monde(TROIS, { lap: 4 }))).codes, [LAP]);
+});
+
+test('écran : sans recherche automatique, ou recherche illisible, les lignes cherchées sont dites avec leur nombre et leur total, au moins', () => {
+  for (const recherche of [null, { v: 1, lignes: [null] }]) {
+    const r = juger(monde(TROIS), recherche), p = papiersDe(r, false); assert.deepEqual(bloque(r), LEVE); assert.equal(p.mesure, 'au-moins'); assert.match(p.phrase, /^Recherche automatique des papiers non lue\. Au moins/);
+    assert.deepEqual(p.motifs.map((x) => [x.vu, x.nombre, x.montant]), [[DEP, 1, 23], [ENT, 1, 15], [LOY, 1, 47]]);
+  }
 });
 
 test('juge : société : la cause neuve ne lève rien ; causes connues et bloquantes par défaut', () => {

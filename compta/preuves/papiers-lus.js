@@ -10,6 +10,7 @@
 // Pas vu : un bail, un séjour ou un relevé de plateforme arrivé après la recherche ; sa date est dite (lu_le).
 // Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-papiers-lus-1.json, LOT-pieces-sans-usage-1.json et LOT-attente-cherchee-1.json.
 
+import { codePieceAttendue } from './causes-pieces.js';
 import { DOUTES_USAGE, jugerPiece, porteMot } from './compte-piece.js';
 import { pieceLueOcr, pieceVerifiee, verdictVerifie } from './piece-verifiee.js';
 
@@ -117,10 +118,10 @@ function codePieces(l, u, vs, x, usages, deja) {
  *   credits : crédits de l'exercice qui peuvent rembourser un achat ; suivants : crédits de la banque datés de l'exercice suivant ; nonClassees : dépenses au classement absent ou illisible
  *   unites : unités écrites au journal, par identifiant ; choisies : lignes tranchées par l'utilisateur ; reglees : dettes de l'exercice précédent réglées
  *   pieces : contextePieces ; deja : montants des charges et dettes écrites ailleurs (lignes reliées seulement)
- *   cherchees : lignes gardées au compte d'attente, recherche finie : raison, cause et constat
+ *   expliquees : crédits qu'un retrait PayPal explique (lignes cherchées seulement) ; en sortie, cherchees : lignes gardées au compte d'attente, recherche finie : raison, cause et constat
  * @returns {{ admises: Map<string, { raison: string }>, cherchees: Map<string, { raison: string, code: string, constat: string }>, reliees: Set<string>, refusees: { ligne: string, code: string }[] }}
  */
-export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits, suivants = [], nonClassees = [], delai, doubles, choisies, reglees, pieces = null, deja = new Set() }) {
+export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits, suivants = [], nonClassees = [], delai, doubles, choisies, reglees, pieces = null, deja = new Set(), expliquees = new Map() }) {
   /** @type {Map<string, any>} */ const lignes = liste && liste.ok ? liste.lignes : new Map(), codes = new Map(), admises = new Map();
   /** @type {Map<string, any>} */ const reliees = liste && liste.ok ? liste.reliees : new Map(), verdictsDe = (/** @type {string} */ id) => (verdicts && verdicts.ok ? verdicts.parLigne.get(id) || [] : []);
   /** l'autre jambe de la paire listée, ou rien */
@@ -166,7 +167,9 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
     || depenses.some((y) => y.montant === -l.montant && y.type !== 'interne' && jours(achatDe(y), achatDe(u)) >= 0 && jours(achatDe(y), achatDe(u)) <= delai && !vues.some((/** @type {any} */ v) => memeDepense(v, y)));
   const tard = (/** @type {any} */ l) => (jours(l.date, `${an}-12-31`) < delai ? NON_VERIFIE : null);
   for (const l of liste && liste.ok ? liste.cherchees.values() : []) {
-    const c = CONSTATS[/** @type {keyof typeof CONSTATS} */ (l.constat)], non = codeDe(l, l.pieces) || (l.montant > 0 && rembourse(l, unites.get(l.ligne)) ? 'remboursement-possible' : null);
+    const c = CONSTATS[/** @type {keyof typeof CONSTATS} */ (l.constat)], u = unites.get(l.ligne), non = codeDe(l, l.pieces) || (expliquees.has(l.ligne) ? 'sans-objet' : null)
+      // pièce ou verdict du classement en désaccord avec le juge des pièces, date ou montant illisible : le contrôle est à refaire, jamais caché
+      || (codePieceAttendue(u, verdicts) === 'controle-non-fait' ? 'recherche-a-refaire' : null) || (l.montant > 0 && rembourse(l, u) ? 'remboursement-possible' : null);
     if (non) sansSuite.push({ ligne: l.ligne, code: non }); else cherchees.set(l.ligne, { raison: [l.montant < 0 ? c.sortie : c.entree, l.montant < 0 ? tard(l) : jours(`${an}-01-01`, l.date) < delai ? AVANT_NON_VERIFIE : null].filter(Boolean).join(' ; '), code: c.code, constat: l.constat });
   }
   /** @type {[string, string, any][]} sortie, crédit, ligne du crédit : ensemble ou pas du tout */

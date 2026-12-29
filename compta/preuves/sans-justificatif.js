@@ -76,7 +76,7 @@ export function lireMisesAPart(v, an) {
 /**
  * Juge les décisions pendant la construction du journal.
  * @param {{ an: number, cfg: any, decisions: any, libelles: any, verdicts: any, biens: Map<string, string> | null, quotes: Set<string> | null,
- *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any>, aPart?: ReturnType<typeof lireMisesAPart>, papiersLus?: any, pieces?: any, unites?: Map<string, any>, creditsSuivants?: any[], debitsNonClasses?: any[] }} e
+ *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any>, aPart?: ReturnType<typeof lireMisesAPart>, papiersLus?: any, expliquees?: Map<string, any>, pieces?: any, unites?: Map<string, any>, creditsSuivants?: any[], debitsNonClasses?: any[] }} e
  *   cfg : configuration du journal ; libelles : id d'unité → libellé de base-banque ; biens : nom net → identifiant ; quotes : noms nets des
  *   biens à quote-part non prouvée ; deja : montants des charges et dettes écrites ailleurs ; verifiable : ces écritures sont fournies ;
  *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant ;
@@ -88,7 +88,7 @@ export function jugeDecisions(e) {
   const vides = new Set(b ? b.remboursement_marchand.mots_vides.map((/** @type {string} */ m) => net(m)) : []);
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
   const parts = e.aPart && e.aPart.ok ? e.aPart.lignes : new Map(), partsVues = new Set(), /** @type {{ ligne: string, code: string }[]} */ partsRefusees = [];
-  const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.creditsSuivants || [], nonClassees: e.debitsNonClasses || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), reglees: e.reglees || null, pieces: e.pieces || null, deja: e.deja });
+  const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.creditsSuivants || [], nonClassees: e.debitsNonClasses || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), reglees: e.reglees || null, pieces: e.pieces || null, deja: e.deja, expliquees: e.expliquees || new Map() });
   /** @type {any[]} */ const cherchees = [], /** @type {{ ligne: string, code: string }[]} */ dejaAPart = [];
   const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
   const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
