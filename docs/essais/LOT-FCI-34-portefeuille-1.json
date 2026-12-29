@@ -1,11 +1,11 @@
 {
   "lot": "FCI-34-portefeuille-1",
-  "code": "665673c98268bc3dae2f0cc215eb17437a02ee24",
+  "code": "39049532e30aa00c0eda60819bb7509823daf040",
   "cas": [
     {
       "cas": "Exercice réel de l'entité : dix achats et ventes d'une seule valeur, chaque vente soldant toute la position, relevé de portefeuille arrêté après la clôture sans ligne de position, aucun mouvement du compte espèces titres entre la clôture et la date d'arrêté, relevé espèces chargé qui couvre cette période.",
       "conforme": true,
-      "resultat": "Essai réel en lecture seule sur les vrais papiers de l'entité (relevé de portefeuille lu depuis OneDrive en mémoire, journal, inventaire et historique rangés lus par SELECT, rien écrit en base) : relevé rangé (documents 1, lus 1, à prouver 0, complet), position vide, clôture des titres prouvée avec 7 contrôles vrais (relevés espèces sans trou de la clôture à l'arrêté, aucune ligne espèces dans la période, 5 ventes chacune appariée à un seul achat, aucun à-nouveau, solde nul, dépréciation sans objet) ; les 25 jambes du compte titres sortent des lignes à prouver (140 avant, 115 après, calculé), sœurs déjà prouvées, solde nul. Limite écrite : historique des titres de l'exercice suivant non rangé. Montants dans le compte rendu hors dépôt seulement."
+      "resultat": "Essai réel en lecture seule sur les vrais papiers de l'entité (relevé de portefeuille lu depuis OneDrive en mémoire, journal, inventaire, historique et FEC de N-1 rangés lus par SELECT, rien écrit en base) : relevé rangé (documents 1, lus 1, à prouver 0, complet), position vide, type de contrat et empreinte du n° imprimés égaux au réglage (M1 de l'avis de règle). A. Règle réelle du dépôt (C. com. art. L123-12 non recopié) : clôture à prouver « texte L123-12 à recopier », aucun effet : 140 lignes à prouver avant et après. B. Champ L123-12 rempli en mémoire seulement : clôture prouvée avec 7 contrôles vrais (relevés espèces sans trou de la clôture à l'arrêté, aucune ligne espèces dans la période, 5 ventes chacune appariée à un seul achat, ouverture lue par le FEC de N-1 sans à-nouveau non nul, solde nul, dépréciation sans objet) ; les 25 jambes du compte titres sortiraient des lignes à prouver (140 avant, 115 après, calculé), sœurs déjà prouvées. Limite écrite : historique des titres de l'exercice suivant non rangé. Montants dans le compte rendu hors dépôt seulement."
     },
     {
       "cas": "Piège, relevé daté après le 31/12 : le relevé de portefeuille porte une date d'arrêté de l'exercice suivant, et son nom et son dossier d'une autre année que l'exercice jugé.",
@@ -25,7 +25,7 @@
     {
       "cas": "Données inventées : une ligne du compte espèces titres dont la date d'opération OU la date de valeur est entre le premier jour de l'exercice suivant et la date d'arrêté (dont une vente exécutée fin décembre et réglée début janvier).",
       "conforme": false,
-      "resultat": "PF-13 (données inventées) : une ligne du compte espèces titres datée du 1er janvier ou du jour de l'arrêté : « mouvement du compte espèces titres entre la clôture et la date d'arrêté », à prouver ; ligne après l'arrêté sans effet. Non conforme sur un point : la date de valeur n'est pas rangée en base, seule la date d'opération est contrôlée (limite dite au relecteur)."
+      "resultat": "PF-13 (données inventées) : une ligne du compte espèces titres datée du 1er janvier ou du jour de l'arrêté : « mouvement du compte espèces titres entre la clôture et la date d'arrêté », à prouver ; ligne après l'arrêté sans effet. Non conforme sur un point : la date de valeur n'est pas rangée en base, seule la date d'opération est contrôlée (limite écrite dans le texte de la règle, sans faux « prouvé » selon l'avis de règle, réponse 3)."
     },
     {
       "cas": "Piège, transfert de titres sans espèces entre la clôture et la date d'arrêté (entrée ou sortie de titres d'un autre compte, invisible au relevé espèces). Données inventées : historique des titres de N+1 rangé avec une opération titres dans cette période.",
@@ -70,12 +70,12 @@
     {
       "cas": "Données inventées : position d'ouverture non nulle l'exercice suivant (titres achetés puis gardés).",
       "conforme": true,
-      "resultat": "PF-20 (données inventées) : à-nouveau du compte titres non nul : à prouver « quantité d'ouverture non lue » ; à-nouveau absent : ouverture nulle et contrôle vrai ; jamais un zéro fixe. Le lecteur ne lit qu'une position vide, donc un relevé de N-1 non vide reste à prouver lui aussi."
+      "resultat": "PF-20 (données inventées) : à-nouveau du compte titres non nul : à prouver « quantité d'ouverture non lue » ; à-nouveau absent dans une ouverture lue : ouverture nulle et contrôle vrai ; PF-27 : ouverture non lue (ni ouverture rangée ni FEC de N-1) : à prouver « ouverture non lue » ; jamais un zéro fixe. Le lecteur ne lit qu'une position vide, donc un relevé de N-1 non vide reste à prouver lui aussi."
     },
     {
       "cas": "Données inventées : relevé de portefeuille qui imprime le n° du compte-titres et le nom du titulaire.",
       "conforme": true,
-      "resultat": "PF-1 (données inventées) et essai réel : faits rangés « arrete », « contrat » (type seul), « position » ; ni le n° du compte titres ni le nom du titulaire dans les faits ni dans le journal."
+      "resultat": "PF-1 (données inventées) et essai réel : faits rangés « arrete », « contrat » (type et empreinte SHA-256 du n°, jamais le n°), « position » ; PF-25 : relevé d'un autre contrat ou d'un autre n° rangé sous le bon nom écarté avec sa raison ; ni le n° du compte titres ni le nom du titulaire dans les faits ni dans le journal."
     },
     {
       "cas": "Chelsy et toute entité sans réglage de clôture des titres : passées dans le code du lot.",
