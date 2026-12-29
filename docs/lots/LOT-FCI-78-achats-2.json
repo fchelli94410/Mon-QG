@@ -1,0 +1,200 @@
+{
+  "lot": "FCI-78-achats-2",
+  "auteur": "fil Claude du lot FCI-78-achats-2 (session_01Veurips1wdiu8NYBVvVepQ, fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "deux agents relecteurs indépendants neufs, qui n'ont écrit ni le lot, ni sa fiche de lancement, ni l'avis avant code : (1) développeur senior et expert-comptable, relecture de base..556ea21e du 29/12/2026 en lecture seule dans un worktree temporaire retiré à la fin (docs/lots/LOT-FCI-78-achats-2-relecture.md) ; (2) relecteur de la fusion 018111c8 avec FCI-78-br-releve-1 et du commit d'essais 815961b5, qui n'a écrit ni la fusion ni la 1re relecture (docs/lots/LOT-FCI-78-achats-2-fusion-relecture.md)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "cc71a5cd8aa80fb964f3b430691c206cd236b790",
+  "relu": "815961b5c0548446fe51d9c217899d7bec55293a",
+  "rapport": "docs/lots/LOT-FCI-78-achats-2-fusion-relecture.md",
+  "rapport_sha256": "c73c6f805e3260b59f7336710e233782a7ac61bf8757bfd0bbdb85d104f6f254",
+  "refus": [],
+  "regles_comptables": [
+    "fci-achats-engagement"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Le journal des achats absent, alors que 10 factures sont lues en base.",
+        "fait": true,
+        "preuve": "Module compta/faits/achats-journal.js (nouveau) et chargeur api/_compta_achats_journal.js (nouveau), branchés dans compta/faits/journal-entite.js : une écriture AC par facture saine de l'exercice. Tests 78A-1 à 78A-14 verts sur données inventées. Essai réel en lecture seule (code en mémoire, docs/essais/LOT-FCI-78-achats-2.json, essai_reel ; rejoué sur la fusion 018111c8, sortie identique) : 10 écritures AC pour les 10 factures lues, journal équilibré. Vu en ligne : pas encore (controle_en_ligne)."
+      },
+      {
+        "demande": "Code les modules nouveaux dans leurs propres fichiers, pour ne laisser qu'un petit branchement ce soir.",
+        "fait": true,
+        "preuve": "Fichiers nouveaux : compta/faits/achats-journal.js (219 lignes) et api/_compta_achats_journal.js (30 lignes) ; branchement limité : compta/faits/journal-entite.js (+21/-), compta/faits/journal.js (version seule), api/_compta_journal_entite.js (6 lignes) (git diff cc71a5cd..815961b5 --stat)."
+      },
+      {
+        "demande": "Consigne du coordinateur du 29/12/2026 (lot FCI-78-achats-1) : base = tête de claude/lot-fci-34-471-causes-1 (5b0848a1), version journal-9 ; module NOUVEAU dans son propre fichier ; achatRefus exporté en fonction pure avec la preuve que le jeu TVA reste identique ; petit branchement dans journal-entite.js, journal.js (journal-9) et api/_compta_journal_entite.js ; garde de journal-entite.js levée seulement après le module ; règle fci-achats-engagement dans config/decisions-compta.json, verdict, relecteur et rapport VIDES (un expert indépendant la jugera après), sa ligne et sa panne dans tests/regles-choix.json ; inventaire, INDEX-FICHIERS, forme-journaux et son empreinte ; aucune valeur réelle.",
+        "fait": true,
+        "preuve": "Fait, avec la base et la version remplacées par le point suivant (base cc71a5cd, journal-14) : module nouveau dans son propre fichier ; achatRefus exporté en fonction pure par compta/faits/ca3-entite.js, jeu TVA identique à l'octet avant / après (tests 78A-M2 et 78A-M2b) ; petit branchement dans journal-entite.js, journal.js et api/_compta_journal_entite.js ; garde de journal-entite.js levée seulement pour les lignes dont toutes les factures sont écrites par le module (78A-branchement M1) ; règle fci-achats-engagement dans config/decisions-compta.json : ses champs ne sont plus vides, car un expert indépendant l'a jugée « pro » pendant achats-1 (rapport docs/lots/LOT-FCI-78-achats-1-regle.md, repris par checkout) ; sa ligne et sa panne dans tests/regles-choix.json ; config/inventaire.json, docs/INDEX-FICHIERS.md, config/forme-journaux.json et son empreinte (tests/forme-journaux.test.js) ; aucune valeur réelle (relecture, point 4)."
+      },
+      {
+        "demande": "Versions pour achats-2 (consigne du coordinateur du 29/12/2026) : VERSION_JOURNAL = la version suivante de la plus haute vue au lancement : journal-14 (M4 de l'avis avant code de FCI-78-ca3od-2 : journal-12 pris par entite-achat-paye-1, journal-13 par br-releve-1, vus dans la base cc71a5cd ; aucune branche origin/claude/* en journal-14 vue au lancement du 29/12/2026) ; la version journal-9 de la consigne d'achats-1 ci-dessus est remplacée par celle-ci ; forme-journaux et empreintes des tests de version suivies de même.",
+        "fait": true,
+        "preuve": "VERSION_JOURNAL = 'journal-14' (compta/faits/journal.js:28, commentaire qui cite 12 et 13) ; forme-journaux et empreintes des tests de version suivies (tests chelsy-*, fci-34-*, causes-prets-1 : relu, seule la version change les empreintes). Fusion relue : br-releve-1 en journal-13, achats-2 et la fusion en journal-14 (rapport de fusion, contrôle 2)."
+      },
+      {
+        "demande": "Exigence de la 2e relecture (GRAVE, règle 2 de Franck du 28/12/2026) : prouvé seulement si la facture est payée et le paiement relié au centime. La TVA au compte d'attente et le 401 de l'écriture AC passent « prouve » seulement si la facture est dans `payees` (ligne de banque levée, reliée par le classement, même auxiliaire, montant au centime) et si la règle fci-achats-engagement est « pro » ; sinon « a-prouver » avec la raison « aucun paiement relié dans l'exercice » (aucune ligne de banque de l'exercice ne porte la facture dans ses clés de preuve) ou « paiement non relié : ligne de banque <id> non levée » (une ligne gardée porte la facture mais n'est pas levée : autre facture non écrite, auxiliaire différent ou montant différent du TTC) ; jamais « non payée », que le code ne sait pas. Le point 4 du rapport de la règle (ces jambes « prouvées » avec le verdict) n'est pas appliqué sur ce point : la règle 2 gagne ; choix, source et passage de la règle inchangés.",
+        "fait": true,
+        "preuve": "compta/faits/achats-journal.js:201-204 : 401 et 445880 « prouve » seulement si la facture est dans payees et seule sur sa ligne levée au centime ; sinon « aucun paiement relié dans l'exercice » ou « paiement non relié : ligne de banque <id> non levée » ; jamais « non payée ». Tests 78A-1, 78A-P1 à P6, 78A-1b (verdict absent). Relecture, point 2 : aucune jambe 401 ni 445880 « prouve » sans paiement relié au centime. Essai réel : 6 jambes prouvées (3 factures payées seules), 6 « aucun paiement relié dans l'exercice »."
+      },
+      {
+        "demande": "Exigence de la 2e relecture : deux tests avec le verdict « pro » de la règle, sur données inventées : (1) facture sans paiement relié : 401 et TVA en attente « à prouver », raison « aucun paiement relié dans l'exercice » ; (2) facture payée dont la ligne de banque n'est pas levée (paiement sans lien) : 401 et TVA en attente « à prouver », raison « paiement non relié : ligne de banque <id> non levée ». Le test d'une facture payée et reliée reste « prouve », son titre dit que le statut dépend du paiement (FAIBLE F1).",
+        "fait": true,
+        "preuve": "78A-P1 (sans paiement relié, raison « aucun paiement relié dans l'exercice ») et 78A-P2 (paiement non relié, raison « paiement non relié : ligne de banque b51 non levée ») verts avec le verdict « pro » ; 78A-1 garde « prouve », son titre dit « 401 et TVA en attente « prouvé » parce que la facture est payée et reliée au centime »."
+      },
+      {
+        "demande": "Exigence de la 2e relecture (MOYEN M3) : la ligne fci-achats-engagement de tests/regles-choix.json (règle entière : une panne, un titre) porte la panne qui retire la condition de paiement (la jambe « prouve » ne demande plus que la facture soit dans `payees`) ; son titre est celui du test (1), facture sans paiement relié, verdict « pro » ; le même retrait fait aussi échouer le test (2), prouvé par une panne en mémoire dans tests/fci-78-achats.test.js. La panne d'achats-1 (TVA au compte déductible au lieu de l'attente) n'est pas perdue : elle passe en panne en mémoire dans tests/fci-78-achats.test.js (déjà dans la preuve de fin) et dans `non_couvert` avec ce renvoi. Jamais deux parties avec la même panne.",
+        "fait": true,
+        "preuve": "tests/regles-choix.json:1127 : ligne fci-achats-engagement, titre de 78A-P1, panne qui retire la condition de paiement (achats-journal.js, « const raison = paye && paye.factures === 1 ? null ») ; panne appliquée à la main par le relecteur : 78A-P1, P2, P3, P4, P5, P6 et P8 rouges. « 78A-pannes en mémoire » : condition retirée → 78A-P2 rouge ; TVA de l'AC au compte déductible (panne d'achats-1) → 78A-1 rouge."
+      },
+      {
+        "demande": "Exigence de la 2e relecture (MOYEN M2) : point 3 de la preuve de fin « 401 par auxiliaire égal à la somme des auxiliaires » écrit dans `fin` en fait: false, prévu dès le lancement, raison : 401000 = somme des auxiliaires + jambes de banque sans auxiliaire, antérieures au lot, à prouver et inchangées (collectif différent des auxiliaires ; statut et passage au 471 : lot suivant, M2 de l'avis de l'expert de la règle). Jamais dit conforme.",
+        "fait": false,
+        "raison": "Comme demandé, écrit en fait: false (point 3 de la preuve de fin) : 401000 = somme des auxiliaires + jambes de banque sans auxiliaire, antérieures au lot, à prouver et inchangées : le collectif 401000 diffère de la somme des auxiliaires ; jamais dit conforme ; statut et passage au 471 : lot suivant (M2 de l'avis de l'expert de la règle). Voir reste."
+      },
+      {
+        "demande": "Exigence de la 2e relecture (MOYEN M2, suite du M3 de la 1re) : contrôle en ligne fait avec le journal AN (ouverture) : auxiliaire du cabinet débiteur sans ouverture à revoir ; cas « facture N-1 payée en N » regardé sur les vraies données ; tant que ce n'est pas vu en ligne, `fait: false` avec la raison.",
+        "fait": false,
+        "raison": "Lot pas encore en ligne : contrôle avec le journal AN (auxiliaire du cabinet débiteur sans ouverture, cas « facture N-1 payée en N » sur les vraies données) à faire après le passage du robot (controle_en_ligne). Sur données inventées seulement : 78A-7 (facture N-1 payée en N : aucune AC, ligne à prouver)."
+      },
+      {
+        "demande": "Exigence de la 2e relecture (MOYEN M1) : l'historique public de claude/lot-fci-78-achats-1 garde des valeurs réelles retirées (commit 11ef84fe) : ce lot n'en reprend aucun commit (fichiers pris par checkout) ; le sort de l'ancienne branche poussée est une décision du coordinateur, dite dans `fin` (aucun rebasage, aucune réécriture par ce lot).",
+        "fait": true,
+        "preuve": "Aucun commit d'achats-1 dans base..relu (relecture : pas de 11ef84fe ; fichiers nouveaux pris par checkout de 346fa185 dans 579d400a). Aucun rebasage ni réécriture par ce lot ; le sort de l'ancienne branche poussée claude/lot-fci-78-achats-1 (valeurs réelles dans son historique public) reste une décision du coordinateur."
+      },
+      {
+        "demande": "Exigence (FAIBLE F2 de la 2e relecture) : le lien avec une écriture fnp-tva (n° + auxiliaire + TTC égal) est gardé ; si fnp-tva venait à créditer le 401 d'un autre TTC, la facture serait réécrite : dit dans `fin`, sans code dans ce lot (fnp-tva.js crédite le TTC de la facture).",
+        "fait": true,
+        "preuve": "Dit ici, sans code : le lien avec une écriture fnp-tva (n° + auxiliaire + TTC égal) est gardé (compta/faits/achats-journal.js:147, tests 78A-branchement fnp-tva, 78A-G1 et 78A-G1b) ; fnp-tva.js crédite le TTC de la facture ; s'il venait à créditer le 401 d'un autre TTC, la facture serait réécrite par ce module."
+      },
+      {
+        "demande": "Signalement de la 2e relecture, hors de ce lot : compta/faits/journal-entite.js:311 (chemin od.fnp de CHELSY, fonction `suite`) écrit « prouve » une facture de l'exercice sans paiement relié ; plus ancien que ce lot (commits du 21 au 24/12/2026) et DÉJÀ EN LIGNE (sur main, fonction `suite`) : faux « prouvé » en ligne contre les règles 2 et 7 de Franck ; lot dédié à lancer en priorité par le coordinateur (changement de méthode de societe-facture-soldant-408-tva, avis d'expert et cas propres) ; ce lot n'en recopie pas le modèle. N'entre PAS dans ce lot, noté pour un lot suivant : il touche l'entité CHELSY et sa règle déjà « pro » en ligne (societe-facture-soldant-408-tva), donc un changement de méthode avec son propre avis d'expert et ses propres cas ; ce lot doit laisser le journal de CHELSY identique (test d'identité, sans réglage achats) ; c'est une demande nouvelle (une demande = un lot) et la zone od.fnp est celle du fil Chelsy. Le coordinateur est averti ; ce lot ne touche pas cette ligne.",
+        "fait": true,
+        "preuve": "Ligne compta/faits/journal-entite.js:311 (chemin od.fnp de CHELSY) non touchée et son modèle non recopié ; journal de CHELSY identique (test 78A-P8 et essai réel : « CHELSY identique hors version : true ») ; lot dédié prioritaire à lancer par le coordinateur (voir reste)."
+      },
+      {
+        "demande": "Consigne du coordinateur du 29/12/2026 (lancement d'achats-2), recopiée : « prouvé » seulement si la facture est payée ET reliée au paiement au centime ; le texte « facture non payée au 31/12 » devient « aucun paiement relié dans l'exercice » ; aucune TVA comptée deux fois avec fnp-tva ; aucune valeur réelle dans le dépôt : données de test inventées, marquées « // inventé ». La base contient le lot entite-achat-paye-1 du fil Chelsy (journal-12) : une écriture AC est « prouve » seulement si son paiement est relié en banque au centime, décidé après relierReglements ; achats-2 REPREND cette condition pour les jambes 401 et ne la recode pas. Version journal-14. INTERDIT : fusionner la branche claude/lot-fci-78-achats-1 (vrais numéros de facture dans son historique public) ; seuls ses fichiers NOUVEAUX peuvent être repris par git checkout 346fa185 -- <fichier>, après vérification qu'aucune valeur réelle n'y est ; fichiers partagés refaits à la main en comparant les trois versions. Module nouveau dans son propre fichier avec un petit branchement ; règle et regles-choix.json, forme-journaux et son empreinte, inventaire et INDEX-FICHIERS mis à jour. Rien écrit en base ; ni recette ni main.",
+        "fait": false,
+        "raison": "Fait en partie. Fait et prouvé : « prouvé » seulement si la facture est payée et reliée au centime (78A-1, P1 à P6) ; texte « aucun paiement relié dans l'exercice » ; aucune TVA comptée deux fois avec fnp-tva (78A-G1, G1b ; relecture point 3) ; aucune valeur réelle (données marquées « // inventé », relecture point 4) ; branche d'achats-1 jamais fusionnée, seuls ses fichiers nouveaux par checkout ; fichiers partagés refaits en 3 voies ; module nouveau, règle, regles-choix, forme-journaux et empreinte, inventaire, INDEX-FICHIERS à jour ; journal-14 ; rien écrit en base, ni recette ni main par l'auteur. Non fait : « REPREND cette condition … et ne la recode pas » : MOYEN 2 de la relecture : la condition « payée seule par une ligne reliée, au centime » est codée deux fois, dans le module (compta/faits/achats-journal.js:203, paye.factures === 1, avec :180 pour le montant) et dans achatsPayes (compta/faits/journal-entite.js:1432 : même clé de preuve, même auxiliaire, débit = crédit) ; les deux s'ajoutent (le module pose, achatsPayes ne peut que retirer), donc jamais de faux « prouvé », mais deux codes pour une règle, contre « ne la recode pas » et « un seul calcul » ; si l'un change sans l'autre, une jambe peut finir « à prouver » avec une raison fausse. À mettre en commun (une seule fonction qui rend la raison) dans un lot suivant. Écart de méthode lié : MOYEN 1 de la relecture : la base cc71a5cd (au lieu de « origin/main après l'envoi de 471 » lu par l'avis), les cas 20 et 21 et l'extension d'achatsPayes (compta/faits/journal-entite.js:583 et :1430-1432) ont été ajoutés à la fiche après l'avis avant code, sans nouvel avis sur ces trois points ; ils sont dans la fiche commitée seule avant le code (20a6ebfb), vérifiés par la relecture (aucun faux « prouvé ») et rendent le lot PLUS STRICT : l'avis aurait laissé « prouvées » les 4 factures de la ligne commune, le lot les laisse « à prouver » ; la base vient d'une consigne écrite du coordinateur. Écart à la consigne 24 dit ici, sans avis complémentaire."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture de services payée plus tard par un seul virement du même montant, relié au classement",
+        "fait": true,
+        "preuve": "78A-1 et 78A-branchement M1 : AC à la date de la facture, charge et 445880 au débit, 401 auxiliaire au crédit, ligne levée, OD 445660/445880 à la date du virement « à prouver » (CGI non recopié), 401 et 445880 « prouve » ; après achatsPayes, restent « prouve » (78A-P8). Essai réel : 3 factures payées seules et levées, 6 jambes prouvées. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Un seul virement qui paie plusieurs factures du même fournisseur, relié aux factures au classement",
+        "fait": true,
+        "preuve": "78A-2 : une AC par facture à sa date, ligne levée seulement si toutes écrites, une OD de TVA par facture à la date du virement ; jambes 401 et 445880 « à prouver » (ligne pour plusieurs factures, cas 20). Essai réel : une ligne levée pour 4 factures, 4 OD de TVA. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture à plusieurs lignes imprimées allant à des comptes de charge différents",
+        "fait": true,
+        "preuve": "78A-3 : une jambe de charge par ligne imprimée selon la table du fournisseur, « à prouver : compte choisi comme le cabinet, règle de classement non jugée » ; libellé sans motif ou à deux motifs : aucune écriture, statut à prouver. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture qui correspond à une facture à recevoir de l'ouverture extournée au premier jour",
+        "fait": true,
+        "preuve": "78A-4 et 78A-branchement fnp-tva : écrite en entier, charge « à prouver » (408 de l'ouverture) ; déjà écrite par fnp-tva : sautée, jamais deux écritures ; 78A-G1 : aucune TVA virée depuis l'attente des achats. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Virement dont le libellé cite le numéro d'une autre facture que celle du montant",
+        "fait": true,
+        "preuve": "78A-5 : les deux factures écrites, ligne non levée (à prouver), aucune OD de TVA, TVA gardée en attente ; jambes « à prouver : aucun paiement relié dans l'exercice ». (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture de fin d'année payée l'année suivante, à cheval sur deux années",
+        "fait": true,
+        "preuve": "78A-6 : AC dans l'exercice, 401 créditeur au 31/12, dette « à prouver » si un débit du même fournisseur reste à prouver, TVA en attente au 31/12 ; 401 et 445880 « à prouver : aucun paiement relié dans l'exercice » avec le verdict « pro ». Écart de TVA avec le cabinet : à voir en ligne (controle_en_ligne). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture de l'exercice précédent payée dans l'exercice",
+        "fait": true,
+        "preuve": "78A-7 : aucune AC dans l'exercice, ligne de banque non levée, à prouver. Vu sur les vraies données avec le journal AN : pas encore (controle_en_ligne). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Avoir d'un fournisseur rangé avec les factures",
+        "fait": true,
+        "preuve": "78A-8 : aucune écriture pour l'avoir ; la facture du même fournisseur et du même total écrite avec ses jambes « à prouver », ligne non levée. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture sans TVA (taxe nulle, hors taxe égal au total)",
+        "fait": true,
+        "preuve": "78A-9 : écriture sans jambe 445880, équilibrée, aucune OD de TVA ; 78A-P6 : seule la jambe 401 « prouve » quand payée seule et reliée. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Fournisseur non reconnu : facture d'un fournisseur sans réglage, ou débit sans fournisseur reconnu",
+        "fait": true,
+        "preuve": "78A-10 : aucune écriture, ligne non levée, statut qui nomme le réglage manquant (achats.tiers ou aux_libelle). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture datée d'un autre exercice rangée dans le dossier de l'exercice",
+        "fait": true,
+        "preuve": "78A-11 : aucune écriture, statut « facture datée d'un autre exercice ». (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Deux factures du même fournisseur, même montant, numéros et dates différents",
+        "fait": true,
+        "preuve": "78A-12 : deux écritures AC. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Ligne imprimée d'une prestation d'une période antérieure ou finissant après le 31/12",
+        "fait": true,
+        "preuve": "78A-4 et 78A-13 : écriture passée, jambe de charge « à prouver » (période antérieure, ou charge constatée d'avance possible). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Relance du fournisseur qui liste plusieurs numéros de factures, rangée avec les factures",
+        "fait": true,
+        "preuve": "78A-14 : jamais lue comme une facture, aucune écriture, aucune ligne levée. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture sans aucun paiement relié dans l'exercice, règle fci-achats-engagement au verdict « pro »",
+        "fait": true,
+        "preuve": "78A-P1 : AC passée, 401 et 445880 « à prouver », raison « aucun paiement relié dans l'exercice », jamais « non payée » ; rouge avec la panne de tests/regles-choix.json. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture payée dans l'exercice mais dont la ligne de banque n'est pas levée (paiement non relié), règle au verdict « pro »",
+        "fait": true,
+        "preuve": "78A-P2 : ligne non levée, aucune OD de TVA, 401 et 445880 « à prouver », raison « paiement non relié : ligne de banque b51 non levée » ; rouge avec la panne en mémoire. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Ligne de banque gardée qui porte une facture écrite au même auxiliaire, mais dont le montant diffère du TTC de la facture",
+        "fait": true,
+        "preuve": "78A-P3 : un centime d'écart, ligne non levée, aucune OD de TVA, raison « paiement non relié : ligne de banque b52 non levée ». (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Un seul virement qui paie deux factures du même fournisseur, l'une écrite, l'autre non écrite (motif de ligne inconnu)",
+        "fait": true,
+        "preuve": "78A-P4 et 78A-2 (2e partie) : ligne non levée, jambes de la facture écrite « paiement non relié : ligne de banque <id> non levée », aucune OD de TVA. (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Facture payée en deux virements dans l'exercice (acompte puis solde)",
+        "fait": true,
+        "preuve": "78A-P5 : AC passée, aucune ligne levée, aucune OD de TVA, jambes « à prouver : aucun paiement relié dans l'exercice ». (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Un seul virement levé qui paie deux factures écrites du même fournisseur (montant égal à la somme des TTC), règle au verdict « pro »",
+        "fait": true,
+        "preuve": "78A-2 : ligne levée, 2 OD de TVA à prouver, jambes 401 et 445880 des deux AC « à prouver », raison « paiement relié par la ligne de banque b2 pour plusieurs factures : aucun paiement de cette seule facture au centime ». Essai réel : 8 jambes « à prouver » pour la ligne de 4 factures. Cas ajouté après l'avis avant code (MOYEN 1, voir reste). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      },
+      {
+        "cas": "Écriture AC du journal des achats posée « prouvé » par le module, mais dont la ligne de banque n'est plus reliée au moment de la décision d'entite-achat-paye-1 (achatsPayes)",
+        "fait": true,
+        "preuve": "78A-P7 : achatsPayes remet « à prouver » avec « facture lue, paiement non relié en banque dans l'exercice » une AC dont la ligne n'est plus reliée ; ne rend jamais « prouvé » ; 78A-P8 : la raison du module n'est pas écrasée ; CHELSY identique. Cas ajouté après l'avis avant code (MOYEN 1, voir reste). (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "78A-panne réponse illisible : facture sans montant ou sans lignes, ou lignes ≠ HT : aucune écriture, statut qui nomme le manque ; jeu incomplet : aucune écriture, garde des lignes reliées maintenue, jamais dit complet (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82).",
+      "service_sature": "sans objet : le module est une fonction pure sans réseau ; le chargeur api/_compta_achats_journal.js lit les faits déjà lus par achatsControles, par le même accès que le reste du passage (une seule lecture par document, test 78A-chargeur) ; une base muette arrête le passage avec une erreur rangée, rien de partiel n'est rangé (comportement du passage existant, non changé par ce lot ; non vu en ligne).",
+      "donnee_absente": "78A-panne donnée absente : jeu des achats absent ou non lu = « factures d'achat non lues », aucune écriture AC, lignes gardées à prouver ; 78A-branchement : réglage « achats » absent = journal identique à la base (empreinte) ; 78A-1b : verdict de la règle absent = 401 et 445880 « à prouver » avec la raison de la règle, même payées ; 78A-P1 / P2 : paiement absent ou non relié = raisons dites, jamais « non payée », jamais « prouvé » (tests/fci-78-achats.test.js ; tests verts dans le passage complet du 1er relecteur sur 556ea21e, 12 287 réussis, 0 échec, et dans celui du 2e relecteur sur la fusion, fichiers touchés 355 / 355 et tests/fci-78-achats.test.js compris dans 82 / 82)."
+    },
+    "tests": "1re relecture sur 556ea21e (TZ=Europe/Paris, réglages privés inventés par node scripts/reglages-prives.mjs --essais) : npm test 12 540 tests, 12 287 réussis, 0 échec, sortie 0 ; tests/fci-78-achats.test.js 37 / 37 ; tests touchés (chelsy-*, fci-34-*, fci-78-*, fnp-tva-1, causes-prets-1, fci-b3-331d1, forme-journaux, grand-livre-entite-1, entite-achat-paye) sans échec ; causes-prets-1 rejoué avec journal-13 : 17 / 17 (seule la version change les empreintes) ; panne de regles-choix appliquée : 78A-P1 à P6 et P8 rouges. Relecture de la fusion sur 815961b5 : arbre = fusion automatique (git merge-tree identique), 17 fichiers de tests touchés 355 / 355, plus tests/fci-78-br-releve.test.js, tests/entite-achat-paye.test.js et tests/fci-78-achats.test.js 82 / 82 ; npm test complet sur 815961b5 annoncé par l'auteur (12 540, 0 échec, message du commit 815961b5), non rejoué par le 2e relecteur. Tests écrits avant le code et vus rouges (579d400a : 14 échecs), code ensuite (d50c99ba).",
+    "retour_arriere": "Retirer le réglage « achats » du bloc de la société dans config/journal-entites.json : module inactif, journal identique à la base (test 78A-branchement, empreinte prise sur la base) ; sinon git revert des commits de code du lot (579d400a, d50c99ba), avec sa propre fiche, jamais par écrasement, puis passage du robot qui réécrit le journal à la version d'avant. Le lot n'écrit en base que des jeux recalculés par le robot (journal), jamais une donnée saisie.",
+    "controle_en_ligne": "Après la mise en ligne (après 471, entite-achat-paye-1 et br-releve-1, jamais avant eux) et le passage du robot de la société pour l'exercice 2025, lire en SELECT seulement, sans rien modifier ni envoyer, par clé exacte, le jeu journal de la société (version journal-14 ou celle de la fusion suivante) avec son journal AN : (1) journal AC présent, une écriture par facture saine de l'exercice, balance au centime ; (2) jambes 401 et 445880 de l'AC « prouvées » : 6 sur 20 attendues (3 factures payées seules par une ligne levée, comme l'essai réel), 8 « à prouver » pour la ligne de plusieurs factures, 6 « aucun paiement relié dans l'exercice » ; aucune jambe « prouvée » pour une facture sans paiement relié ; (3) lignes de banque levées seulement si toutes leurs factures sont écrites ; (4) aucune case ne change : statuts des comptes 401000, 445880, 445660 et des comptes de charge « à prouver » comme à l'essai réel, compteur de l'étape 38 identique à celui d'avant ; (5) avec le journal AN : auxiliaire du cabinet débiteur sans ouverture à revoir, cas « facture N-1 payée en N » regardé ; (6) 401000 comparé à la somme des auxiliaires (écart attendu, F3) ; comptes de charge comparés au grand livre du cabinet ; écart de TVA déductible expliqué (TVA non encore payée) ; statut fixe « achats non écrits » disparu ; compte rendu controles.achats rangé. Aucun montant, nom ni n° de facture recopié dans le dépôt. fait: false jusqu'à ce passage (lot pas encore en ligne).",
+    "reste": "MOYEN 1 de la relecture : la base cc71a5cd (au lieu de « origin/main après l'envoi de 471 » lu par l'avis), les cas 20 et 21 et l'extension d'achatsPayes (compta/faits/journal-entite.js:583 et :1430-1432) ont été ajoutés à la fiche après l'avis avant code, sans nouvel avis sur ces trois points ; ils sont dans la fiche commitée seule avant le code (20a6ebfb), vérifiés par la relecture (aucun faux « prouvé ») et rendent le lot PLUS STRICT : l'avis aurait laissé « prouvées » les 4 factures de la ligne commune, le lot les laisse « à prouver » ; la base vient d'une consigne écrite du coordinateur. Écart à la consigne 24 dit ici, sans avis complémentaire. MOYEN 2 de la relecture : la condition « payée seule par une ligne reliée, au centime » est codée deux fois, dans le module (compta/faits/achats-journal.js:203, paye.factures === 1, avec :180 pour le montant) et dans achatsPayes (compta/faits/journal-entite.js:1432 : même clé de preuve, même auxiliaire, débit = crédit) ; les deux s'ajoutent (le module pose, achatsPayes ne peut que retirer), donc jamais de faux « prouvé », mais deux codes pour une règle, contre « ne la recode pas » et « un seul calcul » ; si l'un change sans l'autre, une jambe peut finir « à prouver » avec une raison fausse. À mettre en commun (une seule fonction qui rend la raison) dans un lot suivant. F3 (point 3 de la preuve de fin, fait: false prévu au lancement) : 401000 = somme des auxiliaires + jambes de banque sans auxiliaire, antérieures au lot, à prouver et inchangées : le collectif 401000 diffère de la somme des auxiliaires ; jamais dit conforme ; statut et passage au 471 : lot suivant (M2 de l'avis de l'expert de la règle). Contrôle en ligne avec le journal AN (auxiliaire du cabinet débiteur sans ouverture, facture N-1 payée en N, 6 jambes prouvées sur 20, aucune case changée) : fait: false, lot pas encore en ligne (controle_en_ligne). FAIBLE de la 1re relecture, lot suivant : (F1) compta/faits/achats-journal.js:180 compare Math.abs(l.montant) : exiger aussi l.montant < 0 (un remboursement de même montant serait levé ; aujourd'hui jugerAchats ne relie que des débits, et achatsPayes retire le « prouvé », mais la ligne reste « reliee » et l'OD de TVA reste) ; (F2) le module ne revérifie ni l'unicité de la ligne par facture ni la date (ligne datée avant la facture) : exclus aujourd'hui par le classement seul, limite dite ; (F3) achatsPayes ne juge que x.journal === 'AC' (journal-entite.js:1425) alors que le code journal du module est réglable (achats-journal.js:165) et controlerReglageAchats n'impose pas « AC » : à imposer ; (F4) entité avec od.fnp.fournisseur et achats.fournisseur différents : toutes ses AC remises « à prouver » avec une raison fausse (sans effet aujourd'hui) ; (F5) motifs de lignes en config venus du texte des factures, génériques, à leur place dans config/ (signalé pour le dépôt public). FAIBLE de la relecture de la fusion : docs/essais/LOT-FCI-78-achats-2.json:108 nomme une société réelle dans le résultat d'essai (nom déjà dans des noms de fichiers de tests) : à éviter dans les prochains essais ; « essai réel identique » sur la fusion repose sur la déclaration de l'auteur (chiffres hors dépôt), non rejoué par le relecteur. Hors lot, signalé au coordinateur : compta/faits/journal-entite.js:311 (chemin od.fnp de CHELSY) écrit « prouve » une facture sans paiement relié, déjà en ligne : lot dédié prioritaire (changement de méthode de societe-facture-soldant-408-tva, avis d'expert et cas propres). Sort de l'ancienne branche claude/lot-fci-78-achats-1 (valeurs réelles dans l'historique public) : décision du coordinateur. Achats-1 avait eu deux refus de relecture (mis de côté le 29/12/2026, note refaire-zero/lots-de-cote/LOT-FCI-78-achats-1.md) ; achats-2 est un lot neuf, aucun refus de son relecteur (« refus » vide). Deux conventions de TVA d'une facture reçue non payée (44586 par le 408, 445880 ici) à aligner par un lot suivant (texte de la règle). CGI 269-2-c, 271-I-2 et 289 à recopier : tant qu'ils ne le sont pas, la TVA virée vers 44566 reste « à prouver »."
+  }
+}
