@@ -3,7 +3,6 @@
 import { createRequire } from 'node:module';
 import { LIASSE_CASES, idCase } from './liasse-cases.js';
 import { lirePreuvePv } from './od-fin.js';
-import { lireSegmentReleveCc } from './cc-sci.js';
 const req = createRequire(import.meta.url);
 
 // Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json, avis avant code M1 à M6) : étape 38 =
@@ -12,9 +11,8 @@ const req = createRequire(import.meta.url);
 const CLES_ATTENTE = ['version', 'papiers', 'contextes'];
 /** lot chelsy-qp-preuve-pv-1 (avis M1) : reconnaisseurs NOMMÉS, connus du code, d'un segment variable rendu par une fonction du code ; la
  * config cite un nom (inconnu = erreur), jamais une regex. Chaque reconnaisseur reconstruit le texte par la fonction qui le fabrique. */
-export const RECONNAISSEURS = Object.freeze({ 'preuve-pv-sci': (/** @type {string} */ s) => lirePreuvePv(s) !== null,
-  // lot chelsy-cc-sci-3 : segment « relevé lu » de la raison d'une quote-part (cc-sci.js › segmentReleveCc, reconnu en le reconstruisant)
-  'releve-cc-sci': (/** @type {string} */ s) => lireSegmentReleveCc(s) !== null });
+// lot chelsy-qp-prouve-1 : « releve-cc-sci » retiré (code mort, la quote-part lue au relevé est prouvée)
+export const RECONNAISSEURS = Object.freeze({ 'preuve-pv-sci': (/** @type {string} */ s) => lirePreuvePv(s) !== null });
 const CLES_RECONNU = ['id', 'reconnaisseur', 'papiers', 'source'];
 /**
  * Contrôle la liste des papiers (erreur claire au chargement : le robot échoue sans écrire de jeu, jamais une liste fausse en silence).
@@ -102,13 +100,12 @@ const REF_CASE = /^dépend de (\S+\|\S+) à prouver$/u;
 const gabarit = (/** @type {string} */ s) => s.replace(/\b(SCI|sci-n1?) [^:;]+? :/gu, '$1 <id> :').replace(/\d+/gu, '<n>');
 
 /**
- * Étape 38 : chaque case de la liste = juste, en attente d'un papier nommé, ou bloquante ; justes + en_attente + bloquantes = total.
- * @param {Record<string, { statut: string, raison?: string | null }>} statuts @param {{ cases: { formulaire: string, case: string }[] }} [liste]
- * @param {{ journal?: any, comptes_a_prouver?: Record<string, string>, attente?: ReturnType<typeof verifierAttente> }} [contexte]
+ * Jugement d'un papier manquant, commun au compteur de l'étape 38 et au journal d'une société (lot valider-societe-2) :
+ * juger = une raison ; jambe = une ligne à prouver { num, compte, source, raison } (parCas : pièce nommée par son
+ * cas) ; point = un élément de statuts ; compte = un compte de la balance. Bloque, ou en attente de papiers de la liste.
+ * @param {{ journal?: any, comptes_a_prouver?: Record<string, string>, attente?: ReturnType<typeof verifierAttente>, horsListe?: Set<string> }} [contexte]
  */
-export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, comptes_a_prouver = {}, attente = LIASSE_ATTENTE } = {}) {
-  statuts = statuts || {};
-  const ids = liste.cases.map((c) => idCase(c.formulaire, c.case)), idsListe = new Set(ids);
+export function jugerPapiers({ journal = null, comptes_a_prouver = {}, attente = LIASSE_ATTENTE, horsListe = new Set() } = {}) {
   const papierDe = (/** @type {string} */ s) => attente.papiers.find((p) => p.re.some((r) => r.test(s))) || null;
   const liesDe = (/** @type {string} */ s) => attente.contextes.find((c) => (Array.isArray(c.textes) && c.textes.includes(s)) || (typeof c.reconnait === 'function' && c.reconnait(s))) || null;
   // contexte C-ALTERNATIVE : parties du réglage comptes_a_prouver qui ne sont pas un papier, sous la forme « compte <n> : <partie> »
@@ -117,7 +114,6 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     const parts = decouperRaison(r);
     if (parts && /^\d+$/.test(n)) for (const p of parts) if (!papierDe(p)) ctx.add(`compte ${n} : ${p}`);
   }
-  /** @type {Set<string>} */ const horsListe = new Set();
   /**
    * un texte (segments de raison) : { bloque, papiers } ; refs = résolution des références (null : aucune référence permise) ;
    * n = compte dont le texte est la raison (balance ou jambe) : une partie de SON réglage sans « compte <n> : » vaut contexte (M-a)
@@ -149,6 +145,15 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     const k = `${e.num}|${y.compte}`; statutsJambe.set(k, [...(statutsJambe.get(k) || []), String(y.statut)]);
   }
   const parCas = (/** @type {any} */ m) => (m && typeof m.cas === 'string' ? attente.papiers.find((p) => (p.cas_piece_manque || []).includes(m.cas)) || null : null);
+  const jambe = (/** @type {any} */ y) => {
+    const sj = statutsJambe.get(`${y.num}|${y.compte}`) || [];
+    if (!sj.length || sj.some((x) => x !== 'a-prouver')) return { bloque: true, papiers: new Set() }; // jambe introuvable, ou en écart, illisible, reprise… : bloquante
+    // relecture 1 (G1) : pièce qui nomme son compte (compte d'attente, journal-entite.js poserPiecesAttente) = vaut pour la jambe de ce compte
+    // seulement ; pièce sans compte (autres traitements) : lue pour l'écriture, comme avant
+    const m = parSource.get(String(y.source)), pour = !m || m.compte === undefined || String(m.compte) === String(y.compte);
+    const p = pour ? parCas(m) : null; return p ? { bloque: false, papiers: new Set([p.id]), parCas: true } : juger(y.raison, null, String(y.compte));
+  };
+  const point = (/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null);
   /** @type {Map<string, { bloque: boolean, papiers: Set<string> }>} */ const memoCompte = new Map();
   const compte = (/** @type {string} */ n) => {
     if (memoCompte.has(n)) return /** @type {{ bloque: boolean, papiers: Set<string> }} */ (memoCompte.get(n));
@@ -157,20 +162,24 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     if (!b || !['a-prouver', 'prouve'].includes(b.statut)) { memoCompte.set(n, non); return non; }
     const lignes = ((journal.controles && journal.controles.a_prouver) || []).filter((/** @type {any} */ y) => y && String(y.compte) === n);
     const sts = (journal.statuts || []).filter((/** @type {any} */ s) => s && s.statut !== 'prouve' && Array.isArray(s.comptes) && s.comptes.map(String).includes(n));
-    const causes = [...lignes.map((/** @type {any} */ y) => {
-      const sj = statutsJambe.get(`${y.num}|${y.compte}`) || [];
-      if (!sj.length || sj.some((x) => x !== 'a-prouver')) return non; // jambe introuvable, ou en écart, illisible, reprise… : bloquante
-      // relecture 1 (G1) : pièce qui nomme son compte (compte d'attente, journal-entite.js poserPiecesAttente) = vaut pour la jambe de ce compte
-      // seulement ; pièce sans compte (autres traitements) : lue pour l'écriture, comme avant
-      const m = parSource.get(String(y.source)), pour = !m || m.compte === undefined || String(m.compte) === String(y.compte);
-      const p = pour ? parCas(m) : null; return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
-    }),
-    ...sts.map((/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null)),
+    const causes = [...lignes.map(jambe), ...sts.map(point),
     // M-a (relecture du 28/12) : raison posée sur la balance par le réglage comptes_a_prouver (journal-entite.js) = une cause du compte
     ...(typeof b.raison === 'string' && b.raison.trim() ? [juger(b.raison, null, n)] : [])];
     const r = causes.length ? { bloque: causes.some((c) => c.bloque), papiers: new Set(causes.flatMap((c) => [...c.papiers])) } : non;
     memoCompte.set(n, r); return r;
   };
+  return { juger, jambe, point, compte };
+}
+
+/**
+ * Étape 38 : chaque case de la liste = juste, en attente d'un papier nommé, ou bloquante ; justes + en_attente + bloquantes = total.
+ * @param {Record<string, { statut: string, raison?: string | null }>} statuts @param {{ cases: { formulaire: string, case: string }[] }} [liste]
+ * @param {{ journal?: any, comptes_a_prouver?: Record<string, string>, attente?: ReturnType<typeof verifierAttente> }} [contexte]
+ */
+export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, comptes_a_prouver = {}, attente = LIASSE_ATTENTE } = {}) {
+  statuts = statuts || {};
+  /** @type {Set<string>} */ const horsListe = new Set(), { juger, compte } = jugerPapiers({ journal, comptes_a_prouver, attente, horsListe });
+  const ids = liste.cases.map((c) => idCase(c.formulaire, c.case)), idsListe = new Set(ids);
   /** @type {Map<string, { bloque: boolean, papiers: Set<string> }>} */ const memo = new Map();
   const ENCOURS = { bloque: true, papiers: new Set() };
   const kase = (/** @type {string} */ id) => {

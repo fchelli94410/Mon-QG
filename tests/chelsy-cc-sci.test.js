@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { lireReleveCc, rapprocherCc, segmentReleveCc, lireSegmentReleveCc, raisonFamille10Lue, PLUSIEURS_CC } from '../compta/faits/cc-sci.js';
 import { faitsPiece, jeuPieces, VERSIONS } from '../compta/faits/pieces-entite.js';
 import { fusionnerLectures, nomAgent } from '../compta/faits/fait-enregistre.js';
-import { quotesPartsLues, RAISON_QP_CONTREPARTIE, PAPIER_QP_PAIEMENT, raisonQpReleve } from '../compta/faits/od-fin.js';
-import { decouperRaison, compterEtape38, LIASSE_ATTENTE, RECONNAISSEURS } from '../compta/faits/liasse-etape38.js';
+import { quotesPartsLues } from '../compta/faits/od-fin.js';
+import { decouperRaison, compterEtape38, LIASSE_ATTENTE } from '../compta/faits/liasse-etape38.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { RAISONS } from '../compta/faits/banque-entite.js';
 import { VERSION_JOURNAL, journalDe } from '../compta/faits/journal.js';
@@ -121,7 +121,7 @@ test('cc-5 : formes sans espaces des SCI de la liste distinctes, sinon erreur de
 });
 
 test('cc-6 : quote-part : date de l\'AG égale, montant au centime, sens opposé ; autre date, même sens ou autre compte : rien', () => {
-  assert.deepEqual(rap().resultats['qp-s1'], { etat: 'lu', date: '2030-05-15', piece: '3005-RA-000001', ecriture: jeuCc().releves[0].ecritures[1].fait });
+  assert.deepEqual(rap().resultats['qp-s1'], { etat: 'lu', date: '2030-05-15', piece: '3005-RA-000001', ecriture: jeuCc().releves[0].ecritures[1].fait, montant: 25000 }); // montant lu : lot chelsy-qp-prouve-1
   assert.deepEqual(rap().prises, [jeuCc().releves[0].ecritures[1].fait]);
   assert.equal(rap({ candidats: [qpC({ date: '2030-05-16' })] }).resultats['qp-s1'], undefined);
   assert.equal(rap({ candidats: [qpC({ debit: 0, credit: 25000 })] }).resultats['qp-s1'], undefined);
@@ -134,7 +134,7 @@ test('cc-6 : quote-part : date de l\'AG égale, montant au centime, sens opposé
 
 test('cc-7 : banque : écart ≤ N jours lu en config (1 et N : lu ; N+1 : rien) ; N absent ou illisible : aucune ligne rapprochée ; à-nouveau jamais rapprochable', () => {
   const b = (/** @type {string} */ d, reglage = REGLAGE) => rap({ candidats: [bqC('b1', d)], reglage }).resultats.b1;
-  assert.deepEqual(b('2030-11-21'), { etat: 'lu', date: '2030-11-20', piece: '3011-BR-000008', ecriture: jeuCc().releves[0].ecritures[2].fait });
+  assert.deepEqual(b('2030-11-21'), { etat: 'lu', date: '2030-11-20', piece: '3011-BR-000008', ecriture: jeuCc().releves[0].ecritures[2].fait, montant: 3000 }); // montant lu : lot chelsy-qp-prouve-1
   assert.equal(b('2030-11-23').etat, 'lu'); assert.equal(b('2030-11-17').etat, 'lu');
   assert.equal(b('2030-11-24'), undefined);
   for (const reglage of [{ journaux_a_nouveau: ['AN'] }, { ...REGLAGE, ecart_jours: -1 }, { ...REGLAGE, ecart_jours: 1.5 }, { ...REGLAGE, ecart_jours: '3' }]) {
@@ -178,7 +178,7 @@ test('cc-10 : segment du relevé (seule construction, reconnu en le reconstruisa
   assert.equal(lireSegmentReleveCc(segmentReleveCc('2030-05-15', 'A ; B')), null);
   assert.equal(decouperRaison(s)?.length, 1);
   assert.equal(raisonFamille10Lue('2030-11-20', '3011-BR-000008'), 'mouvement lu au relevé du compte courant chez la SCI (2030-11-20, pièce 3011-BR-000008) ; à fournir : convention d\'avance en compte courant signée'); // inventé
-  assert.ok(RECONNAISSEURS['releve-cc-sci'](s)); assert.ok(!RECONNAISSEURS['releve-cc-sci']('autre'));
+  // lot chelsy-qp-prouve-1 : reconnaisseur « releve-cc-sci » retiré (code mort)
 });
 
 // --- quote-part (od-fin) : raison seule ---
@@ -186,52 +186,20 @@ const lu = { id: 's1', fait: 'fait:x', exercice: '2030-12-31', resultat_n1: 1000
 const FEC = [{ compte_fec: '761000', champs: { debit: 0, credit: 12345 } }]; // inventé
 const q = (/** @type {any} */ o = {}) => quotesPartsLues({ an: 2030, comptes: { produit: '761000', charge: '655000' }, sci: [{ ...S1, compte_cabinet: '455010', decide: true, ...(o.s || {}) }], jeu: { sci: [lu], a_prouver: [] }, rattachement: 'decision-ag',
   pvSci: [fait()], entite: 'ENT', fecN1: FEC, alternatives: {}, raisonCompte: {}, maintenant: MAINTENANT, ...('cc' in o ? { cc: o.cc } : { cc: { releves: jeuCc(o), reglage: REGLAGE } }) });
-const statutsDe = (/** @type {any} */ r) => ({ statuts: r.statuts, od: r.od.map((/** @type {any} */ x) => [x.statut, x.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut])]) });
 
-test('cc-11 : QP au compte courant décidé, relevé lu : statut « a-prouver » GARDÉ, raison nouvelle (relevé lu, paiement ou décision) ; sinon raison actuelle', () => {
-  const avant = q({ cc: null }), apres = q();
-  assert.deepEqual(statutsDe(apres), statutsDe(avant), 'aucun statut ne change');
-  assert.equal(avant.od[0].raison.startsWith(RAISON_QP_CONTREPARTIE), true);
-  const segs = /** @type {string[]} */ (decouperRaison(apres.od[0].raison));
-  assert.deepEqual(segs.slice(0, 5), ['à prouver : contrepartie du produit au compte courant, sans paiement en banque', segmentReleveCc('2030-05-15', '3005-RA-000001'), PAPIER_QP_PAIEMENT,
-    'l\'écriture reste « à prouver » tant que sa contrepartie l\'est (règle chelsy-qp-sci-decision-ag)', 'produit seul prouvé']);
-  assert.equal(apres.od[0].raison, `${raisonQpReleve('2030-05-15', '3005-RA-000001')} ; ${apres.od[0].lignes[1].raison}`);
-  assert.equal(apres.od[0].lignes[0].raison, apres.od[0].raison);
-  // MOYEN 1 : le papier dit honnêtement que le paiement peut ne jamais exister et que ce qui manque est une décision
-  assert.match(PAPIER_QP_PAIEMENT, /^à fournir : paiement en banque de la quote-part/); assert.match(PAPIER_QP_PAIEMENT, /peut ne jamais exister/); assert.match(PAPIER_QP_PAIEMENT, /décision/);
-  assert.deepEqual(apres.cc.prises, [jeuCc().releves[0].ecritures[1].fait]);
-  // autre date, relevé absent, identité refusée : raison actuelle
-  assert.equal(q({ texte: releve({ lignes: [LIGNES[0], ligne('16/05/2030', '3005-RA-000001', 'OD', 'Affectation', '', '250,00', '150,00'), LIGNES[2]] }) }).od[0].raison, avant.od[0].raison); // inventé
-  assert.equal(q({ cc: { releves: null, reglage: REGLAGE } }).od[0].raison, avant.od[0].raison);
-  assert.equal(q({ texte: releve({ nom: 'AUTRE NOM' }) }).od[0].raison, avant.od[0].raison); // inventé
-  // ambigu : raison actuelle + segment « plusieurs »
-  const deux = releve({ lignes: [...LIGNES, ligne('15/05/2030', '3005-RA-000002', 'OD', 'Bis', '', '250,00', '-70,00')], total: total('430,00', '500,00', '-70,00') }); // inventé
-  const amb = q({ texte: deux });
-  assert.deepEqual(statutsDe(amb), statutsDe(avant));
-  assert.equal(amb.od[0].raison, avant.od[0].raison.replace(RAISON_QP_CONTREPARTIE, `${RAISON_QP_CONTREPARTIE} ; ${PLUSIEURS_CC}`));
-  // compte non décidé : aucune recherche (raison de nature inchangée)
-  assert.equal(q({ s: { decide: false } }).od[0].raison, q({ s: { decide: false }, cc: null }).od[0].raison);
-});
+// lot chelsy-qp-prouve-1 : cc-11 retiré (la jambe d'une quote-part lue au relevé n'a plus la raison « paiement ou décision » : elle est prouvée,
+// règle chelsy-qp-sci-cc-releve ; ses cas « sinon raison actuelle » sont repris par tests/chelsy-qp-prouve.test.js qpp-3, qpp-5 et qpp-6)
 
-test('cc-12 : liasse : la case de la QP reste « en attente » (P-QP-PAIEMENT), jamais bloquante ; liste version liasse-attente-8 ; versions du lot', () => {
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
-  assert.equal(VERSION_JOURNAL, 'journal-8'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
-  const P = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-QP-PAIEMENT');
-  assert.ok(P && P.re.some((r) => r.test(PAPIER_QP_PAIEMENT)));
-  const ctx = LIASSE_ATTENTE.contextes.find((c) => c.id === 'C-QP-RELEVE-CC');
-  assert.deepEqual(ctx && ctx.papiers, ['P-QP-PAIEMENT']); assert.equal(ctx && ctx.reconnaisseur, 'releve-cc-sci');
-  for (const id of ['C-QP-CONTREPARTIE', 'C-QP-PREUVE-PV']) assert.ok(LIASSE_ATTENTE.contextes.find((c) => c.id === id)?.papiers.includes('P-QP-PAIEMENT'));
-  const raison = q().od[0].raison, id = '2033-B|242';
-  const liste = { cases: [{ formulaire: '2033-B', case: '242' }] };
-  const r = compterEtape38({ [id]: { statut: 'a-prouver', raison } }, liste);
-  assert.equal(r.en_attente, 1, JSON.stringify(r.segments_hors_liste)); assert.equal(r.bloquantes, 0);
-  assert.ok(r.papiers.some((p) => p.id === 'P-QP-PAIEMENT'));
-  // segment du relevé sans le papier P-QP-PAIEMENT : bloquant ; deux segments du relevé : bloquant
-  assert.equal(compterEtape38({ [id]: { statut: 'a-prouver', raison: raison.replace(` ; ${PAPIER_QP_PAIEMENT}`, '') } }, liste).bloquantes, 1);
-  const s = segmentReleveCc('2030-05-15', '3005-RA-000001'); // inventé
-  assert.equal(compterEtape38({ [id]: { statut: 'a-prouver', raison: raison.replace(s, `${s} ; ${s}`) } }, liste).bloquantes, 1);
-  // raison famille 10 nouvelle : reste bloquante (hors liste)
+test('cc-12 : liasse : liste version liasse-attente-9 (P-QP-PAIEMENT et C-QP-RELEVE-CC retirés, lot chelsy-qp-prouve-1) ; raison famille 10 bloquante ; versions du lot', () => {
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
+  assert.equal(VERSION_JOURNAL, 'journal-11'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
+  assert.ok(!LIASSE_ATTENTE.papiers.some((p) => p.id === 'P-QP-PAIEMENT'));
+  assert.ok(!LIASSE_ATTENTE.contextes.some((c) => c.id === 'C-QP-RELEVE-CC'));
+  assert.equal(q().od[0].statut, 'prouve');
+  const id = '2033-B|242', liste = { cases: [{ formulaire: '2033-B', case: '242' }] };
+  // raison famille 10 : reste bloquante (hors liste) ; segment du relevé seul : bloquant
   assert.equal(compterEtape38({ [id]: { statut: 'a-prouver', raison: raisonFamille10Lue('2030-11-20', 'P') } }, liste).bloquantes, 1);
+  assert.equal(compterEtape38({ [id]: { statut: 'a-prouver', raison: segmentReleveCc('2030-05-15', '3005-RA-000001') } }, liste).bloquantes, 1); // inventé
 });
 
 // --- journal : ligne de banque famille 10 ---

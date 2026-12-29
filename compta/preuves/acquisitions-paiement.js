@@ -155,3 +155,17 @@ export function ecartsPaiement(a, cfg) {
   for (const r of Array.isArray(p.reserves) ? p.reserves : []) if (!r || !(r.code in pp.reserves)) err.push(`${a.cle} : réserve hors liste fermée`);
   return err;
 }
+
+/** lot acquisitions-banque-prise-1 : la ligne de banque est déjà un achat listé, comme paiement d'un achat « prouvee » (tout compte, comme avant)
+ * ou d'un achat au verdict de paiement « prouve-banque », sans réutilisation, au même compte ; toute forme illisible = non prise
+ * @param {any} achats @param {any} b ligne de banque (id, pcg) @returns {boolean} */
+export function lignePrise(achats, b) {
+  if (!Array.isArray(achats) || !b || typeof b !== 'object') return false;
+  return achats.some((a) => {
+    const ids = a && a.paiement && Array.isArray(a.paiement.lignes) ? a.paiement.lignes : [];
+    if (!ids.includes(b.id)) return false;
+    if (a.statut === 'prouvee') return true;
+    const v = a.verdict_paiement;
+    return !!v && typeof v === 'object' && v.statut === 'prouve-banque' && Array.isArray(a.raisons) && !a.raisons.includes(R('paiement-ligne-reutilisee')) && typeof a.compte === 'string' && a.compte === b.pcg;
+  });
+}

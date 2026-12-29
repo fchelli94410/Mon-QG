@@ -74,7 +74,7 @@ test('471c-5 (M6) : le jeu du classement porte les clés des relevés lus pour l
   assert.deepEqual(a.jeu[1].autres_releves, { k1: 'jeu:releves:2030:a', k2: 'jeu:releves-x:2030:b' });
   assert.notEqual(a.jeu[0], b.jeu[0]);
   assert.match(a.jeu[1].regle, /relevés de l'exercice complets/);
-  assert.equal(a.jeu[1].version_code, 'banque-entite-17');
+  assert.equal(a.jeu[1].version_code, 'banque-entite-18');
 });
 
 test('471c-6 (cas 12, loyer famille 6) : seul le segment de fin change, statut et montant inchangés', () => {
@@ -291,6 +291,6 @@ test('471c-24 (config réelle, M4, versions) : deux entrées de l\'exercice avec
   const D = E.find((/** @type {any} */ x) => x.cas === 'attente-decompte-dette');
   assert.equal(D.trouve.ou, 'mail');
   assert.ok(!/\d/.test(D.trouve.quoi));
-  assert.equal(B.VERSION_BANQUE_ENTITE, 'banque-entite-17');
-  assert.equal(VERSION_JOURNAL, 'journal-8');
+  assert.equal(B.VERSION_BANQUE_ENTITE, 'banque-entite-18');
+  assert.equal(VERSION_JOURNAL, 'journal-11');
 });

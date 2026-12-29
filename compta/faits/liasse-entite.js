@@ -4,7 +4,7 @@
 // l'écriture d'IS sont toujours « a-prouver » (lot C2-3). Fonction pure, sans IA ni réseau, aucune donnée propre à une société.
 // Montants : api/_liasse_is.js › centimesIS (même calcul que liasseIS), arrondis par compta/preuves/liasse.js › arrondiEuro.
 // Statuts R1, liste FERMÉE : juste, a-prouver, ecart, erreur-cabinet (jamais produit ici), illisible. Juge : champ séparé.
-import { cfgSelonJournal } from './compte-sci.js'; // lot chelsy-sci-compte-2
+import { cfgSelonJournal, QUOI_SCI } from './compte-sci.js'; // lot chelsy-sci-compte-2 ; QUOI_SCI : lot chelsy-cause-455-1
 import { createRequire } from 'node:module';
 import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvision } from '../../api/_liasse_is.js';
 import { arrondiEuro } from '../preuves/liasse.js';
@@ -27,7 +27,7 @@ const DEP = req('../../config/liasse-dependances.json');
 export const REGLES_ENTITE = req('../../config/liasse-entite-regles.json');
 for (const k of ['loyers', 'non_a_fournir']) if (!REGLES_ENTITE || !REGLES_ENTITE[k]) throw new Error(`config/liasse-entite-regles.json › ${k} absent : règles de la liasse non jugées`);
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-42'; // 42 : compteur de l'étape 38 sur la liste d'attente version 8 (papier P-QP-PAIEMENT, contexte lié C-QP-RELEVE-CC reconnu par « releve-cc-sci ») : case d'une quote-part dont l'inscription est lue au relevé du compte courant chez la SCI gardée « en attente » ; aucun calcul nouveau, montants et statuts inchangés (chelsy-cc-sci-3 ; 41 réservé par la fiche cause-455-1) ; 40 : compteur de l'étape 38 sur la liste d'attente version 7 : cause « banque reprise du cabinet » écrite en segment fixe (contexte lié C-BANQUE-REPRISE), un segment par contrôle faux et la pièce qui la lève avec la preuve de sa recherche ; compte d'attente à liste d'entrées par ligne lu par « dépend de compte <n> à prouver » seulement si toutes ses jambes de l'exercice (à-nouveau compris) sont à prouver avec leur pièce nommée, sinon cause d'origine bloquante (relecture 1 du lot -2, G1) ; texte unique refusé ; aucun calcul nouveau, montants et statuts inchangés (FCI-34-attente-cg-1 et -2) ; 39 : compteur de l'étape 38 sur la liste d'attente version 6 (preuve du PV des quotes-parts de SCI reconnue comme contexte lié de P-QP-CONTREPARTIE), aucun calcul nouveau (chelsy-qp-preuve-pv-1) ; 38 : compteur de l'étape 38 sur la liste d'attente version 5 (papier P-QP-CONTREPARTIE des quotes-parts de SCI), aucun calcul nouveau (chelsy-notaire-ordre-2) ; 37 : cause des écarts du 2033-E 125 (même cause que 2033-B 242 hors loyers listés) et 146 (loyer lu sur la pièce, absent de la plaquette) ; case en écart causée « ecarts-des-comptes » dont chaque ligne est « prouve » : « juste » avec avertissement (choix liasse-ecart-document-gagne), compteur.avertissements (liasse-ecarts-2) ; 36 : réunion de FCI-34-ecart-2 (35) et du lot cases en attente n° 2 (compteur sur la liste d'attente version 4), aucun calcul nouveau ; 35 : comparaison calculé / imprimé / écart en centimes par case, sur la case finale, case non due du 2033-E non comparée (sauf « comparees »), aucun statut changé (FCI-34-ecart-2) ; 34 : 2033-B 259 bloquée par 14, 687, 787 seulement (liasse-259-prefixes), loyer d'un compte 613 listé hors 125 (ligne 146) avec la pièce lue (liasse-125-loyer-piece), tableau 2033-E « non à fournir » sous le seuil, 125 calculée et comparée, jamais due (liasse-2033e-non-a-fournir) (liasse-chelsy-ameliorations-1) ; 33 : statut du journal à cases nommées (conditions de déduction de la prévoyance du gérant, CGI art. 62 et 39-1-1°) posé sur ces cases et leurs totaux, case inconnue = cause globale (FCI-34-471-2) ; 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-44'; // 44 : compteur de l'étape 38 sur la liste d'attente version 9 (P-QP-PAIEMENT et C-QP-RELEVE-CC retirés) et journal-10 (quote-part de SCI dont l'inscription est lue au relevé du compte courant chez la SCI : prouvée, règle chelsy-qp-sci-cc-releve) ; aucun calcul nouveau (chelsy-qp-prouve-1) ; 43 : cause « classement-different » d'une case en écart (2033-A 173 et « dont » 199) dont une ligne est un compte du cabinet qu'une décision « compte SCI » prouvée classe dans une autre case (correspondance de config) ; case jamais juste, avertissement, compteur.classements ; aucun montant ni statut changé (chelsy-cause-455-1) ; 42 : compteur de l'étape 38 sur la liste d'attente version 8 (papier P-QP-PAIEMENT, contexte lié C-QP-RELEVE-CC reconnu par « releve-cc-sci ») : case d'une quote-part dont l'inscription est lue au relevé du compte courant chez la SCI gardée « en attente » ; aucun calcul nouveau, montants et statuts inchangés (chelsy-cc-sci-3 ; 41 réservé par la fiche cause-455-1) ; 40 : compteur de l'étape 38 sur la liste d'attente version 7 : cause « banque reprise du cabinet » écrite en segment fixe (contexte lié C-BANQUE-REPRISE), un segment par contrôle faux et la pièce qui la lève avec la preuve de sa recherche ; compte d'attente à liste d'entrées par ligne lu par « dépend de compte <n> à prouver » seulement si toutes ses jambes de l'exercice (à-nouveau compris) sont à prouver avec leur pièce nommée, sinon cause d'origine bloquante (relecture 1 du lot -2, G1) ; texte unique refusé ; aucun calcul nouveau, montants et statuts inchangés (FCI-34-attente-cg-1 et -2) ; 39 : compteur de l'étape 38 sur la liste d'attente version 6 (preuve du PV des quotes-parts de SCI reconnue comme contexte lié de P-QP-CONTREPARTIE), aucun calcul nouveau (chelsy-qp-preuve-pv-1) ; 38 : compteur de l'étape 38 sur la liste d'attente version 5 (papier P-QP-CONTREPARTIE des quotes-parts de SCI), aucun calcul nouveau (chelsy-notaire-ordre-2) ; 37 : cause des écarts du 2033-E 125 (même cause que 2033-B 242 hors loyers listés) et 146 (loyer lu sur la pièce, absent de la plaquette) ; case en écart causée « ecarts-des-comptes » dont chaque ligne est « prouve » : « juste » avec avertissement (choix liasse-ecart-document-gagne), compteur.avertissements (liasse-ecarts-2) ; 36 : réunion de FCI-34-ecart-2 (35) et du lot cases en attente n° 2 (compteur sur la liste d'attente version 4), aucun calcul nouveau ; 35 : comparaison calculé / imprimé / écart en centimes par case, sur la case finale, case non due du 2033-E non comparée (sauf « comparees »), aucun statut changé (FCI-34-ecart-2) ; 34 : 2033-B 259 bloquée par 14, 687, 787 seulement (liasse-259-prefixes), loyer d'un compte 613 listé hors 125 (ligne 146) avec la pièce lue (liasse-125-loyer-piece), tableau 2033-E « non à fournir » sous le seuil, 125 calculée et comparée, jamais due (liasse-2033e-non-a-fournir) (liasse-chelsy-ameliorations-1) ; 33 : statut du journal à cases nommées (conditions de déduction de la prévoyance du gérant, CGI art. 62 et 39-1-1°) posé sur ces cases et leurs totaux, case inconnue = cause globale (FCI-34-471-2) ; 32 : causes globales avec la pièce qui les lève (banque reprise, compte d'attente), pièce entre deux auxiliaires du même collectif lu à l'ouverture posée sur les cases du collectif (FCI-34-causes-1) ; 31 : 2033-D 374, 378, 398, 399, 690 à 693, 780 avec la pièce nommée, 397 à 0 sans crédit de l'exercice sur le capital, « lot suivant » remplacé (liasse-cases-d-1) ; 30 : cases sans règle de compte (0 par absence de compte, reports du 2033-C, pièce nommée), effectifs lus en nombre (cases-sans-regle-1) ; 29 : déficits 2033-D cadre II et cases 346, 356, 360 calculés, 982 reprise de la 870 de la plaquette précédente (deficits-is-1) ; cadre C lu après les déficits ; 28 : taux réduit, chiffre d'affaires, durée et capital repris lus (pme-ca-libere-1) ; 27 : cadre C de la 2065 et impôt sur ce qui est lu (is-cadre-c-1) ; 26 : cause écrite d'une case dont une ligne est une écriture reprise des comptes N-1 approuvés, jamais dite prouvée (chelsy-cause-repris-1) ; 25 : compteur de l'étape 38, justes / en attente d'un papier nommé / bloquantes (chelsy-c2-compteur, statuts inchangés) ; 24 : lignes des corrections fiscales du cadre B tirées des comptes (rf-lignes-1) ; 23 : case appuyée sur un solde de départ repris, jamais juste (reprise-n1-2) ; 22 : cause d'une case relue avec les conditions du notaire (chelsy-cause-case-2) ; 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', REPRIS, 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-34-ecart-2 : case 982 (870 de la plaquette précédente), reprise, jamais calculée */
 const D982 = idCase('2033-D', '982');
@@ -568,11 +568,12 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   // lot chelsy-cause-case : cause écrite d'une case en écart, seulement si chaque condition fermée est prouvée (causeEcartCase)
   const rfIds = new Set(RF.map(([k]) => k));
   // lot liasse-ecarts-2 : retour de causeEcartCase gardé par case (statuts des lignes, grand livre et écart en centimes, jamais affichés), un seul appel
-  /** @type {Map<string, { cause: string, raison: string, statuts_lignes: { compte: string, statut: string }[], gl_centimes?: number, ecart_centimes?: number }>} */ const causesGardees = new Map();
+  /** @type {Map<string, { cause: string, raison: string, statuts_lignes: { compte: string, statut: string }[], gl_centimes?: number, ecart_centimes?: number, avertissement?: string }>} */ const causesGardees = new Map();
+  /** @type {string[]} */ const classements = []; // lot chelsy-cause-455-1 : cases « classement-different », à dire à l'utilisateur (règle 2)
   for (const [id, x] of Object.entries(cases)) {
     if (x.statut !== 'ecart' || x.cause || id in TOTAUX || id in CORR || rfIds.has(id) || IDS_DEFICITS.includes(id)) continue;
     const k = causeEcartCase({ id, imprime: x.imprime, journal, cfg, regles, c });
-    if (k) { cases[id] = { ...x, cause: k.cause, raison: k.raison }; causesGardees.set(id, k); }
+    if (k) { cases[id] = { ...x, cause: k.cause, raison: k.raison, ...(k.cause === 'classement-different' ? { avertissement: k.avertissement } : {}) }; causesGardees.set(id, k); if (k.cause === 'classement-different') classements.push(id); }
   }
   // lot liasse-ecarts-2 (A2, A3) : causes du 2033-E 125 et 146, après la boucle (cause de 242 gardée, 242 encore « ecart »), avant le passage à juste
   const VA_CAUSE = { cases, causesGardees, journal, balance, comptes, va, VAR, loyers };
@@ -652,6 +653,7 @@ export function casesEntite({ an, cfg: brut, journal, liasse, regles, correction
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length,
     avertissements, // lot liasse-ecarts-2 : cases justes par le document (choix liasse-ecart-document-gagne), avant l'étape 38
+    ...(classements.length ? { classements } : {}), // lot chelsy-cause-455-1 : cases en écart de classement (jamais justes), absent sans elles
     // lot chelsy-c2-compteur : étape 38, justes / en attente d'un papier nommé (liste commune) / bloquantes, sur le journal et le réglage du calcul
     // relecture du lot liasse-chelsy-ameliorations-1 (MOYEN 3) : une case non due (125 comparée en écart ou à prouver comprise) ne bloque jamais l'étape 38 :
     // rangée parmi les justes, comme les autres cases du tableau non dû (statut de la case inchangé)
@@ -805,15 +807,20 @@ function notaireLu(journal) {
  * @param {{ id: string, imprime: number | null | undefined, journal: any, cfg: any, regles: any, c: any }} e
  * Lot liasse-ecarts-2 : rend aussi statuts_lignes ({ compte du grand livre, statut lu } des lignes retenues), gl_centimes (grand livre de la
  * case) et ecart_centimes (somme des écarts expliqués = appli − grand livre), remplis dans la même boucle, jamais affichés.
- * @returns {{ cause: 'ecarts-des-comptes', raison: string, statuts_lignes: { compte: string, statut: string }[], gl_centimes: number, ecart_centimes: number } | null}
+ * Lot chelsy-cause-455-1 : rend { cause: 'classement-different', avertissement } dès qu'une ligne de classement est retenue (jamais juste).
+ * @returns {{ cause: 'ecarts-des-comptes' | 'classement-different', raison: string, avertissement?: string, statuts_lignes: { compte: string, statut: string }[], gl_centimes: number, ecart_centimes: number } | null}
  */
 export function causeEcartCase({ id, imprime, journal, cfg, regles, c }) {
   try {
     const [form, k] = String(id).split('|');
     const groupe = form === '2033-A' ? 'bilan' : form === '2033-B' ? 'resultat' : null;
     if (!groupe || !entier(imprime) || !c || !c.details) return null;
-    if (!(regles[groupe] || []).some((/** @type {any} */ r) => r.case === k)) return null;
-    if ([...(regles.dont || []), ...(regles.dontResultat || [])].some((/** @type {any} */ r) => r.case === k)) return null;
+    const estCase = (/** @type {string} */ g, /** @type {string} */ kk) => (regles[g] || []).some((/** @type {any} */ r) => r.case === kk);
+    const enDont = (/** @type {string} */ kk) => estCase('dont', kk) || estCase('dontResultat', kk);
+    // lot chelsy-cause-455-1 (avis MOYEN 1) : case « dont » du 2033-A (hors règles de bilan) lue seulement avec une ligne de classement (plus bas)
+    const estDont = form === '2033-A' && estCase('dont', k) && !estCase(groupe, k);
+    if (!estDont && !estCase(groupe, k)) return null;
+    if (!estDont && enDont(k)) return null;
     const cmp = journal && journal.comparaison, ecr = journal && journal.ecritures, bal = journal && journal.balance;
     if (!cmp || cmp.absent || !Array.isArray(cmp.lignes) || !Array.isArray(ecr) || !bal || typeof bal !== 'object') return null;
     const causes = cfg && cfg.causes, corr = cfg && cfg.correspondance;
@@ -829,18 +836,53 @@ export function causeEcartCase({ id, imprime, journal, cfg, regles, c }) {
     if (num.some((/** @type {any} */ l) => l.gl_solde !== 0 && !/^[1-7]/.test(l.gl))) return null;
     const cG = centimesIS(Object.fromEntries(num.map((/** @type {any} */ l) => [l.gl, { lib: '', debit: l.gl_debit, credit: l.gl_credit }])), regles);
     if (cG.nonClasses.bilan.length || cG.nonClasses.resultat.length) return null;
-    const caseG = (cG[form === '2033-A' ? 'A' : 'B'][k]) || 0, caseA = (c[form === '2033-A' ? 'A' : 'B'][k]) || 0;
+    // lot chelsy-cause-455-1 (avis MOYEN 1) : case « dont » lue dans dontA, sortie du même centimesIS que valeur(), jamais refaite des lignes
+    if (estDont && (!cG.dontA || typeof cG.dontA !== 'object' || !c.dontA || typeof c.dontA !== 'object')) return null;
+    const caseG = (estDont ? cG.dontA[k] : cG[form === '2033-A' ? 'A' : 'B'][k]) || 0, caseA = (estDont ? c.dontA[k] : c[form === '2033-A' ? 'A' : 'B'][k]) || 0;
     if (arrondiEuro(caseG) !== imprime || caseA === caseG) return null;
     // cases où chaque compte (à solde non nul) est classé, des deux côtés
     /** @param {any} cc */ const ou = (cc) => { /** @type {Map<string, Set<string>>} */ const m = new Map(); for (const g of ['bilan', 'resultat', 'dont', 'dontResultat']) for (const [kk, xs] of Object.entries(cc.details[g] || {})) for (const x of /** @type {any[]} */ (xs)) { const s = m.get(x.num) || new Set(); s.add(`${g === 'bilan' || g === 'dont' ? 'A' : 'B'}|${kk}`); m.set(x.num, s); } return m; };
     const ouA = ou(c), ouG = ou(cG), cible = `${form === '2033-A' ? 'A' : 'B'}|${k}`;
-    const montant = (/** @type {any} */ cc, /** @type {string} */ n) => ((cc.details[groupe] || {})[k] || []).filter((/** @type {any} */ x) => x.num === n).reduce((t, /** @type {any} */ x) => t + x.montant, 0);
+    const montant = (/** @type {any} */ cc, /** @type {string} */ n) => ((cc.details[estDont ? 'dont' : groupe] || {})[k] || []).filter((/** @type {any} */ x) => x.num === n).reduce((t, /** @type {any} */ x) => t + x.montant, 0);
     const lignes = cmp.lignes.filter((/** @type {any} */ l) => l.appli.some((/** @type {string} */ a) => (ouA.get(a) || new Set()).has(cible)) || (ouG.get(l.gl) || new Set()).has(cible));
     if (!lignes.length) return null;
     // chaque compte de la balance classé dans la case a sa ligne ; chaque compte grand livre classé dans la case aussi (par construction)
     for (const [n, s] of ouA) if (s.has(cible) && !lignes.some((/** @type {any} */ l) => l.appli.includes(n))) return null;
     let somme = 0, garde = 0, imprime1 = 0; /** @type {string[]} */ const dit = [], repris = [];
+    // lot chelsy-cause-455-1 : lignes de classement, lues AVANT toute autre condition de la ligne (avis FAIBLE : avant la voie « solde égal »)
+    /** @type {{ gl: string, choisi: string, ouA: string[], quoi: string, cas: string, statut: string, part: number, diff: number, motif: string | null }[]} */ const cls = [];
+    const ouGG = ouGroupe(cG), regle = cfg.od && cfg.od.sci && typeof cfg.od.sci.regle_compte === 'string' ? cfg.od.sci.regle_compte.trim() : '';
+    const statuts = Array.isArray(journal.statuts) ? journal.statuts : [];
+    const nom = (/** @type {string} */ x) => x.replace('|', ' ').replace(/^A /, '2033-A ').replace(/^B /, '2033-B ');
+    // ligne de classement (toutes conditions lues, sinon null et la ligne suit les conditions d'avant) : (a) une seule décision « compte SCI »
+    // du journal pour ce compte du cabinet, « prouve », compte choisi = seul compte de l'appli de la ligne, correspondance de config choisi →
+    // cabinet ; (b) grand livre : exactement {cible} (case de bilan), ou {cible} plus au plus une case du groupe bilan qui n'est pas un « dont »
+    // (lu par regles.dont et le groupe, jamais par le préfixe ni un libellé) ; appli : compte choisi classé, jamais dans la cible ; (c) part =
+    // − montant du grand livre (details du même centimesIS), non nulle ; (d) statut, différence et motif de la ligne lus et cités, jamais dits prouvés
+    const ligneClassement = (/** @type {any} */ l) => {
+      if (!regle || l.appli.length !== 1) return null;
+      const ds = statuts.filter((/** @type {any} */ s) => s && typeof s.sci === 'string' && s.quoi === QUOI_SCI(s.sci) && typeof s.compte_cabinet === 'string' && s.compte_cabinet === l.gl);
+      if (ds.length !== 1) return null;
+      const d = ds[0];
+      if (d.statut !== 'prouve' || d.cas === 'nul' || typeof d.compte !== 'string' || !d.compte || d.compte === l.gl || d.compte.includes('/') || l.appli[0] !== d.compte) return null;
+      if (typeof corr[d.compte] !== 'string' || corr[d.compte] !== l.gl) return null;
+      const sG = ouGG.get(l.gl);
+      if (!sG) return null;
+      if (estDont) {
+        if (!sG.has(`dont|${k}`) || sG.size > 2) return null;
+        for (const x of sG) if (x !== `dont|${k}`) { const [g, kk] = x.split('|'); if (g !== 'bilan' || enDont(kk)) return null; }
+      } else if (sG.size !== 1 || !sG.has(`${groupe}|${k}`)) return null;
+      const sA = ouA.get(d.compte);
+      if (!sA || !sA.size || sA.has(cible)) return null;
+      const bd = bal[d.compte];
+      if (!bd || bd.solde !== l.appli_solde) return null;
+      const part = -montant(cG, l.gl);
+      if (!entier(part) || part === 0 || montant(c, d.compte) !== 0) return null;
+      return { gl: l.gl, choisi: d.compte, ouA: [...sA].sort(), quoi: String(d.quoi), cas: String(d.cas || ''), statut: String(l.statut), part, diff: l.appli_solde - l.gl_solde, motif: typeof l.motif === 'string' && l.motif.trim() ? l.motif : null };
+    };
     for (const l of lignes) {
+      const cl = ligneClassement(l);
+      if (cl) { somme += cl.part; cls.push(cl); continue; }
       // lot chelsy-cause-repris-1 : ligne « repris-n-1 » (écriture reprise des comptes N-1 approuvés) acceptée, jamais dite prouvée
       const reprise = l.statut === REPRIS;
       if (l.statut !== 'prouve' && !reprise) return null;
@@ -886,12 +928,32 @@ export function causeEcartCase({ id, imprime, journal, cfg, regles, c }) {
       const lie = /^même cause que (\d+)/.exec(kk.article), art = lie && causes[lie[1]] && causes[lie[1]].article ? `${kk.article} : ${causes[lie[1]].article}` : kk.article;
       dit.push(avecOd ? `compte ${l.gl} : écart expliqué par les écritures ${kk.od}* (prouvées, somme égale à l'écart) ; ${art}` : `compte ${l.gl} : écart égal à la somme gardée lue sur le relevé (écritures ${kk.si_od || 'du notaire'}* présentes) ; ${art}`);
     }
-    if (!dit.length || somme !== caseA - caseG) return null;
+    if ((!dit.length && !cls.length) || somme !== caseA - caseG) return null;
+    if (estDont && !cls.length) return null; // « dont » sans ligne de classement : null comme avant
     for (const g of repris) dit.push(`compte ${g} : écriture reprise des comptes N-1 approuvés (à-nouveau ou son extourne), jamais prouvée`);
+    if (cls.length) {
+      // lot chelsy-cause-455-1 : au moins une ligne de classement : cause « classement-different », case jamais juste (justeParDocument)
+      const eu = (/** @type {number} */ n) => `${(n / 100).toFixed(2)} €`;
+      const tc = cls.map((x) => `compte ${x.gl} du cabinet en ${nom(cible)} ; compte ${x.choisi} de l'appli en ${x.ouA.map(nom).join(', ')} (choix ${regle}, décision « ${x.quoi} » prouvée, ${x.cas}) ; part de la ligne ${eu(x.part)} ; ligne « ${x.statut} »${x.diff ? ` ; montant du compte à prouver, compté hors de cette case (appli − cabinet ${eu(x.diff)})` : ''}${x.motif ? ` ; motif lu : ${x.motif}` : ''}`);
+      return { cause: 'classement-different', raison: `appli ${arrondiEuro(caseA)} €, plaquette ${imprime} € (= grand livre du cabinet recalculé, arrondi à l'euro) : écart de la case égal, au centime, à la somme des parts de ses comptes ; classement du cabinet différent : ${[...tc, ...dit].join(' ; ')}`,
+        avertissement: `classement du cabinet différent du choix ${regle} : comptes du cabinet ${cls.map((x) => x.gl).join(', ')} en ${nom(cible)}, comptes de l'appli ${cls.map((x) => x.choisi).join(', ')} en ${[...new Set(cls.flatMap((x) => x.ouA))].map(nom).join(', ')} ; présentation seulement, aucun effet sur le résultat ni l'impôt ; à dire à l'utilisateur (règle 2)`,
+        statuts_lignes: lignes.map((/** @type {any} */ l) => ({ compte: l.gl, statut: l.statut })), gl_centimes: caseG, ecart_centimes: somme };
+    }
     // lot liasse-ecarts-2 (B4, avis MOYEN 1) : statuts des lignes retenues tels que lus, grand livre de la case et écart en centimes (contrôle, jamais affichés)
     return { cause: 'ecarts-des-comptes', raison: `appli ${arrondiEuro(caseA)} €, plaquette ${imprime} € (= grand livre du cabinet recalculé, arrondi à l'euro) : écart de la case égal, au centime, à la somme des écarts de ses comptes, chacun expliqué ; ${dit.join(' ; ')}`,
       statuts_lignes: lignes.map((/** @type {any} */ l) => ({ compte: l.gl, statut: l.statut })), gl_centimes: caseG, ecart_centimes: somme };
   } catch { return null; }
+}
+
+/**
+ * Lot chelsy-cause-455-1 (avis MOYEN 2) : cases de chaque compte (à solde non nul) avec leur groupe (bilan, resultat, dont, dontResultat),
+ * lues dans details du même centimesIS ; « dont » et bilan distingués par le groupe, jamais par le préfixe « A| ».
+ * @param {any} cc @returns {Map<string, Set<string>>}
+ */
+function ouGroupe(cc) {
+  /** @type {Map<string, Set<string>>} */ const m = new Map();
+  for (const g of ['bilan', 'resultat', 'dont', 'dontResultat']) for (const [kk, xs] of Object.entries(cc.details[g] || {})) for (const x of /** @type {any[]} */ (xs)) { const s = m.get(x.num) || new Set(); s.add(`${g}|${kk}`); m.set(x.num, s); }
+  return m;
 }
 
 /**

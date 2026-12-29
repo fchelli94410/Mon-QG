@@ -68,14 +68,19 @@ function refusBien(b, autre, e, ctx) {
   return loyerPercu(b, autre, booking, ctx);
 }
 
+/** contexte de lecture des jeux @param {any} e */
+function contexteDe(e) {
+  const { an, config, jeux } = e, factures = Object.fromEntries(jeuxAutreProfil(config.taxe).filter((id) => jeux[id]).map((id) => { const v = jeux[id].valeur; return [id, { jeu: jeux[id].cle, lignes: v.lignes || [], a_prouver: v.a_prouver || [], revenu: v.revenu || null }]; }));
+  return { an, pieces: e.pieces || [], factures, classement: { lignes: e.classement || [] }, lecture: config.lecture };
+}
+
 /** @param {any} b @param {any} autre @param {any} e */
 function familles(b, autre, e) {
-  const { an, config, jeux } = e, booking = config.taxe.plateformes.booking, debutAn = `${an}-01-01`, finAn = `${an}-12-31`, suivant = `${an + 1}-01-01`;
+  const { an, config } = e, booking = config.taxe.plateformes.booking, debutAn = `${an}-01-01`, finAn = `${an}-12-31`, suivant = `${an + 1}-01-01`;
   const neuve = (/** @type {string} */ pf) => /** @type {any} */ ({ famille: `${pf}-${b.id}`, etat: 'complete', raisons: [], lignes: 0, brut: 0, ecrites: 0, brut_ecrit: 0, prouvees: 0, brut_prouve: 0, ecartees: 0, brut_ecarte: 0, brut_a_cheval: 0, nuits_avant: [], produit_manquant: [], biens: [b.id] });
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ['airbnb', 'booking'].map((pf) => ({ f: { ...neuve(pf), etat, raisons: [raison] }, od: [], ecartees: [], ecrits: [] }));
   if (!e.taxeTva || !e.taxeTva.valeur || !e.taxeTva.valeur.entrees) return fermer('absente', 'jeu « taxe-tva » absent');
-  const factures = Object.fromEntries(jeuxAutreProfil(config.taxe).filter((id) => jeux[id]).map((id) => { const v = jeux[id].valeur; return [id, { jeu: jeux[id].cle, lignes: v.lignes || [], a_prouver: v.a_prouver || [], revenu: v.revenu || null }]; }));
-  const ctx = { an, pieces: e.pieces || [], factures, classement: { lignes: e.classement || [] }, lecture: config.lecture };
+  const ctx = contexteDe(e);
   const refus = refusBien(b, autre, e, ctx);
   if (refus) return fermer('refusee', refus);
 
@@ -131,4 +136,18 @@ export function ecrituresAutreProfil(e) {
     const r = (e.config.taxe.autresProfils || []).flatMap((/** @type {any} */ autre) => familles({ id: autre.bien }, autre, e));
     return { version: VERSION_AUTRE_PROFIL, od: r.flatMap((/** @type {any} */ x) => x.od).sort((/** @type {any} */ a, /** @type {any} */ b) => parTexte(a.source, b.source)), familles: r.map((/** @type {any} */ x) => x.f), ecartees: r.flatMap((/** @type {any} */ x) => x.ecartees), ecrits: r.flatMap((/** @type {any} */ x) => x.ecrits) };
   } catch (x) { return { version: VERSION_AUTRE_PROFIL, od: [], familles: [], ecartees: [], ecrits: [], erreur: String((x && /** @type {any} */ (x).message) || x) }; }
+}
+
+/**
+ * Lot soldes-tiers-1 (règle lmnp-facture-conciergerie-annuelle) : biens dont le total perçu imprimé sur la facture annuelle est égal, au centime,
+ * aux versements des plateformes pour ce seul bien (mêmes contrôles que les loyers, refusBien en entier). Jamais une exception, jamais rangé.
+ * @param {any} e mêmes entrées que ecrituresAutreProfil @returns {{ bien: string, jeu: string, cle: string }[]} jeu et clé : ceux de la facture contrôlée
+ */
+export function biensDuPercu(e) {
+  try {
+    if (!e.taxeTva || !e.taxeTva.valeur || !e.taxeTva.valeur.entrees) return [];
+    const ctx = contexteDe(e);
+    return (e.config.taxe.autresProfils || []).filter((/** @type {any} */ autre) => refusBien({ id: autre.bien }, autre, e, ctx) === null)
+      .map((/** @type {any} */ autre) => ({ bien: String(autre.bien), jeu: String(autre.total.jeu), cle: String(ctx.factures[autre.total.jeu].jeu) }));
+  } catch { return []; }
 }

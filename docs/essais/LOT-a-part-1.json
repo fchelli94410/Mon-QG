@@ -1,0 +1,91 @@
+{
+ "lot": "a-part-1",
+ "code": "553b660178298f90fcda8017128ea5b96f39c962",
+ "cas": [
+  {
+   "cas": "Virement à une personne, sans papier, dans la liste acceptée",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « dépense de la liste : débit du 108900 », vert"
+  },
+  {
+   "cas": "Achat payé dans un relevé de carte (part #k) de la liste",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « part de carte : à sa date d'achat », vert"
+  },
+  {
+   "cas": "Une dépense de la liste a trouvé son papier depuis (pièce reliée, ou papier cité par le juge des pièces)",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « papier relié, cité ou rapprochement non fait », vert"
+  },
+  {
+   "cas": "Le libellé, le montant, la date ou le compte de la ligne ne sont plus ceux de l'accord",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « ligne changée depuis l'accord », vert"
+  },
+  {
+   "cas": "Un crédit du même montant existe dans le délai (deux lignes réelles)",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « crédit du même montant après la dépense », vert"
+  },
+  {
+   "cas": "Une entrée d'argent glissée dans la liste",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « entrée d'argent, ligne rangée par une règle », vert"
+  },
+  {
+   "cas": "Deux achats du même jour, même marchand, même montant, un seul dans la liste",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « deux dépenses pareilles le même jour », vert"
+  },
+  {
+   "cas": "Exercice sans liste (2026)",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « sans liste : journal identique au champ près », vert"
+  },
+  {
+   "cas": "Contrôle de validation de l'exercice",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « validation : la ligne mise à part ne compte plus », vert"
+  },
+  {
+   "cas": "Écran des dépenses sans justificatif",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « écran : une dépense mise à part n'est plus posée », vert"
+  },
+  {
+   "cas": "L'utilisateur a choisi lui-même « compter » ou « ne pas compter » pour une ligne de la liste, choix accepté ou refusé",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « choix personnel sur la même ligne », vert"
+  },
+  {
+   "cas": "La ligne règle une facture de l'exercice précédent (dette lue)",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « ligne qui règle une facture de l'exercice précédent », vert"
+  },
+  {
+   "cas": "Achat par carte daté de l'exercice précédent, prélevé dans l'exercice",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « part de carte : achat de l'année d'avant : jamais au 108900 », vert"
+  },
+  {
+   "cas": "Une règle de classement range désormais la ligne (sans objet), ou elle a disparu du relevé",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « entrée d'argent, ligne rangée par une règle, ligne absente du relevé », vert"
+  },
+  {
+   "cas": "Exercice déjà validé et papier retrouvé après",
+   "conforme": true,
+   "resultat": "chemin inchangé par le lot : le journal figé est remis tel quel (tests/journal-fige-lmnp.test.js, vert)"
+  },
+  {
+   "cas": "Ouverture de 2026",
+   "conforme": true,
+   "resultat": "chemin inchangé par le lot : l'ouverture de 2026 est le bilan 2025 déposé (api/_compta_ouverture_lmnp.js : FEC et 2033-A du cabinet), le journal de l'appli n'y est pas lu (tests/ouverture-source-branche.test.js, vert)"
+  },
+  {
+   "cas": "Comparaison au cabinet, qui n'a pas de 108900",
+   "conforme": true,
+   "resultat": "tests/a-part-1.test.js : « comparaison au cabinet : 108900 relu au 108000 », vert"
+  }
+ ]
+}

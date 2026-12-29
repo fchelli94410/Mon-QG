@@ -44,7 +44,7 @@ const TEXTES = {
   'remboursement-possible': ['loyer rendu ou annulé : mois d\'origine non lu', 'charge rendue ou remboursée : origine non lue', 'paiement peut-être rendu : crédit du même montant dans les jours qui suivent',
     'somme reçue de la conciergerie : avoir ou remboursement possible', 'avoir ou remboursement après la clôture non vérifié'],
   'bien-non-lu': ['bien de la facture différent de celui de la conciergerie', 'bien de la pièce différent de celui de la facture', 'bien non noté sur la pièce', 'bien inconnu de la configuration', 'bien de la pièce différent du dossier où elle est rangée',
-    'autre bien nommé sur la facture', 'titres différents d\'une facture à l\'autre : autre logement ou autre client possible',
+    'bien non imprimé sur la facture : prouvé par le total perçu, égal aux versements des plateformes pour ce bien', 'autre bien nommé sur la facture', 'titres différents d\'une facture à l\'autre : autre logement ou autre client possible',
     'bien couvert et paiement dû à vérifier', 'autre assurance que celle du bien loué possible'],
   'part-privee': ['part privée à répartir', 'part privée à retirer au 31/12'],
   'autre-regime': ['part des lots hors location meublée, lue sur le récapitulatif du gérant', 'déclaration d\'un autre régime que la location meublée, part à vérifier', 'pièce d\'une autre entité'],

@@ -35,6 +35,7 @@ function intitulesPropres(plan, journal) {
   const lire = (/** @type {any} */ o) => { if (!o || typeof o !== 'object') return; if (typeof o.compte === 'string') noter(o.compte, o.lib); if (typeof o.amort === 'string') noter(o.amort, o.amortLib); for (const v of Object.values(o)) lire(v); };
   lire(plan);
   for (const [id, c] of Object.entries(journal.comptes || {})) noter(String(c), journal.journaux && journal.journaux[id] ? journal.journaux[id].lib : null);
+  if (journal.non_rattache) noter(journal.non_rattache.compte, journal.non_rattache.lib);
   return m;
 }
 const PROPRES = intitulesPropres(PLAN, JOURNAL);

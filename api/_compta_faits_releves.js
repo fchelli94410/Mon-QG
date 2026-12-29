@@ -14,7 +14,7 @@ import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { facturesControlees, annuelsControles, fraisControles, ventesControlees, achatsControles, ventesEtapeC, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
 import { soldesClientsN1 } from '../compta/faits/ventes-entite.js';
-import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
+import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS, entreesAvenant } from '../compta/faits/banque-entite.js';
 import { jeuBanqueProvisoire, nomJeuClassementProvisoire, STATUT_PROVISOIRE } from '../compta/faits/banque-entite.js'; // lot 2026-prov-2
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { rangerTvaEntite } from './_compta_faits_tva.js';
@@ -180,7 +180,8 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
   const documents = entrees.length ? Object.fromEntries(await Promise.all(entrees.map(async (x) => [x.id, x.id === 'factures' ? docs2.documents : (annuels.find((a) => a.id === x.id) || { jeu: (await faits.jeuActif(nomJeuDocuments(entite, x.id), an))?.cle ?? null }).jeu]))) : null;
-  const entrees2 = { lignes, autres, autresEtat, releves: rel.cle, ...docs2, documents, annuels, frais, ventes, achats, ventesC };
+  const avenants = await avenantsRanges(reglesDe(entite), faits); // lot FCI-32-9 : avenant signé rangé en base (une clé lue, jamais le scan)
+  const entrees2 = { lignes, autres, autresEtat, releves: rel.cle, ...docs2, documents, annuels, frais, ventes, achats, ventesC, avenants };
   const { jeu, fin, juge } = prov ? jeuBanqueProvisoire(entite, an, entrees2, d.maintenant || new Date(), rel.valeur) : jeuBanqueEntite(entite, an, entrees2, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   if (prov) return { ok: true, provisoire: true, code: 'fin-annee', statut: STATUT_PROVISOIRE, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: null, sansLigne: null, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
@@ -188,6 +189,22 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   let tva;
   if (reglesDe(entite).tva) try { tva = await rangerTvaEntite(an, entite, { faits, classement: jeu, ventes, factures: docs2.factures, achats: achats ? achats.factures : [], maintenant: d.maintenant }); } catch (e) { tva = { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) }; }
   return { ok: true, tva, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, achatsRelies: juge.achatsRelies, ecrites };
+}
+
+/**
+ * Lot FCI-32-9 : pour chaque entrée de documents qui porte l'empreinte d'un avenant signé (entreesAvenant), lit la seule clé
+ * « piece_lue:<empreinte> » (écrite par lire_piece_jointe) : rangé = objet avec noms non vides (même test que raisonEmpreinte).
+ * Le scan n'est jamais relu, son texte (texte-piece:) jamais lu. Aucune entrée = aucune lecture. Base muette : l'erreur remonte
+ * (classement non calculé pour ce passage, jeu précédent gardé), jamais lue comme « non rangé ».
+ * @param {any} cfg @param {{ lire: (c: string[]) => Promise<Map<string, any>> }} faits
+ */
+export async function avenantsRanges(cfg, faits) {
+  const out = [];
+  for (const e of entreesAvenant(cfg)) {
+    const cle = `piece_lue:${e.scan}`, v = (await faits.lire([cle])).get(cle);
+    out.push({ ...e, range: !!v && typeof v === 'object' && Array.isArray(v.noms) && v.noms.length > 0 });
+  }
+  return out;
 }
 
 /** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */

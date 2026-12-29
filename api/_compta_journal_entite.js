@@ -21,6 +21,9 @@ import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/jour
 import { controleAnouveaux, controleAnouveauxActif } from '../compta/preuves/ouverture-entite.js';
 import { demandeTiers, LIMITE_TIERS } from '../compta/faits/notaire-tiers.js'; // lot chelsy-notaire-tiers-2
 import { LIMITES_DON } from '../compta/faits/don-fait.js'; // lot chelsy-don-fait
+import { CLE_CONTROLE_SOCIETE, traceDe } from '../compta/preuves/controle-complet.js'; // lot valider-societe-1
+import { empreinteReglagesSociete } from '../compta/preuves/reglages-societe.js';
+import { porteEcriture } from './_porte.js';
 import { sciAJuger } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 (refus du 27/12, FAIBLE 4)
 
 const req = createRequire(import.meta.url);
@@ -113,7 +116,7 @@ const jeuPerdu = (x) => { if (/: jeu .* introuvable$/.test(String(x && x.message
 
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, controle?: (an: number, E: string, jeux: { releves: any, classement: any }) => Promise<any>, calcul?: typeof journalEntite }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, controle?: (an: number, E: string, jeux: { releves: any, classement: any }) => Promise<any>, calcul?: typeof journalEntite, range?: (cle: string) => void }} [d]
  *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests) ;
  *   provisoire : voir demanderJournalProvisoire ; controle : passage « depuis la base », refus rendu tel quel, jours des relevés dans la réponse seulement
  */
@@ -211,6 +214,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // relue après l'écriture : une fiche apparue entre-temps sur un autre jeu remet le jeu validé actif
   const gel3 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg, true);
   if (gel3 && gel3.reponse) return { ...gel3.reponse, ms: Date.now() - t0 };
+  if (d.range) d.range(jeu[0]); // lot valider-societe-1 : clé du jeu rangé par CE passage, pour sa trace
   return { ...reponseJournal(contenu, cfg), deja, ecrites, ms: Date.now() - t0 };
 }
 
@@ -357,7 +361,30 @@ const juge = (an, d) => aJuger(an, d.jour || jourDuPassage(), d.annees || ANNEES
  */
 export async function demanderJournal(an, entite, d = {}) {
   if (Number.isInteger(an) && !juge(an, d)) return { ok: false, code: 'exercice-pas-a-juger', erreur: 'exercice pas encore à juger : journal provisoire seulement' };
-  return rangerJournalEntite(an, entite, d);
+  return tracer(an, entite, d);
+}
+
+/**
+ * Lot valider-societe-1 : passage complet = trace du calcul (compta/preuves/controle-complet.js), à l'heure du début ; annulée avant le
+ * calcul, bonne seulement après une réponse « ok » non figée. Une année validée, ou une fiche de validation non lue : trace ni annulée ni
+ * écrite. Aucune faute de trace ne change le résultat du journal : « verifie » dit seulement si elle est gardée.
+ * @param {number} an @param {string} entite @param {any} d depot, porte, reglages, horloge : remplacés par les tests
+ */
+async function tracer(an, entite, d) {
+  const E = String(entite || '').toUpperCase(), le = (d.horloge || (() => new Date()))().toISOString(), faits = d.faits || creerFaits(stockageQgEtat());
+  let libre = false; try { libre = !!journalDe(E) && Number.isInteger(an) && (await etatGel(faits, E, an)).etat === 'absente'; } catch { /* le calcul le dira */ }
+  if (!libre) return rangerJournalEntite(an, entite, { ...d, faits });
+  const ecrire = async (/** @type {string | null} */ calcul) => {
+    try { const reglages = (d.reglages || empreinteReglagesSociete)(E), depot = d.depot || depotSupabase(); await (d.porte || porteEcriture)(); await depot.etatEcrire(CLE_CONTROLE_SOCIETE(E, an), { ...traceDe(an, calcul, le), reglages }); return true; } catch { return false; }
+  };
+  /** @type {string | null} */ let cle = null;
+  const annulee = await ecrire(null);
+  try {
+    const r = await rangerJournalEntite(an, entite, { ...d, faits, range: (/** @type {string} */ c) => { cle = c; } });
+    if (r.ok === true && !r.fige && cle) return { ...r, verifie: await ecrire(cle) };
+    if (!annulee && !r.fige) await ecrire(null);
+    return r.fige ? r : { ...r, verifie: false };
+  } catch (x) { if (!annulee) await ecrire(null); throw x; }
 }
 
 /**
