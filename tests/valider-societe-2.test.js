@@ -157,7 +157,7 @@ test('VS2-16 : la page montre les papiers en attente d\'une société, mesurés 
   const P = /** @type {any} */ (globalThis).ValiderAnnee, R = reglages({ comptes_a_prouver: { 512200: DAT } });
   const v = journal([paire('b1', 900, '622000', NOTAIRE), e('b2', [l('512000', -9), l('512200', 9)])], { raisons: { 512200: DAT } }, R);
   const r = P.lire(JSON.parse(JSON.stringify(lectureValider({ entite: 'ZORGLUB', an: AN, gl: { maj: `${AN + 1}-01-01T00:00:00.000Z`, entite: 'ZORGLUB', lignes: 0, a_prouver: 0, comptes: [] }, jugement: juge(v, R), controle_le: `${AN + 1}-01-01T00:00:00.000Z` }))), { entite: 'ZORGLUB', an: AN });
-  assert.ok(r); assert.equal(P.demande(r), null); const p = P.papiers(r); assert.match(p.tete, /^1 ligne · 9,00/); assert.deepEqual(p.motifs.map((/** @type {any} */ x) => x.texte), [dit('P-NOTAIRE'), dit('P-CONV-DAT')]);
+  assert.ok(r); assert.equal(P.demande(r, { entite: 'ZORGLUB', an: AN }), null); const p = P.papiers(r); assert.match(p.tete, /^1 ligne · 9,00/); assert.deepEqual(p.motifs.map((/** @type {any} */ x) => x.texte), [dit('P-NOTAIRE'), dit('P-CONV-DAT')]);
 });
 test('VS2-17 : corrections d\'une année validée : un recalcul avec des papiers en attente reste « non validable »', () => {
   const R = reglages(), v = journal([paire('b1', 900, '622000', NOTAIRE)]);
