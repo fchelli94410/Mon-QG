@@ -1,0 +1,71 @@
+{
+ "lot": "essais-nouvel-an-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 29/12/2026, lot essais-nouvel-an-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a124b72f96db6894c73472bc03625f6ac7d84ca6",
+ "relu": "0929dc9cc738acd1d3b5d3ae4c6f6e538c31b9e5",
+ "rapport": "docs/lots/LOT-essais-nouvel-an-1-relecture.md",
+ "rapport_sha256": "d46abf5355b4e3c3e0e6cfd56e58b0e8d7dd58dc0e31c5eaa39703c83efb8f1e",
+ "refus": [],
+ "regles_comptables": "aucune : aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Suite de l'envoi arrêté dans la nuit du 28 au 29/12/2026 par un essai lié à la date : trouver avant le Nouvel An les autres essais qui bloqueraient les envois à partir du 01/01/2027, et les réparer sans changer l'appli.",
+    "fait": true,
+    "preuve": "12 072 essais joués avec l'horloge au 01/01/2027 : deux vrais échecs liés à l'année, réparés ; les autres échecs venaient de l'horloge simulée (dates de fichiers réelles, pages jouées à part) et sont verts avec une horloge complète ou à la date du jour"
+   },
+   {
+    "demande": "Règle 7 de Franck : chaque erreur devient un test.",
+    "fait": true,
+    "preuve": "M1 et COL14 ne dépendent plus d'une année écrite ; cas sans date de modification ajouté"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture reconnue sans période, modifiée en novembre 2026, regardée pour 2026",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : Date du jour, 01/01/2027 et 15/06/2028 : 43 essais sur 43 ; la facture est à classer en 2026 aux trois dates"
+   },
+   {
+    "cas": "Même facture sans date de modification, regardée pour l'année en cours",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : 1 dans l'année en cours et 0 l'année d'avant, le même fichier étant dans les chemins lus ; vrai aux trois dates"
+   },
+   {
+    "cas": "Nom du Word extrait",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : Nom égal au titre du jour ; 2031 demandé : 2031 rendu ; sans année : celle du jour"
+   },
+   {
+    "cas": "Essai joué le 1er janvier entre minuit et 1 h, heure de Paris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : Horloge au 31/12/2026 à 23 h 20 en heure universelle, soit 0 h 20 à Paris : 43 sur 43"
+   },
+   {
+    "cas": "Facture sans période rangée dans le dossier de 2026 et modifiée en janvier 2027",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : Rien n'est changé ni dit juste ici : le trou est nommé dans le reste, pour un lot à part"
+   },
+   {
+    "cas": "Code vraiment faux : facture avalée, ou titre sans l'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-essais-nouvel-an-1.json : Copie abîmée exprès, horloge 2027 : titre figé à 2026, COL14 échoue ; facture avalée, M1 échoue"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : seuls des essais changent, aucune lecture",
+   "service_sature": "sans objet : seuls des essais changent, aucun service appelé",
+   "donnee_absente": "date de modification absente : année en cours, essayé (M1)"
+  },
+  "tests": "Fichiers touchés : 43 essais sur 43 à sept dates ; eslint et tsc sans erreur ; la recette relance toute la suite avant la mise en ligne",
+  "retour_arriere": "git revert : aucun effet sur l'appli en ligne",
+  "controle_en_ligne": "Les passages de recette du 01/01/2027 ne sont pas arrêtés par ces deux essais",
+  "reste": [
+   "Trou de l'appli, lot à part : une facture sans période rangée dans le dossier d'une année et modifiée l'année suivante n'est montrée dans aucune année (nonReconnus)",
+   "titreWord suit l'heure du serveur : ancienne année de minuit à 1 h à Paris le 1er janvier"
+  ]
+ }
+}
