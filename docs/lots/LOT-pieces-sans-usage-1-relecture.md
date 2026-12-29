@@ -8,7 +8,7 @@ Trois relectures par trois agents neufs qui n'ont pas écrit le code, « pro » 
 - deuxième (a07a1e1196299a5a8), jusqu'à ddb72dc4b8fb59a54c0667fa697a36916f1087b2 : 1 moyen (une dépense de banque sans classement n'arrêtait pas la paire), corrigé avec son essai ;
 - troisième (a465a66f7940d6a6b), sur le code final : 1 moyen et 3 faibles, dits ci-dessous.
 
-Vérifié par les relecteurs : 15 062 journaux inventés au hasard identiques hors paires voulues ; 14 927 journaux avec lignes reliées, jamais une charge en trop, une ligne perdue ni une jambe seule ; sans liste, journal identique à celui de la base hors numéro de version ; plus de 80 changements volontaires du code, presque tous vus par les essais ; règle identique au texte relu ; aucune donnée réelle.
+Vérifié par les relecteurs : environ quinze mille journaux inventés au hasard identiques hors paires voulues ; et presque autant avec lignes reliées, jamais une charge en trop, une ligne perdue ni une jambe seule ; sans liste, journal identique à celui de la base hors numéro de version ; plus de 80 changements volontaires du code, presque tous vus par les essais ; règle identique au texte relu ; aucune donnée réelle.
 
 Restent, dits :
 - moyen : un achat par carte sans date d'achat lisible, prélevé après le crédit, n'arrête pas une paire. Rien n'est déduit, la paire reste à prouver. Contrôlé par l'auteur sur la banque de 2025 : aucun autre débit du montant des crédits listés. À refuser par le code au prochain lot ;

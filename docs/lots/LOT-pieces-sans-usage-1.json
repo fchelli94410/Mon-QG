@@ -8,7 +8,7 @@
  "base": "65c677cf7bca908f4b1181ca32d2af2e9b202c3e",
  "relu": "5fc76ad2e49dc25cf740c7f543f862635170e4bc",
  "rapport": "docs/lots/LOT-pieces-sans-usage-1-relecture.md",
- "rapport_sha256": "b72c5b7cc858f54ecc58efe18e466469c31fcf3571691bd2d290685f2dbe1106",
+ "rapport_sha256": "5e66a70b5990b447f0d5b96c8c9bbae43d00afc5a3a630705560d5aa9d546b70",
  "refus": [],
  "regles_comptables": [
   "lmnp-papier-lu-non-deduit"
