@@ -10,7 +10,9 @@
   "rapport": "docs/lots/LOT-periode-en-lettres-1-relecture.md",
   "rapport_sha256": "b132fc6e34434adc4abf877a8bd0a39c9f062cad2bf89f7cd09ef6e7875b1133",
   "refus": [
-    "agent a0cb152a8698ba232 : « non », GRAVE : « à » devenu « a » après retrait des accents, période en lettres non lue sans raison ; corrigé (séparateur « a » et « 1 er » dans EN_LETTRES, test « relecture »)."
+    {
+      "raison": "agent a0cb152a8698ba232 : « non », GRAVE : « à » devenu « a » après retrait des accents, période en lettres non lue sans raison ; corrigé (séparateur « a » et « 1 er » dans EN_LETTRES, test « relecture »)."
+    }
   ],
   "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seule la lecture d'une période imprimée sur la pièce change.",
   "regles_en_attente": [],
