@@ -1,0 +1,62 @@
+{
+ "lot": "factures-delai-1",
+ "demande": [
+  "Fil Sécurité, 29/12 : « factures LMNP : liste non faite (trop-long) » au passage complet de la nuit ; corriger pour que la liste entre dans le journal du même passage"
+ ],
+ "existant": "api/_compta_factures_etat.js › facturesDuPassage laisse 10 s à la liste, puis le journal part sans elle et garde la raison bloquante « factures de décembre non payées non lues ». Passage 52418770489 (version f36655182) sur l'appli de secours, plus lente : la demande du journal part vers 00:43:28 UTC, la liste est rangée en base datée 00:43:43.977, donc finie environ 16 s après, trop tard ; le journal est rangé à 00:44:05. Le calcul lui-même est juste. Autres façons : (a) liste demandée avant le journal, dans un appel à part : un appel de plus et une liste qui peut vieillir ; (b) rendre le calcul plus rapide : gain non mesuré, touche les liens ; (c) délai plus long : retenu, une ligne. CE LOT : ATTENTE_MS passe de 10 à 60 s. Rien d'autre ne change : même calcul, mêmes contrôles (mêmes liens, même banque), même raison si la liste manque. Le serveur de secours répond 504 à 300 s (commentaire de api/_compta_journal_lmnp.js, rangerJournalLmnp) ; journal mesuré à environ 37 s : même avec 60 s d'attente entière, on reste loin de 300 s. Sur Vercel api/compta.js est coupé à 120 s : attente entière de 60 s, plus environ 27 s mesurées sur le secours pour le reste du journal, soit environ 87 s au pire.",
+ "preuve_de_fin": "Essai rouge avant, vert après : une liste qui prend 45 s entre dans le résultat. En ligne : au Classement LMNP 2025 qui suit, le journal du robot écrit l'état des factures en nombres et la raison « factures-de-decembre-non-payees-non-lues » disparaît.",
+ "cas_reels": [
+  {
+   "cas": "Serveur lent : la liste demande 16 à 45 s",
+   "attendu": "Liste rendue au journal, code ok ; rouge avec le délai de 10 s",
+   "piege": true
+  },
+  {
+   "cas": "Lecture de la base qui ne répond jamais",
+   "attendu": "À 60 s, code trop-long, valeur nulle : le journal part sans la liste, raison bloquante gardée ; pas de réponse avant 60 s",
+   "piege": true
+  },
+  {
+   "cas": "Serveur rapide : liste faite en moins d'une seconde",
+   "attendu": "Rendue aussitôt, aucune attente ajoutée ; le minuteur est arrêté",
+   "piege": false
+  },
+  {
+   "cas": "Journal arrêté tôt (banque ou classement absent) pendant que la liste n'est pas finie",
+   "attendu": "La réponse attend la liste comme avant, 60 s au plus au lieu de 10 ; le code d'arrêt du journal est rendu",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Inchangé : code « forme », ancienne liste gardée",
+  "service_sature": "Inchangé : code « lecture-ratee » tout de suite, ou « trop-long » à 60 s",
+  "donnee_absente": "Inchangé : codes « liens-absents », « banque-absente »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae86f710fe4ffcd6e (sonnet)",
+  "verdict": "pro",
+  "avis": "« pro », aucun point bloquant. Cinq remarques faibles, reprises dans cette fiche : limite de Vercel à 120 s et pire cas de 87 s écrits, risque du serveur lent dit, cas du journal arrêté tôt ajouté, relance du robot non affirmée, essai à 45 s avec le délai par défaut et une horloge simulée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "attente-ocr-1 et restes-plateformes-1 sur main (f36655182)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_factures_etat.js : écrit par ce fil, aucun autre lot ouvert dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Heures lues au journal du passage 52418770489 et dans la base ; essais avec des données inventées et une horloge simulée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Attente plus longue seulement quand la liste met plus de 10 s (serveur lent ou base muette) ; bornée à 60 s : environ 87 s au pire, sous les 120 s de Vercel et les 300 s du secours"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : une constante"
+  }
+ }
+}
