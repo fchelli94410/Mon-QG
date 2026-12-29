@@ -1,0 +1,127 @@
+{
+  "lot": "attente-papiers-1",
+  "objet": "Fin d'année : une famille dont les seules raisons sont des papiers nommés (liste fermée : quote-part d'un bien dans un prêt), recherche finie, passe « en attente de papiers : N », jamais complète ni validable ; tout blocage de code ou recherche à faire bloque ; aucune règle comptable changée.",
+  "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent a367956cbaac13960 puis agent a3a1175c6ae4e90cb (indépendants)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "103b53213518b8191c8593a2b6ab526567f398a0",
+  "relu": "9675f97743d35cedc6d571bb56ae15e9f7e82ebc",
+  "rapport": "docs/lots/LOT-attente-papiers-1-relecture.md",
+  "rapport_sha256": "dfa6ffd16facd227c51687832eeb5764fbdd6840967ca1cf4ec029a9c9659630",
+  "refus": [],
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul l'état d'une famille et le code de fin d'année changent (papier manquant mis en attente, règle 2 du projet).",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": "aucun retiré ni sauté. Changés avec commentaire : versions dans b9-transit-avance-1, listes-fixes-1, sejour-compte-bien, compta-lotA77g1, compta-lotA77n, ouverture-source-branche ; empreinte et valeurs permises de forme-journaux ; liste RAISONS de sans-justificatif-3.",
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil « Planifier la livraison », 29/12 : accord pour le lot « en attente » ; intérêts courus : la pièce de la quote-part de Saint-Maurice introuvable = papier manquant (règle 2), ranger la recherche en base (où, quand, résultat) ; BRED : l'expert dit si le contrat ou l'offre impose des intérêts pendant la franchise, une clause à lire, pas une déduction.",
+        "fait": false,
+        "raison": "Fait pour la quote-part : papier nommé (clé de config quotesParts), mis en attente quand la recherche est finie, jamais un chiffre. Hors lot (dit dans la fiche) : ranger la recherche en base (où, quand, résultat) = lot recherche-papiers-fin-1, sans lui chaque papier reste « recherche du papier à faire » et bloque ; BRED (clause de franchise à lire) = lot tableau-bred-1."
+      },
+      {
+        "demande": "Même fil : charges d'avance : une facture sans date de livraison attend un papier précis, « bon de livraison ou date d'intervention » ; le nommer, ranger la recherche, mettre la pièce en attente.",
+        "fait": false,
+        "raison": "Hors lot, dit dans la fiche : charges-avance.js non touché ; papier « bon de livraison ou date d'intervention », clés des pièces et recherche = lot avance-livraison-1. La raison « pièces sans période lue : N » reste une raison de code (cas 15)."
+      },
+      {
+        "demande": "Même fil : la famille affiche « en attente de papiers : N », jamais « complète » ; un blocage de code ou de choix continue de bloquer.",
+        "fait": true,
+        "preuve": "État « en-attente-papiers » et raison « en attente de papiers : N » sur une famille encore complète, jamais « complete » ; code fin-annee-en-attente-papiers non bloquant ; validable faux ; blocage de code ou recherche à faire : bloque (cas 1 à 14)."
+      },
+      {
+        "demande": "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. 2. les 98 pièces. 3. ce lot. »",
+        "fait": true,
+        "preuve": "Point 3 fait après les points 1 (causes-pret-expliquees-1, PR 280) et 2 (textes-complets-1, periode-en-lettres-1, PR 282 et 283)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Famille dont la seule raison est un papier nommé de la liste fermée, avec sa clé et une recherche finie fournie",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 1 » (état en-attente-papiers, raison « en attente de papiers : 1 », papier avec recherche finie) et « cas 1 et 13 » (journal : en attente « fin d'année : en attente de papiers », nombre 1, montant 0, non mesuré, validable faux), verts"
+      },
+      {
+        "cas": "Intérêts courus 2025 : prêt du bien à quote-part, quote-part non prouvée (papier) et nouveau tableau de la banque sans lecteur (code)",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 2 » (famille incomplete, « éléments non comptés », papier nommé à part) et « cas 2 (module) » (papier quote-part:k1, bloque vrai, cause « quote-part … nouveau tableau sans lecteur » ; tableau illisible : bloque), verts ; différés encore dus avec la quote-part manquante : bloque (test « relecture : quote-part manquante et intérêts différés »)"
+      },
+      {
+        "cas": "Papier nommé sans recherche finie (aucune recherche rangée par pièce aujourd'hui)",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 3 » : sans recherche, famille incomplete, raison « recherche du papier à faire : 1 », papier recherche a-faire, vert"
+      },
+      {
+        "cas": "Papier hors de la liste fermée ou entrée de papier mal formée (clé absente)",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 4 » : papier hors liste, clé absente, entrée texte : incomplete, raison « papier attendu illisible », vert"
+      },
+      {
+        "cas": "Famille toujours incomplète par règle (produits constatés d'avance, dettes fournisseurs)",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 14 et 5 » : produits constatés d'avance et dettes fournisseurs jamais en-attente-papiers, vert"
+      },
+      {
+        "cas": "Même papier (même clé de config quotesParts) attendu par deux prêts ; et deux prêts du même bien avec deux clés quotesParts différentes",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 6 » : même clé pour deux prêts = 1 papier ; deux clés = 2 papiers (« en attente de papiers : 2 »), vert"
+      },
+      {
+        "cas": "Journal dont une famille est « en-attente-papiers » mais sans le code fin-annee-en-attente-papiers",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 7 et 12 » : famille en attente sans code : raison « nombre de familles en attente de papiers différent du code », bloque, vert"
+      },
+      {
+        "cas": "Prêt dont la seule cause est la quote-part non prouvée (inventé)",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 8 (module) » : seule cause quote-part : papier quote-part:k1, bloque faux, complet faux, complet_hors_papiers vrai ; famille en-attente-papiers bout à bout, vert"
+      },
+      {
+        "cas": "Famille sans papier et sans raison",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 9 et 15 » : sans papier ni raison, famille complete, papiers [], vert"
+      },
+      {
+        "cas": "Famille en attente de papiers : écritures et totaux",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 10 » : total et écrit 300 (sans le montant en attente), od = la seule écriture reprise, vert"
+      },
+      {
+        "cas": "Recherche fournie mais périmée (datée avant la dernière pièce rangée de l'exercice) ou mal formée",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 11 et pannes » : recherche périmée, sans jour des pièces, résultat autre qu'introuvable, lieux vides, liste illisible, jour impossible : « recherche du papier à faire : 1 », incomplete, vert ; jour des pièces avant l'exercice : périmé (relecture)"
+      },
+      {
+        "cas": "Nombre du code fin-annee-en-attente-papiers différent du nombre de familles « en-attente-papiers »",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 7 et 12 » : code au nombre 2 pour 1 famille, et code sans famille : bloque, vert"
+      },
+      {
+        "cas": "Journal « prêt » avec des familles en attente de papiers",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 1 et 13 » : validable faux, en attente « fin d'année : en attente de papiers » nombre 1, montant 0, mesure false, vert"
+      },
+      {
+        "cas": "Famille toujours incomplète par règle, écartée ou fermée (TOUJOURS, écritures écartées, résultat absent) avec seulement des papiers",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 14 et 5 » : résultat d'un autre exercice = refusee ; écritures écartées = incomplete, jamais en attente, vert"
+      },
+      {
+        "cas": "Charges d'avance 2025 : pièces datées dans l'exercice sans période ni date de livraison lue",
+        "fait": true,
+        "preuve": "tests/attente-papiers-1.test.js : « cas 9 et 15 » : charges d'avance periode_absente nb 3 : « pièces sans période lue : 3 », incomplete, inchangé, vert"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Papier hors liste, clé absente, entrée mal formée : « papier attendu illisible », famille incomplete ; recherche mal formée : « recherche du papier à faire » ; code de fin d'année absent, en double ou au mauvais nombre : bloque (cas 4, 11, 12).",
+      "service_sature": "Aucun appel extérieur ; base saturée au calcul : comme avant (liasse non rangée ou périmée), jamais un faux vert.",
+      "donnee_absente": "Recherches et jour des pièces non passés par le calcul en ligne (ce lot) : « recherche du papier à faire », bloque ; aucun papier : comportement d'avant (cas 3, 9)."
+    },
+    "reste": "FAIBLE : date de recherche non bornée au jour présent (à faire avec recherche-papiers-fin-1) ; prêt soldé avec quote-part manquante tenu en attente (prudent) ; famille sans total lu jamais en attente (prudent) ; écran /justificatifs : phrase générique pour le nouveau code ; une liasse rangée avant ce lot reste bloquée jusqu'au calcul suivant. Effet 2025 attendu : aucune famille en attente (toutes gardent un blocage de code) ; la famille des intérêts courus nomme le papier de la quote-part.",
+    "tests": "tests/attente-papiers-1.test.js 16/16 ; forme-journaux 17/17 ; papiers-lus-1, regles-lues-1, A24a1, A77c verts ; suite complète (319 fichiers) avant fusion : mêmes échecs d'environnement qu'à la base, aucun nouveau ; après fusion, 70 fichiers voisins : idem ; tsc et eslint sans erreur.",
+    "retour_arriere": "git revert des commits du lot : les familles reviennent à « incomplete » avec « éléments non comptés », sans papiers.",
+    "controle_en_ligne": "Après le calcul LMNP 2025 suivant, en base (base-liasse:2025 › interets_courus, version interets-courus-2 ; base-journal-lmnp:2025, journal-fin-annee-10) : lire le prêt du bien à quote-part (papiers quote-part:<clé>, bloque), la famille interets-courus (papiers, recherche a-faire, raison « recherche du papier à faire : 1 »), fin-annee-incomplete inchangé à 9 et aucun code fin-annee-en-attente-papiers ; sans rien modifier ni envoyer."
+  }
+}
