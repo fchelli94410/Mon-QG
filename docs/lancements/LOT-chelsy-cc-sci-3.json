@@ -1,0 +1,136 @@
+{
+  "lot": "chelsy-cc-sci-3",
+  "refus": [
+    {
+      "raison": "v1 (chelsy-cc-sci-1) refusée avant code le 29/12/2026, verdict « non ». GRAVE 1 : règle nouvelle cachée (jambe QP passée « prouve » sur le seul relevé, sans paiement en banque, contre la règle 2 de Franck : document ET banque) et point « existant (9) » faux (« aucune règle nouvelle »). GRAVE 2 : identité de la SCI par une valeur non lue (aucun nom_source en config, piège d'espace entre chiffre et lettre dans la dénomination ignoré par normaliserNom, contrôle manquant non dit refusé). MOYEN : fichiers de portefeuille-1 oubliés (liasse-entite.js, liasse-etape38.js, liasse-attente.json, decisions-compta.json, api/_compta_faits_documents.js) ; lecture de la période et contrôle Total = somme présentés comme existants ; compte comparé (455 cabinet ou 468 décidé) non dit ; valeur et clé de N absentes, pas de test à N+1 ni d'à-nouveau ; nouvelle raison QP sortie de la liste d'attente de la liasse sans choix dit."
+    },
+    "chelsy-cc-sci-2 : fiche élargie (forme réelle du relevé) après les premiers commits de code ; le contrôle des lots exige la fiche avant tout code : même demande reprise sous ce nom, fiche commitée seule avant le code."
+  ],
+  "demande": [
+    "Lot A SEULEMENT (fil Planifier, étape 79, enquête refaire-zero/chelsy/79-papiers-absents-2912.md) : le relevé du compte courant de la société chez une SCI (extrait du grand livre de la SCI, dans OneDrive) est rangé une fois (nouvelle sorte « cc » du module compta/faits/pieces-entite.js, « lu une fois = rangé en base ») et rapproché au centime des lignes du journal de la même SCI. AUCUNE RÈGLE NOUVELLE : aucun statut ne change.",
+    "Jambe de compte courant de la quote-part de SCI (QP-<sci>) : statut « a-prouver » GARDÉ ; seule la RAISON change quand le relevé porte, à la date de l'AG du PV, une inscription du même montant au centime en sens opposé : segment « relevé lu » (date, pièce imprimée) puis ce qui manque encore : paiement en banque de la quote-part, ou le oui de Franck à la règle soumise (carte posée le 29/12/2026, en attente). L'écriture QP reste « a-prouver ».",
+    "Ligne de banque famille 10 du même compte courant : statut « a-prouver » GARDÉ ; seule la RAISON change si le relevé porte le même montant en sens opposé à N jours au plus : « mouvement lu au relevé du compte courant chez la SCI (date, pièce) ; à fournir : convention d'avance en compte courant signée ».",
+    "Passage en « prouve » (QP et famille 10) = lot B futur, après le oui de Franck sur la carte du 29/12/2026 ; hors de ce lot.",
+    "Générique par SCI : réglage pieces.<E>.sci.liste[i].cc et od.sci.cc (config/journal-entites.json), aucun nom en code ; config/chelsy.json, config/fci.json, config/comptes-suivis.json, config/liasse_is.json et config/decisions-compta.json non touchés.",
+    "Liasse (MOYEN 5, choix : AJOUT) : la nouvelle raison de la jambe QP reste « en attente d'un papier nommé » : papier P-QP-PAIEMENT et contexte lié reconnu « releve-cc-sci » ajoutés à config/liasse-attente.json, version liasse-attente-8 (6 sur main, 7 sur portefeuille-1), codé après la fusion de portefeuille-1.",
+    "Élargissement du 29/12/2026 après l'essai réel refusé (docs/essais/LOT-chelsy-cc-sci-3.json) : forme réelle du relevé. Dénomination imprimée = segment après le dernier séparateur « - » (tiret entouré d'espaces) de la tête (code du dossier du cabinet retiré), puis une forme sociale en tête retirée si elle est dans la LISTE FERMÉE od.sci.cc.formes_tete (config, ex. [\"SCI\"]), des deux côtés (tête et dénomination du PV), au plus une ; associé du PV : un préfixe de forme retiré s'il est dans la LISTE FERMÉE od.sci.cc.formes_associe (config, ex. [\"Société\"]) avant le contrôle « libellé contient » ; rien d'autre retiré ; tout le reste égal après normalisation (nomAgent), sinon relevé refusé. Liste absente = vide (rien retiré) ; liste illisible = relevé refusé. Aucun statut ne change."
+  ],
+  "existant": "Relu le 29/12/2026 sur main (HEAD « Relecture du lot fin-de-mois-1 : pro ») après git fetch de origin/main, origin/recette et origin/claude/lot-fci-34-portefeuille-1. (1) compta/faits/pieces-entite.js : VERSIONS l.21 sans sorte « cc » ; lireEcrituresGrandLivre l.106-133 lit les lignes datées d'un bloc « Compte X », sens par le solde progressif imprimé, pièce et journal imprimés ; il ne lit NI la période imprimée NI ne compare le Total du bloc à la somme des lignes (le Total est lu par lireGrandLivre, solde = débit − crédit, et comparé aux écritures seulement dans le cas « signe seul » l.77-84) : période et Total = somme sont du CODE NOUVEAU (voir preuve_de_fin 3). (2) Robot : compta/preuves/pieces-entite.mjs SORTES et FACULTATIVES ; api/_compta_faits_entite.js › reglagesPiece ; .github/workflows/compta-journal.yml lance pieces-entite.mjs. (3) Config : pieces.CHELSY.sci.liste[i] (id, siren, chemin, motif des comptes annuels) ; aucun motif ne capte le relevé ; AUCUN champ de nom de SCI dans config/journal-entites.json ; od.sci.liste[i] porte compte_courant (compte 455 du cabinet dans les livres de la société), sous_comptes (467, 468, 267) ; compta/faits/compte-sci.js l.354 remplace, quand la règle chelsy-sci-compte-2 décide, compte_courant par le sous-compte décidé (468) et garde l'ancien en compte_cabinet. (4) Identité lue disponible : le fait « pv-sci » (compta/faits/fait-enregistre.js l.28 : denomination, siren, associe, …) rangé pour la QP de la même SCI ; normaliserNom l.45-49 ne recolle que deux LETTRES isolées : une dénomination imprimée « chiffre espace lettre » ne vaut pas la forme collée ; nomAgent l.55 (normaliserNom puis espaces retirés) existe, non exporté. (5) compta/faits/od-fin.js : PAPIER_QP_CONTREPARTIE l.10 et RAISON_QP_CONTREPARTIE l.13 ; quotesPartsLues l.224-262, branche s.decide, jambe du compte courant « a-prouver » avec RAISON_QP_CONTREPARTIE ; appelée par compta/faits/journal-entite.js l.409. (6) Banque famille 10 : compta/faits/banque-entite.js RAISONS[10] l.41 ; le journal réécrit déjà une raison de banque (journal-entite.js l.136) : la raison famille 10 est changée au même endroit, banque-entite.js et VERSION_BANQUE_ENTITE non touchés. (7) Versions relues après fetch : VERSION_JOURNAL journal-3 sur main, journal-5 sur portefeuille-1, aucune branche distante avec journal-6 ; liasse-attente-6 sur main, liasse-attente-7 sur portefeuille-1, aucune avec liasse-attente-8 ; VERSION_LIASSE_ENTITE liasse-entite-39 sur main, 40 sur portefeuille-1, 41 réservé par la fiche cause-455-1 (aucune branche) : ce lot prend le numéro libre suivant (42 à ce jour), relu au moment du code. (8) Liasse : config/liasse-attente.json porte P-QP-CONTREPARTIE (motif ancré sur PAPIER_QP_CONTREPARTIE), C-QP-CONTREPARTIE et C-QP-PREUVE-PV (reconnaisseur « preuve-pv-sci », compta/faits/liasse-etape38.js l.14 RECONNAISSEURS) ; la raison famille 10 actuelle n'est dans aucune liste (bloquante), P-CONV-CC n'accepte que le segment exact « convention non rangée ». (9) CORRIGÉ : la règle chelsy-qp-sci-decision-ag (config/decisions-compta.json) garde la contrepartie « à prouver » tant que son papier manque, et la règle 2 de Franck exige document ET paiement en banque ; le relevé est le document, pas le paiement : le dire « prouvé » serait une règle nouvelle. Ce lot ne la prend pas : il range le document, le rapproche et change la raison seulement ; la règle « inscription lue au compte courant chez la SCI vaut paiement » est soumise à Franck (carte du 29/12/2026) et sera le lot B. (10) Base (enquête du 29/12) : aucun doc ni fait rangé pour ce relevé. Aucun nom ni montant recopié ici.",
+  "preuve_de_fin": "1) Nouveau tests/chelsy-cc-sci.test.js écrit AVANT le code et vu rouge, textes de grand livre inventés de même forme (en-tête avec dénomination et période, bloc « Compte », lignes, Total), noms et montants inventés : chaque cas et piège ci-dessous ; tests/pieces-entite.test.js, chelsy-qp-ag, chelsy-qp-preuve-pv, grand-livre-entite-1, chelsy-sci-compte-2, chelsy-c2-compteur, liasse-attente-cases-2 verts sans changer leurs attendus hors chaînes de version. 2) Une seule fonction de rapprochement (nouveau compta/faits/cc-sci.js › rapprocherCc, appelée par od-fin.js et journal-entite.js) : un test prouve le partage (aucun second calcul) et qu'une écriture de la SCI ne sert qu'à une ligne. 3) CODE NOUVEAU dans cc-sci.js › lireReleveCc (appelé par faitsPiece, sorte « cc ») : période imprimée « du jj/mm/aaaa au jj/mm/aaaa » lue et égale à l'exercice, Total imprimé du bloc (débit, crédit) = somme des lignes lues au centime, dernier solde progressif = solde du Total ; tests ROUGES d'abord : période absente, période d'une autre année, Total ≠ somme, solde final ≠ dernier solde progressif, ligne refusée dans le bloc → fait refus, aucun rapprochement. 4) Identité (GRAVE 2) : dénomination imprimée en tête du relevé comparée à la denomination du fait pv-sci rangé de la même SCI (siren du fait = liste[i].siren) par normaliserNom puis espaces retirés (nomAgent exporté de fait-enregistre.js, aucune seconde normalisation) ; libellé du compte imprimé contenant l'associe du même fait (même comparaison) ; compte imprimé = pieces.<E>.sci.liste[i].cc.compte ; un test vérifie que les formes sans espaces des SCI de la liste restent distinctes (sinon erreur de config) ; un contrôle manquant ou en échec = relevé refusé. 5) Raisons (constantes nommées, od-fin.js) : PAPIER_QP_PAIEMENT et segment par cc-sci.js › segmentReleveCc (seule construction, reconnu en le reconstruisant) ; raison famille 10 par cc-sci.js › raisonFamille10Lue ; statuts identiques avant et après (deepEqual des statuts sur le jeu d'essai). 6) Liasse : config/liasse-attente.json version liasse-attente-8, papier P-QP-PAIEMENT (motif ancré sur PAPIER_QP_PAIEMENT), contexte lié C-QP-RELEVE-CC reconnu « releve-cc-sci » (RECONNAISSEURS de liasse-etape38.js), papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV élargis à P-QP-PAIEMENT ; VERSION_LIASSE_ENTITE au numéro libre suivant (42 à ce jour, aucun calcul nouveau) ; test : la case de la QP reste « en attente », pas « bloquante ». 7) Sorte « cc » : VERSIONS, LECTEURS « cc-entite » = cc-entite-v1 (config/lecteurs.json), SORTES et FACULTATIVES de pieces-entite.mjs, reglagesPiece ; réglage pieces.CHELSY.sci.liste[0].cc = { racine, dossier, motif, compte } pour sci-1 seule ; od.sci.cc.ecart_jours = 3 (jours calendaires). 8) VERSION_JOURNAL journal-6 avec la phrase du lot, après fusion de portefeuille-1 (journal-5) ; numéros relus sur origin/main et origin/recette au moment du code. 9) npm test à 0 échec ; controle-lot sans erreur ; essais docs/essais/LOT-chelsy-cc-sci-3.json ; ligne à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md. 10) Élargissement (29/12/2026) : test rouge de la forme réelle anonymisée (tête « code - forme nom », PV « nom », associé préfixé de sa forme, libellé « C/C nom ») puis vert ; tests forme hors liste refusée, deux formes refusées, associé sans préfixe accepté ; listes lues en config (od.sci.cc.formes_tete, od.sci.cc.formes_associe), aucune valeur en dur ; essai réel refait : identité acceptée sans forçage, statuts inchangés.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel sci-1 : relevé trouvé (extrait du grand livre de la SCI) : à-nouveau au 01/01 (journal imprimé AN), inscription de la quote-part au 30/06 (date de l'AG du PV), mouvement de novembre, Total.",
+      "attendu": "Relevé rangé une fois (doc + faits « ecriture » cc-entite-v1) ; jambe 468 de QP-sci-1 statut « a-prouver » INCHANGÉ, raison nouvelle (segment relevé lu : date, pièce ; à fournir : paiement en banque ou oui de Franck à la règle soumise) ; écriture QP-sci-1 « a-prouver » ; ligne de banque de novembre « a-prouver », raison nouvelle (mouvement lu ; à fournir : convention signée) ; statuts du jeu deepEqual à journal-5 ; case liasse de la QP « en attente » (P-QP-PAIEMENT).",
+      "piege": false
+    },
+    {
+      "cas": "Cas réel sci-2 : aucun relevé ; seul le solde au 31/12 est imprimé dans le rapport spécial du PV.",
+      "attendu": "Aucun fait cc ; QP-sci-2 et lignes famille 10 de sci-2 : statut et raison actuels ; un solde seul n'est jamais pris pour une écriture.",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel sci-3 : perte de la SCI, aucun relevé, aucune écriture de quote-part.",
+      "attendu": "Inchangé (raison aFournirSci actuelle) ; ce lot ne crée aucune écriture.",
+      "piege": true
+    },
+    {
+      "cas": "Relevé sans SIREN imprimé : seuls la dénomination de la SCI en tête et le libellé du compte (nom de la société) sont imprimés.",
+      "attendu": "Identité par valeurs LUES : dénomination imprimée = denomination du fait pv-sci rangé de la même SCI (siren du fait = siren de config) ; libellé du compte contient l'associe du même fait ; compte imprimé = cc.compte en config. Fait pv-sci absent, plusieurs, ou un contrôle en échec : relevé refusé (« identité de la SCI non contrôlée : <contrôle> »), raisons inchangées.",
+      "piege": true
+    },
+    {
+      "cas": "Dénomination imprimée avec un chiffre et une lettre séparés d'un espace (forme inventée « SCI LES 9 X ») alors que le PV lu porte la forme collée (« LES 9X »), ou avec la forme sociale en tête d'un seul côté.",
+      "attendu": "Espace chiffre-lettre : égal après normaliserNom puis espaces retirés (test) ; forme sociale en tête d'un seul côté : égale SEULEMENT si cette forme est dans la liste fermée od.sci.cc.formes_tete (retirée des deux côtés, une seule) ; forme hors liste, ou deux formes en tête : NON égal, relevé refusé avec la raison ; jamais de forme ajoutée en silence ; une autre SCI de la liste n'est jamais égale (test des formes distinctes).",
+      "piege": true
+    },
+    {
+      "cas": "Forme réelle (essai du 29/12/2026) : tête imprimée « <code du dossier du cabinet> - <forme sociale> <nom> » alors que le fait pv-sci porte « <nom> » seul ; associé du fait « <forme> <nom de la société> » (ex. « Société … ») alors que le libellé du compte imprime « C/C <nom de la société> ».",
+      "attendu": "Dénomination = segment après le dernier « - » (entouré d'espaces) de la tête, forme sociale de la liste fermée od.sci.cc.formes_tete retirée ; associé : préfixe de la liste fermée od.sci.cc.formes_associe retiré avant « contient » ; identité acceptée sans forçage ; tout autre écart (forme hors liste, deux formes, autre nom, autre associé) : refus ; associé sans préfixe : contrôle « contient » inchangé ; statuts inchangés.",
+      "piege": true
+    },
+    {
+      "cas": "Date de banque J+1 par rapport à l'écriture de la SCI (cas réel de novembre) ; N = 3 jours calendaires lu en config (od.sci.cc.ecart_jours).",
+      "attendu": "Écart 1, et écart = N (3) : raison famille 10 nouvelle ; écart N+1 (4) : raison actuelle ; N absent ou non entier ≥ 0 en config : aucune ligne famille 10 rapprochée, ligne de journal ; jamais d'écart pour la quote-part (date = date de l'AG).",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'à-nouveau du relevé (01/01, journal imprimé AN) du même montant qu'une ligne de banque famille 10 de début janvier, ou qu'une quote-part.",
+      "attendu": "L'à-nouveau n'est jamais une écriture rapprochable : exclu par son journal imprimé dans la liste FERMÉE od.sci.cc.journaux_a_nouveau (config) ; journal illisible sur une ligne datée du premier jour de la période : relevé refusé (« à-nouveau non identifié »), raisons inchangées ; test dédié.",
+      "piege": true
+    },
+    {
+      "cas": "Libellé « remboursement » alors que le sens lu augmente la dette de la société (cas réel de novembre).",
+      "attendu": "Rien n'est déduit du libellé : montant, sens par le solde progressif et date ; sens opposé exigé ; libellé recopié tel quel, sans interprétation.",
+      "piege": true
+    },
+    {
+      "cas": "Deux écritures de la SCI du même montant au centime dans la fenêtre (ou deux lignes de banque pour une écriture).",
+      "attendu": "Ambigu : rien retenu, raison actuelle + « plusieurs écritures de même montant au relevé » ; une écriture ne sert jamais deux fois.",
+      "piege": true
+    },
+    {
+      "cas": "Inscription du même montant que la QP mais à une autre date que l'AG.",
+      "attendu": "Raison QP actuelle inchangée (date égale exigée).",
+      "piege": true
+    },
+    {
+      "cas": "Relevé d'une autre année (période imprimée ≠ exercice) ou période non imprimée.",
+      "attendu": "Refusé au rangement par lireReleveCc (code nouveau, tests rouges d'abord) ; raisons inchangées.",
+      "piege": true
+    },
+    {
+      "cas": "Relevé d'une autre SCI, ou ligne d'un compte d'une autre SCI.",
+      "attendu": "Rapprochement seulement avec les lignes du journal dont le compte est le compte_courant de la même SCI tel que lu dans la sortie de compte-sci.js (sous-compte 468 décidé, champ compte_courant ; compte_cabinet 455 si non décidé) ou un de ses sous_comptes ; jamais une autre SCI.",
+      "piege": true
+    },
+    {
+      "cas": "PDF scanné sans texte.",
+      "attendu": "Pièce « non lue », aucun fait, raisons inchangées ; OCR hors lot.",
+      "piege": true
+    },
+    {
+      "cas": "Total imprimé ≠ somme des lignes, ou solde final ≠ dernier solde progressif, ou une ligne du bloc refusée.",
+      "attendu": "Relevé refusé en entier (fait refus avec la raison), aucun rapprochement ; jamais un total réparé.",
+      "piege": true
+    },
+    {
+      "cas": "Deux copies du même relevé dans deux dossiers OneDrive.",
+      "attendu": "Une seule entrée en config (dossier de l'entité) ; deux fichiers au motif : erreur « plusieurs pièces », rien rangé.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "PDF illisible, texte vide, tronqué, sans période, sans bloc « Compte » ou sans Total : pièce « non lue » ou fait refus avec la raison ; aucune écriture partielle prise pour le relevé complet ; statuts et raisons actuels gardés.",
+    "service_sature": "Base saturée ou muette au rangement ou à la lecture du jeu cc : le robot échoue avec l'erreur (sans chiffre), relance au passage suivant ; aucun jeu journal écrit à moitié, l'ancien reste actif.",
+    "donnee_absente": "Fichier absent, réglage cc absent, fait pv-sci absent, N absent, jeu cc-<e> absent : sorte facultative sautée ou rapprochement non fait, avec une ligne de journal ; statuts et raisons actuels gardés."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, avis avant code cc-sci-2 29/12/2026 (chef de projet, expert-comptable)",
+    "verdict": "pro",
+    "avis": "Les deux GRAVE de la v1 sont levés. (1) Aucune règle nouvelle : statuts QP et famille 10 gardés « a-prouver », raisons seules, deepEqual des statuts au jeu journal-5 ; règle chelsy-qp-sci-decision-ag relue (contrepartie à prouver) ; passage en « prouve » renvoyé au lot B après le oui de Franck. (2) Identité lue : vérifié en code, le fait pv-sci garde denomination, siren et associe (CHAMPS_FAIT, valeurs recopiées en entier, faitEnregistre les rend) ; nomAgent (normaliserNom puis espaces retirés) égalise « 9 X » et « 9X » ; forme sociale d'un seul côté refusée, test des formes distinctes. Compte comparé dit (sortie de deriverCfg, compte-sci.js l.354 : compte_courant décidé, compte_cabinet sinon) ; période et Total = somme dits code nouveau, tests rouges d'abord ; N=3 lu en config, tests N et N+1 ; à-nouveau exclu par liste fermée ; fichiers de portefeuille-1 relus (diff --stat vérifié) ; versions journal-6, liasse-attente-8, liasse-entite-42 libres sur main, recette et portefeuille-1. Liasse : la case QP est déjà « en attente » (P-QP-CONTREPARTIE, qui nommait déjà « ou paiement en banque ») ; P-QP-PAIEMENT la garde en attente, n'abaisse aucune bloquante ; famille 10 reste bloquante. MOYEN 1 : le texte du papier P-QP-PAIEMENT doit dire honnêtement que le paiement en banque d'une quote-part laissée en compte courant peut ne jamais exister et que ce qui manque vraiment est le oui de Franck à la règle soumise le 29/12/2026 (décision, pas un papier) ; le dire aussi dans le compte rendu au coordinateur. MOYEN 2 : lireReleveCc lit le Total par lireGrandLivre (lecteur existant), jamais une seconde lecture de la ligne Total ; les lignes par lireEcrituresGrandLivre. MOYEN 3 : le fait pv-sci de l'identité est celui du PV listé en config pour la SCI (même choix que preuvePvSci), pas « tout fait pv-sci du SIREN » (sinon refus « plusieurs » dès le PV de l'an suivant). MOYEN 4 : C-QP-RELEVE-CC a pour papiers permis [P-QP-PAIEMENT] seulement, au plus un par raison ; fait-enregistre.js (export nomAgent), od-fin.js et pieces-entite.js ajoutés à la liste des fichiers touchés dans le compte rendu. Rien de GRAVE."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Étape 79 : enquête faite ; chelsy-notaire-ordre-2 et chelsy-qp-preuve-pv-1 sur main ; FCI-34-attente-cg-2 (journal-4) et FCI-34-portefeuille-1 (journal-5, liasse-attente-7, liasse-entite-40) relus « pro », pas sur main : ce lot est codé après la fusion de portefeuille-1 (qui contient cg-2) dans sa branche ; carte de règle posée à Franck le 29/12/2026 pour le lot B, sans effet sur ce lot."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Après git fetch du 29/12/2026 (git diff --stat origin/main...origin/claude/lot-fci-34-portefeuille-1) : portefeuille-1 touche journal-entite.js, journal.js, api/_compta_journal_entite.js, config/journal-entites.json, config/lecteurs.json ET compta/faits/liasse-entite.js, compta/faits/liasse-etape38.js, config/liasse-attente.json, config/decisions-compta.json, api/_compta_faits_documents.js : tous lus dans leur version d'après fusion avant le code ; ce lot touche liasse-entite.js, liasse-etape38.js et liasse-attente.json (donc après fusion), pas decisions-compta.json ni _compta_faits_documents.js. Le lot cause-455 (fiche seule, liasse-entite-41) touchera liasse-entite.js : version relue au code, jamais deux agents en même temps. journal-6 et liasse-attente-8 libres sur toutes les branches distantes ; à refaire après git fetch avant le premier commit de code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Relevé présent dans OneDrive (dossier de l'entité et copie), texte lu par l'enquête ; robot pieces-entite.mjs et accès OneDrive en place ; fait pv-sci de sci-1 rangé (denomination, siren, associe) ; jeu journal Chelsy 2025 lu par clé exacte le 29/12. Tests sur textes inventés seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque principal : une règle nouvelle cachée ; évité : aucun statut ne change (test deepEqual des statuts), seules les raisons ; le passage en « prouve » attend le oui de Franck (lot B). Second risque : rapprochement faux dans une raison ; évité : date (égale pour la QP, ≤ N pour la banque), montant au centime, sens opposé lu par le solde progressif, période, Total = somme, identité par valeurs lues, à-nouveau exclu, unicité. Liasse : la case de la QP reste « en attente » (P-QP-PAIEMENT), la ligne famille 10 reste bloquante comme avant (hors liste, compteur inchangé pour elle). Dépôt public : aucun nom, montant, compte complet ni nom de fichier dans le code ou les tests."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche gardée) ; VERSION_JOURNAL et liasse-attente montés au numéro libre suivant pour réécrire les jeux ; réglage cc retiré, sorte cc non lue ; faits cc-entite-v1 rangés sans effet. Aucune donnée modifiée à la main."
+    }
+  },
+  "hors_lot": "Lot B : passage en « prouve » de la jambe QP (relevé = paiement ?) et de la ligne famille 10 (sans convention signée), après le oui de Franck sur la carte du 29/12/2026, avec la règle dans config/decisions-compta.json. Relevé de sci-2 (introuvable) ; sci-3 ; sens contraire au libellé « remboursement » (à dire à Franck) ; OCR ; ajout de la raison famille 10 à liasse-attente ; contrôle du solde final du compte courant contre le solde imprimé de la SCI (la liste fermée de formes sociales, od.sci.cc.formes_tete et formes_associe, est DANS le lot depuis l'élargissement du 29/12/2026).",
+  "controle_en_ligne": "Après le passage Chelsy 2025 suivant la mise en ligne : doc et faits cc-entite-v1 du relevé de sci-1 rangés sans refus ; jeu journal Chelsy 2025 le plus récent lu par clé exacte : version journal-6 ; QP-sci-1 (OD n° 6) et sa jambe 468 « a-prouver », raison nouvelle (segment relevé lu, papier P-QP-PAIEMENT) ; ligne de banque famille 10 de sci-1 (BQ1 n° 41) « a-prouver », raison nouvelle (convention seule) ; toutes les autres écritures, TOUS les statuts, raisons et montants identiques au jeu journal-5 précédent ; nombre d'écritures, balance et totaux deepEqual ; liasse-appli recalculée : case de la QP « en attente », compteur bloquant inchangé ou expliqué ligne à ligne. Journaux du robot lus, rien modifié."
+}

@@ -59,8 +59,8 @@ async function calculerEtRanger(an, d) {
   return relu && relu.le === le && Array.isArray(relu.lignes) && relu.lignes.length === r.lignes.length ? { ...v, suite: !!suite } : { refus: 'non-relue' };
 }
 
-/** au-delà, le journal part sans la liste */
-const ATTENTE_MS = 10e3;
+/** au-delà, le journal part sans la liste ; lot factures-delai-1 : 16 s mesurées sur le serveur de secours, 60 s laissent finir sous les 120 s de Vercel */
+const ATTENTE_MS = 60e3;
 /**
  * Liste du passage, pour le journal : jamais une exception, jamais plus que le délai. Un rangement qui finit après n'a aucun effet sur le journal, qui ne lit pas cette clé.
  * @param {number} an @param {{ depot?: any, le?: string, attente?: number }} [d]

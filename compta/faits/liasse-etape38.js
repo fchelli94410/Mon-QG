@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { LIASSE_CASES, idCase } from './liasse-cases.js';
 import { lirePreuvePv } from './od-fin.js';
+import { lireSegmentReleveCc } from './cc-sci.js';
 const req = createRequire(import.meta.url);
 
 // Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json, avis avant code M1 à M6) : étape 38 =
@@ -11,7 +12,9 @@ const req = createRequire(import.meta.url);
 const CLES_ATTENTE = ['version', 'papiers', 'contextes'];
 /** lot chelsy-qp-preuve-pv-1 (avis M1) : reconnaisseurs NOMMÉS, connus du code, d'un segment variable rendu par une fonction du code ; la
  * config cite un nom (inconnu = erreur), jamais une regex. Chaque reconnaisseur reconstruit le texte par la fonction qui le fabrique. */
-export const RECONNAISSEURS = Object.freeze({ 'preuve-pv-sci': (/** @type {string} */ s) => lirePreuvePv(s) !== null });
+export const RECONNAISSEURS = Object.freeze({ 'preuve-pv-sci': (/** @type {string} */ s) => lirePreuvePv(s) !== null,
+  // lot chelsy-cc-sci-3 : segment « relevé lu » de la raison d'une quote-part (cc-sci.js › segmentReleveCc, reconnu en le reconstruisant)
+  'releve-cc-sci': (/** @type {string} */ s) => lireSegmentReleveCc(s) !== null });
 const CLES_RECONNU = ['id', 'reconnaisseur', 'papiers', 'source'];
 /**
  * Contrôle la liste des papiers (erreur claire au chargement : le robot échoue sans écrire de jeu, jamais une liste fausse en silence).
@@ -157,7 +160,10 @@ export function compterEtape38(statuts, liste = LIASSE_CASES, { journal = null, 
     const causes = [...lignes.map((/** @type {any} */ y) => {
       const sj = statutsJambe.get(`${y.num}|${y.compte}`) || [];
       if (!sj.length || sj.some((x) => x !== 'a-prouver')) return non; // jambe introuvable, ou en écart, illisible, reprise… : bloquante
-      const p = parCas(parSource.get(String(y.source))); return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
+      // relecture 1 (G1) : pièce qui nomme son compte (compte d'attente, journal-entite.js poserPiecesAttente) = vaut pour la jambe de ce compte
+      // seulement ; pièce sans compte (autres traitements) : lue pour l'écriture, comme avant
+      const m = parSource.get(String(y.source)), pour = !m || m.compte === undefined || String(m.compte) === String(y.compte);
+      const p = pour ? parCas(m) : null; return p ? { bloque: false, papiers: new Set([p.id]) } : juger(y.raison, null, n);
     }),
     ...sts.map((/** @type {any} */ s) => juger(`${s.quoi} : ${s.raison || 'à prouver'}`, null)),
     // M-a (relecture du 28/12) : raison posée sur la balance par le réglage comptes_a_prouver (journal-entite.js) = une cause du compte

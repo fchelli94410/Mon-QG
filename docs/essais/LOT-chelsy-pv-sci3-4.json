@@ -1,0 +1,77 @@
+{
+  "lot": "chelsy-pv-sci3-4",
+  "code": "166014a44e061b806647d9896f6fdb956ad69afd",
+  "cas": [
+    {
+      "cas": "Cas réel sci-3 : PV d'AG 2025 sur les comptes 2024 trouvé dans OneDrive, signé (signature électronique), perte 2024 attribuée aux associés (comptes courants), ligne de l'entité avec ses parts ; statuts de la SCI introuvables ; comptes de la SCI lus (jeu sci).",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule le 29/12/2026 (script hors dépôt, code de ce lot et code de HEAD 86ce5e62 sur les mêmes entrées) : vrai fait pv-sci de sci-3 lu en base par clé exacte (deux lectures, texte du PDF vérifié), vraie ligne sci-3 du jeu sci actif, config réelle (PV listé, statuts { lus: false, recherche }), réglage dérivé des décisions « compte SCI » du jeu journal actif (cfgSelonJournal, comme le robot). lirePvSci : ok. quotesPartsLues : aucune OD ; statut « a-prouver » (compte courant décidé et charge) ; raison : échec « statuts de la SCI non lus… » puis « PV de l'AG du <date> lu (fait <clé>, …) : perte attribuée aux associés lue, … » puis « à fournir : statuts de la SCI (introuvables : <recherche de la config>), décision de l'utilisateur sur une règle de quote-part de perte (…) » ; chaque segment écrit une fois ; aucune demande de PV ni de lecture à deux ; perte_lue posé (valeur imprimée du fait, date de l'AG, clé du fait). Raison de HEAD sur les mêmes entrées sans le PV listé = raison du jeu journal en ligne, à l'octet."
+    },
+    {
+      "cas": "Cas réel comparaison : ligne 455 du cabinet de sci-3 (467 de sci-3 décidé dans l'appli) et ligne 661 du cabinet (655 de l'appli, aucun mouvement) en écart, cause « a-prouver ».",
+      "conforme": true,
+      "resultat": "Vraies lignes de comparaison du jeu journal actif (compte courant de sci-3 chez le cabinet ; 661 du cabinet, appli vide), cause « a-prouver » ; correspondance tirée du journal, non forcée : réglage dérivé des décisions « compte SCI » rangées dans le jeu (467 de sci-3 → compte du cabinet, égal à l'appli de la ligne en ligne ; 655 → 661 par la config). Comparaison rejouée avec perte_lue ci-dessus : motif posé sur les DEUX lignes (« … non passée : règle de quote-part de perte non validée (décision de l'utilisateur) ; statuts introuvables », état lu en config) ; écart au centime, signe compris ; sans le motif, identique (deepEqual) à la comparaison sans perte lue, elle-même identique aux lignes en ligne (comptes, cause, statut, soldes)."
+    },
+    {
+      "cas": "Cas réel sci-1 et sci-2 (bénéfice, statuts lus, PV listés et rangés) après la sortie du contrôle du fait en fonction.",
+      "conforme": true,
+      "resultat": "Essai réel : sci-1 et sci-2 (vraies lignes du jeu sci, vrais faits pv-sci lus par clé exacte, config réelle, réglage dérivé du journal) passées au code de HEAD et au code du lot : statut entier deepEqual (raison comprise, à l'octet), FEC N-1 absent (contrôle d'avant le FEC) et FEC N-1 réduit à une ligne neutre (chemin de la preuve : statut « prouve » des deux, OD identiques). FEC N-1 réel non relu (lecture en masse évitée) : le contrôle anti-doublon n'est pas changé par ce lot. Tests chelsy-qp-ag, chelsy-qp-preuve-pv, chelsy-cc-sci, chelsy-sci-compte-2, chelsy-c2-sci-c verts sans changer d'attendu (hors version et segment de perte nommé)."
+    },
+    {
+      "cas": "PV d'une autre année : fait rangé sur un PV qui approuve les comptes N (ou AG hors de l'exercice N), listé par erreur sous N-1.",
+      "conforme": true,
+      "resultat": "Test pv-sci3-3 : exercice approuvé ≠ N-1 et AG hors exercice : refus nommé, aucun perte_lue ; motif impossible sans perte_lue (pv-sci3-8). Réel : le fait de sci-3 approuve bien les comptes N-1, AG dans N."
+    },
+    {
+      "cas": "Deux PV listés pour sci-3 et le même exercice (PV rectificatif), ou deux faits pv-sci pour deux empreintes.",
+      "conforme": true,
+      "resultat": "Réel : un seul PV listé pour sci-3 (test pv-sci3-11). Essai réel : config de sci-3 avec un second PV listé (empreinte inventée) : raison ENTIÈRE identique à celle du code de HEAD, à l'octet (« plusieurs PV listés … ; à fournir : statuts de la SCI »), aucun perte_lue, aucune lecture. Test pv-sci3-12 : 0 et 2 PV listés, avec et sans statuts.recherche, raison entière identique à HEAD et état du compteur 38 inchangé. Deux faits pv-sci pour deux empreintes avec un seul PV listé (avis M2) : test pv-sci3-15, résultat identique à un seul fait (seul le fait de l'empreinte listée compte, aucun contrôle nouveau)."
+    },
+    {
+      "cas": "Perte contre bénéfice : comptes lus de la SCI en perte mais fait du PV en bénéfice (ou l'inverse), ou quote-part du PV de signe contraire au résultat.",
+      "conforme": true,
+      "resultat": "Test pv-sci3-3 : PV en bénéfice contre comptes en perte → « résultat du PV ≠ » ; pv-sci3-5 : un bénéfice ne reçoit jamais le segment de perte ni perte_lue ; aucune OD de perte dans aucun cas. Réel : résultat du PV et des comptes lus de même signe, égaux au centime."
+    },
+    {
+      "cas": "Parts lues : parts imprimées sur la ligne de l'entité au PV ≠ parts lues dans les comptes de la SCI, ou quote-part imprimée ≠ quotePartSci au centime (arrondi).",
+      "conforme": true,
+      "resultat": "Test pv-sci3-3 : parts imprimées ≠ parts lues → « parts imprimées … ≠ » ; total des parts changé → « quote-part du PV ≠ quote-part calculée sur les comptes lus (au centime) » ; quote-part jamais recalculée à partir du PV (quotePartSci seule). Réel : parts et quote-part égales."
+    },
+    {
+      "cas": "PV non signé ou signature non vue : config sans page, sans source, date vue avant l'AG ou future.",
+      "conforme": true,
+      "resultat": "Test pv-sci3-3 : source vide, page absente, date vue avant l'AG, date vue future → « signature non vue à l'image » ; aucun perte_lue ; raison sans demande de PV. Réel : config page, source, date vue (≥ AG, non future) acceptées."
+    },
+    {
+      "cas": "PV listé mais fait pv-sci absent en base (pas encore lu à deux), ou fichier changé (autre empreinte).",
+      "conforme": true,
+      "resultat": "Test pv-sci3-2 : fait absent ou autre empreinte → « à fournir : lecture à deux du PV listé (fait pv-sci rangé), statuts de la SCI (introuvables : …), décision … » même sans statuts ; expression de HEAD gardée (fait enregistré absent|fichier changé), testée sur la raison de lirePvSci ; aucun segment doublé ; aucun perte_lue ni motif (pv-sci3-9). Essai réel : vrai jeu sans le fait de sci-3 → même forme, raison entière lue."
+    },
+    {
+      "cas": "Le PV n'imprime que la perte totale et les parts, sans la quote-part de l'entité en montant.",
+      "conforme": true,
+      "resultat": "Réel : le PV de sci-3 imprime la quote-part de l'entité sur sa ligne (citation du fait rangé, champ quote_part) : cas non rencontré. Chemin de rangement (fusionnerLectures, noter_fait_lu) : chaque champ exige sa phrase citée, sinon rien n'est rangé ; alors raison « lecture à deux du PV listé » (pv-sci3-2), aucun motif ; aucun calcul parts × perte hors quotePartSci."
+    },
+    {
+      "cas": "Écart de la ligne de compte courant de sci-3 qui n'est pas égal au centime à la quote-part lue (autre mouvement non expliqué mêlé), ou ligne 661 portant aussi une autre charge.",
+      "conforme": true,
+      "resultat": "Test pv-sci3-8 : écart ≠ au centime, signe inverse, autre charge mêlée sur 661, cause autre qu'« a-prouver » : aucun motif ; l'autre ligne garde le sien seulement si son égalité tient. Réel : les deux égalités tiennent."
+    },
+    {
+      "cas": "Texte du PV de sci-3 : une perte « portée au crédit » des comptes courants (texte type du cas bénéfice).",
+      "conforme": true,
+      "resultat": "Réel : le libellé du PV dit la perte « portée au crédit » des comptes courants ; le sens est lu par le signe imprimé du résultat et de la quote-part (négatifs), rien n'est déduit du libellé ; contradiction recopiée dans la réserve du PV listé en config (avec le compte courant dit rémunéré puis non rémunéré), à dire à l'utilisateur ; statut inchangé."
+    },
+    {
+      "cas": "Statuts de sci-3 retrouvés plus tard (config statuts lus) alors que la règle de perte n'est pas validée.",
+      "conforme": true,
+      "resultat": "Test pv-sci3-4 : statuts lus : preuvePvSci va jusqu'au refus de la perte ; « à fournir : décision de l'utilisateur sur une règle de quote-part de perte… » seule ; perte_lue posé (motif gardé) ; aucune écriture."
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte non vérifié (texte_verifie faux) : test pv-sci3-3 (« texte du PDF non vérifié »), aucun perte_lue ni motif ; fait partiel ou phrase introuvable : refusé au rangement par noter_fait_lu, rien rangé : raison « lecture à deux du PV listé » (pv-sci3-2).",
+    "service_sature": "Aucun code de lecture en base changé par ce lot : le robot journal garde son comportement (erreur sans chiffre, ancien jeu actif, relance au passage suivant) ; pas de test nouveau pour ce cas.",
+    "donnee_absente": "Contrôlé sur la raison ENTIÈRE. Essai réel : config pv de sci-3 retirée → raison entière identique à celle du code de HEAD et à la raison du jeu journal en ligne, à l'octet, aucun perte_lue ; fait de sci-3 absent → raison entière avec « lecture à deux du PV listé (fait pv-sci rangé) », statuts introuvables et décision de perte, aucun perte_lue ; statuts.recherche absente → « à fournir : statuts de la SCI, décision de l'utilisateur … ». Tests : pv-sci3-12 (0 PV listé, avec et sans recherche : raison entière = HEAD, compteur 38 « en attente »), pv-sci3-14 (option de rattachement absente : raison = HEAD), pv-sci3-8 (perte_lue absente : aucun motif) ; grand livre absent : comparer rend « absent » sans motif (code existant)."
+  },
+  "reprise": "Code de chelsy-pv-sci3-2 (ses quatre commits : tests, code, config du PV, correctif des réglages) repris au nom du lot près, puis corrigé selon la règle unique de la fiche : lirePvSci et tout texte nouveau seulement si un seul PV est listé (lecture rendue par preuvePvSci réutilisée), aucun segment doublé ; motif selon l'état lu des statuts en config."
+}

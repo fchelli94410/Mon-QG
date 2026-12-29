@@ -32,7 +32,7 @@ const run = (/** @type {any} */ j = journal(), cfg = CFG(), pl = PL) => casesEnt
 
 test('cause-case-1 : écart du seul compte d\'intérêts expliqué et revérifié → cause écrite sur 280 (et 084) ; totaux sans cause ; version 21', () => {
   const r = run();
-  assert.equal(r.version, VERSION_LIASSE_ENTITE); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39');
+  assert.equal(r.version, VERSION_LIASSE_ENTITE); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
   const x = r.cases['2033-B|280'];
   // lot liasse-ecarts-2 : cause « ecarts-des-comptes », lignes toutes « prouve » : juste par le document, avec avertissement (choix liasse-ecart-document-gagne)
   assert.equal(x.statut, 'juste'); assert.match(x.avertissement, /^écart avec la liasse du cabinet/); assert.ok(r.compteur.avertissements.includes('2033-B|280')); assert.equal(x.appli, 531); // inventé

@@ -135,7 +135,7 @@ test('case égale qui dépend d’un compte repris : statut à part avec sa rais
   assert.match(c.cases['2033-A|120'].raison, /compte 101300 repris/); assert.equal(c.cases['2033-A|132'].statut, 'juste', 'autres réserves : le PV seul'); // inventé
   const n = (/** @type {string} */ s) => Object.values(c.cases).filter((x) => x.statut === s).length;
   assert.equal(c.compteur.par_statut[R], n(R)); assert.equal(c.compteur.justes, n('juste')); assert.ok(n(R) > 5);
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39'); assert.ok(STATUTS_R1.includes(R));
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42'); assert.ok(STATUTS_R1.includes(R));
   assert.ok(!(controleFormat({ cases: c.cases }, 2025).sans_statut || []).length);
 });
 test('total : repris s’il est égal et sans autre doute ; à prouver si une case lue l’est', () => {

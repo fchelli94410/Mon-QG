@@ -745,3 +745,23 @@ test('VFR-5 : liasse refaite sans que le calcul change : clé des cases réécri
   const r = await complet(b, { maintenant, factures: async () => ({ ...FACTURES, valeur: { ...FACTURES.valeur, sources: { ...FACTURES.valeur.sources, liens: M2 } } }) }), [j, , c] = await lu(b);
   assert.deepEqual([r.deja, r.verifie, c.liasse_maj, (await trace(b)).calcul], [true, true, M2, j.calcul]);
 });
+
+// ── lot valider-ecran-3 : essais manquants de valider-fraicheur-1 ──────────────────────────────────────────────────────────────
+test('VE3-T1 : annulation ratée au début, passage en erreur : retentée à la fin ; réussie, l\'ancienne trace ne vaut plus', async () => {
+  const b = await base(); await complet(b); let n = 0; const ecrire = b.depot.etatEcrire.bind(b.depot);
+  b.depot.etatEcrire = async (k, v) => { if (k === CLE_T && !n++) throw new Error('x'); return ecrire(k, v); };
+  const r = await complet(b, { banque: async () => { assert.notEqual((await trace(b)).calcul, null, 'première annulation bien ratée'); throw new Error('x'); } });
+  assert.deepEqual([r.ok, r.verifie, n, (await trace(b)).calcul], [false, false, 2, null]);
+});
+
+test('VE3-T2 : écriture du journal ratée : pas de bonne trace, l\'ancien journal reste', async () => {
+  const b = await base(); await complet(b); const [avant] = await lu(b), autre = { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) };
+  for (const m of ['etatEcrire', 'etatEcrirePlusieurs']) if (b.depot[m]) { const f = b.depot[m].bind(b.depot); b.depot[m] = async (...a) => { if (a[0] === CLE_T) return f(...a); throw new Error('x'); }; }
+  const r = await complet(b, autre); assert.deepEqual([r.ok, r.verifie, (await trace(b)).calcul], [false, false, null]); assert.deepEqual((await lu(b))[0], avant);
+});
+
+test('VE3-T3 : fiche de validation illisible : passage refusé avant tout calcul, rien d\'écrit, trace d\'avant laissée (la page refuse l\'année)', async () => {
+  const { cleValidation } = await import('../compta/preuves/journal-fige.js'), st = stockageMemoire(), b = await base(); await complet(b); const avant = await trace(b); await st.inserer([[cleValidation('LMNP', AN), { version: 'x' }]]);
+  const r = await complet(b, { faits: { ...b.faits, lire: creerFaits(st).lire }, banque: async () => { throw new Error('jamais lue'); } });
+  assert.deepEqual([r.ok, r.code, r.fige, 'verifie' in r], [false, 'journal-valide-illisible', true, false]); assert.deepEqual(await trace(b), avant);
+});

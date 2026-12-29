@@ -65,19 +65,25 @@ test('causes-1 : banque reprise seule cause : globale, aucune case juste (totaux
   assert.deepEqual(justes(v), []); assert.doesNotMatch(v.causes_globales[0], /pièce qui la lève/);
 });
 
+// lot FCI-34-attente-cg-1 : le texte unique n'est plus lu (refusé, « non nommée en config ») ; une liste d'entrées par ligne renvoie à la règle
+// compte() de l'étape 38 (« dépend de compte <n> à prouver ») ; la cause reste globale dans les deux cas
 test('causes-2 : compte d\'attente seul : global, aucune case juste ; pièce qui la lève lue en config (jamais en dur) ; égalité de montant jamais une preuve', () => {
   const bal = { '471000': b(10000, 0, 'a-prouver'), '512000': b(190000, 40000) }; // inventé : un débit en attente payé par la banque
-  const cfg = { ...CFG, leve_attente: { '471000': 'décision de prise en charge (règle à valider) et pièce de l\'organisme' } }; // inventé
+  const cfg = { ...CFG, leve_attente: { '471000': [{ exercice: AN, regle: 'r', cas: 'attente-appel-assureur', papier: 'pièce de l\'organisme' }] } }; // inventé
   const r = run(journal({ balance: bal }), P, cfg);
   assert.deepEqual(justes(r), []);
-  assert.deepEqual(r.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : décision de prise en charge (règle à valider) et pièce de l\'organisme']);
+  // relecture 1 du lot FCI-34-attente-cg-2 (G1) : balance sans écriture, aucune jambe du compte d'attente avec sa pièce nommée : la référence
+  // « dépend de compte 471000 à prouver » n'est pas écrite, la cause d'origine reste (bloquante) ; le cas avec pièces est dans fci-34-attente-cg (cg-1, cg-27 à cg-30)
+  assert.deepEqual(r.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config']);
+  const t = run(journal({ balance: bal }), P, { ...CFG, leve_attente: { '471000': 'décision de prise en charge et pièce de l\'organisme' } }); // inventé
+  assert.deepEqual(t.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config']);
   for (const id of [...COLLECTIF, ...TOTAUX_COL, ...RESULTAT]) assert.equal(r.cases[id].statut, 'a-prouver', id);
   const n = run(journal({ balance: bal }), P);
   assert.deepEqual(n.causes_globales, ['compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config']);
   assert.deepEqual(justes(n), []);
   // un 467 repris du même montant ne change rien (aucune contrepartie déduite d'une égalité)
   const e = run(journal({ balance: { ...bal, '467000': b(0, 10000), '101300': b(0, 140000) } }), P, cfg);
-  assert.deepEqual(justes(e), []); assert.ok(e.causes_globales.some((x) => x.startsWith('compte d\'attente 471000 : nature inconnue')));
+  assert.deepEqual(justes(e), []); assert.ok(e.causes_globales.includes('compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config'));
 });
 
 test('causes-3 (M1, M2) : pièce entre deux auxiliaires du même collectif lu : non globale ; 068, 175, leurs totaux et le résultat jamais justes ; une case hors du collectif juste', () => {
@@ -158,7 +164,9 @@ test('causes-7 : une seule cause globale (banque, attente ou pièce non limitabl
   }
 });
 
-test('causes-8 (M4) : texte de la cause banque, morceau par morceau : seule la pièce qui la lève est un papier en attente ; capture non lue bloquante', () => {
+// lot FCI-34-attente-cg-1 : la cause globale est écrite depuis le champ structuré des contrôles : segment fixe et capture non rangée = contexte
+// lié C-BANQUE-REPRISE (jamais un papier), contrôle faux = bloquant, pièce qui la lève (recherche notée en config) = P-RELEVES-BANQUE
+test('causes-8 (M4) : texte de la cause banque, morceau par morceau : seule la pièce qui la lève est un papier en attente ; contrôle faux bloquant', () => {
   const F = journalDe('FCI');
   const statuts = /** @type {any[]} */ ([]);
   const j = { ecritures: [{ source: 'banque-cabinet-x', date: `${AN}-01-05`, lignes: [] }], controles: { virement_interne_solde: 0 }, balance: {} };
@@ -171,15 +179,17 @@ test('causes-8 (M4) : texte de la cause banque, morceau par morceau : seule la p
   const papier = (/** @type {string} */ x) => LIASSE_ATTENTE.papiers.find((p) => p.re.some((re) => re.test(x)));
   const ranges = segs.map((x) => [x, papier(x) ? papier(x).id : 'bloquant']);
   assert.deepEqual(ranges.filter(([, p]) => p !== 'bloquant'), [[`pièce qui la lève : ${s.leve}`, 'P-RELEVES-BANQUE']]);
-  assert.ok(ranges.some(([x, p]) => /capture non rangée en base/.test(x) && p === 'bloquant'));
-  assert.ok(ranges.some(([x, p]) => /^banque reprise du cabinet : Non prouvé : /.test(x) && p === 'bloquant'));
+  const lie = (/** @type {string} */ x) => LIASSE_ATTENTE.contextes.some((c) => c.id === 'C-BANQUE-REPRISE' && c.textes.includes(x));
+  assert.ok(ranges.some(([x, p]) => /capture non rangée en base/.test(x) && p === 'bloquant' && lie(x)), 'capture non rangée : contexte lié, jamais un papier');
+  assert.ok(ranges.some(([x]) => /^banque reprise du cabinet : mouvements repris /.test(x) && lie(x)));
+  assert.ok(ranges.some(([x]) => x === 'contrôle de la banque reprise faux : réception sur le compte suivi non vérifiée'));
   assert.equal(ranges.length, segs.length);
   const e = compterEtape38({ 'X|1': { statut: 'a-prouver', raison: cause } }, { cases: [{ formulaire: 'X', case: '1' }] }, { journal: null });
   assert.equal(e.bloquantes, 1); assert.deepEqual(e.papiers.map((p) => p.id), ['P-RELEVES-BANQUE']);
   // papier seul (capture et contrôles lus) : en attente ; texte sans pièce : bloquant
   assert.equal(compterEtape38({ 'X|1': { statut: 'a-prouver', raison: `pièce qui la lève : ${s.leve}` } }, { cases: [{ formulaire: 'X', case: '1' }] }).en_attente, 1);
-  // compte d'attente : la pièce comprend une règle à valider : bloquante
-  const a = `compte d'attente 471000 : nature inconnue ; pièce qui la lève : ${F.leve_attente['471000']}`;
+  // compte d'attente : texte unique refusé (non nommée en config) : bloquante
+  const a = 'compte d\'attente 471000 : nature inconnue ; pièce qui la lève : non nommée en config';
   assert.equal(compterEtape38({ 'X|1': { statut: 'a-prouver', raison: a } }, { cases: [{ formulaire: 'X', case: '1' }] }).bloquantes, 1);
 });
 
@@ -190,7 +200,8 @@ test('causes-9 : config FCI réelle : pièce qui lève chaque cause nommée ; no
   const t = texteLeve(B);
   assert.ok(t && t.includes(B.banque) && !/[{}]/.test(t), 'pièce de la banque non nommée en config');
   assert.match(t, /lettre de clôture/);
-  assert.ok(typeof F.leve_attente[F.attente] === 'string' && /administrateur/.test(F.leve_attente[F.attente]) && !/;/.test(F.leve_attente[F.attente]), 'pièce du compte d\'attente non nommée en config'); // lot FCI-34-471-2 (F1) : texte réécrit, choix 646 fait
+  // lot FCI-34-attente-cg-1 : une entrée par ligne (le texte unique du lot FCI-34-471-2 est remplacé) ; papier de la dette nommé (administrateur)
+  assert.ok(Array.isArray(F.leve_attente[F.attente]) && F.leve_attente[F.attente].some((/** @type {any} */ x) => /administrateur/.test(x.papier)) && F.leve_attente[F.attente].every((/** @type {any} */ x) => !/;/.test(x.papier)), 'pièce du compte d\'attente non nommée en config');
   const P1 = LIASSE_ATTENTE.papiers.find((p) => p.id === 'P-RELEVES-BANQUE');
   assert.ok(P1 && P1.motifs.every((m) => !m.includes(B.banque)));
   assert.equal(texteLeve({ ...B, leve: undefined }), null); assert.equal(texteLeve({ ...B, banque: '' }), null);
@@ -209,6 +220,6 @@ test('causes-10 : journal : statut de pièce d\'inventaire non écrite porte ses
 });
 
 test('causes-11 : versions montées de 1', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-39');
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-6');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
 });

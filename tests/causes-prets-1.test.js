@@ -16,14 +16,18 @@ const S = 'detail-a-sortir', P = 'paiement-non-trouve';
 /** classement d'une ligne d'attente (journal-validable.js) : code avant choix avant papier */
 const classe = (/** @type {string[] | undefined} */ c) => (!c || !c.length ? 'code' : c.some((x) => CODES_ATTENTE.code.includes(x)) ? 'code' : c.some((x) => CODES_ATTENTE.choix.includes(x)) ? 'choix' : 'papier');
 
-/** empreintes du journal sans causes, version ni empreinte des écritures, calculées sur la base du lot (d68f3ed6), avant tout code : rien d'autre ne change */
+/** empreintes du journal sans causes, version ni empreinte des écritures, calculées sur la base du lot (d68f3ed6), avant tout code : rien d'autre ne change ;
+    fusion du lot FCI-34-attente-cg-2 : seul le champ « moteur » passe de journal-3 à journal-4 (version du moteur du journal de ce lot), chaque jeu vérifié égal à l'ancienne empreinte avec moteur journal-3 ;
+    lot FCI-34-portefeuille-1 : moteur journal-4 → journal-5, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-4 ;
+    lot chelsy-cc-sci-3 : moteur journal-5 → journal-6, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-5 ;
+    lot chelsy-pv-sci3-4 : moteur journal-6 → journal-7, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-6 */
 const FIGE = {
-  'deux-debits': 'a4e55ab134c643257e632476086f3bd7220b5f9e860bc007c924a01055f439d8', 'debit-different': '4d0aa188c63b06f831abd9e07d889ffac4052a8d0223931cf1fa5f09b58a2118',
-  'autre-jour': 'f7a7a2afc0495b43b950032fc19c5d6f4c041fe9a3007551fc4d4defa51d9b8b', 'echeance-nulle': 'b7270c9747bed758560c598ed6c12c0e1b7f8bc1e85a21b69bab114c61757042',
-  'pas-ecrit': '40f737d30295b789fdb2482215fb5485773fc00f457ca5b0b3120ba5a03ff102', 'rendu': '1683a6ca0209b73afed3ce37ff200362dffb0164d830042dc56a6127f501a3f9',
-  'fenetre-somme': 'e657363a4f8e510420f74f739cbfddfaa4c95d05a9f07da51b5f14627521edd0', 'credit-refuse': '615d6f16551da192548086e6fa811db7bc8c16c6695bf8f13910f4e3d049e1c9',
-  'fenetre-pas-ecrit': '154a8b2a580d6e48e9f240e16098ec69da2887a8f0daf09d032318435cf9d971', 'fin-exercice': '3cda4a5c0665845adb124898e321d38a2f477b3e90ede6e47316f4bb6d09fb68',
-  'refuse': 'e7261bd8b2f5adce68f6c593e0b35876bb22d1e3402134be162335dd2619b2d4', 'partage': '780f5047281e26f23eb0b44730d05db4481258cfa7358ce5036ad3c252232a53'
+  'deux-debits': '13b05ecbf3728a5211a0460dbffc66011f20ac46b4da603ab151a2e3aa9f284a', 'debit-different': 'e6fa1bcbdc9d586da73cc9883a8ee06a382aa3985d0ba99cef4c4a7a82feaba2',
+  'autre-jour': '6b9814952a4e37622cf1741c1958712532666e72f7bf8aec36193726cb0f56ad', 'echeance-nulle': '2f101a7bd8ba6362bfef46bb765b126ebde2071057fab02a23eb21701b66e8e0',
+  'pas-ecrit': '30d67d4d13174bb91f18e08cc4ddd1a9940a0d95a7aeb4589adce26f25386fe2', 'rendu': 'a25d170ae2a15d64759126e117c88dccbd3069694b84ab154eed7d2362630287',
+  'fenetre-somme': 'ffb12b750363cece52040175790f76f7d2d08cb487bd7c6eb8e754356c459ca9', 'credit-refuse': '6c69461ef4ecea902a91c2128acb418559ed4b2c3d1183f42c0d4fcc06f3a377',
+  'fenetre-pas-ecrit': 'b05349fca39e2186a1d7e282701eaf0bbf42556c9ef22c19c0387236f8667daa', 'fin-exercice': '387b14d3f2fc46420a60c49e4dba4b95218e03e59a9ea94e3024aaf473fe9d70',
+  'refuse': '5fc33e85e72d773c0289aad1e729abd9c19f12530ad84b7fee97ac2a1a5ca3a2', 'partage': '998df74772c0a971aad0a2791742504e81408ee22c4a20550ee00da5f5c8f7eb'
 };
 /** codes des lignes à prouver avant le lot (base d68f3ed6) : la cause d'origine seule */
 const AVANT = { 'deux-debits': [S, S], 'debit-different': [S], 'autre-jour': [S], 'echeance-nulle': [S], 'pas-ecrit': [['controle-non-fait']], 'rendu': [S, ['controle-non-fait']], 'fenetre-somme': [S, S, S], 'credit-refuse': [S, S, S, S, S], 'fenetre-pas-ecrit': [S, S, ['controle-non-fait']], 'fin-exercice': [S, S], 'refuse': [S, S], 'partage': [] };

@@ -229,7 +229,8 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
   const muet = { depot: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }), faits: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }) };
   for (const q of ['', '&e=', '&e=inconnue', '&e=lmnp&e=lmnp', '&e=__proto__']) assert.deepEqual([(await appel(`${q}&an=${AN}`, muet)).s, (await appel(`${q}&an=${AN}`, muet)).c.error], [400, 'entite'], q);
   for (const q of ['', '&an=', '&an=31', `&an=${AN}&an=${AN}`, '&an=1999']) assert.equal((await appel(`&e=lmnp${q}`, muet)).c.error, 'annee', q);
-  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'PUT' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 401, 'sans session : refusé (lot valider-clic-1)');
   assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, guard: () => false })).s, undefined);
   assert.equal(lectures, 0);
   for (const e of ['lmnp', 'chelsy']) { const r = await appel(`&e=${e}&an=${AN}`, muet); assert.deepEqual([r.s, r.c.error], [503, 'base'], e); assert.doesNotMatch(JSON.stringify([r.c, r.dit]), /secret/); }
@@ -289,11 +290,12 @@ test('VFR-8 : trace bonne mais source comparée changée depuis : « à recalcul
   }
   const v = await (await monde(async (x) => { x.controle = T(); await valider(x); })).appel(); assert.deepEqual([v.c.etat, v.c.controle_le], ['valide', null]);
 });
+const CONTROLES = [['banque', true], ['equilibre', true], ['emprunts', true], ['expert', true]].map(([id, juste]) => ({ id, juste, texte: `texte ${id}` })); // inventé
 test('VFR-9 : « pret » seulement avec l\'heure du contrôle, aucune raison et des lignes comptées ; papiers attendus ou non', () => {
   const vide = { ...JUG([]), validable: true }, attendus = { ...JUG([], [{ vu: PAP, nombre: 1, montant: 100 }]), pret: true }; // inventé
-  for (const [jugement, n] of /** @type {[any, number][]} */ ([[vide, 0], [attendus, 1]])) { const r = lecture({ jugement, controle_le: LE }); assert.deepEqual([r.etat, r.controle_le, r.groupes.map((/** @type {any} */ g) => g.points), r.papiers?.nombre, r.lignes?.total], ['pret', LE, [0, 0], n, GL.lignes]); }
+  for (const [jugement, n] of /** @type {[any, number][]} */ ([[vide, 0], [attendus, 1]])) { const r = lecture({ jugement, controle_le: LE, controles: CONTROLES, choix: 0 }); assert.deepEqual([r.etat, r.controle_le, r.groupes.map((/** @type {any} */ g) => g.points), r.papiers?.nombre, r.lignes?.total], ['pret', LE, [0, 0], n, GL.lignes]); }
   assert.equal(lecture({ jugement: vide }).etat, 'bloque');
   const d = lecture({ jugement: JUG([FRAICHE]), controle_le: LE }); assert.deepEqual([d.etat, d.controle_le, vus(d).length], ['bloque', null, 1], 'jugement qui dit la fraîcheur : il gagne');
-  const l = lecture({ jugement: vide, controle_le: LE, gl: { ...GL, a_prouver: GL.a_prouver + 1 } }); assert.deepEqual([l.etat, l.lignes, vus(l).map((/** @type {any} */ x) => [x.texte, x.nombre])], ['bloque', null, [['Lignes du grand livre non comptées', null]]]);
+  const l = lecture({ jugement: vide, controle_le: LE, controles: CONTROLES, choix: 0, gl: { ...GL, a_prouver: GL.a_prouver + 1 } }); assert.deepEqual([l.etat, l.lignes, vus(l).map((/** @type {any} */ x) => [x.texte, x.nombre])], ['bloque', null, [['Lignes du grand livre non comptées', null]]]);
   assert.equal(lecture({ jugement: JUG([R('zz')]), controle_le: LE }).etat, 'bloque');
 });

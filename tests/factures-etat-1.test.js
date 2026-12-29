@@ -259,6 +259,20 @@ test('pannes : ancienne liste gardée, raison rendue, le journal garde son résu
   const r = (await facturesDuPassage(AN, { depot })).reponse; assert.equal(r.ok, true); assert.deepEqual((await depotLu(depot)).lignes.map((/** @type {any} */ x) => x.code), ['banque-suivante-absente', 'sans-lien']);
 });
 
+test('lot factures-delai-1 : une liste de 45 secondes entre au journal ; une base muette rend la main à 60 secondes, pas avant', async (t) => {
+  const { depot } = await base();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const lire = depot.etatLire.bind(depot), calme = async () => { for (let i = 0; i < 200; i++) await new Promise((ok) => setImmediate(ok)); };
+  let premiere = true;
+  const lent = facturesDuPassage(AN, { depot: Object.assign(Object.create(depot), { etatLire: async (/** @type {string} */ c) => { if (premiere) { premiere = false; await new Promise((ok) => setTimeout(() => ok(null), 45e3)); } return lire(c); } }) });
+  await calme(); t.mock.timers.tick(45e3);
+  const r = await lent; assert.equal(r.reponse.ok, true); assert.ok(r.valeur.lignes.length > 0);
+  /** @type {any} */ let rendu = null;
+  const muet = facturesDuPassage(AN, { depot: Object.assign(Object.create(depot), { etatLire: () => new Promise(() => {}) }) }).then((x) => { rendu = x; });
+  await calme(); t.mock.timers.tick(59999); await calme(); assert.equal(rendu, null);
+  t.mock.timers.tick(1); await muet; assert.deepEqual(rendu, { reponse: { ok: false, code: 'trop-long' }, valeur: null });
+});
+
 test('robot : une ligne de nombres ; une liste non faite est dite sans arrêter le passage', () => {
   const m = (/** @type {any} */ factures) => messageJournalLmnp({ ok: true, factures });
   assert.deepEqual(m({ ok: true, etats: { payee: 4, 'payee-ensuite': 3, 'non-payee': 2, 'a-prouver': 1 } }), { ecart: false, textes: ['factures LMNP : 4 payées, 3 payées l\'année suivante, 2 non payées, 1 à prouver'] });

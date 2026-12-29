@@ -1,0 +1,190 @@
+{
+  "lot": "FCI-34-attente-cg-2",
+  "auteur": "fil Claude du lot FCI-34-attente-cg-2 (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant neuf (relecture de la fusion avec la recette, lecture seule, 28/12/2026), autre que l'auteur, que l'auteur de la fusion et que les relecteurs précédents ; relecture n° 2 « pro » sur base..e7feb4be (rapport dans 9d0e1fa9), relecture n° 1 « non » (GRAVE G1) corrigée dans 4dd3d263",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8cb91730d2e9f55f05b50557eea36d2f8baf7a6d",
+  "relu": "bc62ebd0a420407f9357634729e6afbd2b88a2bb",
+  "rapport": "docs/lots/LOT-FCI-34-attente-cg-2-relecture.md",
+  "rapport_sha256": "fc73d08f831182b1fd1e981c1e9d6304f9715d454b9a11d5ae748bc30de1015b",
+  "refus": [
+    {
+      "raison": "Relecture n° 1 du lot (Verdict : non, relu 8422598b) : GRAVE G1, la part prouvée ou reliée du solde du compte d'attente n'était plus une cause ; corrigé dans 4dd3d263 (tests cg-27 à cg-30 vus rouges avant le code)."
+    }
+  ],
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est ajoutée, changée ni retirée (git diff base..relu vide sur ce fichier) ; le lot ne change que la lecture des causes « à prouver » par le compteur de l'étape 38, aucun montant calculé autrement, aucune case passée juste",
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil de répartition, recopié mot pour mot : « Mets « en attente » celles dont le papier est cherché et nommé (relevés BRED de février à avril et lettre de clôture, décision de rémunération, CFE, solde d'IS). […] Code ensuite les causes communes, la plus grosse d'abord. »",
+        "fait": true,
+        "preuve": "Banque reprise : segment fixe + contrôles faux hors liste + pièce P-RELEVES-BANQUE avec recherche notée (cg-1, cg-3, cg-5, cg-11, cg-15 de tests/fci-34-attente-cg.test.js) ; papiers 471 nommés en config (P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, config/liasse-attente.json liasse-attente-7). Essai réel (28/12/2026, lecture SELECT seule, vrai code 4dd3d263 en mémoire, rien écrit en base) : compteur avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Les deux lignes du 471000 gardent leur raison d'origine (autres causes), aucune pièce posée : la cause « compte d'attente : nature inconnue » reste bloquante ; seule la cause de la banque reprise est rangée en attente (papier P-RELEVES-BANQUE), sans faire changer de case. Relu « pro » (docs/lots/LOT-FCI-34-attente-cg-2-relecture.md)."
+      },
+      {
+        "demande": "Lot 1 du tri des bloquantes de la liasse de l'entité (exercice 2025) : la cause globale « banque reprise du cabinet » + « compte d'attente 471000 » de l'entité devient lisible par le compteur de l'étape 38 comme « en attente d'un papier nommé et cherché ». Effet visé : de 346 à environ 180 bloquantes (simulation du tri, jamais annoncé sans le jeu recalculé).",
+        "fait": false,
+        "raison": "Effet visé (environ 180) non atteint : Essai réel (28/12/2026, lecture SELECT seule, vrai code 4dd3d263 en mémoire, rien écrit en base) : compteur avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Les deux lignes du 471000 gardent leur raison d'origine (autres causes), aucune pièce posée : la cause « compte d'attente : nature inconnue » reste bloquante ; seule la cause de la banque reprise est rangée en attente (papier P-RELEVES-BANQUE), sans faire changer de case. L'écart avec « environ 180 » vient des deux lignes du 471000 dont la raison de classement d'origine nomme d'autres causes (correction (a) exigée par la fiche) : effet nul lu tel quel, jamais forcé. La cause de la banque est bien lisible comme « en attente d'un papier nommé et cherché » (fait), mais aucune case ne change tant que le 471 bloque."
+      },
+      {
+        "demande": "Règle : une case n'est « en attente » que si TOUTES ses causes sont des papiers nommés et cherchés, avec la preuve de la recherche en base ou dans le fichier. Jamais « juste ».",
+        "fait": true,
+        "preuve": "Règle du pire de compterEtape38 réutilisée : une case n'est en attente que si tous ses segments sont des papiers listés ; recherche absente, mal formée, candidats non lus ou couverture absente : « (recherche non notée) », bloquante (cg-3, cg-12, cg-25) ; aucune case « juste » de plus (cg-1, cg-7, essai réel 0 juste avant et après)."
+      },
+      {
+        "demande": "Règle : le compte 471000 n'est en attente que si ses 2 lignes ont chacune leur pièce nommée : appel (ou relevé détaillé) de l'assureur qui nomme le contrat, et décision de rémunération de l'exercice si ce contrat est au nom du gérant (un seul papier nommé qui dit les deux) ; décompte ou lettre de l'administrateur qui nomme le débiteur, le montant et l'origine de la dette (avis avant code, G2 et M6).",
+        "fait": true,
+        "preuve": "leve_attente du 471000 = liste fermée de 2 entrées (exercice, règle, cas, papier, recherche) ; pièce posée seulement si l'entrée attrape une seule ligne, si la raison d'origine n'a aucune autre cause, si les jambes sœurs sont prouvées ou reliées, et « dépend de compte 471000 à prouver » écrit seulement si toutes les jambes du compte sont à prouver avec leur pièce (cg-8, cg-9, cg-13, cg-14, cg-16 à cg-22, cg-26 à cg-30). Appel de l'assureur dit « trouvé (mail), à ranger en base », jamais « lu » (cg-24). Sur le jeu réel les deux lignes restent bloquantes (autres causes)."
+      },
+      {
+        "demande": "Règle : la règle Chelsy existante est réutilisée, sans 2e calcul.",
+        "fait": true,
+        "preuve": "compte() de liasse-etape38.js (règle Chelsy) réutilisé pour la référence « compte 471000 à prouver », aucun nouveau compteur ; contrôles de la banque calculés une seule fois par controlerBanqueCabinet (relecture 2 « pro », section « Vérifié sans défaut ») ; Chelsy : même compteur (cg-10 ; tests chelsy-* verts, seules les versions changent)."
+      },
+      {
+        "demande": "Versions prévues : liasse-entite-40 et liasse-attente-7.",
+        "fait": true,
+        "preuve": "VERSION_LIASSE_ENTITE = liasse-entite-40 (compta/faits/liasse-entite.js), config/liasse-attente.json version liasse-attente-7 ; cg-6 (ancien jeu liasse-attente-6 / liasse-entite-39 tenu pour périmé)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case calculée de l'entité dont les seules causes sont la banque reprise (contrôles tous vrais sauf le solde en cours d'exercice non vérifié, pièce nommée et recherche notée) et le compte 471000 (2 lignes, chacune avec sa pièce nommée et sa recherche notée).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-1 (données inventées) : vraie chaîne controlerBanqueCabinet, journalEntite, casesEntite, compterEtape38 : cases à seules causes globales en attente, papiers P-RELEVES-BANQUE, P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, segments hors liste sans gabarit ; statut a-prouver et montants identiques au jeu lu à l'ancienne ; 0 juste. Relecture 1 (G1) : la référence « dépend de compte 471000 à prouver » n'est écrite que si toutes les jambes du compte d'attente de l'exercice, à-nouveau compris, sont à prouver avec leur pièce nommée (cg-27 à cg-30 : à-nouveau prouvé seul, ligne reliée, à-nouveau repris, ligne sans pièce, jambe d'OD, pièce d'un autre compte : cause d'origine « nature inconnue », bloquante ; jumeau sans à-nouveau : en attente)."
+      },
+      {
+        "cas": "Jeu réel de l'entité 2025, recalculé (journal puis liasse) avec le code du lot : valeur de chacun des six contrôles de la banque reprise et recherche des deux papiers 471 telles qu'elles sont en base et en config.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : Essai réel refait après la relecture 1, en lecture seule (SELECT qg_etat : jeux les plus récents inchangés, journal de l'entité 2025 rangé le 28/12 à 12:42:10, liasse 12:42:15, classement 12:41:28 ; jambes 471000 du journal rangé : 2, origine banque, à prouver, sans pièce, aucune à l'ouverture, aucune prouvée, reliée ni reprise). Vrai code du lot (version 4dd3d263) en mémoire, sans réécriture en base : journal refait pour les deux lignes du compte d'attente par journalEntite avec la config réelle, statut de la banque par controlerBanqueCabinet, causes par casesEntite, compteur par compterEtape38 ; raison propre réelle de chaque case relue. Six contrôles : vrai, vrai, vrai, vrai, vrai, non vérifié (capture non rangée) ; recherche de la banque notée, couverture partielle écrite. Les deux lignes gardent leur raison d'origine (autres causes), aucune pièce posée, donc la cause du compte d'attente garde son texte d'origine « nature inconnue », bloquante (correction G1). Compteur : avant 0 juste, 14 en attente, 346 bloquantes ; après 0, 14, 346 ; 0 case changée. Effet nul lu tel quel, jamais forcé. Note /mnt/project-files/refaire-zero/fci/lot-34-attente-cg-2-essai-reel.md (section « Reprise après la relecture 1 »). Six contrôles réels : vrai, vrai, vrai, vrai, vrai, solde en cours d'exercice non vérifié (capture non rangée) ; le SELECT de la relecture 2 trouve ce solde égal à la capture de la note de la banque. Contrôle « ouverture » (a4) : jugé vrai dès que le FEC de l'exercice précédent est rangé (fait lu), changement de jugement par rapport à la base, où il était « non lu »."
+      },
+      {
+        "cas": "Données inventées : cause globale de banque reprise dont la pièce est nommée mais sans recherche notée (champ recherche absent, vide ou date mal formée), ou entrée 471 dont le papier est nommé sans recherche.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-3 : recherche absente, vide, date mal formée : « (recherche non notée) » hors liste, banque et compte d'attente bloquants ; cg-25 : couverture absente ou mal formée = non notée, bloquante."
+      },
+      {
+        "cas": "Données inventées : recherche notée de bonne forme mais dont la référence ne désigne aucun fichier ni jeu réel (chemin inventé, clé de base inexistante).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-4 : ref de bonne forme vers rien de réel acceptée (forme seulement), limite dite ; formes fausses refusées."
+      },
+      {
+        "cas": "Données inventées : cause globale mêlée à une cause de code sur la même case (contrôle faux « virement interne non soldé », jours non repris, branche « aucun mouvement repris », ou autre segment de code comme un détail non calculé).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-5 : contrôles faux (virement non soldé, jour non repris, compte non soldé, ouverture non lue, réception non vérifiée), branche « aucun mouvement repris » et segment de code ajouté : bloquante ; jumeau en attente."
+      },
+      {
+        "cas": "Données inventées : ancienne liste et ancien réglage : jeu rangé sous liasse-attente-6 ou liasse-entite-39, leve_attente du 471 encore en texte unique « pièce qui la lève : appel de cotisation … et pour toute autre ligne … », ou statut de banque sans champ leve (journal d'avant le lot).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-6 : versions liasse-entite-40, liasse-attente-7, journal-4 ; texte unique du 471 refusé (« non nommée en config ») ; statut sans leve : bloquante."
+      },
+      {
+        "cas": "Données inventées : case à 0 (zéro prouvé par l'absence de compte, ou montant de l'appli nul) qui porte seulement la cause globale.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-7 : cases à 0 en attente si tout est tenu, bloquantes sinon, statut a-prouver et montant inchangés, jamais juste."
+      },
+      {
+        "cas": "Données inventées : compte 471000 avec une seule ligne nommée sur deux, une troisième ligne sans entrée, une ligne qui correspond à deux entrées, ou une jambe 471 en statut autre que a-prouver (écart, reprise).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-8 : une ligne nommée sur deux, troisième ligne sans entrée, ligne à deux entrées, jambe en écart ou reprise : bloquante. Relecture 1 (M2) : cg-30, jambe reprise au compte d'attente construite par la vraie chaîne (journalEntite, à-nouveau repris) : reste dans les jambes à prouver, compte() la juge bloquante, la liasse garde la cause d'origine ; jambe prouvée par la vraie chaîne (sort des jambes à prouver) : la liasse n'écrit pas la référence ; cg-28 : ligne reliée par la vraie chaîne, cause d'origine, bloquante."
+      },
+      {
+        "cas": "Données inventées : écriture de la ligne 471 qui porte déjà une autre pièce manquante (pieceManque posé par un autre traitement, clé = source de l'écriture), ou deux lignes 471 sur la même écriture.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-9 : pièce existante gardée, deux jambes 471 sur la même écriture : rien posé, bloquante."
+      },
+      {
+        "cas": "Chelsy inchangé : jeu Chelsy (aucune banque reprise du cabinet, aucun leve_attente) passé dans le code du lot.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-10 (jeu sans banque reprise ni leve_attente) : 0 juste, 14 en attente, 346 bloquantes comme avant ; tests chelsy-c2-compteur, chelsy-qp-preuve-pv, chelsy-notaire-tiers, chelsy-qp-ag, liasse-attente-cases et -cases-2 verts dans npm test (seules les versions changent)."
+      },
+      {
+        "cas": "Données inventées : segment fixe « banque reprise du cabinet : mouvements repris … » sur une case dont la pièce de la banque est absente de la raison (contexte lié seul).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-11 : segment fixe seul, ou avec la capture non vérifiée, sans P-RELEVES-BANQUE : bloquant ; un papier venu d'une référence ne vaut pas pour le contexte."
+      },
+      {
+        "cas": "Données inventées : entrée 471 dont la recherche est notée de bonne forme mais dont la note référencée liste encore des candidats « à lire (pas encore lus) » (cas réel de la ligne de l'assureur au 28/12 : note recherche-papiers-471-2025.md).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-12 : candidats_non_lus 3, 1, absent, « 0 » texte, -1 : recherche non notée, aucune pièce, bloquante."
+      },
+      {
+        "cas": "Données inventées : ligne 471 qui porte la pièce nommée (pieceManque de cas 471) ET une autre cause de code dans sa raison (montant différent d'une échéance, virement sans jambe en face, essai annulé non apparié).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-13 : cause ajoutée sur la jambe (lignes_a_prouver) et « plusieurs tiers » : aucune pièce, bloquante ; cg-18 : cause écrite par le classement : idem."
+      },
+      {
+        "cas": "Données inventées : entrée 471 de l'exercice 2025 appliquée au journal 2026 (même libellé chez l'assureur), ou entrée dont la règle attrape deux lignes du même exercice.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-14 : entrée d'un autre exercice ou qui attrape deux lignes : aucune pièce ; mots du libellé : la seule ligne qui les porte."
+      },
+      {
+        "cas": "Données inventées : capture du solde en cours d'exercice rangée en base, avec un solde différent du solde du journal à cette date (ou date absente).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-15 : capture rangée différente ou illisible : contrôle faux, hors liste, bloquante ; égale : vrai, segment retiré ; aucune capture : non vérifié."
+      },
+      {
+        "cas": "Données inventées : ligne 471 dont la raison de classement d'origine porte une autre cause de code (« montant différent d'une échéance », ou « relevés de ces comptes non jugés ici ») et qui passe par la branche « aucun tiers » de journal-entite.js (raison écrasée par RAISON_SANS_TIERS).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-18 (script de casse de la relecture 2 repris en test, vu rouge sur le code du lot 1) : raison d'origine « montant différent d'une échéance » ou « relevés de ces comptes non jugés ici » : aucune pièce, raison d'origine dans segments_hors_liste, bloquante ; le script de casse rejoué sur ce code rend bloquante 1 dans ses deux cas."
+      },
+      {
+        "cas": "Données inventées : ligne 471 dont aux_libelle est obligatoire et non lu (cause posée l.149-152), puis raison écrasée par la branche « aucun tiers ».",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-19 (vu rouge avant le code) : aux_libelle obligatoire non lu puis « aucun tiers » : cause gardée en tête de la jambe, jugée hors liste, aucune pièce, bloquante."
+      },
+      {
+        "cas": "Cas réel : ligne « solde dette » du compte 471000 de l'entité 2025, dont la raison du classement a une autre cause (nature non prouvée avec d'autres pièces à fournir que le décompte : convention ou reconnaissance de dette, relevé de l'autre société ; relevés des autres comptes suivis non jugés ici).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-26 (raison de classement réelle recopiée, aucun nom ni montant) et essai réel : ligne « solde dette » sans pièce, segment « aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici) » vu dans segments_hors_liste sur le jeu réel ; cases dépendantes bloquantes ; effet 0 écrit tel quel."
+      },
+      {
+        "cas": "Données inventées : ligne 471 dont la raison d'origine du classement est vide ou le seul texte générique « à prouver », toutes les autres conditions tenues.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-21 : raison d'origine vide, nulle, « à prouver » ou « à prouver » avec espaces : pièce posée, en attente, statut a-prouver et montant inchangés."
+      },
+      {
+        "cas": "Données inventées : appel de l'assureur trouvé dans un mail mais non rangé en base (aucun fait « fait:… »), puis le même appel rangé en base.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-24 (vu rouge avant le code) : non rangé : papier et recherche disent « trouvé (mail), à ranger en base », jamais « lu » ; rangé (clé fait:… donnée par l'appelant) : « lu », plus « à ranger » ; en attente, jamais juste ; « trouve » illisible : aucune pièce."
+      },
+      {
+        "cas": "Données inventées : recherche notée de bonne forme mais à couverture partielle (listes coupées, index du PC non joignable, une formulation manquante), et recherche sans champ couverture.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-25 (vu rouge avant le code) : couverture partielle : texte « non trouvé, recherche partielle, à voir d'abord : <limites> », en attente ; couverture absente ou mal formée : non notée, bloquante ; config réelle : banque et deux entrées 471 en couverture partielle avec leurs limites."
+      },
+      {
+        "cas": "Données inventées : jambe sœur à prouver d'une autre cause sur l'écriture qui porte la pièce du 471 (GRAVE de la relecture 1, corrigé dans 5793dce6).",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-16 et cg-17 repris et verts : pièce posée seulement si les jambes sœurs sont prouvées ou reliées, lue pour la seule jambe du compte nommé."
+      },
+      {
+        "cas": "Données inventées : débit d'une famille d'achats « reliee » passé « a-prouver » par la garde des achats (RAISON_ACHAT_SANS_AC), sans nom de tiers, donc au compte d'attente par la branche « aucun tiers » (raison écrasée l.183), raison de classement d'origine vide, attrapé par une entrée de leve_attente.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-20 (vu rouge avant le code) : garde des achats puis « aucun tiers », raison de classement vide : la cause des achats est lue juste avant l'écrasement, aucune pièce, bloquante."
+      },
+      {
+        "cas": "Données inventées : raison de classement d'origine égale au texte admis de l'entrée (raisons_admises) suivi d'un 2e segment (« ; relevés de ces comptes non jugés ici »), ou texte admis qui diffère d'un seul mot.",
+        "fait": true,
+        "preuve": "docs/essais/LOT-FCI-34-attente-cg-2.json (code 4dd3d263, conforme) : tests/fci-34-attente-cg.test.js, cg-22 (vu rouge avant le code) : texte admis exact (trim, espaces réduits) : pièce ; suivi d'un 2e segment, un mot différent, début de texte, texte avec un chiffre, texte admis d'une autre entrée : bloquante."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Réglage illisible (leve ou recherche non texte, date mal formée, candidats_non_lus absent ou non nul, couverture absente, entrée 471 sans règle ou sans cas) : « recherche non notée » ou « non nommée en config », bloquante (cg-3, cg-6, cg-12, cg-25) ; config/liasse-attente.json mal formée : verifierAttente lève une erreur, aucun jeu écrit (tests liasse-attente-cases verts).",
+      "service_sature": "Sans objet : le lot ne change que des fonctions pures (journal-entite.js, liasse-entite.js, liasse-etape38.js) et des réglages, aucun appel réseau nouveau ; robot saturé : comportement existant, l'ancien jeu reste rangé et tenu pour périmé par sa version (cg-6).",
+      "donnee_absente": "Statut de banque sans leve, compte 471 sans entrée, écriture 471 sans pièce, recherche non notée : segment hors liste, case bloquante, raison lisible (cg-3, cg-6, cg-8) ; captureBanque et faitsAttente ne sont donnés par aucun appelant en production (F3 de la relecture 2) : contrôle du solde « non vérifié » et appel « trouvé, à ranger en base », jamais supposés vrais ni lus."
+    },
+    "tests": "npm test sur la tête bc62ebd0 (code 6f5be715, fusion de la recette comprise), 28/12/2026 : 12 037 tests, 11 784 réussis, 0 échec, 253 sautés (vraies données absentes sur ce poste). Avant la fusion, sur le code 4dd3d263 : 11 812 tests, 11 559 réussis, 0 échec, 253 sautés. Relecture 2 : tests/fci-34-attente-cg.test.js et fichiers touchés 751 tests 0 échec ; tous les tests qui importent journal-entite, liasse-entite, liasse-etape38, journal-entites.json ou liasse-attente.json : 2 475 tests, 0 échec ; script de casse rejoué (GRAVE G1 de la relecture 1 ne revient pas).",
+    "retour_arriere": "git revert des commits de code du lot (avec sa propre fiche, CLAUDE.md lot 15a) : les versions redescendent (liasse-entite-39, liasse-attente-6), le prochain passage du robot réécrit le journal et la liasse avec l'ancien texte ; aucune donnée de base modifiée par le lot, aucune case ni montant changé.",
+    "controle_en_ligne": "Après la mise en ligne et le passage FCI 2025 de nuit (journal puis liasse recalculés ; la version change, jusque-là le jeu est « calcul à refaire »), lire en SELECT seulement, sans rien modifier ni envoyer : le jeu liasse-appli de l'entité FCI 2025, version liasse-entite-40 et liste liasse-attente-7, et le compteur de l'étape 38 : attendu 0 juste, 14 en attente, 346 bloquantes ; la raison de la cause du compte 471000 doit être « compte d'attente 471000 : nature inconnue » (bloquante, les deux lignes ont d'autres causes), et le segment de la banque reprise rangé en papier P-RELEVES-BANQUE ; valeur de chacun des six contrôles de la banque dans le jeu du journal. Fait: false jusqu'au recalcul de nuit (lot non encore en ligne).",
+    "reste": [
+      "Point 6 de preuve_de_fin (aucun gabarit « banque reprise du cabinet : … » ni « compte d'attente <n> : nature inconnue » dans segments_hors_liste) NON tenu : la regex de l'essai réel (/tmp/essai34b/essai.mjs:47, \\d+ sur un gabarit où les chiffres sont devenus <n>) ne peut jamais rien trouver, son « 0 » ne prouve rien, et la sortie montre bien « compte d'attente <n> : nature inconnue » hors liste, ce qui est voulu depuis la correction G1 (les deux lignes 471 ont d'autres causes) (MOYEN M2 de la relecture 2).",
+      "Contrôle en ligne : fait: false jusqu'au recalcul de nuit FCI 2025 (voir controle_en_ligne).",
+      "MOYEN M1 de la relecture 2, au lot suivant : compta/faits/liasse-entite.js:276, quand la liste d'entrées existe mais qu'une ligne a une autre cause, la cause dit « pièce qui la lève : non nommée en config » alors que la config nomme les deux papiers ; rien ne passe en attente (bloquante), seul le texte oriente mal.",
+      "MOYEN M3 de la relecture 2, hors lot (défaut antérieur), au lot suivant : liasse-etape38.js:96 et compte(), une référence directe « compte 471000 à prouver » ne voit pas la part prouvée du compte ; inactif aujourd'hui (cause globale bloquante sur toute case calculée).",
+      "Contrôle « ouverture » (a4) : changement de jugement par rapport à la base : vrai dès que le FEC de l'exercice précédent est rangé (fait lu), au lieu de « non lu » ; dit ici comme exigé par la fiche.",
+      "FAIBLE F1 à F3 de la relecture 2 : cg-10 compare à des constantes (vérifiées égales sur la base par le relecteur) ; journal-entite.js:187 garde la première raison d'origine (cas absent de la config) ; captureBanque et faitsAttente non donnés par un appelant en production (prudent)."
+    ],
+    "fusion": "Fusion ebee8fc1 de origin/recette 5be309dc : égale à la fusion automatique (git merge-tree) sauf tests/forme-journaux.test.js (empreinte de la liste fusionnée, qui garde les données des deux lots) ; correctif 6f5be715 : 12 empreintes de causes-prets-1 recalculées, seul le champ moteur journal-3 → journal-4 change dans chaque jeu (vérifié jeu par jeu sur la recette et la tête) ; aucune version prise deux fois ; relu « pro », 0 GRAVE (docs/lots/LOT-FCI-34-attente-cg-2-relecture.md)."
+  }
+}
