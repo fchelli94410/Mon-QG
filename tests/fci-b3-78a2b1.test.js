@@ -98,7 +98,9 @@ test('78a-2b-1-7 : correspondance inverse : un compte du grand livre à prouver 
 
 test('78a-2b-1-8 : Chelsy sans option titres ; FCI réglé', () => {
   assert.equal(journalDe('CHELSY').od && journalDe('CHELSY').od.inventaire, undefined);
-  assert.deepEqual(journalDe('FCI').od.inventaire.titres, { compte: '503128', frais: '627100', banque: 'fci-ca-titres', plusValue: '767100' });
+  const { cloture, ...titres } = journalDe('FCI').od.inventaire.titres; // lot FCI-34-portefeuille-1 : + réglage de clôture des titres
+  assert.deepEqual(titres, { compte: '503128', frais: '627100', banque: 'fci-ca-titres', plusValue: '767100' });
+  assert.deepEqual([cloture.entree, cloture.historique, cloture.delai_jours], ['portefeuille', 'titres', 31]);
   assert.equal(journalDe('FCI').correspondance['627100'], '627501');
   assert.equal(journalDe('FCI').correspondance['767100'], '767300'); // lot 78a-2b-2
 });

@@ -13,9 +13,10 @@
     if (!objet(j) || j.code !== null || j.an !== an || (entite !== LMNP && net(j.entite) !== net(entite)) || !texte(j.statut) || !texte(j.maj) || Number.isNaN(Date.parse(j.maj))) return null;
     if (![j.lignes, j.a_prouver, j.ecritures_refusees, j.releves_illisibles].every(nb) || !Array.isArray(j.comptes) || !j.comptes.length || !Array.isArray(j.reserves) || !j.reserves.every(objet) || !Array.isArray(j.limites) || !j.limites.every(texte) || !objet(j.releves)) return null;
     if (!Object.values(j.releves).every((r) => objet(r) && texte(r.date) && texte(r.compte) && entier(r.debit) && entier(r.credit))) return null;
-    // papiers par écriture : toujours rendus pour la location meublée, jamais pour une société (lot grand-livre-papiers-1)
-    const papierOk = (p) => objet(p) && (p.id === undefined ? texte(p.dit) && p.dit !== '' : texte(p.id) && /^[A-Za-z0-9!_-]{1,80}$/.test(p.id) && nul(p.nom)), papiersOk = (l) => entite !== LMNP || (Object.hasOwn(j.papiers, l.num) && Array.isArray(j.papiers[l.num]) && j.papiers[l.num].length > 0 && j.papiers[l.num].every(papierOk));
-    if (entite === LMNP && !objet(j.papiers)) return null;
+    // papiers par écriture : exigés pour la location meublée ; société : absents (« pas encore montré ici ») ou entiers, clé du document sans rien autour
+    const lienOk = entite === LMNP ? (p) => texte(p.id) && /^[A-Za-z0-9!_-]{1,80}$/.test(p.id) : (p) => texte(p.doc) && /^doc:[0-9a-f]{64}:[A-Za-z0-9._-]{1,40}$/.test(p.doc);
+    const papierOk = (p) => objet(p) && (p.id === undefined && p.doc === undefined ? texte(p.dit) && p.dit !== '' : lienOk(p) && nul(p.nom)), papiersOk = (l) => (entite !== LMNP && j.papiers === undefined) || (Object.hasOwn(j.papiers, l.num) && Array.isArray(j.papiers[l.num]) && j.papiers[l.num].length > 0 && j.papiers[l.num].every(papierOk));
+    if ((entite === LMNP || j.papiers !== undefined) && !objet(j.papiers)) return null;
     const ligneOk = (l) => objet(l) && texte(l.date) && F.dateFr(l.date) !== '' && texte(l.num) && texte(l.origine) && texte(l.libelle) && texte(l.statut) && nul(l.raison) && nul(l.reference) && nul(l.tiers) && [l.debit, l.credit, l.solde].every(entier) && papiersOk(l);
     return j.comptes.every((c) => objet(c) && texte(c.compte) && nul(c.intitule) && entier(c.solde) && nb(c.a_prouver) && Array.isArray(c.lignes) && c.nb_lignes === c.lignes.length && c.lignes.every(ligneOk)) ? j : null;
   }
@@ -54,10 +55,11 @@
     if (!autres.length) return ['même compte'];
     return autres.length > 3 ? [...dits, `et ${pl(autres.length - 3, 'autre')}`] : dits;
   }
-  /** papiers de l'écriture : texte, ou { lien, texte } pour un fichier ouvrable ; « Papier » est déjà écrit devant */
-  const papiers = (g, l) => (!g.papiers ? ['pas encore montré ici'] : g.papiers[l.num].map((p) => (p.id ? { lien: `/api/home?op=pieces-ouvrir&id=${encodeURIComponent(p.id)}`, texte: p.nom || 'ouvrir le document' } : p.dit.replace(/^papiers? /, ''))));
+  /** papiers de l'écriture : texte, ou { lien, texte } pour un fichier ouvrable ; « Papier » est déjà écrit devant @param {string} [entite] identifiant de la société, tel que la page le porte */
+  const lienDe = (g, p, entite) => (p.doc ? `/api/compta-etat?s=${encodeURIComponent(entite)}&an=${g.an}&vue=piece-doc&doc=${encodeURIComponent(p.doc)}` : `/api/home?op=pieces-ouvrir&id=${encodeURIComponent(p.id)}`);
+  const papiers = (g, l, entite) => (!g.papiers ? ['pas encore montré ici'] : g.papiers[l.num].map((p) => (p.id || p.doc ? { lien: lienDe(g, p, entite), texte: p.nom || 'ouvrir le document' } : p.dit.replace(/^papiers? /, ''))));
   /** détail d'une ligne ouverte : [nom, textes ou liens] */
-  const detail = (g, index, c, l) => [['Papier', papiers(g, l)], ['Banque', [banque(g, l)]], ['En face', enFace(index, c, l)], ...(l.tiers ? [['Tiers', [l.tiers]]] : []), ['Origine', [`${l.origine}${l.journal ? `, journal ${l.journal}` : ''}`]],
+  const detail = (g, index, c, l, entite) => [['Papier', papiers(g, l, entite)], ['Banque', [banque(g, l)]], ['En face', enFace(index, c, l)], ...(l.tiers ? [['Tiers', [l.tiers]]] : []), ['Origine', [`${l.origine}${l.journal ? `, journal ${l.journal}` : ''}`]],
     ...(l.reference ? [['Référence', [l.reference]]] : []), ...(l.raison ? [['Raison', [l.raison]]] : [])];
 
   /** texte cherché → mots, et montant en centimes si c'en est un */

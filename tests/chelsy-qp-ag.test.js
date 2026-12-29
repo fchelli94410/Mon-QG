@@ -169,7 +169,8 @@ test('qp-ag-7 : « à fournir » ne nomme que ce qui manque vraiment : PV, statu
   assert.equal(fin({ sci: sciCfg({ statuts: { ...STATUTS, lus: false } }) }), 'à fournir : statuts de la SCI');
   assert.equal(fin({ pvSci: [] }), 'à fournir : lecture à deux du PV listé (fait pv-sci rangé)');
   const perte = q({ lu: lu({ resultat_n1: -100000 }), pvSci: [fait({ valeurs: { ...fait().valeur.valeurs, resultat_net: -100000, quote_part: -25000 } })] });
-  assert.equal(String(perte.statuts[0].raison).split(' ; ').pop(), 'à fournir : décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)');
+  // lot chelsy-pv-sci3-4 : attendu changé (segment de perte renommé : décision de l'utilisateur sur une règle de quote-part de perte)
+  assert.equal(String(perte.statuts[0].raison).split(' ; ').pop(), 'à fournir : décision de l\'utilisateur sur une règle de quote-part de perte (aucune règle validée : chelsy-qp-sci-decision-ag ne couvre que le bénéfice)');
   assert.equal(fin({ fec: [{ compte_fec: '761000', champs: { debit: 0, credit: 25000 } }] }), 'pièces fournies : lever le contrôle nommé ci-dessus');
   assert.doesNotMatch(String(q({ pvSci: [] }).statuts[0].raison), /statuts et décision d'affectation non lus/);
 });

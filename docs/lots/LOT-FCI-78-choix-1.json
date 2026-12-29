@@ -1,0 +1,146 @@
+{
+  "lot": "FCI-78-choix-1",
+  "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1, session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant neuf (relecture 2 du code, en lecture seule, 29/12/2026), qui n'a écrit ni la fiche, ni le code, ni l'avis de règle, ni la 1re relecture ; relecture 1 par un autre agent neuf : docs/lots/LOT-FCI-78-choix-1-relecture-1.md (non)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "02297f24a0e4b4950ef8b25e3ca7a1668c880f6d",
+  "relu": "31b64d4efc1ec880856ff747f03856591ea93ac1",
+  "rapport": "docs/lots/LOT-FCI-78-choix-1-relecture.md",
+  "rapport_sha256": "caf5818fcfcadf477fd240d33e441106a55f5c60f43dd364889566db1a60dd59",
+  "refus": [
+    {
+      "raison": "Relecture 1 du code (docs/lots/LOT-FCI-78-choix-1-relecture-1.md) : « non », 1 GRAVE : la panne de 78C-panne-annulation (« fci-annulation ») ne cassait que la ligne non appariée, pas la paire annulée, dont la contrepartie vient de la clé « annulation » du réglage ; le cas réel de l'annulation n'était donc protégé par aucune panne. Corrigé (nouvelle panne sur la clé « annulation », textes de l'essai et du non_couvert repris), avec M1 (non_couvert « sans panne propre ») et F1 (date réelle retirée du rapport de règle) ; relu « pro » à la relecture 2."
+    }
+  ],
+  "regles_comptables": [
+    "fci-banques-512",
+    "fci-virement-580"
+  ],
+  "regles_en_attente": [
+    {
+      "id": "fci-societe-is",
+      "raison": "Avis d'expert § 6 : « CGI art. 8, 206-3, 239 et ann. III art. 46 terdecies A non recopiés ; option pour l'IS non lue (SARL à associé unique personne physique : impôt sur le revenu sauf option) ». Verdict, relecteur et rapport vides ; aucune écriture 695 ni 444 ; une ligne « Choix fci-societe-is : pro » ne viendra que d'un nouvel avis."
+    }
+  ],
+  "experts_regles": "expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026), avant code, rapport docs/lots/LOT-FCI-78-choix-1-regle.md : ni l'auteur, ni le relecteur du code.",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, préparation de l'étape 78 (fci/preparation-etape-78.md § 3), recopié : « Plus petit lot qui fait le plus avancer 78 sans fichier pris : « FCI-78-choix-1 » »",
+        "fait": true,
+        "preuve": "Lot préparé (fiche de lancement commitée seule, avis d'expert avant code « pro »), codé, essayé et relu « pro » à la 2e relecture (0 GRAVE, 0 MOYEN, docs/lots/LOT-FCI-78-choix-1-relecture.md) après un 1er « non » (docs/lots/LOT-FCI-78-choix-1-relecture-1.md, champ refus). Seule la part 512 et 580 de l'étape 78 avance ; 78 n'est pas cochée."
+      },
+      {
+        "demande": "« Périmètre (config + tests, aucun fichier pris) : »",
+        "fait": true,
+        "preuve": "git diff base..relu : 6 fichiers seulement (config/decisions-compta.json, tests/regles-choix.json, tests/fci-78-choix.test.js, docs/essais, docs/lancements, docs/lots/LOT-FCI-78-choix-1-regle.md) ; aucun fichier PRIS, config/journal-entites.json non modifié (pannes posées en mémoire), aucun fichier de compta/ ni api/ (relecture 2 : « Fichiers interdits : aucun »)."
+      },
+      {
+        "demande": "« 1. config/decisions-compta.json : trois choix FCI nouveaux, calqués sur Chelsy (texte PCG déjà recopié pour Chelsy, l. 760-786) : fci-banques-512 (512001 BQ1, 512200 BQ2, 512300 BQ3, PCG art. 1215-51), fci-virement-580 (PCG art. 1215-58 ; journal 580000 soldé à 0, comparé au 580 du grand livre du cabinet, jeu gl-fci), fci-societe-is (SARL : IS de plein droit, CGI art. 206-1, PCG art. 1214-44 et 1221-69 ; pas d'option à prouver, contrairement à Chelsy) ; chacun avec source, passage, verdict « pro » d'un expert-comptable indépendant (avis donné avant le code). »",
+        "fait": false,
+        "raison": "Fait pour fci-banques-512 et fci-virement-580 : écrits dans config/decisions-compta.json avec source PCG (art. 1215-51, 1215-58, copie du recueil de l'ANC), passage recopié mot pour mot (vérifié par l'expert et par les deux relecteurs), date_texte, premiere_annee 2025, verdict « pro » de l'expert-comptable indépendant (avis donné avant le code) et rapport commité docs/lots/LOT-FCI-78-choix-1-regle.md. PAS fait pour le morceau « fci-societe-is (SARL : IS de plein droit, CGI art. 206-1 … pas d'option à prouver) » : avis de l'expert-comptable (29/12) : SARL à associé unique personne physique : impôt sur le revenu sauf option (CGI art. 8, 206-3, 239 à recopier) ; choix écrit en attente, non actif (verdict, relecteur et rapport vides ; dans regles_en_attente)."
+      },
+      {
+        "demande": "« 2. Même fichier : règle fci-titres-cloture-releve — recopier C. com. L123-12 dans passage_l123_12 SEULEMENT si le texte officiel est lu mot à mot (Légifrance ou copie officielle), puis verdict « pro ». Sans texte, ce point sort du lot (jamais de mémoire, jamais un article du PCG déguisé en L123-12 : la garde exige ce texte, il faudrait un nouvel avis pour changer la garde, et la garde est dans journal-entite.js, PRIS). »",
+        "fait": false,
+        "raison": "C. com. art. L123-12 non lu (Légifrance refusé par le réseau de la session, aucune copie officielle trouvée) : rien recopié, jamais de mémoire ni un article du PCG à sa place. L'entrée fci-titres-cloture-releve n'est pas touchée (identique entre base et relu, passage_l123_12 toujours « non vérifié (à recopier) », verdict vide ; test 78C-choix, relectures 1 et 2). La garde (compta/faits/journal-entite.js, fichier PRIS) va au lot suivant : accepter le texte d'inventaire du PCG art. 1021-3 et 112-1 dans un champ à lui, exiger le verdict « pro », nouvel avis d'expert sur la règle entière (écrit hors du code, essai réel § 4)."
+      },
+      {
+        "demande": "« 3. tests/regles-choix.json (empreintes) + un test nouveau tests/fci-78-choix.test.js (config FCI : un 512 par compte suivi ; 580000 soldé sur données inventées ; présence des choix). »",
+        "fait": true,
+        "preuve": "tests/regles-choix.json : trois lignes (une par choix nouveau) avec empreinte, test, titre, prouve, non_couvert et panne dans le bloc FCI de config/journal-entites.json, juste après la dernière ligne FCI ; tests/fci-78-choix.test.js nouveau, données inventées et réglage FCI réel lu : un 512 et un journal par compte suivi (78C-512), 580000 soldé et moitié manquante non soldée (78C-580, 78C-580-moitie), annulation (78C-annulation et ses deux pannes), aucune ligne 695 ni 444 (78C-IS), présence des choix et règle titres non touchée (78C-choix) : 8/8 ; tests/compta-lot51e.test.js 10/10, chaque panne vue rouge (relecture 2, pannes reposées à la main sur une copie)."
+      },
+      {
+        "demande": "« Effet attendu : causes 1 et 2 levées (points (a) et règle 580 de (a')) ; si L123-12 est recopié, cause 4 levée : 140 → 115 jambes à prouver (mesure en mémoire du lot portefeuille-1, à refaire en ligne). Ne coche pas 78. »",
+        "fait": true,
+        "preuve": "Effet mesuré, rien annoncé d'avance. Essai réel en lecture seule (note hors dépôt /mnt/project-files/refaire-zero/fci/lot-78-choix-1-essai-reel.md), fait sur la 1re version du code ; les corrections suivantes ne touchent que tests/fci-78-choix.test.js, tests/regles-choix.json et le rapport de règle (relecture 2) : jambes « à prouver » du journal FCI 2025 en ligne : 140 avant, 140 après (aucune entrée lue par le code ne change : choix existants 0 changé, aucun fichier de compta/ ni de réglage du journal touché ; aucun code ne cite les trois nouveaux identifiants). Cause 1 « choix (a) propre » levée pour sa part écrite (512 et 580 ; l'IS relève de 78b, avis § 2). Cause 2 « règle 580 + comparaison » levée pour la règle écrite et la comparaison lue, PAS pour le statut du 580, qui reste « à prouver » (jambe reprise du compte fermé, cause 3 ; une jambe sans en face) ; la ligne 580 de la comparaison au grand livre du cabinet est lue « egal faux », statut « à prouver » (soldes nuls, mouvements différents, aucun montant recopié). Cause 4 non levée : L123-12 non recopié, donc pas de 140 → 115. 78 non cochée."
+      },
+      {
+        "demande": "« Pré-requis : branche portefeuille-1 en ligne et relevé de portefeuille rangé par le robot (sinon le point 2 n'a pas d'effet). »",
+        "fait": true,
+        "preuve": "Pré-requis noté et respecté : le lot part de la tête de la branche portefeuille-1 (base) et part en ligne avec elle ou après elle, jamais avant (depend_de de la fiche de lancement). Le point 2 (L123-12) étant sorti du lot, aucun effet de ce lot n'attend le relevé de portefeuille rangé ; ce pré-requis passe au lot de la garde des titres."
+      },
+      {
+        "demande": "« Risque : config/decisions-compta.json est aussi modifié par le fil Chelsy (choix chelsy-*) : fusion par main, jamais rebase. »",
+        "fait": true,
+        "preuve": "Les trois choix sont insérés juste après fci-prevoyance-gerant et les trois lignes juste après la dernière ligne FCI de tests/regles-choix.json, pas en fin de liste ; aucune fusion ni rebase dans ce lot. Conflits déjà présents entre la base et dette-reglee-1 (19 fichiers, avis MOYEN 1) non réglés ici : ce lot reçoit main par fusion (jamais rebase) ; tout conflit réglé à la main élargit cette fiche (même nom, même base, nouveau relu) et sa résolution est relue."
+      },
+      {
+        "demande": "Consigne du coordinateur (29/12), recopiée : « Le choix « titres » : peut-on l'appuyer sur le PCG seul (222-1, 221-6, 221-2 déjà copiés) au lieu de L123-12 ? Si oui, c'est un changement de la garde (journal-entite.js:1218). Ce fichier est pris par le fil Chelsy jusqu'à ce soir : laisse-le hors de ce lot et écris-le pour le lot suivant. »",
+        "fait": true,
+        "preuve": "Réponse de l'expert (avis § 3) : oui, le PCG art. 1021-3 avec 112-1 suffit comme texte de l'obligation d'inventaire, pas les art. 222-1, 221-6 et 221-2 seuls ; c'est un changement de garde dans compta/faits/journal-entite.js, fichier PRIS : laissé hors de ce lot (aucun fichier PRIS dans base..relu) et écrit pour le lot suivant (essai réel § 4 : champ à lui pour le texte d'inventaire, verdict « pro » exigé, nouvelle source et nouveau passage pour fci-titres-cloture-releve, nouvel avis d'expert ; pré-requis : portefeuille-1 en ligne et relevé rangé)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Exercice 2025 de la société : trois comptes bancaires suivis (courant, excédent, espèces titres), chacun avec son relevé lu et son journal de banque.",
+        "fait": true,
+        "preuve": "78C-512 (données inventées, réglage FCI réel lu) : trois subdivisions 512 distinctes, trois journaux distincts, arrêtés vrais, soldes gardés à part, aucune compensation. Panne fci-ca-excedent → même subdivision que le courant : 78C-512 rouge (vu par tests/compta-lot51e.test.js ; reposée à la main par la relecture 2). Limite (FAIBLE F-b, M1 de la relecture 1) : journal propre à chaque compte et non-compensation sans panne propre, écrits en non_couvert."
+      },
+      {
+        "cas": "Virement du compte courant vers le compte excédent, les deux lignes dans l'exercice et reliées par le classement (règle de virement interne).",
+        "fait": true,
+        "preuve": "78C-580 : deux écritures, une par journal de banque, chacune contre 580000, lignes reliées ; virement interne soldé ; contrôles vrais. En ligne (essai réel, lecture seule) : 580000 soldé à 0, contrôle « virement interne soldé » nul."
+      },
+      {
+        "cas": "Virement interne dont la moitié tombe dans l'exercice suivant (sortie le 31/12, entrée le 02/01) : une seule moitié dans l'exercice.",
+        "fait": true,
+        "preuve": "78C-580-moitie : sortie seule le 31/12 : 580 non soldé, contrôles faux, ligne listée « à prouver » avec la raison « virement interne non soldé au 31/12 », aucune écriture qui solde le 580. Panne fci-interne → compte d'attente : rouge (relecture 2). Réglage comparaison « a-comparer » vérifié par le test."
+      },
+      {
+        "cas": "Virement rejeté puis annulé sur le même compte (statut « annulée » du classement, montants opposés au centime), passé par 580 dans un seul journal.",
+        "fait": true,
+        "preuve": "78C-annulation : les deux lignes « annulee » écrites dans le seul journal du compte contre 580, soldé ; ligne non appariée aussi contre 580, « à prouver ». Deux pannes (correction du GRAVE G1 de la relecture 1) : clé « annulation » du réglage → la paire rouge ; « fci-annulation » des contreparties → la ligne seule rouge (relecture 2 : réglé, contre-essai fait). Le choix le dit comme un choix permis par « notamment », avec les deux puces de l'art. 1215-58, jugé « pro » par l'expert."
+      },
+      {
+        "cas": "Compte de banque fermé en début d'exercice, sans relevé lu, dont le journal est repris du grand livre du cabinet (journal BR, réglage banque_cabinet).",
+        "fait": true,
+        "preuve": "Compte fermé (réglage banque_cabinet) hors des comptes suivis et de leurs journaux (78C-512) ; nommé non couvert dans fci-banques-512 ; aucun code ni réglage changé : en ligne 140 jambes « à prouver » avant et après, statut inchangé."
+      },
+      {
+        "cas": "Prélèvement de la DGFIP dont la nature (TVA, CFE ou IS) n'est pas lue sur le libellé ni sur un avis.",
+        "fait": true,
+        "preuve": "78C-IS : prélèvement d'impôt inventé de nature non lue : compte d'attente « à prouver », aucune ligne 695 ni 444, aucun réglage od.is. Panne « DGFIP » → 695000 dans le tableau des impôts : rouge (relectures 1 et 2). En ligne : aucune ligne 695 ni 444 au journal FCI 2025."
+      },
+      {
+        "cas": "Société à responsabilité limitée à associé unique personne physique (réglage de l'entité) : l'assujettissement à l'IS dépend d'une option, pas de la forme seule.",
+        "fait": true,
+        "preuve": "fci-societe-is écrit en attente, texte de l'avis (« à prouver : option non lue »), jamais « IS de plein droit » ; verdict, relecteur et rapport vides (78C-choix, relectures 1 et 2) ; CGI 8, 206-3, 239 et ann. III art. 46 terdecies A nommés « à recopier, non lus » dans la source ; dans regles_en_attente."
+      },
+      {
+        "cas": "Règle titres : C. com. art. L123-12 toujours non lu ; le PCG art. 1021-3 (inventaire) est lu mot pour mot.",
+        "fait": true,
+        "preuve": "fci-titres-cloture-releve non touchée (identique entre base et relu), passage_l123_12 « non vérifié (à recopier) », verdict vide (78C-choix) ; jamais le texte du PCG dans ce champ ; jambes du compte titres toujours « à prouver » ; changement de garde écrit pour le lot suivant (essai réel § 4)."
+      },
+      {
+        "cas": "Choix ajouté au journal des choix sans ligne dans tests/regles-choix.json, ou ligne à empreinte périmée après une retouche du texte du choix.",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js passe avec les trois lignes nouvelles de tests/regles-choix.json (10/10, relectures 1 et 2) ; un choix sans ligne ou une empreinte périmée y est refusé (ecartsChoix, test existant) ; la recette lance ce test, donc la mise en ligne est bloquée."
+      },
+      {
+        "cas": "Virement de clôture du compte de banque fermé (journal BR, repris du grand livre du cabinet) vers un compte suivi : la jambe d'arrivée est lue sur un relevé, la jambe de départ ne l'est pas.",
+        "fait": true,
+        "preuve": "78C-580 : statut du 580 « à prouver » même soldé (réglage od.a_prouver « journal du compte bancaire non suivi » sur 580000). En ligne : 580 soldé, statut « à prouver », 2 jambes 580 à prouver dont une venue du journal BR ; ligne 580 de la comparaison au cabinet : egal faux, « à prouver » (aucun montant recopié). Aucune ligne devenue prouvée par ce lot ; fci-virement-580 nomme cette jambe hors de son champ."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : le lot ne lit aucun document ni service ; textes officiels recopiés avant le code depuis la copie du recueil de l'ANC (empreinte notée dans la source des choix) ; les textes non lus (CGI 8, 206-3, 239 ; C. com. L123-12) restent « à recopier » et la règle qui en dépend n'est pas active (fci-societe-is en attente, fci-titres-cloture-releve non touchée).",
+      "service_sature": "sans objet : aucun appel réseau ni base dans le code du lot, tests hors ligne. Le contrôle en ligne est une lecture seule de qg_etat après le passage du robot : robot pas passé ou base muette = « non vérifié en ligne », jamais « fait ».",
+      "donnee_absente": "Code existant inchangé : compte d'attente ou « à prouver » avec raison (virement sans moitié inverse : 78C-580-moitie ; prélèvement d'impôt sans nature lue : 78C-IS ; banque sans relevé : jambe BR à prouver, 78C-580). Texte officiel absent = choix non actif, en regles_en_attente avec la raison ; rien écrit de mémoire."
+    },
+    "tests": "Relecture 2 : npm test complet (TZ=Europe/Paris) sur un clone de relu : 12109 tests, 11856 réussis, 252 sautés, 1 échec dû au seul clone (tableau pro, « pas d'historique git »), qui passe dans le worktree ; aucun échec venu du lot. tests/fci-78-choix.test.js 8/8, tests/compta-lot51e.test.js 10/10 ; chaque panne reposée à la main par la relecture 2 rend son test rouge. Écart d'environnement noté (FAIBLE F-d) : le fichier d'essais annonce 253 sautés et 0 échec.",
+    "retour_arriere": "git revert des commits de code du lot (avec sa propre fiche, CLAUDE.md lot 15a) : trois choix, trois lignes de tests/regles-choix.json et tests/fci-78-choix.test.js retirés ; aucun calcul ni réglage du journal n'a changé, aucune donnée en base à reprendre.",
+    "controle_en_ligne": "Après le passage du robot qui suit la mise en ligne, en SELECT seulement sur qg_etat, sans rien modifier ni envoyer : jeu journal de l'entité FCI 2025 : 140 jambes « à prouver » et 59 statuts « à prouver », inchangés ; 580000 soldé, statut « à prouver » ; ligne 580 de la comparaison au grand livre du cabinet lue (statut seulement) ; aucune ligne 695 ni 444 ; config/decisions-compta.json en ligne : fci-banques-512 et fci-virement-580 lus avec verdict « pro », fci-societe-is avec verdict vide, fci-titres-cloture-releve inchangé (passage_l123_12 « non vérifié (à recopier) »). Fait: false jusqu'à cette lecture.",
+    "depend_de": "Branche claude/lot-fci-34-portefeuille-1 (base de ce lot, FCI-34-attente-cg-2 compris) : ce lot part en ligne avec elle ou après elle, jamais avant.",
+    "reste": [
+      "IS : fci-societe-is en attente ; pour l'activer (78b) : CGI art. 8, 206-3, 239 et ann. III art. 46 terdecies A recopiés d'une source officielle lue, pièce d'option lue avec sa date, nouvel avis d'expert.",
+      "Titres : lot suivant (nom proposé FCI-78-titres-garde-1) pour la garde de compta/faits/journal-entite.js (PCG art. 1021-3 et 112-1), avec son avis ; pré-requis portefeuille-1 en ligne et relevé rangé.",
+      "Statut du 580 « à prouver » tant que la cause 3 (compte fermé repris du cabinet) dure ; comparaison du 580 au cabinet « egal faux ».",
+      "FAIBLE F-a de la relecture 2 : docs/lots/LOT-FCI-78-choix-1-regle.md n'est plus la copie exacte de l'avis hors dépôt : une date réelle retirée pour le dépôt public (F1 de la relecture 1) ; la règle et le texte des choix ne changent pas (controle-lot vérifie que le rapport recopie choix, source, passage et première année).",
+      "FAIBLE F-c : 78C-annulation dit « soldées » mais le solde nul du 580 pour la paire n'est vérifié que par 78C-580 ; assertion directe à ajouter plus tard.",
+      "FAIBLE F-d : nombres de npm test du fichier d'essais (253 sautés, 0 échec) différents de la mesure de la relecture 2 (252, 1 échec du clone).",
+      "Affichage (avis FAIBLE 6) : scripts/tableau-pro.mjs (critère 15) compte fci-societe-is « sans verdict », en plus de fci-titres-cloture-releve."
+    ]
+  }
+}

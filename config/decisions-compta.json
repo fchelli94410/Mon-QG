@@ -1004,6 +1004,45 @@
       "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-471-2)"
     },
     {
+      "id": "fci-banques-512",
+      "date": "2026-12-29",
+      "choix": "Un compte bancaire de la société = une subdivision distincte de 512 et un journal à lui : 512001 compte courant (BQ1), 512200 compte excédent (BQ2), 512300 compte espèces titres (BQ3), chacun écrit depuis ses relevés lus, son solde gardé à part et jamais compensé avec celui d'un autre compte. Le compte de banque fermé en début d'exercice (512002, journal BR) a aussi sa subdivision, mais ses mouvements repris du grand livre du cabinet ne sont pas couverts par ce choix : ils restent « à prouver » tant que ses relevés ne sont pas lus. Titulaire imprimé sur le relevé (la société) non lu par programme ; solde créditeur d'un compte au 31/12 : présentation au passif sans compensation non jugée ici",
+      "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-51 (compte 512) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
+      "passage": "Pour chaque compte bancaire dont elle est titulaire, l'entité utilise une subdivision distincte du compte 512 « Banques ». Aucune compensation ne peut être opérée entre les comptes à solde créditeur et les comptes à solde débiteur. (art. 1215-51)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026)",
+      "rapport": "docs/lots/LOT-FCI-78-choix-1-regle.md",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "fci-virement-580",
+      "date": "2026-12-29",
+      "choix": "Virement entre deux comptes bancaires suivis de la société : deux écritures, une par journal de banque, chacune contre 580000, les deux lignes appariées par le classement (deux comptes de la société, montants opposés au centime, au plus 5 jours d'écart) ; 580000 soldé au 31/12, sinon les lignes du 580 sont « à prouver » (virement interne non soldé au 31/12) et les contrôles faux, jamais soldées à la main. Virement rejeté puis annulé sur le même compte (même compte, montants opposés au centime, même objet imprimé, au plus 5 jours) : les deux lignes passent aussi par 580000 dans le seul journal de ce compte, qui se solde à 0 ; c'est un choix, permis par « notamment » : le texte vise des virements entre deux comptes ou des opérations enregistrées dans plusieurs journaux. Jambe du 580 venue du compte de banque fermé repris du grand livre du cabinet : hors de ce choix, « à prouver » ; un 580 soldé à 0 ne la prouve pas. Le 580 de l'appli est comparé au 580 du grand livre du cabinet : statut lu et recopié, sans montant",
+      "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-58 (comptes 58) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
+      "passage": "Les comptes 58 « Virements internes » sont des comptes de passage utilisés pour la comptabilisation pratique d'opérations au terme desquelles ils sont soldés. Ces comptes sont notamment destinés à permettre la centralisation, sans risque de double emploi : • des virements de fonds d'un compte de caisse ou de banque à un autre compte de banque ou de caisse ; • et, plus généralement, de toute opération faisant l'objet d'un enregistrement dans plusieurs journaux auxiliaires. (art. 1215-58)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026)",
+      "rapport": "docs/lots/LOT-FCI-78-choix-1-regle.md",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "fci-societe-is",
+      "date": "2026-12-29",
+      "choix": "Impôt sur les sociétés de la société : à prouver. SARL à associé unique personne physique : sans option, ses bénéfices relèvent de l'impôt sur le revenu de l'associé (CGI art. 8 et 206-3, à recopier) ; l'impôt sur les sociétés vient d'une option (CGI art. 239, à recopier). Le fait « soumise à l'IS » reste « à prouver : option non lue » tant que la clause d'option des statuts, la case d'option du formulaire de création ou la lettre d'option et son accusé de réception ne sont pas lus avec leur date. Paiements d'impôt sur les sociétés en banque, liasse 2065 déposée ou décision de l'associé unique qui mentionne l'IS : indices, jamais preuve de l'option. Option prouvée : charge au 695, dette ou créance au 444, acomptes et solde lus sur les relevés et la banque ; aucune écriture 695 ou 444 avant cela.",
+      "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1214-44 (compte 444) et art. 1221-69 (compte 695) ; CGI art. 8, 206-3 et 239 et CGI ann. III art. 46 terdecies A : à recopier, non lus ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1) : règle en attente, non active",
+      "passage": "Le compte 444 « État - Impôts sur les bénéfices » est crédité du montant des impôts sur les bénéfices dus à l'État par le débit du compte 695 « Impôts sur les bénéfices ». Il est débité du montant des acomptes et du solde des règlements effectués par le crédit d'un compte de trésorerie. (art. 1214-44) Le compte 695 « Impôts sur les bénéfices » enregistre à son débit le montant dû au titre des bénéfices imposables en France et à l'étranger. Des subdivisions permettent, le cas échéant, d'identifier les rappels et dégrèvements d'impôts concernant les bénéfices taxables des exercices antérieurs. (art. 1221-69)",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025"
+    },
+    {
       "id": "lmnp-montant-ocr-banque",
       "date": "2026-12-28",
       "choix": "Dépense dont le compte se choisit sur le papier, et dont le papier est scanné : le montant est tenu pour vérifié quand il concorde au centime trois fois : lu sur le papier par le lecteur, retrouvé par la reconnaissance de caractères (ou par la double lecture du scan, ou recopié du papier par l'utilisateur), et payé en banque par un seul débit au nom du même vendeur, dans le délai de paiement du papier (assurance payée par mois : exactement une mensualité imprimée, la référence du contrat étant écrite dans le libellé de banque). Une seule pièce pour ce débit, et aucune autre pièce sans paiement au même montant qui pourrait être payée par lui. Le montant se note toujours depuis le papier, jamais depuis la banque. Cela ne prouve ni la nature, ni la période, ni le bien : toutes les autres réserves restent, et la ligne reste à prouver. Une assurance payée par mois dont le papier est lisible en texte se compare aussi à la mensualité imprimée, pas à la cotisation de l'année ; son montant est déjà vérifié sur le texte, aucune autre pièce n'est cherchée. Sans paiement en banque, avec plusieurs pièces, un abonnement au même montant chaque mois ou un montant absent du texte : le doute reste. Aucun texte lu ne parle de reconnaissance de caractères : c'est une méthode de contrôle, un choix. L'original papier se garde si le scan n'est pas une copie conforme.",
@@ -1015,6 +1054,20 @@
       "relecteur": "expert-comptable indépendant (agent a91aa522d028afd50)",
       "rapport": "docs/lots/LOT-attente-ocr-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 » (lot attente-ocr-1)"
+    },
+    {
+      "id": "fci-titres-cloture-releve",
+      "date": "2026-12-28",
+      "choix": "Titres de placement d'une société : la position des titres à la clôture de l'exercice N est tenue pour prouvée par un relevé de portefeuille de la banque du compte-titres, rangé et contrôlé, rattaché au compte-titres par deux valeurs lues sur le relevé (type de contrat imprimé égal au réglage de l'entité, et titulaire imprimé égal à la forme et au nom de l'entité déjà en config, comparés sans casse, accents ni ponctuation ; jamais le nom du fichier seul ; le n° du compte n'est ni gardé ni comparé, pas même par empreinte, retrouvable en essayant toutes les valeurs ; sinon le relevé est écarté avec sa raison), arrêté du 31/12/N inclus au 31/12/N + un délai réglé par entité (31 jours) inclus, qui n'imprime aucune ligne de position, si les relevés chargés du compte espèces titres couvrent sans trou la période du 01/01/N+1 à la date d'arrêté et n'y portent aucune ligne datée de cette période (date d'opération seulement : la date de valeur n'est pas rangée en base et reste non contrôlée ; limite sans faux « prouvé » : une ligne datée au plus tard le 31/12/N appartient à N, couverte par l'historique et l'appariement de N ; la chaîne des soldes de ces relevés est jugée par le contrôle des relevés), si aucune opération titres de l'historique de l'exercice N+1 rangé n'y tombe (historique non rangé : limite écrite), si chaque vente de N est appariée à un seul achat de même valeur et de même quantité, sans achat non cédé ni paire qui en chevauche une autre (coût moyen pondéré et premier entré premier sorti alors identiques), si l'ouverture lue (ouverture rangée ou FEC de N-1) ne porte aucun à-nouveau non nul du compte titres (ouverture non lue : à prouver), et si le solde du compte titres est nul au centime. Le relevé le plus proche du 31/12/N décide ; s'il est à prouver ou écarté, tout est à prouver ; un relevé à date d'arrêté illisible n'est jamais choisi, il est listé. Position nulle prouvée : dépréciation sans objet. Remonter du relevé jusqu'au 31/12/N et le délai de 31 jours sont des choix d'expert (méthode de contrôle) : aucun texte lu ne les prescrit. Effet seulement quand le texte de C. com. art. L123-12 est recopié dans « passage_l123_12 » ; d'ici là les écritures du compte titres restent à prouver avec la raison « texte L123-12 à recopier ». Sinon les écritures du compte titres restent à prouver avec la raison ; aucun montant ni aucune écriture ne change.",
+      "source": "Dépréciation sans objet et méthode de sortie : PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, Livre I, Titre II, chapitre II, p. 27-28) art. 222-1, 221-6 et 221-2, recopiés d'une copie du recueil de l'ANC rangée dans OneDrive (fichier texte modifié le 22/12/2026, PDF jumeau du 06/01/2025), pas du site de l'ANC. Contrôle par inventaire de l'existence des éléments d'actif : C. com. art. L123-12 (à recopier, non vérifié). Méthode de remontée du relevé au 31/12 et délai de 31 jours : choix d'expert, aucun texte.",
+      "date_texte": "2025-01-01",
+      "passage": "PCG art. 222-1 : « L’évaluation des titres de placement est effectuée dans les mêmes conditions que celles prévues aux articles 221-1, 221-2, 221-6 et 221-7 pour les titres immobilisés. Par dérogation aux articles 511-2 et 512-1, les plus-values et moins-values de cession des titres de placement sont comptabilisées selon le cas, en produit ou en charge. » PCG art. 221-6 : « À la clôture de chaque exercice, la valeur actuelle des titres immobilisés, autres que les titres de participation et les titres immobilisés de l’activité de portefeuille (TIAP), est estimée : • pour les titres cotés, au cours moyen du dernier mois, à l’exception des titres qui sont détenus explicitement dans le but de réduire le capital : leur valeur comptable n’est soumise à aucune dépréciation et reste égale à leur prix d’achat jusqu’à leur annulation dès lors que dès l’origine, leur inscription doit être regardée comme équivalant à une réduction des capitaux propres ; • pour les titres non cotés, à leur valeur probable de négociation. Par dérogation aux articles 511-2 et 512-1, les plus-values et moins-values de cession de titres immobilisés de l’activité de portefeuille (TIAP) sont comptabilisées, selon le cas, en produit ou en charge. » PCG art. 221-2 : « En cas de cession partielle d’un ensemble de titres immobilisés conférant les mêmes droits, la valeur d’entrée de la fraction conservée est estimée au coût d’achat moyen pondéré ou, à défaut, en présumant que les titres conservés sont les derniers entrés. »",
+      "passage_l123_12": "non vérifié (à recopier)",
+      "premiere_annee": "2025",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-portefeuille-1)"
     }
   ]
 }
