@@ -81,11 +81,13 @@ test("Contrôle commun des champs obligatoires avec une erreur date-piece-non-ra
 });
 
 test('Sociétés (FCI, Chelsy) : liste natures_pieces de leur config', () => {
-  for (const e of ['fci', 'chelsy']) {
-    const cfg = JE[e]; if (!cfg) continue;
+  for (const e of ['FCI', 'CHELSY']) {
+    const cfg = JE.entites[e]; assert.ok(cfg, e);
     assert.ok(!JSON.stringify(cfg.natures_pieces || []).includes('affectation'), e);
     const r = forme([E(OD, D('01-01'), `affectation|${AN}`)], structuredClone(cfg)); assert.equal(r.erreurs['natures-pieces-illisibles'], undefined, e);
     assert.equal(r.dits['date-piece-interne'], undefined, e);
+    const p = forme([E(AC, D('03-10'), 'achat|1', { pieceDate: D('03-02'), pieceManque: PNR() })], structuredClone(cfg)); // config réelle de la société
+    assert.equal(p.alertes['piece-manque-et-date'], undefined, e); assert.equal(p.pieces_a_relier.length, 1, e);
   }
   const n = cfgFormeLmnp(LM, AN).natures_pieces.find((x) => x.exacts);
   assert.deepEqual(n, { nature: 'interne', journal: OD, exacts: [`affectation|${AN}`], debuts: [`extourne-ouverture-${AN - 1}-`] });
