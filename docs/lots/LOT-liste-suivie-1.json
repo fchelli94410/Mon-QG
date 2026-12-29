@@ -10,9 +10,7 @@
  "rapport": "docs/lots/LOT-liste-suivie-1-relecture.md",
  "rapport_sha256": "f0437f66c3c6e81bd5807708332aae4145e3879ec4c7aeceef52fe8be65aeabd",
  "refus": [],
- "regles_comptables": [
-  "aucune : liste des fichiers à suivre, aucun chiffre comptable"
- ],
+ "regles_comptables": "aucune : liste des fichiers à suivre, aucun chiffre comptable",
  "regles_en_attente": [],
  "sans_test": "",
  "tests_retires": "aucun",
