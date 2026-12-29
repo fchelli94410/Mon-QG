@@ -5,7 +5,10 @@
 // Lot pieces-sans-usage-1 (29/12/2026) : second tableau « reliees », lignes déjà reliées à leurs pièces et arrêtées par un doute sur l'usage ; un
 // remboursement partiel n'y entre qu'avec sa sortie. La charge gagne toujours ; un motif technique n'ouvre jamais le compte de l'exploitant.
 // Pas vus : dépense de l'exercice précédent qu'un crédit de janvier rembourserait ; période imprimée sur la pièce ; remboursement partiel hors de la liste, plus tardif que le délai réglé, sur un compte non suivi, ou rangé par une règle (loyer, prêt, virement) ; la nature écrite dans la liste est lue à la main.
-// Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-papiers-lus-1.json et LOT-pieces-sans-usage-1.json.
+// Lot attente-cherchee-1 (29/12/2026) : troisième tableau « cherchees », lignes dont le papier a été cherché à la main jusqu'au bout. Elles restent au
+// compte d'attente, à prouver, avec une cause propre que le juge de fin d'étape met en attente sans bloquer (règle lmnp-recherche-finie).
+// Pas vu : un bail, un séjour ou un relevé de plateforme arrivé après la recherche ; sa date est dite (lu_le).
+// Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-papiers-lus-1.json, LOT-pieces-sans-usage-1.json et LOT-attente-cherchee-1.json.
 
 import { DOUTES_USAGE, jugerPiece, porteMot } from './compte-piece.js';
 import { pieceLueOcr, pieceVerifiee, verdictVerifie } from './piece-verifiee.js';
@@ -25,8 +28,13 @@ export const NATURES_RELIEES = Object.freeze(['equipement', 'mobilier', 'menage'
 export const CHAMPS_PIECE = Object.freeze(['domaine', 'type', 'theme', 'vendeur', 'date', 'montant', 'devise', 'bien', 'bien_du_dossier', 'remarque']);
 /** mots de la remarque qui disent autre chose qu'un doute sur l'usage */
 const REMARQUE_REFUSEE = ['illisible', 'illisibles', 'avoir', 'avoirs', 'note de crédit', 'remboursement', 'remboursements', 'remboursé', 'remboursée', 'remboursés', 'remboursées'];
+/** constat de la recherche à la main : raison dite sur la ligne, cause rangée (config/causes.json) ; « loyer-non-exclu » ne vaut que pour une entrée */
+export const CONSTATS = Object.freeze({
+  'papier-absent': Object.freeze({ code: 'papier-cherche', sortie: 'recherche finie : aucun papier', entree: 'recherche finie : aucun papier, aucun indice de loyer' }),
+  'loyer-non-exclu': Object.freeze({ code: 'loyer-non-exclu', sortie: null, entree: 'recherche finie : émetteur ou objet inconnu, un loyer n\'est pas exclu' })
+});
 /** délai de remboursement qui dépasse l'exercice, sans crédit trouvé dans la banque fournie */
-export const NON_VERIFIE = 'remboursement après le 31/12 non vérifié';
+export const NON_VERIFIE = 'remboursement après le 31/12 non vérifié', AVANT_NON_VERIFIE = 'dépense de l\'exercice précédent non vérifiée';
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
@@ -36,18 +44,18 @@ const achatDe = (/** @type {any} */ x) => (dateOk(x.date_achat) ? x.date_achat :
 
 /** liste rangée en base : absente = null ; une seule ligne mal formée, en double, d'une autre année, sans papier, de nature inconnue, ou un
  * crédit sans sa propre sortie du même montant = illisible en entier @param {any} v @param {number} an
- * @returns {null | { ok: false } | { ok: true, lu_le: string, lignes: Map<string, any>, reliees: Map<string, any> }} */
+ * @returns {null | { ok: false } | { ok: true, lu_le: string, lignes: Map<string, any>, reliees: Map<string, any>, cherchees: Map<string, any> }} */
 export function lirePapiersLus(v, an) {
   if (v === null || v === undefined) return null;
-  const ls = objet(v) && Array.isArray(v.lignes) ? v.lignes : [], rs = objet(v) && v.reliees !== undefined ? v.reliees : [];
-  if (!objet(v) || v.version !== VERSION_PAPIERS_LUS || !dateOk(v.lu_le) || !ls.length) return { ok: false };
+  const ls = objet(v) && Array.isArray(v.lignes) ? v.lignes : [], rs = objet(v) && v.reliees !== undefined ? v.reliees : [], hs = objet(v) && v.cherchees !== undefined ? v.cherchees : [];
+  if (!objet(v) || v.version !== VERSION_PAPIERS_LUS || !dateOk(v.lu_le) || !Array.isArray(v.lignes) || !Array.isArray(hs) || !(ls.length || hs.length)) return { ok: false };
   const base = (/** @type {any} */ l) => objet(l) && typeof l.ligne === 'string' && /#\d+$/.test(l.ligne) && texte(l.compte) && dateOk(l.date) && l.date.startsWith(`${an}-`) && (l.date_achat === null || dateOk(l.date_achat))
     && Number.isSafeInteger(l.montant) && l.montant !== 0 && typeof l.libelle === 'string' && texte(l.papier);
   const ligneOk = (/** @type {any} */ l) => base(l) && Object.hasOwn(NATURES, l.nature) && Array.isArray(l.pieces) && l.pieces.every(texte);
-  if (!ls.every(ligneOk) || !Array.isArray(rs) || !rs.every((l) => relieeOk(l, base))) return { ok: false };
+  if (!ls.every(ligneOk) || !Array.isArray(rs) || !rs.every((l) => relieeOk(l, base)) || !hs.every((l) => chercheeOk(l, base))) return { ok: false };
   /** @type {Map<string, any>} */ const lignes = new Map(ls.map((/** @type {any} */ l) => [l.ligne, l])), sorties = new Set();
   if (lignes.size !== ls.length) return { ok: false };
-  const ids = [...ls, ...rs.flatMap((l) => (l.remboursement ? [l, l.remboursement] : [l]))].map((l) => l.ligne);
+  const ids = [...ls, ...hs, ...rs.flatMap((l) => (l.remboursement ? [l, l.remboursement] : [l]))].map((l) => l.ligne);
   if (new Set(ids).size !== ids.length) return { ok: false };
   for (const l of ls) {
     if (l.montant < 0) { if (l.annule !== undefined) return { ok: false }; continue; }
@@ -57,7 +65,14 @@ export function lirePapiersLus(v, an) {
   }
   // un virement entre comptes du loueur a toujours ses deux jambes, sur deux comptes
   const seul = (/** @type {any} */ l) => l.nature === 'virement-propre' && (l.montant < 0 ? !sorties.has(l.ligne) : lignes.get(l.annule).compte === l.compte);
-  return ls.some(seul) ? { ok: false } : { ok: true, lu_le: v.lu_le, lignes, reliees: new Map(rs.map((l) => [l.ligne, l])) };
+  return ls.some(seul) ? { ok: false } : { ok: true, lu_le: v.lu_le, lignes, reliees: new Map(rs.map((l) => [l.ligne, l])), cherchees: new Map(hs.map((/** @type {any} */ l) => [l.ligne, l])) };
+}
+
+/** ligne du tableau « cherchees » : son constat, les pièces vues et écartées, les dépenses du même montant examinées (entrée seulement) */
+function chercheeOk(/** @type {any} */ l, /** @type {(l: any) => boolean} */ base) {
+  if (!base(l) || !Object.hasOwn(CONSTATS, l.constat) || !Array.isArray(l.pieces) || !l.pieces.every(texte)) return false;
+  if (l.constat === 'loyer-non-exclu' && l.montant < 0) return false;
+  return l.depenses_vues === undefined || (l.montant > 0 && Array.isArray(l.depenses_vues) && l.depenses_vues.every((/** @type {any} */ y) => objet(y) && texte(y.ligne) && dateOk(y.date) && y.montant === -l.montant));
 }
 
 /** ligne du tableau « reliees » : une sortie, ses pièces recopiées, et au plus un remboursement partiel qui la suit */
@@ -102,7 +117,8 @@ function codePieces(l, u, vs, x, usages, deja) {
  *   credits : crédits de l'exercice qui peuvent rembourser un achat ; suivants : crédits de la banque datés de l'exercice suivant ; nonClassees : dépenses au classement absent ou illisible
  *   unites : unités écrites au journal, par identifiant ; choisies : lignes tranchées par l'utilisateur ; reglees : dettes de l'exercice précédent réglées
  *   pieces : contextePieces ; deja : montants des charges et dettes écrites ailleurs (lignes reliées seulement)
- * @returns {{ admises: Map<string, { raison: string }>, reliees: Set<string>, refusees: { ligne: string, code: string }[] }}
+ *   cherchees : lignes gardées au compte d'attente, recherche finie : raison, cause et constat
+ * @returns {{ admises: Map<string, { raison: string }>, cherchees: Map<string, { raison: string, code: string, constat: string }>, reliees: Set<string>, refusees: { ligne: string, code: string }[] }}
  */
 export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits, suivants = [], nonClassees = [], delai, doubles, choisies, reglees, pieces = null, deja = new Set() }) {
   /** @type {Map<string, any>} */ const lignes = liste && liste.ok ? liste.lignes : new Map(), codes = new Map(), admises = new Map();
@@ -142,6 +158,17 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
     const c = l.remboursement;
     if (c) codes.set(c.ligne, codeDe(c, l.pieces.map((/** @type {any} */ p) => p.cle)) || (jours(achatDe(u || l), achatDe(c)) > delai ? 'remboursement-possible' : null));
   }
+  // lignes cherchées : jugées à part de « codes », pour qu'une dépense cherchée reste rivale d'un crédit qui en annule une autre
+  /** @type {Map<string, { raison: string, code: string, constat: string }>} */ const cherchees = new Map(), /** @type {{ ligne: string, code: string }[]} */ sansSuite = [];
+  const depenses = [...unites.values(), ...nonClassees], memeDepense = (/** @type {any} */ v, /** @type {any} */ y) => String(y.id) === v.ligne && y.date === v.date && y.montant === v.montant;
+  /** dépense du même montant, avant l'entrée et dans le délai, que la lecture n'a pas examinée ; une dépense examinée inconnue ou changée refuse aussi */
+  const rembourse = (/** @type {any} */ l, /** @type {any} */ u, vues = l.depenses_vues || []) => vues.some((/** @type {any} */ v) => !depenses.some((y) => memeDepense(v, y)))
+    || depenses.some((y) => y.montant === -l.montant && y.type !== 'interne' && jours(achatDe(y), achatDe(u)) >= 0 && jours(achatDe(y), achatDe(u)) <= delai && !vues.some((/** @type {any} */ v) => memeDepense(v, y)));
+  const tard = (/** @type {any} */ l) => (jours(l.date, `${an}-12-31`) < delai ? NON_VERIFIE : null);
+  for (const l of liste && liste.ok ? liste.cherchees.values() : []) {
+    const c = CONSTATS[/** @type {keyof typeof CONSTATS} */ (l.constat)], non = codeDe(l, l.pieces) || (l.montant > 0 && rembourse(l, unites.get(l.ligne)) ? 'remboursement-possible' : null);
+    if (non) sansSuite.push({ ligne: l.ligne, code: non }); else cherchees.set(l.ligne, { raison: [l.montant < 0 ? c.sortie : c.entree, l.montant < 0 ? tard(l) : jours(`${an}-01-01`, l.date) < delai ? AVANT_NON_VERIFIE : null].filter(Boolean).join(' ; '), code: c.code, constat: l.constat });
+  }
   /** @type {[string, string, any][]} sortie, crédit, ligne du crédit : ensemble ou pas du tout */
   const paires = [...[...lignes.values()].filter((l) => l.montant > 0).map((l) => /** @type {[string, string, any]} */ ([l.annule, l.ligne, l])), ...[...reliees.values()].filter((l) => l.remboursement).map((l) => /** @type {[string, string, any]} */ ([l.ligne, l.remboursement.ligne, l.remboursement]))];
   // une dépense hors de la liste, ou refusée, du même montant et avant le crédit : c'est peut-être elle qu'il rembourse
@@ -154,9 +181,9 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
       if (codes.get(s) && !codes.get(c)) { codes.set(c, 'paire-refusee'); change = true; } else if (!codes.get(s) && codes.get(c)) { codes.set(s, 'paire-refusee'); change = true; }
     }
   }
-  const tard = (/** @type {any} */ l) => (jours(l.date, `${an}-12-31`) < delai ? NON_VERIFIE : null), dite = (/** @type {any} */ l, /** @type {string | null} */ fin) => admises.set(l.ligne, { raison: [NATURES[/** @type {keyof typeof NATURES} */ (l.nature)], fin].filter(Boolean).join(' ; ') });
+  const dite = (/** @type {any} */ l, /** @type {string | null} */ fin) => admises.set(l.ligne, { raison: [NATURES[/** @type {keyof typeof NATURES} */ (l.nature)], fin].filter(Boolean).join(' ; ') });
   for (const l of lignes.values()) if (!codes.get(l.ligne)) dite(l, l.montant > 0 && l.nature !== 'virement-propre' ? ANNULE : autre.has(l.ligne) ? null : tard(l));
   for (const l of reliees.values()) if (!codes.get(l.ligne)) { dite(l, tard(l)); if (l.remboursement) dite({ ...l.remboursement, nature: l.nature }, REMBOURSE); }
   // reliees : lignes du second tableau, remboursements compris : leur total est rangé à part (charges peut-être perdues)
-  return { admises, reliees: new Set([...reliees.values()].flatMap((l) => (l.remboursement ? [l.ligne, l.remboursement.ligne] : [l.ligne]))), refusees: [...codes].filter(([, c]) => c).map(([ligne, code]) => ({ ligne, code })) };
+  return { admises, cherchees, reliees: new Set([...reliees.values()].flatMap((l) => (l.remboursement ? [l.ligne, l.remboursement.ligne] : [l.ligne]))), refusees: [...codes].filter(([, c]) => c).map(([ligne, code]) => ({ ligne, code })).concat(sansSuite) };
 }

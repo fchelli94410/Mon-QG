@@ -1133,6 +1133,19 @@
       "relecteur": "agent a695e08664e5dc82e",
       "rapport": "docs/lots/LOT-pieces-sans-usage-1-regle.md",
       "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
+    },
+    {
+      "id": "lmnp-recherche-finie",
+      "date": "2026-12-29",
+      "choix": "Ligne d'un compte suivi, restée au compte d'attente, dont le papier a été cherché à la main jusqu'au bout (mails, dossiers, textes lus, scans lus un par un), chaque pièce écartée étant nommée. (a) Aucun papier et, pour une entrée, aucun indice de loyer après comparaison aux séjours, aux baux et aux relevés de plateformes : elle reste au 471, « à prouver ». Une entrée précédée, dans le délai réglé, d'une dépense du même montant n'y entre que si cette dépense est nommée, examinée et écartée. (b) Entrée dont ni l'émetteur ni le motif ne disent l'objet (remise de chèques, société inconnue) : elle reste au 471, « à prouver », dans un total séparé, « un loyer n'est pas exclu » ; si c'était une recette, le résultat serait sous-évalué d'au plus ce total. Les lignes (a) et (b) ne bloquent plus le brouillon revu de l'exercice, qui dit leur nombre et leurs totaux ; il n'est jamais dit « validé » ni « prouvé ». lmnp-journal-passage reste entière : le 471 est soldé avant validation. Avant toute liasse ou tout bilan définitif, le 471 est soldé, ligne par ligne, par une décision écrite du propriétaire ou un papier. Une ligne changée depuis la recherche, choisie par l'utilisateur, reliée ou citée par une pièce non examinée est refusée et jugée comme sans la liste. La liste est en base (tableau « cherchees » de papiers-lus:<an>), jamais écrite par l'appli.",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025, art. 1214-47 (compte 47), passage déjà rangé sous lmnp-non-rattache ; jugement professionnel pour les constats (a) et (b) : aucun texte lu ne vise la ligne cherchée sans résultat",
+      "date_texte": "2025-01-01",
+      "passage": "Art. 1214-47 : « Toute opération portée au compte 47 sera imputée au compte définitif dans les moindres délais possibles. […] Les opérations inscrites dans ces comptes sont reclassées en fin d'exercice parmi les comptes figurant au modèle de bilan. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a9aac477eb57c37ff",
+      "rapport": "docs/lots/LOT-attente-cherchee-1-regle.md",
+      "auteur": "fil Claude « Prouver dépenses et recettes LMNP 2026 »"
     }
   ]
 }

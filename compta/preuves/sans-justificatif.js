@@ -10,7 +10,7 @@
 // Lot a-part-1 (29/12/2026) : dépenses que l'utilisateur accepte en une fois de mettre à part (règle lmnp-non-rattache, clé
 // non-rattache:<an>) : mêmes contrôles que « ne pas compter », écrites au compte réglé non_rattache. Cas : docs/lancements/LOT-a-part-1.json.
 
-import { jugerPapiersLus } from './papiers-lus.js';
+import { CONSTATS, jugerPapiersLus } from './papiers-lus.js';
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
 export const VERSION_MISES_A_PART = 'non-rattache-1';
@@ -89,6 +89,7 @@ export function jugeDecisions(e) {
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
   const parts = e.aPart && e.aPart.ok ? e.aPart.lignes : new Map(), partsVues = new Set(), /** @type {{ ligne: string, code: string }[]} */ partsRefusees = [];
   const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.creditsSuivants || [], nonClassees: e.debitsNonClasses || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), reglees: e.reglees || null, pieces: e.pieces || null, deja: e.deja });
+  /** @type {any[]} */ const cherchees = [], /** @type {{ ligne: string, code: string }[]} */ dejaAPart = [];
   const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
   const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
 
@@ -195,7 +196,10 @@ export function jugeDecisions(e) {
         return { ...lu, contre: cfg.exploitant, prouve: false, lib: null };
       }
       const part = misePart(u, datePayee, d ? 'choix-de-l-utilisateur' : null);
-      if (part) return part;
+      const ch = lus.cherchees.get(id);
+      if (part) { if (ch) dejaAPart.push({ ligne: id, code: 'deja-mise-a-part' }); return part; }
+      // lot attente-cherchee-1 : reste au compte d'attente et toujours à trancher à l'écran ; seule la cause change
+      if (ch) { cherchees.push({ constat: ch.constat, montant: u.montant }); return { contre: cfg.attente, prouve: false, raison: ch.raison, codes: [ch.code], lib: 'Ligne à justifier' }; }
       if (!d) return null;
       vues.add(id);
       const refuser = (/** @type {string} */ code) => { refusees.push({ ligne: id, code }); return null; };
@@ -218,7 +222,7 @@ export function jugeDecisions(e) {
       const mises = nonComptees.filter((x) => x.a_part), perdues = [...parts.keys()].filter((id) => !partsVues.has(id)).map((id) => ({ ligne: id, code: 'ligne-inconnue' }));
       const aPart = e.aPart && e.aPart.ok ? { a_part: { accord: e.aPart.accord, nombre: mises.length, total: mises.reduce((s, x) => s + x.montant, 0), refusees: [...partsRefusees, ...perdues] } } : {};
       const papiers = nonComptees.filter((x) => x.papier_lu), relies = papiers.filter((x) => lus.reliees.has(x.source)), somme = (/** @type {number} */ s, l = papiers) => l.reduce((t, x) => t + Math.max(0, s * x.montant), 0);
-      const papiersLus = e.papiersLus && e.papiersLus.ok ? { papiers_lus: { lu_le: e.papiersLus.lu_le, nombre: papiers.length, debit: somme(1), credit: somme(-1), ...(lus.reliees.size ? { relies: { nombre: relies.length, debit: somme(1, relies), credit: somme(-1, relies) } } : {}), refusees: lus.refusees } } : {};
+      const papiersLus = e.papiersLus && e.papiersLus.ok ? { papiers_lus: { lu_le: e.papiersLus.lu_le, nombre: papiers.length, debit: somme(1), credit: somme(-1), ...(lus.reliees.size ? { relies: { nombre: relies.length, debit: somme(1, relies), credit: somme(-1, relies) } } : {}), ...(e.papiersLus.cherchees.size ? { cherchees: Object.keys(CONSTATS).map((constat) => ({ constat, lignes: cherchees.filter((x) => x.constat === constat) })).map(({ constat, lignes }) => ({ constat, nombre: lignes.length, debit: lignes.reduce((t, x) => t + Math.max(0, -x.montant), 0), credit: lignes.reduce((t, x) => t + Math.max(0, x.montant), 0) })) } : {}), refusees: [...lus.refusees, ...dejaAPart] } } : {};
       return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes], examinees: b ? [...examinees.values()] : null, ...aPart, ...papiersLus, ...(b ? {} : { code: 'reglages-absents' }) };
     }
   };
