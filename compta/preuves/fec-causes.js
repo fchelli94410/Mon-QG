@@ -67,14 +67,44 @@ function pretNonCitable(ps) {
       : ps.some((p) => p.ecart_restant_du !== 0) ? 'restant dû différent du tableau, ou non comparé' : null;
 }
 
+const SHA = /^[0-9a-f]{64}$/;
+/** lot causes-pret-expliquees-1 : empreintes des tableaux de tous les prêts du compte (« mêmes montants » seulement), null si un prêt
+ * n'a aucun tableau lu : la cause reste alors à prouver @param {any[]} ps prêts du compte @param {any} t prêt → empreintes */
+function tableauxDuCompte(ps, t) {
+  if (!t || typeof t !== 'object' || !ps.length) return null;
+  const ls = ps.map((p) => (Object.hasOwn(t, String(p.pret)) && Array.isArray(t[p.pret]) ? t[p.pret] : []));
+  return ls.every((l) => l.length && l.every((x) => typeof x === 'string' && SHA.test(x))) ? [...new Set(ls.flat())].sort(parTexte) : null;
+}
+
+/**
+ * lot causes-pret-expliquees-1 : par prêt, empreintes de ses tableaux d'échéances lus (hors attestations) ; un tableau non lu (texte
+ * vide, empreinte absente ou illisible) vide la liste du prêt. pieces : une par empreinte, avec la date de lecture.
+ * @param {{ tableaux: any[] | null, lus: Record<string, any> | null, ids: string[] | null, attestations?: string[] } | null | undefined} e
+ * @returns {{ tableauxPrets: Record<string, string[]>, pieces: { id: string, date: string | null }[] }}
+ */
+export function tableauxDesPrets(e) {
+  /** @type {Record<string, string[]>} */ const tableauxPrets = {}; /** @type {Map<string, string | null>} */ const pieces = new Map();
+  if (!e || !Array.isArray(e.ids) || !Array.isArray(e.tableaux) || !e.lus || typeof e.lus !== 'object') return { tableauxPrets, pieces: [] };
+  const att = Array.isArray(e.attestations) ? e.attestations : [], lus = /** @type {Record<string, any>} */ (e.lus);
+  for (const id of e.ids) {
+    if (typeof id !== 'string' || Object.hasOwn(tableauxPrets, id)) continue;
+    const ts = e.tableaux.filter((x) => x && (x.pret === id || x.pretDe === id) && !att.includes(x.lecteur));
+    const docs = ts.map((x) => (Object.hasOwn(lus, String(x.pret)) ? lus[x.pret] : null));
+    const ok = docs.length > 0 && docs.every((d) => d && typeof d === 'object' && typeof d.texte === 'string' && d.texte.trim() !== '' && typeof d.sha256 === 'string' && SHA.test(d.sha256));
+    tableauxPrets[id] = ok ? [...new Set(docs.map((d) => String(d.sha256)))].sort(parTexte) : [];
+    if (ok) for (const d of docs) pieces.set(d.sha256, typeof d.le === 'string' ? d.le : null);
+  }
+  return { tableauxPrets, pieces: [...pieces].map(([id, date]) => ({ id, date })).sort((a, b) => parTexte(a.id, b.id)) };
+}
+
 /**
  * Causes calculables par règle. lignes : lignes normalisées de comparerFec (cote, cle, ecriture, date, origine, compte, debit, credit) ;
  * seules : identifiants des lignes que rien ne rapproche ; prets : journalLmnp().prets, au compte comparé ; dotationsEcartees :
  * dotationsManquantes(), null = non fournie.
- * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null, delai: number }} e
+ * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null, delai: number, tableauxPrets?: any }} e
  * @returns {{ causes: { id: string, type: string, motif: string, compte: string, lignes: string[] }[], non_calculees: { famille: string, compte: string, raison: string }[] }}
  */
-export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees, delai }) {
+export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees, delai, tableauxPrets = null }) {
   /** @type {any[]} */ const causes = [], non_calculees = [];
   /** @type {Map<string, any[]>} */ const ecritures = new Map();
   for (const l of [...lignes].sort((a, b) => parTexte(a.cle, b.cle))) { const k = `${l.cote}|${l.ecriture}`, g = ecritures.get(k); if (g) g.push(l); else ecritures.set(k, [l]); }
@@ -83,7 +113,7 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
   const comptes = (/** @type {RegExp} */ re) => [...new Set(vives.flat().map((l) => l.compte))].filter((c) => re.test(c)).sort(parTexte), enEcart = (/** @type {string} */ c) => lignes.some((l) => l.compte === c && seules.has(l.cle));
   const non = (/** @type {string} */ famille, /** @type {string} */ compte, /** @type {string} */ raison) => { non_calculees.push({ famille, compte, raison }); };
   const deux = (/** @type {any[]} */ ls) => ls.some((l) => l.cote === 'appli') && ls.some((l) => l.cote === 'cabinet');
-  const ajouter = (/** @type {string} */ id, /** @type {string} */ type, /** @type {string} */ compte, /** @type {string} */ motif, /** @type {any[]} */ ls) => { if (ls.length) causes.push({ id: `calcul|${id}`, type, motif, compte, lignes: ls.map((l) => l.cle).sort(parTexte) }); };
+  const ajouter = (/** @type {string} */ id, /** @type {string} */ type, /** @type {string} */ compte, /** @type {string} */ motif, /** @type {any[]} */ ls, /** @type {string[] | null} */ pieces = null) => { if (ls.length) causes.push({ id: `calcul|${id}`, type, motif, compte, lignes: ls.map((l) => l.cle).sort(parTexte), ...(pieces ? { pieces } : {}) }); };
 
   /** @type {Set<string>} */ const prises = new Set();
   for (const c of comptes(/^28/)) {
@@ -112,7 +142,8 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
     if (ms.some((m) => !m)) { non('prets', c, SANS_CONTRE); continue; }
     const ls = /** @type {any[]} */ (ms.flat()), soldes = new Map();
     for (const l of ls) { prises.add(l.cle); if (l.compte !== exploitant) soldes.set(l.compte, (soldes.get(l.compte) || 0) + signe(l)); }
-    ajouter(`pret|${c}`, 'pret', c, `échéances du prêt : ${[...soldes.values()].some((s) => s !== 0) ? 'montants différents' : 'mêmes montants, écrits autrement'}, part privée comprise`, sansPaires(ls, seules));
+    const memes = ![...soldes.values()].some((s) => s !== 0);
+    ajouter(`pret|${c}`, 'pret', c, `échéances du prêt : ${memes ? 'mêmes montants, écrits autrement' : 'montants différents'}, part privée comprise`, sansPaires(ls, seules), memes ? tableauxDuCompte(lus.filter((p) => String(p.compte) === c), tableauxPrets) : null);
   }
 
   const couru = (/** @type {string} */ c) => COURUS.test(c) && !comptesPrets.includes(c), chezLui = /* à-nouveau compris : « absents » serait faux */ lignes.some((l) => l.cote === 'cabinet' && COURUS.test(l.compte));

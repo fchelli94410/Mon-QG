@@ -1,0 +1,158 @@
+{
+  "lot": "FCI-34-portefeuille-1",
+  "base": "da3b420b397ef9afddd03e3bdf6a5d009f97ae00",
+  "depend_de": "Lot FCI-34-attente-cg-2 (tête da3b420b397ef9afddd03e3bdf6a5d009f97ae00, relu « pro », docs/lots/LOT-FCI-34-attente-cg-2.json : verdict pro, graves 0, relu bc62ebd0a420407f9357634729e6afbd2b88a2bb), pas encore sur main au 28/12/2026. Ce lot part de sa tête et part en ligne avec lui ou après lui, jamais avant : il n'est poussé sur recette que si cg-2 y est déjà ou part dans le même envoi. Si cg-2 est refusé ou changé avant la mise en ligne : fusionner sa nouvelle tête (jamais rebaser), élargir cette fiche (même nom, même base, nouveau relu).",
+  "demande": [
+    "Coordinateur, recopié : « préparer le lot portefeuille titres 2025 de l'étape 34. C'est la 2e cause du journal : 25 lignes, compte 503128, valeurs mobilières de placement. »",
+    "Les 25 jambes du compte de titres de placement de l'exercice 2025 de l'entité cessent d'être « à prouver » pour la seule raison « relevé de portefeuille au 31/12 absent », quand la position de clôture est prouvée par des faits rangés en base ; sinon elles restent à prouver avec la raison précise.",
+    "Lu une fois = rangé en base : le relevé de portefeuille de la banque du compte-titres est lu une seule fois par un lecteur nouveau du module unique « lire puis ranger » (api/_compta_faits_documents.js, table LECTEURS) et rangé en faits ; aucun autre code ne relit le PDF ni son texte, le journal ne lit que les faits rangés.",
+    "Chaque chiffre prouvé au centime par un document et par la banque (règle 2 de Franck) ; texte officiel noté pour chaque choix (règle 3), recopié mot pour mot avant le code ; dépréciation jugée seulement si des titres sont détenus à la clôture.",
+    "Effet à mesurer, jamais annoncé avant le recalcul : lignes « à prouver » du journal de l'exercice, et nombre de cases bloquantes de la liasse avant et après.",
+    "Hors lot, nommé pour la suite : la TVA du courtage imprimée sur les avis d'opéré (droit à déduction, pièce valant facture : CGI art. 271, CGI ann. II art. 242 nonies A) ; aucun montant ni statut de TVA ne change dans ce lot."
+  ],
+  "existant": "Relu sur la base da3b420b397ef9afddd03e3bdf6a5d009f97ae00 (worktree /tmp/l34p, 28/12/2026), numéros de ligne de cette base. (1) Raison unique des 25 jambes : config/journal-entites.json l.424-427 › FCI › lignes_a_prouver, clé du compte des titres de placement (l.425 ; la clé l.426 du coupon 764000 reste, hors lot), appliquée par compta/faits/journal-entite.js l.510 (boucle lignes_a_prouver) qui appelle marquerAProuver (l.1153-1159 : remplace le statut prouvé, relié ou repris par « à prouver »). Le même réglage est lu par controleResultatN1 (l.498) : à revérifier, aucun à-nouveau du compte titres. Réglage des titres : config/journal-entites.json l.428 › od.inventaire.titres { compte, frais, banque, plusValue }, lu par journal-entite.js l.430-435 (T = C.inventaire.titres ; titresDuJournal défini l.82, appelé l.435). Validation des réglages : compta/faits/journal.js l.91 (forme de lignes_a_prouver). (2) Déjà prouvé et rangé : historique annuel CSV du compte-titres (compta/faits/historique-titres.js, faits operation avec quantite, frais, valeur ; entrée « titres » de config/classement-entites.json l.551-561, couverture annuelle) ; relevé annuel des cessions (compta/faits/releve-cessions.js, entrée « cessions » l.562-570) ; relevés du compte espèces titres (releves-faits-v2, compta_lignes et compta_releves) ; écritures de frais et de plus-value de l'appli (titresDuJournal, compta/faits/inventaire-entite.js titresAppliDe l.165, plusValueAppliDe l.168, VERSION_INVENTAIRE inventaire-entite-17 l.9, lots 78a-2b-1 et -2 relus pro). (3) Module lire puis ranger : api/_compta_faits_documents.js, table LECTEURS l.65-113 (historique-titres-ca l.73-76, releve-cessions-ca l.78-81 : modèle du nouveau lecteur), PAR_EXERCICE l.138 (['annuelle', 'contrat']), couvertureExercice l.202, rangerDocuments l.224, listerDocuments l.151-174 (dossiers AAAA-1, AAAA, AAAA+1 : le relevé arrêté en N+1 rangé dans le dossier de N est bien listé), annuelsControles l.363-380 (garde x.annee === String(an) l.367 : un document arrêté en N+1 n'y passe pas, à régler par la couverture nouvelle). Versions des lecteurs : config/lecteurs.json l.40-41 (historiquetitres historique-titres-ca-v1, relevecessions releve-cessions-ca-v1) ; aucune clé de relevé de portefeuille. Chargement des jeux du journal : api/_compta_journal_entite.js l.138 (jeux actifs), l.163-164 (annuelsControles, modèle de lecture des faits rangés), l.73 et l.156 (compta_releves du..au). VERSION_JOURNAL = 'journal-4' (compta/faits/journal.js l.28). Fichier compta/faits/releve-portefeuille.js : absent de la base (nouveau). Aucun lecteur de relevé de portefeuille ni d'avis d'opéré dans le dépôt (grep « portefeuille » : seulement config/gestion.json l.444-449, liste des pièces à demander, et config/liasse_is.json l.1489, titres d'OPC, hors lot). (4) Papiers trouvés dans OneDrive, non rangés : relevé de portefeuille arrêté dans les premiers jours de l'exercice suivant, imprimé sans ligne de position, texte lisible sans OCR ; historique imprimé de l'exercice (impression d'écran OCR, coupé en deux fichiers) ; avis d'opéré dont deux fichiers sont le même avis. (5) Analyse complète hors dépôt : /mnt/project-files/refaire-zero/fci/preparation-lot-portefeuille.md ; brouillon : /mnt/project-files/refaire-zero/fci/brouillon-LOT-FCI-34-portefeuille-1.json.",
+  "plan_fichiers": [
+    "Nouveau compta/faits/releve-portefeuille.js : lecteur « releve-portefeuille-ca » (texte du PDF, jamais d'OCR) ; faits : date d'arrêté imprimée (une seule), type de contrat (mot exact, jamais le n°), phrase exacte d'absence de ligne et ligne des totaux à zéro ⇒ fait position vide ; toute autre ligne entre l'en-tête et les totaux ⇒ à prouver « ligne de position non lue (format jamais vu) » ; « Page 1 sur 1 » exigé. Version : releve-portefeuille-ca-v1 (nouvelle).",
+    "config/lecteurs.json : clé nouvelle « releveportefeuille » = « releve-portefeuille-ca-v1 », avec sa phrase dans _source.",
+    "api/_compta_faits_documents.js : LECTEURS['releve-portefeuille-ca'] (après releve-cessions-ca, l.78-81) ; couverture nouvelle « arrete » : le document vaut pour l'exercice N si sa date d'arrêté est entre le 31/12/N inclus et le 31/12/N + delai_jours inclus (avis avant code : 31 jours, lu dans le réglage cloture.delai_jours, jamais écrit dans le code) ; deux relevés différents dans la fenêtre : le plus proche du 31/12 décide, les autres sont listés dans la preuve ; le plus proche à prouver ⇒ à prouver, jamais un repli sur un plus lointain ; rendu au journal par annuelsControles (l.363-380) ou une fonction sœur, sans relire le PDF.",
+    "config/classement-entites.json › FCI › documents (l.517-…) : entrée « portefeuille » (lecteur releve-portefeuille-ca, compte du compte-titres, motif du nom du relevé de portefeuille, familles vides, couverture « arrete ») avec _source.",
+    "compta/faits/journal-entite.js : fonction pure clotureTitres appelée à côté de titresDuJournal (l.435) ; échec ⇒ marquerAProuver (l.1153) des jambes du compte titres avec la raison précise ; succès ⇒ rien marqué. Version du journal : compta/faits/journal.js l.28 journal-4 → journal-5. Avis avant code (aucun 2e calcul) : clotureTitres ne recalcule aucune quantité ni position ; il réutilise le résultat déjà rangé de l'appariement unique pairesCessions (inv.plusValueAppli, compta/faits/inventaire-entite.js l.349-373 : chaque vente appariée à UN achat de même valeur et quantité, aucun achat de l'année non cédé) ; pva absent, non lu ou en échec ⇒ à prouver avec sa raison. La position de clôture vient du seul relevé de portefeuille rangé ; la quantité d'ouverture, du relevé de clôture de N-1 rangé, ou nulle seulement si aucun à-nouveau du compte titres.",
+    "api/_compta_journal_entite.js : charge les faits rangés du relevé de portefeuille et, pour la période de la clôture à la date d'arrêté, les lignes et relevés du compte espèces titres (compta_lignes, compta_releves : l.73, l.156) ; aucune lecture de PDF.",
+    "config/journal-entites.json › FCI : retirer la clé du compte titres de lignes_a_prouver (l.425, la clé l.426 reste) ; ajouter od.inventaire.titres.cloture = { entree: « portefeuille », delai_jours: 31 } (l.428) avec _source qui recopie mot pour mot les articles retenus. Sans « cloture » : comportement d'aujourd'hui.",
+    "config/decisions-compta.json : règle nouvelle « fci-titres-cloture-releve » (choix : position de clôture prouvée par un relevé de portefeuille arrêté du 31/12 au délai, sans mouvement espèces ni titres entre les deux, avec appariement complet de l'exercice ; source PCG art. 222-1, 221-2, 221-6 et C. com. L123-12 ; passage recopié mot pour mot du texte lu, date_texte de la version lue) avec verdict « pro » d'un expert-comptable qui n'est ni l'auteur ni le relecteur du code, rapport docs/lots/LOT-FCI-34-portefeuille-1-expert.md ; « regles_comptables » de la fiche de fin la cite. Texte non lu avant le code : la règle va dans « regles_en_attente », le réglage « cloture » n'est pas posé en config, les 25 jambes restent à prouver (aucun effet, jamais un passage inventé).",
+    "Versions des autres modules : inventaire-entite-17 et liasse-entite-40 inchangées si leur code n'est pas touché ; touchées ⇒ inventaire-entite-18, liasse-entite-41.",
+    "Tests écrits avant le code : tests/fci-34-portefeuille.test.js (données inventées) ; adaptation de tests/fci-b23-titres.test.js, tests/fci31b2-annuels.test.js, tests/fci-b3-78a2b1.test.js et des tests qui citent journal-4 ou la raison retirée.",
+    "Doc : une ligne à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md (règle 15 du plan)."
+  ],
+  "preuve_de_fin": "1) Tests écrits avant le code et vus rouges (tests/fci-34-portefeuille.test.js, textes de relevés, journaux et montants inventés) : lecteur (relevé vide lu ; chaque forme illisible refusée ; n° de compte jamais gardé ; un relevé de portefeuille rangé n'est relu par aucun autre code : grep de son type dans le dépôt limité au lecteur et au module) et clôture (chaque cas de cas_reels donne le statut et la raison écrits). 2) Sur le même journal inventé, montants de toutes les écritures identiques avant et après ; seuls les statuts des jambes du compte titres changent, et seulement dans le cas prouvé. 3) Entités sans réglage de clôture (Chelsy) : journal identique au jeu d'avant, versions mises à part. 4) Texte des articles 221-2, 221-6 et 222-1 du PCG recopié mot pour mot (source, version et date) dans le _source du réglage et dans la fiche de fin, relu par l'avis avant code. 5) npm test à 0 échec ; node scripts/controle-lot.mjs sans erreur. 6) En ligne (controle_en_ligne, sans rien modifier) : doc du relevé de portefeuille rangé par le robot (clé doc:<empreinte>:releve-portefeuille-ca-v1, faits position vide et date d'arrêté) ; jeu journal de l'entité 2025 recalculé en journal-5, lu par clé exacte : lignes à prouver avant et après, jambes du compte titres sans la raison retirée, balance du compte titres à 0 prouvée ; jeu liasse de l'entité 2025 : bloquantes avant et après, cases dont la raison a changé ; Chelsy 2025 : compteurs identiques.",
+  "cas_reels": [
+    {
+      "cas": "Exercice réel de l'entité : dix achats et ventes d'une seule valeur, chaque vente soldant toute la position, relevé de portefeuille arrêté après la clôture sans ligne de position, aucun mouvement du compte espèces titres entre la clôture et la date d'arrêté, relevé espèces chargé qui couvre cette période.",
+      "attendu": "Position de clôture prouvée ; les 25 jambes gardent leur statut prouvé ou relié ; balance du compte titres nulle et prouvée ; aucune dépréciation (sans objet, aucun titre détenu).",
+      "piege": false
+    },
+    {
+      "cas": "Piège, relevé daté après le 31/12 : le relevé de portefeuille porte une date d'arrêté de l'exercice suivant, et son nom et son dossier d'une autre année que l'exercice jugé.",
+      "attendu": "Rattaché à l'exercice N par la couverture « arrete » seulement si sa date d'arrêté est entre le 31/12/N inclus et le 31/12/N + delai_jours (31) inclus ; un relevé arrêté au 31/12/N vaut aussi (fenêtre vide, aucun contrôle de trou à faire) ; jamais compté comme relevé de clôture de N+1 ; au-delà du délai : à prouver, raison « relevé arrêté trop loin de la clôture ». Données inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille arrêté avant le dernier jour de l'exercice.",
+      "attendu": "Ne vaut pas pour la clôture : jambes à prouver, raison « relevé de portefeuille arrêté après la clôture absent ».",
+      "piege": true
+    },
+    {
+      "cas": "Piège, aucun mouvement espèces entre la clôture et l'arrêté : l'absence de ligne doit être prouvée par le relevé espèces chargé qui contient la date d'arrêté (données inventées : ce relevé n'est pas chargé, trou dans la chaîne des relevés).",
+      "attendu": "À prouver : trou entre la clôture et la date d'arrêté non couvert ; jamais « aucun mouvement » supposé faute de ligne.",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : une ligne du compte espèces titres dont la date d'opération OU la date de valeur est entre le premier jour de l'exercice suivant et la date d'arrêté (dont une vente exécutée fin décembre et réglée début janvier).",
+      "attendu": "À prouver : position de clôture non déductible du relevé (mouvement entre la clôture et l'arrêté).",
+      "piege": true
+    },
+    {
+      "cas": "Piège, transfert de titres sans espèces entre la clôture et la date d'arrêté (entrée ou sortie de titres d'un autre compte, invisible au relevé espèces). Données inventées : historique des titres de N+1 rangé avec une opération titres dans cette période.",
+      "attendu": "Toute opération titres rangée dans la période ⇒ à prouver ; historique de N+1 non rangé : limite écrite dans la preuve du statut (« transfert de titres sans espèces non visible au relevé espèces ») selon le choix de l'avis, jamais passée sous silence.",
+      "piege": true
+    },
+    {
+      "cas": "Piège, solde non nul : relevé de portefeuille vide mais solde du compte titres du journal non nul à la clôture (frais oublié, vente non reliée). Données inventées.",
+      "attendu": "Contrôle faux nommé avec le compte et le sens, jambes à prouver ; jamais un écart compensé ni une écriture ajoutée.",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille avec au moins une ligne de position.",
+      "attendu": "Format de ligne non lu : document à prouver, aucune position déduite ; si un format est lu plus tard : cours moyen du dernier mois non lu, dépréciation à juger, à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "Piège, avis (1) et (2) identiques : deux fichiers d'avis d'opéré d'empreintes différentes et de même contenu, et de même deux copies du relevé de portefeuille ou deux relevés pour le même exercice.",
+      "attendu": "Ce lot ne lit aucun avis d'opéré et n'en cite aucun comme preuve ; relevé en double : règle des doublons du module (un seul compté, l'autre listé) ; deux relevés différents : choix fixé par l'avis ; jamais deux positions additionnées.",
+      "piege": true
+    },
+    {
+      "cas": "Piège, historique coupé en deux fichiers : l'historique imprimé de l'exercice est en deux fichiers (le premier sans la dernière ligne, nombre de mouvements imprimé en tête).",
+      "attendu": "Ce lot ne lit pas l'historique imprimé (la source des quantités reste l'historique CSV rangé) ; le motif de l'entrée portefeuille ne prend aucun de ces fichiers (test) ; un lecteur futur : nombre imprimé différent des lignes lues ⇒ à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "Piège, achat et vente le même jour : l'historique CSV range la vente avant l'achat dans la même journée (ordre de la journée non imprimé). Données inventées.",
+      "attendu": "Aucun ordre deviné dans la journée : le contrôle réutilise l'appariement unique (achat daté au plus tard le jour de la vente, même valeur et quantité) ; jamais une position négative calculée ni un « à prouver » faux pour ce seul ordre.",
+      "piege": true
+    },
+    {
+      "cas": "Piège, coupon imprimé avec une quantité : un paiement de coupon de l'historique porte la quantité détenue à la date de détachement, alors que la position est déjà vendue. Données inventées.",
+      "attendu": "Le coupon n'est jamais compté comme mouvement ni comme position ; seuls les types d'achat et de vente lus par l'appariement comptent ; tout type hors de la table fermée de l'historique ⇒ document à prouver (comportement existant).",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : deux achats successifs avant une vente (position non nulle au second achat).",
+      "attendu": "À prouver : méthode de sortie des titres fongibles non appliquée (coût moyen pondéré, PCG art. 221-2) ; plus-value inchangée en montant, statut à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : position d'ouverture non nulle l'exercice suivant (titres achetés puis gardés).",
+      "attendu": "Quantité d'ouverture lue dans le relevé de portefeuille de clôture de N-1 rangé ; à-nouveau du compte titres non nul sans ce relevé : à prouver « quantité d'ouverture non lue » ; nulle seulement si aucun à-nouveau du compte titres ; jamais zéro fixe.",
+      "piege": true
+    },
+    {
+      "cas": "Données inventées : relevé de portefeuille qui imprime le n° du compte-titres et le nom du titulaire.",
+      "attendu": "Ni le n° ni le nom ne sont gardés dans les faits rangés ni dans le journal (test sur le jeu rangé).",
+      "piege": true
+    },
+    {
+      "cas": "Chelsy et toute entité sans réglage de clôture des titres : passées dans le code du lot.",
+      "attendu": "Journal et liasse identiques au jeu d'avant ; seules les versions changent.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte vide, issu d'OCR, sans la phrase exacte d'absence de ligne ou sans la ligne des totaux, phrase ou totaux en double, plusieurs dates d'arrêté, page « 1 sur N » avec N > 1 non toutes reçues : le lecteur rend le document « à prouver » avec la raison, aucun fait de position ; jamais « vide » par défaut ; le journal garde les jambes à prouver avec la raison du document.",
+    "service_sature": "OneDrive ou la base muet pendant le passage du robot : comportement existant du module (rien rangé, redemandé au passage suivant, empreinte différente refusée) ; jeu absent au calcul du journal ⇒ jambes « à prouver, relevé de portefeuille non rangé », jamais un vert.",
+    "donnee_absente": "Aucun relevé de portefeuille, ou relevé espèces du trou absent, ou historique des titres non rangé : jambes du compte titres « à prouver » avec la raison précise (relevé arrêté après la clôture absent, ou trou non couvert, ou quantités non lues) ; aucune position supposée."
+  },
+  "questions_pour_l_avis": [
+    "Exigence avant le code : le texte officiel du PCG (règlement ANC n° 2014-03, version applicable à l'exercice 2025), art. 221-2, 221-6 et 222-1, est recopié mot pour mot, avec la source (site de l'ANC), la version et sa date, dans la fiche de fin et le _source du réglage ; un résumé ou une paraphrase est refusé. La préparation ne l'a lu que par un résumé automatique : à recopier avant de coder.",
+    "(a) Un relevé de portefeuille arrêté après la clôture, sans mouvement espèces entre les deux, suffit-il à prouver la position au 31/12 (C. com. art. L123-12, inventaire ; PCG art. 222-1) ? Limite : transfert de titres sans espèces non visible ; faut-il exiger l'historique des titres de N+1 couvrant la période ?",
+    "(b) Couverture « arrete » : délai maximal accepté entre la clôture et la date d'arrêté ; choix entre deux relevés pour le même exercice (le plus proche du 31/12, l'autre listé ?).",
+    "(c) Méthode de sortie (PCG art. 221-2, coût moyen pondéré ou premier entré premier sorti) : le code la vérifie seulement (position remise à 0 avant chaque achat), sinon à prouver ; est-ce suffisant ?",
+    "(d) Aucune dépréciation quand la position est nulle (PCG art. 222-1 renvoyant à 221-6) : sans objet, à écrire tel quel.",
+    "(e) TVA du courtage des avis d'opéré : confirmée hors lot."
+  ],
+  "avis_avant_code": {
+    "relecteur": "agent expert-comptable et développeur senior indépendant (avis avant code du 28/12/2026 ; n'a écrit ni la fiche ni la préparation du lot)",
+    "verdict": "pro",
+    "avis": "Verdict pro : 0 GRAVE après corrections portées dans la fiche ; 6 MOYEN corrigés ; 4 FAIBLE. Fiche juste dans son principe : aucun montant ni écriture ne change, seul un statut passe à prouvé, et seulement avec pièce (relevé de portefeuille rangé, historique et relevé des cessions rangés) ET banque (relevé espèces titres chargé) ; tout le reste reste à prouver avec sa raison ; lu une fois = rangé (lecteur unique dans le module lire puis ranger). MOYEN corrigés. M1 : les textes PCG 221-2, 221-6, 222-1 et C. com. L123-12 n'ont pas pu être lus mot pour mot (réseau et outils refusés) : écrits « non vérifié » dans textes_officiels ; condition ajoutée : sans les passages recopiés, ni réglage « cloture » ni règle pro, aucun effet. M2 : la fiche excluait un relevé arrêté au 31/12 même (« dans N+1 ») : fenêtre corrigée, 31/12 inclus. M3 : risque de 2e calcul des quantités ; clotureTitres réutilise l'appariement unique pairesCessions déjà relu pro (inventaire-entite.js), jamais un nouveau calcul de position. M4 : mouvement réglé en janvier d'une opération de décembre : date d'opération OU date de valeur dans le trou ⇒ à prouver (cas 5 élargi). M5 : le lot touche un calcul : règle nouvelle dans config/decisions-compta.json avec expert distinct et regles_comptables (plan_fichiers). M6 : délai en réglage, jamais dans le code. FAIBLE : achat et vente le même jour (cas ajouté) ; coupon portant une quantité (cas ajouté) ; quantité d'ouverture lue dans le relevé de clôture de N-1 (cas 12 précisé) ; contrôle par valeur (ISIN), déjà fait par l'appariement. Réponses. (a) Oui, un relevé arrêté après la clôture prouve la position au 31/12 par remontée (roll-back), si : arrêté du 31/12/N au délai ; relevé espèces chargé et chaîné sur tout le trou, sans aucune ligne (date d'opération ou de valeur) ; appariement complet de l'exercice ; position d'ouverture lue ; balance du compte titres nulle au centime. L'historique titres de N+1 n'est PAS exigé : une sortie de titres sans espèces dans le trou supposerait une position au 31/12, contredite par l'historique de N (table fermée des types) et l'appariement ; s'il est rangé et couvre le trou, toute opération titres du trou ⇒ à prouver ; sinon la limite est écrite dans la preuve du statut. (b) Délai : 31 jours après la clôture, choix d'expert (aucun texte ne fixe ce délai ; plus le trou est court, plus la remontée est sûre), au réglage. Deux relevés : le plus proche du 31/12 décide, les autres sont listés ; s'il est à prouver, tout est à prouver ; doublon de même contenu : règle des doublons du module ; jamais d'addition. (c) Méthode de sortie : suffisant, l'appariement unique (une vente = un seul achat de même valeur et quantité, aucun achat non cédé) rend le coût moyen pondéré et le premier entré premier sorti identiques ; sinon à prouver, jamais un choix de méthode par le code. (d) Position nulle prouvée : dépréciation sans objet, à écrire tel quel ; position non nulle : à prouver (cours du dernier mois non lu). (e) TVA du courtage des avis d'opéré : confirmée hors lot, aucun avis lu ni cité comme preuve. Pannes : complètes (illisible, saturé, absent), toutes vers à prouver avec raison, jamais un vert par défaut."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Base = da3b420b397ef9afddd03e3bdf6a5d009f97ae00, tête du lot FCI-34-attente-cg-2 relu « pro » (docs/lots/LOT-FCI-34-attente-cg-2.json : verdict pro, graves 0, base 8cb91730d2e9f55f05b50557eea36d2f8baf7a6d, relu bc62ebd0a420407f9357634729e6afbd2b88a2bb), qui contient origin/main 8cb91730d2e9f55f05b50557eea36d2f8baf7a6d (git merge-base --is-ancestor, 28/12/2026) et les lots dette-reglee-2 et causes-prets-1 fusionnés par la recette. cg-2 n'est pas encore sur main : ce lot dépend de lui et part avec lui ou après lui (champ depend_de). Lot FCI-34-attente-cg-1 : mis de côté, repris par cg-2, jamais fusionné ici."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé le 28/12/2026 (git fetch, diff merge-base..branche sur api/_compta_faits_documents.js, api/_compta_journal_entite.js, config/classement-entites.json, config/lecteurs.json, config/journal-entites.json, compta/faits/journal-entite.js, compta/faits/journal.js) : aucune branche hors de la base ne touche ces fichiers, sauf claude/lot-fci-34-attente-cg-1 (mise de côté, reprise par cg-2) et claude/dette-reglee-1 (remplacée par dette-reglee-2, déjà dans la base ; absente de main et de recette). origin/recette (21:18), project-thread-*, acquisitions-banque-prise-1 : aucun de ces fichiers. À confirmer par le coordinateur qu'aucun fil nouveau ne les prend pendant le lot."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Le code et ses tests n'utilisent que des données inventées et des réglages du dépôt. Pour l'essai réel et le contrôle en ligne (hors dépôt, sans montant ni n° recopié ici) : relevé de portefeuille trouvé dans OneDrive, texte lisible sans OCR ; relevés espèces titres de la période rangés (releves-faits-v2) ; historique CSV et relevé des cessions rangés (jeux documents-<entité>-titres et -cessions) ; base lisible en lecture seule (préparation /mnt/project-files/refaire-zero/fci/preparation-lot-portefeuille.md § 1). Robot « Journal de banque » (op documentsfaits) pour ranger le relevé après la mise en ligne."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une jambe passe prouvée à tort si un mouvement ou un transfert entre la clôture et l'arrêté est manqué : évité par le relevé espèces exigé chargé sur toute la période, toute opération titres rangée de la période ⇒ à prouver, et la limite écrite dans la preuve. Réglage optionnel par entité : sans « cloture », ancienne raison gardée (Chelsy et autres inchangés, test). Aucune écriture ni montant nouveau. Conflit de versions avec un lot parallèle (journal-4 → journal-5) : numéros relus sur main et recette au moment du code. Lecture du relevé ailleurs que dans le module : interdite, contrôlée par test. Rien de réel dans le dépôt."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (avec sa propre fiche, CLAUDE.md lot 15a) : la clé lignes_a_prouver du compte titres revient, journal-4 revient ; jeux en base en ajout seul, l'ancien jeu journal-4 et les faits rangés restent lisibles ; le fait rangé du relevé de portefeuille, d'une version que plus aucun code ne lit, est sans effet."
+    }
+  },
+  "textes_officiels": {
+    "etat": "NON VÉRIFIÉ au 28/12/2026 (avis avant code). Aucun des quatre textes n'a pu être lu mot pour mot : site de l'ANC refusé par le réseau de la session (403), lecture par un service tiers refusée par le mode auto ; copie OneDrive « 2025 - ANC - Plan comptable général - Règlement 2014-03 (version au 1er janvier 2025) » (.pdf et .txt, dossier juridique de l'autre société) trouvée mais non lisible ici (txt refusé par l'outil, pdf en délai dépassé). Aucun texte n'est recopié ici de mémoire ni par résumé.",
+    "PCG art. 221-2": "non vérifié : à recopier mot pour mot avant le code (source ANC, recueil consolidé, version applicable à l'exercice 2025 : au 1er janvier 2025 ; date de version à noter).",
+    "PCG art. 221-6": "non vérifié : à recopier mot pour mot avant le code (même source et version).",
+    "PCG art. 222-1": "non vérifié : à recopier mot pour mot avant le code (même source et version).",
+    "C. com. art. L123-12": "non vérifié : à recopier mot pour mot avant le code (Légifrance, version en vigueur au 31/12/2025, date de version à noter).",
+    "condition": "Le code peut s'écrire et se tester sur données inventées ; le réglage « cloture » de l'entité (seul interrupteur de l'effet) et la règle de config/decisions-compta.json ne sont posés qu'avec les quatre passages recopiés et leur version. Sinon fin : « fait »: false avec la raison, 25 jambes toujours à prouver."
+  }
+}

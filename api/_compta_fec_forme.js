@@ -20,15 +20,17 @@ import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
 import { lireGroupe } from './_compta_base.js';
 import { CLES as CLES_JOURNAL_LMNP } from './_compta_journal_lmnp.js';
 import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
+import { MOT_FEC_LIBELLES, libellesLisibles } from '../compta/faits/fec.js';
 import { cfgSelonJournal } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 : comptes courants des SCI décidés au journal
 
 const req = createRequire(import.meta.url);
+/** @type {any} */ const REG_LMNP = req('../config/fin-lmnp.json').regularisation;
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 const LMNP = req('../config/journal-entites.json').lmnp;
 const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
 const PCG = req('../config/journal-entites.json').libelles_pcg;
 const LECTEURS = req('../config/lecteurs.json');
-export const VERSION_BRANCHE_LMNP = 'forme-lmnp-1';
+export const VERSION_BRANCHE_LMNP = 'forme-lmnp-2'; // lot fec-libelles-lmnp-4 : jeu fec-libelles N-1 lu
 export const CLE_FORME = (/** @type {string} */ entite, /** @type {number} */ an) => `base-fec-forme:${entite.toLowerCase()}:${an}`;
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -80,11 +82,33 @@ export function cfgFormeLmnp(cfg = LMNP, an = 0) {
   c.natures_pieces = [
     { nature: 'interne', journal: null, debuts: [`dotation-${an}-`, 'regul-1648-', 'regul-418-'] },
     { nature: 'interne', journal: c.passage && c.passage.code ? String(c.passage.code) : '?', debuts: ['passage-ouverture|', 'passage-cloture|'] },
+    // lot fec-forme-2025-1 : affectation du résultat N-1 (affectation.js, égalité exacte) et extournes au 1er janvier des charges à payer de N-1
+    // (extournes-ouverture.js), toutes deux au journal des OD de la config ; entreprise individuelle : pas d'assemblée, la pièce est l'écriture
+    { nature: 'interne', journal: String(REG_LMNP.journal_od), exacts: [`affectation|${an}`], debuts: [`extourne-ouverture-${an - 1}-`] },
     { nature: 'echeancier', journal: c.journal_prets && c.journal_prets.code ? String(c.journal_prets.code) : '?', debuts: [...SOURCES_PRETS] }
   ];
-  const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : [])].map(String);
+  // lot fec-libelles-lmnp-1 : libellé que Mon QG donne lui-même à ses comptes (banque = libellé de son journal, intermédiaire = libellé du journal
+  // des intermédiaires et clé, carte = libellé du journal carte) ; vide ou deux libellés pour un numéro = aucun (libelle-a-verifier)
+  c.libelles_propres = libellesPropres(c);
+  // lot fec-libelles-lmnp-4 : le compte non_rattache (créé par Mon QG) n'est jamais nommé par le cabinet ; PCG d'abord pour attente et virement interne
+  const nr = c.non_rattache && typeof c.non_rattache === 'object' && !Array.isArray(c.non_rattache) && /^\d{3,}$/.test(String(c.non_rattache.compte || '')) ? [String(c.non_rattache.compte)] : [];
+  c.pcg_d_abord = true;
+  const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : []), ...nr].map(String);
   c.reprise = Object.fromEntries(nums.map((n) => [n, n]));
   return c;
+}
+
+/** @param {any} c config de la location meublée @returns {Record<string, string>} */
+function libellesPropres(c) {
+  const t = (/** @type {any} */ x) => (typeof x === 'string' ? x.trim() : '');
+  /** @type {[string, string][]} */ const l = [];
+  for (const [k, n] of Object.entries(c.comptes || {})) l.push([String(n), t(((c.journaux || {})[k] || {}).lib)]);
+  const ji = t((c.journal_intermediaires || {}).lib);
+  for (const [k, n] of Object.entries(c.intermediaires || {})) l.push([String(n), ji && t(k) ? `${ji} - ${t(k)}` : '']);
+  if (c.carte) l.push([String(c.carte), t((c.journal_carte || {}).lib)]);
+  /** @type {Map<string, Set<string>>} */ const m = new Map();
+  for (const [n, lib] of l) { const s = m.get(n) || new Set(); s.add(lib); m.set(n, s); }
+  return Object.fromEntries([...m].filter(([n, s]) => /^\d{3,}$/.test(n) && s.size === 1 && [...s][0] !== '').map(([n, s]) => [n, [...s][0]]));
 }
 
 /** @param {number} an @param {string} entite @param {any} d */
@@ -114,7 +138,7 @@ const lisible = (v) => objet(v) && Array.isArray(v.ecritures) && v.ecritures.len
 /** location meublée @param {number} an @param {any} d */
 async function rangerLmnp(an, d) {
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat()), cle = CLE_FORME('LMNP', an), cles = CLES_JOURNAL_LMNP(an);
-  const [g, f, ancien] = await Promise.all([lireGroupe(depot, cles), jeuDe(faits, 'fec', an - 1), depot.etatLire(cle)]);
+  const [g, f, ancien, fl] = await Promise.all([lireGroupe(depot, cles), jeuDe(faits, 'fec', an - 1), depot.etatLire(cle), jeuDe(faits, MOT_FEC_LIBELLES, an - 1)]);
   const vals = cles.map((k) => g.get(k) ?? null), j = vals[0];
   if (vals.every((x) => !x) && !ancien) return { ok: true, code: 'journal-absent' };
   // groupe : trois clés présentes, même calcul non nul ; toutes absentes = journal effacé
@@ -129,10 +153,16 @@ async function rangerLmnp(an, d) {
   const v = complet ? j.journal : null;
   const erreur = vals.every((x) => !x) ? 'journal-illisible' : !complet ? 'journal-incomplet' : !lisible(v) ? 'journal-illisible' : f.perdu || !avant ? 'fec-avant-illisible' : null;
   const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp(LMNP, an);
-  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP };
+  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP, fec_libelles: /** @type {string | null} */ (null) };
+  // lot fec-libelles-lmnp-4 : libellés du FEC N-1 pris seulement s'ils viennent du même contenu (même doc) que le jeu fec N-1 lu
+  const lv = fl.jeu && fl.jeu.valeur, libs = lv ? libellesLisibles(lv) : null;
+  const libellesAvant = libs && fv && lv.doc === fv.doc ? libs : undefined;
+  if (libellesAvant) sources.fec_libelles = /** @type {any} */ (fl.jeu).cle;
   /** @type {any} */ let contenu = { sources, erreur };
   if (!erreur) {
-    const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren });
+    const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren, libellesPcg: PCG, libellesAvant });
+    if ((fl.jeu && !libs) || fl.perdu) forme.dits['libelles-illisibles'] = 1;
+    else if (fl.jeu && !libellesAvant) forme.dits['libelles-autre-fichier'] = 1;
     // FEC N-1 lu maintenant différent de celui des à-nouveaux du journal : dit, les libellés ne viennent pas du même FEC
     if (((j.sources && j.sources.fec_precedent) ?? null) !== (f.jeu ? f.jeu.cle : null)) forme.dits['fec-avant-change'] = 1;
     contenu = { sources, forme };

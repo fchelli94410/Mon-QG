@@ -90,7 +90,9 @@ test('348-7 : liasse : journal tout égal à la plaquette, mais banque reprise d
   const r = run(statuts);
   assert.equal(Object.values(r.cases).filter((x) => x.statut === 'juste').length, 0);
   assert.equal(r.compteur.justes, 0);
-  assert.ok(r.causes_globales.some((c) => c.startsWith('banque reprise du cabinet : Non prouvé : ')));
+  // lot FCI-34-attente-cg-1 : cause écrite depuis les contrôles rangés (segment fixe, contrôles faux, pièce qui la lève) ; raison du journal entière
+  assert.ok(r.causes_globales.some((c) => c.startsWith('banque reprise du cabinet : mouvements repris du grand livre du cabinet, non prouvés (aucun compte cité) ; ')));
+  assert.ok(statuts.some((s) => s.quoi === 'banque reprise du cabinet' && s.raison.startsWith('Non prouvé : ')));
   assert.ok(!r.causes_globales.some((c) => c.startsWith('contrôles du journal faux')));
   assert.equal(r.cases['2033-A|084'].appli, 1600); // calculée et affichée, jamais juste
 });

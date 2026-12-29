@@ -25,6 +25,11 @@ const DOC = /(?:^|\s)(doc:[0-9a-f]{8,}:[A-Za-z0-9._-]+)(?=\s|$|;)/g;
 /** jetons doc: d'une preuve @param {any} p @returns {string[]} */
 export function docsDe(p) { return typeof p === 'string' ? [...p.matchAll(DOC)].map((m) => m[1]) : []; }
 
+/** preuve par le total imprimé de l'année, sans le versement @param {string} p */
+export const estTotalAnnuel = (p) => /^total-annuel\b/.test(p);
+/** preuve par l'historique des titres ou le relevé des cessions, que cet écran ne sait pas contrôler @param {string} p @param {string[]} docs ses jetons */
+export const estTitres = (p, docs) => /(?:^|\s)fait:historique-titres:/.test(p) || docs.some((d) => LECTEURS_EXCLUS.some((r) => r.test(d.split(':')[2])));
+
 /**
  * Classe une écriture du journal (forme rangée par api/_compta_journal_entite.js).
  * @param {any} e
@@ -41,8 +46,8 @@ export function classerEcriture(e, o) {
     if (c.statut !== 'reliee') return { etat: 'a-prouver', raison: `écriture de banque sans pièce${c.raison ? ` : ${c.raison}` : ''}`, pieces: [] };
     const p = typeof c.preuve === 'string' ? c.preuve : '';
     const docs = docsDe(p);
-    if (/^total-annuel\b/.test(p)) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (total annuel imprimé, versement non imprimé) : ${p}`, pieces: docs };
-    if (/(?:^|\s)fait:historique-titres:/.test(p) || docs.some((d) => LECTEURS_EXCLUS.some((r) => r.test(d.split(':')[2])))) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (titres) : ${p}`, pieces: docs };
+    if (estTotalAnnuel(p)) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (total annuel imprimé, versement non imprimé) : ${p}`, pieces: docs };
+    if (estTitres(p, docs)) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (titres) : ${p}`, pieces: docs };
     if (!docs.length) return { etat: 'a-prouver', raison: p ? `forme de preuve pas encore lue par l'écran : ${p}` : 'écriture de banque sans pièce (preuve non écrite)', pieces: [] };
     const absents = docs.filter((d) => !o.docs.has(d));
     if (absents.length) return { etat: 'a-prouver', raison: `document absent de la base : ${absents.join(' ')}`, pieces: docs };

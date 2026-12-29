@@ -1,0 +1,123 @@
+{
+  "lot": "FCI-32-9",
+  "base": "8de3354809badf684511429b7620573347e0295f",
+  "demande": [
+    "Demande du fil de répartition (étape 32, TVA FCI 2025, 29/12/2026 02:23 UTC), recopiée mot pour mot ; elle ne cite ni montant, ni nom, ni fichier réel (dépôt public ; texte et table des repères hors du dépôt : refaire-zero/fci/lot-32-7-demande.md).",
+    "1. Trimestres : garde le statut « a-prouver », ne touche pas à la ligne 312. Je lis « chaque trimestre à comparer : CA3 introuvable » comme le verdict de comparaison, déjà écrit dans comparaison_ca3. C'est ma lecture, pas un changement de critère : le relecteur neuf de mercredi la verra écrite et tranchera.",
+    "2. Loyers : prends la voie minimale, sans lien ni montant changé. Range le scan par lire_piece_jointe, puis écris la raison vraie : « avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer ». La TVA de ces lignes est la même dans les deux cas. N'utilise pas l'attestation comme preuve : elle est faite après coup et contredit l'avenant.",
+    "3. Fais ce petit lot 32-9 tout de suite sur la base de 32-8, relu, et donne-le au fil Chelsy avant 22 h avec 32-8. S'il n'est pas « pro » à temps, 32-8 part seul.",
+    "Consignes du lot (ajoutées par le chef de lot, hors du message d'origine) : aucun lien, aucun montant, aucun statut changé ; la raison est reprise dans le jeu TVA comme au lot FCI-32-8 ; le scan n'est jamais relu par le code (seul un fait d'existence est lu en base) ; aucune valeur déduite ; fichiers pris par le fil Chelsy non touchés (journal-entite.js, journal.js, od-fin.js, pieces-entite.js, liasse-entite.js, liasse-attente.json, lecteurs.json, bloc CHELSY de journal-entites.json) ; tests avant le code ; relecture par un autre agent ; aucun montant, nom, nom de fichier, chemin ni identifiant OneDrive réel dans le dépôt ; dans la fiche, les tests et les docs : repères [scan d'archives], [empreinte du scan], [date d'effet de l'avenant], [loyer mensuel] ; seule exception, en config (valeurs propres, test T13) : l'empreinte du scan et la date d'effet vue à l'image, avec leur source."
+  ],
+  "existant": "Vérifié le 29/12/2026 sur claude/lot-fci-32-8 (8de3354809badf684511429b7620573347e0295f, relu « pro », pas encore en ligne ; origin/main f366551826883f91a7ad06290266a84620c5d2d1) et en base (SELECT seulement). Rangement : l'outil Mon QG lire_piece_jointe accepte un fichier OneDrive (paramètre fichier = chemin depuis la racine ou lien, api/_outils_notes.js l.237-249 et l.45-48 ; api/_pj.js l.500-522 lireFichierOneDrive) : texte du PDF sinon OCR ; empreinte sha256 des octets rendue seulement si la lecture a réussi (_pj.js l.522) ; garderEmpreintes (_outils_notes.js l.34-43) écrit dans qg_etat la fiche piece_lue:<empreinte> (api/_verite.js l.181-182 clePiece, l.339-346 fusionPiece : noms, le, fichiers { id OneDrive : date }, texte false pour un scan, montants) et texte-piece:<empreinte> (api/_compta_base.js l.677-700 garderTextes : origine ocr). C'est la porte unique déjà exigée par noter_fait_lu (api/_compta_fait_lu.js l.31-34 : piece_lue:<empreinte> présente avec l'id du fichier). Aucune copie dans 212 - Contrats, aucun lecteur, aucune version de lecteur (lecteurs.json non touché). En base le 29/12 : aucune clé piece_lue ni texte-piece pour [empreinte du scan] (scan non rangé) ; jeu documents-fci-loyer 2025 en attestation-loyer-v1, un document contrôlé (a_prouver vide), effet lu [date d'effet de l'attestation]. Classement : les 12 débits FCI de la famille 6 de 2025 ont RAISONS[6] (compta/faits/banque-entite.js l.37, par raisonFamille l.57-62, chaîne de l.266) car l'entrée « loyer » de config/classement-entites.json (l.683-696) a familles [] : jugerLoyers (l.365-386) ne les juge pas (filtre e.familles.includes(6), l.373). TVA : famille 6 = horsChamp (config l.748, piece « bail ») ; compta/faits/ca3-entite.js l.282-285 écrit « hors champ ou exonéré possible, non prouvé : loyer (<texte>), bail en attente » dans rd/manque et une entrée hc « non-prouve » ; la raison du classement n'est pas lue sur cette branche. Chemin des entrées : api/_compta_faits_releves.js l.153-189 rangerClassementEntite (annuelsControles l.168 donne l'entrée « loyer » avec doc et lecture de l'attestation, lectureAttestationLoyer : compta/faits/attestation-loyer.js l.114-120, champ effet) puis rangerTvaEntite (api/_compta_faits_tva.js). Versions actuelles : VERSION_BANQUE_ENTITE banque-entite-15 (banque-entite.js l.25), VERSION_CA3 ca3-entite-8 (ca3-entite.js l.18) ; aucune branche distante n'emploie banque-entite-16 ni ca3-entite-9. Point 1 de la demande : ca3-entite.js l.311-312 (statut du trimestre) et l.49 (comparaison_ca3 « à comparer : CA3 introuvable », déjà écrit sur les 4 trimestres) : rien à coder. Préparation hors dépôt : refaire-zero/fci/preparation-lot-32-9.md et preparation-lot-32-9-b.md.",
+  "preuve_de_fin": "1) Avant le commit de config/classement-entites.json : le scan rangé par un seul appel lire_piece_jointe (fichier OneDrive) ; la réponse porte une empreinte et pas de empreinte_non_gardee ; l'empreinte écrite en config est celle rendue par cet appel (si elle diffère de celle de la préparation, la rendue est écrite et l'écart noté dans la fin) ; SELECT : piece_lue:<empreinte> présente (noms non vides, fichiers avec l'id OneDrive du scan). Appel en échec : rien écrit en config pour l'avenant, point noté fait: false avec la raison ; jamais une 2e lecture, jamais une empreinte non rangée en config. 2) npm test à 0 échec, dont tests/fci-32-9.test.js (valeurs inventées) : chaque cas réel et chaque panne. 3) Sur les vraies données, après recalcul en ligne, du même passage du robot : fin:classement-fci:2025 en banque-entite-16 ET fin:tva-fci:2025 en ca3-entite-9 (autre version = preuve refusée) ; les 12 débits FCI de la famille 6 de 2025 ont une raison de classement qui commence par « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer », suivie de la même suite « ; … ligne de montant opposé … » qu'en banque-entite-15 ; dans le jeu TVA (rd, manque, controle_annuel.causes.lignes), « hors champ ou exonéré possible, non prouvé : loyer (<texte de config>), avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » remplace « …, bail en attente » à l'identique de place (même suite « le <date> » là où ca3-entite-8 l'écrivait) ; statut a-prouver, preuve null, aucune ligne reliée de plus. 4) Inchangés par rapport au jeu banque-entite-15 / ca3-entite-8 du passage d'avant : statuts, preuves, montants et compteurs du classement FCI ; collectée, déductible, cases, statuts des 4 trimestres (a-prouver), comparaison_ca3, entrées hc (non-prouve), gauche, droite, écart annuel et son statut ; classement CHELSY identique hors version ; jeux journal-fci 2025 et journal-chelsy 2025 égaux en montants et en statuts à ceux du passage d'avant (le fil Chelsy reçoit 32-8 et 32-9 ensemble). 5) Point 1 : aucun code, ca3-entite.js l.311-312 inchangées (diff vide), lecture écrite dans le rapport « laissée au relecteur de mercredi ». 6) Point 3 : relecture « pro » et remise au fil Chelsy avant 22 h avec FCI-32-8, ou fait: false « 32-8 parti seul » avec l'heure.",
+  "cas_reels": [
+    {
+      "cas": "Les 12 débits mensuels FCI du loyer du bureau en 2025 (famille 6, compte de l'entrée « loyer »), scan rangé en base et attestation de l'exercice contrôlée dont l'effet lu diffère de la date d'effet de l'avenant vue à l'image et écrite en config.",
+      "attendu": "Classement : raison « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » (année = exercice de l'attestation lue, jamais écrite en dur) ; statut a-prouver ; preuve null. Jeu TVA : « hors champ ou exonéré possible, non prouvé : loyer (<texte de config>), avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » au lieu de « bail en attente » ; entrée hc non-prouve ; TVA, cases, statuts et écart annuel inchangés.",
+      "piege": false
+    },
+    {
+      "cas": "Comment le code sait que l'avenant signé est rangé en base, sans relire le scan.",
+      "attendu": "Seul fait lu : clé piece_lue:<empreinte> de qg_etat (lue par api/_compta_faits_releves.js avec faits.lire, une clé), présente, objet avec noms tableau non vide (même test que raisonEmpreinte, api/_verite.js l.349-351) ; empreinte = champ unique de l'entrée « loyer » FCI en config (64 hexadécimaux, celle rendue par lire_piece_jointe). Le texte OCR (texte-piece:) n'est ni lu ni exigé ; aucun montant ni date tiré du scan par le code. ca3-entite.js reconnaît la partie avenant par une fonction exportée de banque-entite.js (motif ancré au début de la raison, les trois formes seulement, année à 4 chiffres, fin par « : lien à confirmer » puis « ; » ou fin de texte), jamais par égalité de toute la raison ni en relisant la config ou la base ; test avec et sans chaque suite de l.268.",
+      "piege": true
+    },
+    {
+      "cas": "Scan non rangé (état du 29/12 avant le rangement), ou rangement échoué (lecture OCR en erreur, empreinte non gardée).",
+      "attendu": "Raison actuelle gardée partout : RAISONS[6] au classement, « bail en attente » au jeu TVA ; aucun texte « rangé en base » ; jamais un état inventé.",
+      "piege": true
+    },
+    {
+      "cas": "Scan rangé, attestation de l'exercice absente, non contrôlée (a_prouver non vide, autre version du lecteur), ou effet non lu.",
+      "attendu": "Raison sans la partie attestation : « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme) : lien à confirmer » ; reprise de même au jeu TVA ; rien d'autre ne change.",
+      "piege": true
+    },
+    {
+      "cas": "Attestation seule en base (scan non rangé).",
+      "attendu": "Raison actuelle gardée (RAISONS[6], « bail en attente ») : l'attestation n'est jamais une preuve ni un motif de texte nouveau dans ce lot ; familles [] gardé.",
+      "piege": true
+    },
+    {
+      "cas": "Scan rangé, attestation contrôlée dont l'effet lu est égal à la date d'effet de l'avenant écrite en config.",
+      "attendu": "Partie attestation sans « avec une autre date d'effet » : « …, attestation <exercice> en base : lien à confirmer » ; jamais une contradiction affirmée sans les deux dates ; aucun lien.",
+      "piege": true
+    },
+    {
+      "cas": "Date d'effet de l'avenant absente ou illisible en config (pas AAAA-MM-JJ).",
+      "attendu": "La partie attestation n'est pas écrite (on ne sait pas comparer) : forme sans attestation ; test dédié.",
+      "piege": true
+    },
+    {
+      "cas": "Deux scans : la 2e copie d'archives (octets différents, autre empreinte) rangée, ou config qui liste deux empreintes.",
+      "attendu": "Seule l'empreinte unique de config compte : une autre copie rangée ne change rien ; config avec une liste ou une valeur non conforme = entrée ignorée, raison actuelle gardée ; mêmes octets = même empreinte, un seul fait.",
+      "piege": true
+    },
+    {
+      "cas": "Ordre des raisons : une entrée de documents de famille 6 existe sur le compte (convention lue, futur lot), ou la ligne est annulée, ambiguë, déjà reliée.",
+      "attendu": "La raison de jugerLoyers ou l'état existant gagne (chaîne de banque-entite.js l.266 inchangée avant la raison de famille) ; le texte « rangé en base » remplace seulement RAISONS[6] des lignes de la famille 6 de l'exercice, sur le compte de l'entrée qui porte l'empreinte ; jamais une ligne reliée ou annulée rejugée.",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité : CHELSY a aussi un loyer du bureau (entrée convention-loyer, familles [6]) et aucune empreinte d'avenant en config.",
+      "attendu": "Classement CHELSY identique (lignes, statuts, raisons, preuves) hors champ de version ; aucune lecture de base en plus pour CHELSY ; test de non-régression ; jeu journal-chelsy 2025 égal en montants et statuts (journal-entite.js non touché).",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de la famille 6 sur un autre compte de FCI, ou d'un autre exercice que celui du classement.",
+      "attendu": "Aucune ligne hors du compte de l'entrée ni hors de l'exercice ne change ; raison actuelle gardée.",
+      "piege": true
+    },
+    {
+      "cas": "La demande d'origine du lot FCI-32-7 disait 11 loyers ; la base en porte 12 sur l'exercice.",
+      "attendu": "Le nombre vient de la base : 12 lignes attendues dans la preuve de fin ; aucun code.",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle annuel et trimestres recalculés en ca3-entite-9 sur les mêmes entrées qu'en ca3-entite-8.",
+      "attendu": "Seuls les textes des 12 lignes changent (rd, manque, causes.lignes) ; gauche, droite, écart, statuts des cases et des 4 trimestres, comparaison_ca3, compteurs et hc égaux (test qui compare les deux) ; le Set des raisons ne fusionne pas deux lignes de dates différentes.",
+      "piege": true
+    },
+    {
+      "cas": "Point 1 de la demande : statut des trimestres et ligne 312 de ca3-entite.js.",
+      "attendu": "Aucun code : l.311-312 inchangées (diff vide) ; la lecture « verdict de comparaison = comparaison_ca3 » est écrite dans le rapport et la fin comme « lecture laissée au relecteur de mercredi », jamais comme critère coché.",
+      "piege": false
+    },
+    {
+      "cas": "Jeu journal-fci 2025 qui lit le classement (journal-entite.js pris par le fil Chelsy, non touché).",
+      "attendu": "Montants et statuts égaux à ceux du jeu calculé sur banque-entite-15 au même passage du robot (nombres donnés dans la fin) ; journal-entite.js non modifié.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fiche piece_lue illisible (pas un objet, noms absent ou vide) = scan tenu pour non rangé : raison actuelle gardée ; lecture du scan par lire_piece_jointe en erreur ou OCR vide (aucune empreinte rendue) = rien rangé, rangement noté fait: false avec la raison, jamais réessayé par une autre porte ni relu ensuite par le code ; lecture de l'attestation sans effet = forme sans attestation ; jamais « undefined » ni texte tronqué.",
+    "service_sature": "Base saturée ou muette pendant la lecture de piece_lue : erreur rendue, classement non calculé pour ce passage (le jeu banque-entite précédent et le jeu TVA précédent restent actifs, écriture en bloc) ; jamais traité comme « non rangé » (le texte ne bascule pas d'un passage à l'autre) ; le robot réessaie au passage suivant. OneDrive ou OCR saturé au rangement : rien rangé, à refaire une fois par lire_piece_jointe.",
+    "donnee_absente": "Empreinte absente de la config : aucune lecture de base, raison actuelle. Scan non rangé : raison actuelle. Jeu documents-fci-loyer absent ou d'une autre version : forme sans attestation. Jeu classement absent : TVA non calculée comme aujourd'hui (précédent gardé). Aucun 0, aucun montant ni date déduit ; le scan n'est jamais cité comme lu par programme."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (expert-comptable et développeur), distinct de l'auteur du lot, avis du 29/12/2026",
+    "verdict": "pro",
+    "avis": "Pro, 0 GRAVE, 4 MOYEN appliqués dans cette fiche avant le code. Point 1 juste : statut a-prouver exact (lignes hors champ toujours dans le manque), comparaison_ca3 déjà écrit, aucun code, lecture laissée au relecteur de mercredi. Point 2 : voie minimale sans lien, preuve ni montant ; rangement par l'outil lire_piece_jointe (porte unique, écriture en base hors code du lot) ; le code lit seulement la clé piece_lue de l'empreinte de config. Date d'effet : option « date vue à l'image, en config avec sa source » retenue, seule fidèle au texte dicté ; lue dans la pièce, jamais déduite ; ne choisit que la forme du texte, absente ou mal formée = forme sans attestation. Empreinte : pas un secret, valeur propre en config (T13). MOYEN appliqués : raison reconnue par motif ancré (suffixe l.268 de banque-entite.js), exception config écrite dans la consigne dépôt public et acte nommé, journal-chelsy comparé, empreinte rendue par l'appel avant le commit de config. Cas et pannes complets : base muette jamais lue comme non rangé, attestation jamais preuve, CHELSY et autres comptes inchangés. Fichiers du fil Chelsy non touchés."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "FCI-32-8 relu « pro » (0 GRAVE), fiche de fin commitée : claude/lot-fci-32-8 tête 8de3354809badf684511429b7620573347e0295f = base de ce lot ; il part avec ou avant ce lot (demande point 3). Jeux classement-fci, tva-fci et documents-fci-loyer 2025 présents en base (SELECT du 29/12/2026)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git fetch origin le 29/12/2026 puis diff merge-base..branche des 60 dernières branches claude/ : seules lot-fci-32-8 (base de ce lot), lot-fci-32-5 (périmée, remplacée par FCI-32-6) et lot-fci-34-portefeuille-1 (config/classement-entites.json, ajout d'une entrée après « conventions », l.707, hors de l'entrée « loyer » l.683-696 : fusion automatique attendue, vérifiée au moment de fusionner) touchent les fichiers du lot. Fichiers du lot : compta/faits/banque-entite.js (raison de la famille 6, VERSION_BANQUE_ENTITE → banque-entite-16), compta/faits/ca3-entite.js (branche horsChamp l.282-285, VERSION_CA3 → ca3-entite-9 ; l.311-312 non touchées), api/_compta_faits_releves.js (lecture d'une clé piece_lue), config/classement-entites.json (entrée « loyer » FCI : empreinte et date d'effet vue de l'avenant, phrase fausse du _source corrigée ; familles [] gardé), tests/fci-32-9.test.js (nouveau), tests dont la version attendue change, docs/PLAN-RECONSTRUCTION-AVANCEMENT.md. Non touchés (pris par le fil Chelsy) : journal-entite.js, journal.js, od-fin.js, pieces-entite.js, liasse-entite.js, liasse-attente.json, lecteurs.json, bloc CHELSY de journal-entites.json ; ni convention-loyer.js ni attestation-loyer.js."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Scan vu dans OneDrive, 90 - Archives (lecture seule, 29/12/2026) ; lire_piece_jointe disponible (outil Mon QG, lecture OneDrive par chemin) ; base lue par SELECT ; aucune clé ni accès nouveau. Le rangement est fait une fois par l'auteur avant la preuve en ligne."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lien ou preuve glissé par l'attestation (refusé : familles [] gardé, preuve null, test) ; statut ou TVA changé (test qui compare ca3-entite-8 et ca3-entite-9) ; texte qui bascule si la base est muette (erreur rendue, jamais « non rangé ») ; 2e lecture du scan (le code ne lit que la clé piece_lue) ; autre entité touchée (CHELSY comparé) ; ligne 312 touchée (diff vide vérifié) ; valeur réelle dans le dépôt (tests aux valeurs inventées ; empreinte et date en config seulement, avec leur source) ; conflit de config avec lot-fci-34-portefeuille-1 (hunks séparés)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert (avec sa fiche) puis recalcul du robot ; les jeux banque-entite-15 et ca3-entite-8 restent en base pour comparer ; la pièce rangée (piece_lue) reste en base sans effet si le code est retiré."
+    }
+  },
+  "limites": "Point 1 : aucun code ; la lecture « chaque trimestre à comparer : CA3 introuvable = comparaison_ca3 » est celle du coordinateur, laissée au relecteur neuf de mercredi ; le statut des trimestres reste a-prouver. La date d'effet de l'avenant (dernier acte du scan, imprimée à deux chiffres d'année) est vue à l'image (manuscrit, OCR faux) et écrite en config avec sa source : elle ne sert qu'à choisir la forme du texte, jamais un lien ni un montant. Le lien des 12 loyers reste à confirmer (voie 1 ou 2 de la préparation, accord de Franck)."
+}

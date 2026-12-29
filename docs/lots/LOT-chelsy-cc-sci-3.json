@@ -1,0 +1,170 @@
+{
+ "lot": "chelsy-cc-sci-3",
+ "objet": "Relevé du compte courant de la société chez une SCI rangé une fois (sorte cc, cc-entite-v1) et rapproché au centime par une seule fonction (cc-sci.js › rapprocherCc) : raisons seules de la jambe QP et des lignes de banque famille 10, aucun statut changé ; journal-6, liasse-attente-8, liasse-entite-42 ; reprise de chelsy-cc-sci-2 sous ce nom, même code au nom du lot près",
+ "auteur": "agent codeur du lot chelsy-cc-sci-3",
+ "relecteur": "relecteur neuf de la reprise cc-sci-3, 29/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Premier relecteur du code de cc-sci-3, 29/12/2026 : verdict « non » pour le seul échec du npm test complet (tests/ecrans-gardes.test.js « 49-2 », Playwright, délai dépassé sous la charge), zéro GRAVE ; écran hors lot, fichier relancé seul tout vert ; aucun code changé ensuite."
+  }
+ ],
+ "regles_comptables": "aucune : raisons seules, aucun statut ni montant changé ; règle chelsy-qp-sci-decision-ag appliquée telle quelle (contrepartie à prouver) ; config/decisions-compta.json absent de git diff base..relu ; la règle « inscription lue au compte courant chez la SCI vaut paiement » est soumise à l'utilisateur et sera le lot B",
+ "regles_en_attente": [],
+ "tests_changes": [
+  {
+   "fichier": "tests/causes-prets-1.test.js",
+   "test": "Journal complet avant et après le lot",
+   "raison": "Empreintes FIGE recalculées : seul le champ « moteur » passe de journal-5 à journal-6 ; vérifié par le relecteur de chelsy-cc-sci-2, code identique au nom près : les douze jeux, moteur remis à journal-5, redonnent les douze empreintes d'avant."
+  },
+  {
+   "fichier": "tests/chelsy-qp-preuve-pv.test.js, tests/chelsy-c2-compteur.test.js, tests/liasse-attente-cases-2.test.js et les autres fichiers de test touchés",
+   "test": "chaînes de version, SORTES, liste et papiers permis",
+   "raison": "Versions journal-6, liasse-entite-42, liasse-attente-8 ; SORTES avec cc ; papier P-QP-PAIEMENT ajouté et papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV élargis : effet demandé par la fiche, aucun contrôle retiré."
+  }
+ ],
+ "tests_retires": [],
+ "limites": [
+  "MOYEN de la relecture : passage « depuis la base » refusé (jeu-absent cc) tant qu'un passage complet n'a pas rangé le jeu cc ; nuit rouge pour la société, journal en place gardé, aucun chiffre faux ; passage complet Chelsy 2025 à lancer le jour de la mise en ligne, avant la nuit.",
+  "MINEUR de la relecture : dans od-fin.js, une pièce imprimée hors filtre PIECE laisse l'écriture hors « prises » ; reprise possible par une ligne de banque famille 10 ; rare, aucun statut ne change.",
+  "Panne « service saturé » prouvée par un essai hors dépôt seulement (reprise de chelsy-cc-sci-2).",
+  "FAIBLE F1 : QP ambiguë = case bloquante au compteur (sens prudent, statut inchangé).",
+  "FAIBLE F2 : relierReglements écarte une ligne dont la raison a changé ; sans effet tant qu'aucun compte courant n'est dans reglements.comptes.",
+  "FAIBLE F3 : dénomination contenant « - » entouré d'espaces : refus, jamais un faux accord."
+ ],
+ "base": "02297f24a0e4b4950ef8b25e3ca7a1668c880f6d",
+ "relu": "080ea2c0c85accf5a16a6794f83774cbac6687fe",
+ "rapport": "docs/lots/LOT-chelsy-cc-sci-3-relecture.md",
+ "rapport_sha256": "7cb6d9403aaf826cb40edadd374057b3f91afb7a206997abfa4b9dc0c918d633",
+ "fin": {
+  "points": [
+   {
+    "demande": "Lot A SEULEMENT (fil Planifier, étape 79, enquête refaire-zero/chelsy/79-papiers-absents-2912.md) : le relevé du compte courant de la société chez une SCI (extrait du grand livre de la SCI, dans OneDrive) est rangé une fois (nouvelle sorte « cc » du module compta/faits/pieces-entite.js, « lu une fois = rangé en base ») et rapproché au centime des lignes du journal de la même SCI. AUCUNE RÈGLE NOUVELLE : aucun statut ne change.",
+    "fait": true,
+    "preuve": "compta/faits/cc-sci.js (lireReleveCc, rapprocherCc), compta/faits/pieces-entite.js (sorte cc, faits cc-entite-v1, jeu cc-<e>), od-fin.js et journal-entite.js : raisons seules ; tests cc-1, cc-3, cc-11, cc-13 (deepEqual des statuts avant et après) ; essai réel : docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Jambe de compte courant de la quote-part de SCI (QP-<sci>) : statut « a-prouver » GARDÉ ; seule la RAISON change quand le relevé porte, à la date de l'AG du PV, une inscription du même montant au centime en sens opposé : segment « relevé lu » (date, pièce imprimée) puis ce qui manque encore : paiement en banque de la quote-part, ou le oui de Franck à la règle soumise (carte posée le 29/12/2026, en attente). L'écriture QP reste « a-prouver ».",
+    "fait": true,
+    "preuve": "od-fin.js › raisonQpReleve (segmentReleveCc puis PAPIER_QP_PAIEMENT), statut « a-prouver » de l'écriture et de la jambe gardé ; tests cc-11 (statuts deepEqual, date différente = raison actuelle) et cc-10 ; essai réel sci-1 : raison nouvelle obtenue, statut inchangé (docs/essais/LOT-chelsy-cc-sci-3.json, code 16450044206e020640d4c508724def71fc5cb4ea) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Ligne de banque famille 10 du même compte courant : statut « a-prouver » GARDÉ ; seule la RAISON change si le relevé porte le même montant en sens opposé à N jours au plus : « mouvement lu au relevé du compte courant chez la SCI (date, pièce) ; à fournir : convention d'avance en compte courant signée ».",
+    "fait": true,
+    "preuve": "journal-entite.js : lignes famille 10 dont la raison est encore celle du classement, contrepartie = compte courant ou sous-compte de la SCI, raisonFamille10Lue (cc-sci.js) ; statut gardé ; tests cc-13 (statuts deepEqual, N et N+1) et cc-7 ; essai réel : ligne de novembre rapprochée à un jour, raison nouvelle (docs/essais/LOT-chelsy-cc-sci-3.json) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Passage en « prouve » (QP et famille 10) = lot B futur, après le oui de Franck sur la carte du 29/12/2026 ; hors de ce lot.",
+    "fait": true,
+    "preuve": "Aucun passage en « prouve » dans git diff base..relu : rapprocherCc ne touche aucun statut, config/decisions-compta.json non touché (git diff --stat) ; tests cc-11 et cc-13 ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Générique par SCI : réglage pieces.<E>.sci.liste[i].cc et od.sci.cc (config/journal-entites.json), aucun nom en code ; config/chelsy.json, config/fci.json, config/comptes-suivis.json, config/liasse_is.json et config/decisions-compta.json non touchés.",
+    "fait": true,
+    "preuve": "Réglages pieces.CHELSY.sci.liste[0].cc et od.sci.cc dans config/journal-entites.json, aucun nom en code ni en test (textes inventés) ; config/chelsy.json, fci.json, comptes-suivis.json, liasse_is.json, decisions-compta.json absents de git diff base..relu ; test cc-14 (reglagesPiece générique) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Liasse (MOYEN 5, choix : AJOUT) : la nouvelle raison de la jambe QP reste « en attente d'un papier nommé » : papier P-QP-PAIEMENT et contexte lié reconnu « releve-cc-sci » ajoutés à config/liasse-attente.json, version liasse-attente-8 (6 sur main, 7 sur portefeuille-1), codé après la fusion de portefeuille-1.",
+    "fait": true,
+    "preuve": "config/liasse-attente.json version liasse-attente-8 : P-QP-PAIEMENT (motif ancré sur PAPIER_QP_PAIEMENT), C-QP-RELEVE-CC (reconnaisseur releve-cc-sci de liasse-etape38.js, papiers permis P-QP-PAIEMENT seul) ; test cc-12 : case de la QP « en attente », famille 10 bloquante, segment en double bloquant ; liasse-entite-42 ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   },
+   {
+    "demande": "Élargissement du 29/12/2026 après l'essai réel refusé (docs/essais/LOT-chelsy-cc-sci-3.json) : forme réelle du relevé. Dénomination imprimée = segment après le dernier séparateur « - » (tiret entouré d'espaces) de la tête (code du dossier du cabinet retiré), puis une forme sociale en tête retirée si elle est dans la LISTE FERMÉE od.sci.cc.formes_tete (config, ex. [\"SCI\"]), des deux côtés (tête et dénomination du PV), au plus une ; associé du PV : un préfixe de forme retiré s'il est dans la LISTE FERMÉE od.sci.cc.formes_associe (config, ex. [\"Société\"]) avant le contrôle « libellé contient » ; rien d'autre retiré ; tout le reste égal après normalisation (nomAgent), sinon relevé refusé. Liste absente = vide (rien retiré) ; liste illisible = relevé refusé. Aucun statut ne change.",
+    "fait": true,
+    "preuve": "cc-sci.js › segmentTete (dernier « - » entouré d'espaces), sansForme et listeFormes (listes fermées od.sci.cc.formes_tete et formes_associe lues en config ; absente = vide ; illisible = refus) ; tests cc-forme-1 (vu rouge avant le code, commit de tests du lot), cc-forme-2, cc-forme-3 ; essai réel refait sans forçage : identité acceptée, statuts inchangés (docs/essais/LOT-chelsy-cc-sci-3.json, code 16450044206e020640d4c508724def71fc5cb4ea) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel sci-1 : relevé trouvé (extrait du grand livre de la SCI) : à-nouveau au 01/01 (journal imprimé AN), inscription de la quote-part au 30/06 (date de l'AG du PV), mouvement de novembre, Total.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Essai refait le 29/12/2026 après l'élargissement de la fiche, sur le VRAI relevé (texte pdftotext -layout du PDF OneDrive, lecture seule), le vrai fait pv-sci de sci-1 (clé exacte) et les vraies lignes du jeu journal Chelsy 2025 actif, config réelle (od.sci.cc.formes_tete, od.sci.cc.formes_associe), SANS forçage. lireReleveCc : accepté (période = exercice, un seul bloc, compte imprimé = compte réglé, Total = somme des lignes au centime, dernier solde progressif = solde du Total, à-nouveau en journal AN). rapprocherCc : sci-1 « lu » (identité contrôlée : segment après le dernier « - » de la tête, forme sociale de la liste fermée retirée, égal au nom du PV ; libellé du compte contient l'associé du PV sans son préfixe de forme ; SIREN du fait = SIREN de config) ; quote-part rapprochée (date égale à l'AG, pièce imprimée, montant au centime, sens opposé) ; ligne famille 10 rapprochée (écart d'un jour, sens opposé) ; à-nouveau jamais pris ; sci-2 et sci-3 « absent ». Raisons obtenues : QP « à prouver : contrepartie du produit au compte courant, sans paiement en banque ; relevé du compte courant de la société chez la SCI lu : inscription du <date de l'AG>, pièce « <pièce> », même montant au centime en sens opposé ; à fournir : paiement en banque de la quote-part (il peut ne jamais exister …), ou décision de l'utilisateur sur la règle soumise … ; l'écriture reste « à prouver » … ; produit seul prouvé » ; famille 10 « mouvement lu au relevé du compte courant chez la SCI (<date>, pièce <pièce>) ; à fournir : convention d'avance en compte courant signée ». Statuts : rapprocherCc ne touche aucun statut (QP et famille 10 restent « a-prouver »)."
+   },
+   {
+    "cas": "Cas réel sci-2 : aucun relevé ; seul le solde au 31/12 est imprimé dans le rapport spécial du PV.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai jeu essayé : sci-2 « absent » (« relevé du compte courant chez la SCI non rangé »), aucun résultat ; test cc-9 vert."
+   },
+   {
+    "cas": "Cas réel sci-3 : perte de la SCI, aucun relevé, aucune écriture de quote-part.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai jeu essayé : sci-3 « absent », rien rapproché, aucune écriture créée (rapprocherCc ne crée rien)."
+   },
+   {
+    "cas": "Relevé sans SIREN imprimé : seuls la dénomination de la SCI en tête et le libellé du compte (nom de la société) sont imprimés.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai relevé (sans SIREN imprimé) : identité contrôlée par valeurs lues seulement (dénomination du fait pv-sci, associé du fait, SIREN du fait = config) : acceptée sans forçage après l'élargissement. Tests cc-4, cc-5 et cc-forme-1 à 3 verts (fait absent, autre SIREN, autre associé, PV non listé : refus)."
+   },
+   {
+    "cas": "Dénomination imprimée avec un chiffre et une lettre séparés d'un espace (forme inventée « SCI LES 9 X ») alors que le PV lu porte la forme collée (« LES 9X »), ou avec la forme sociale en tête d'un seul côté.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Tests cc-4 (espace chiffre-lettre égal ; forme d'un seul côté refusée sans liste en config) et cc-forme-1/2 verts (forme d'un seul côté acceptée seulement si dans od.sci.cc.formes_tete ; forme hors liste et deux formes refusées) ; cc-5 et cc-forme-3 (formes distinctes, y compris une fois la forme retirée). Vrai relevé : forme sociale d'un seul côté, dans la liste fermée : accepté."
+   },
+   {
+    "cas": "Forme réelle (essai du 29/12/2026) : tête imprimée « <code du dossier du cabinet> - <forme sociale> <nom> » alors que le fait pv-sci porte « <nom> » seul ; associé du fait « <forme> <nom de la société> » (ex. « Société … ») alors que le libellé du compte imprime « C/C <nom de la société> ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai relevé (tête avec code de dossier, tiret, forme sociale puis nom ; PV au nom seul ; associé du PV préfixé de sa forme ; libellé « C/C » + nom) : identité acceptée sans forçage avec la config réelle. Tests cc-forme-1 (forme réelle anonymisée, vue rouge avant le code ; sans listes en config : refus), cc-forme-2 (forme hors liste, deux formes, autre nom, préfixe d'associé hors liste, liste illisible : refus ; associé sans préfixe : accepté) et cc-forme-3 (listes lues en config réelle) verts. Statuts inchangés."
+   },
+   {
+    "cas": "Date de banque J+1 par rapport à l'écriture de la SCI (cas réel de novembre) ; N = 3 jours calendaires lu en config (od.sci.cc.ecart_jours).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vraie ligne de banque et vraie écriture de la SCI : écart d'un jour, rapprochée sans forçage (essai refait après élargissement) ; tests cc-7 et 51t verts (N et N+1, N absent ou illisible)."
+   },
+   {
+    "cas": "Ligne d'à-nouveau du relevé (01/01, journal imprimé AN) du même montant qu'une ligne de banque famille 10 de début janvier, ou qu'une quote-part.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai relevé : la ligne du 01/01 est lue avec le journal AN (layout -layout à espaces simples lu correctement), jamais prise ; test cc-7 vert (à-nouveau jamais rapprochable, journal illisible le premier jour = refus)."
+   },
+   {
+    "cas": "Libellé « remboursement » alors que le sens lu augmente la dette de la société (cas réel de novembre).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Vrai relevé : sens lu par le solde progressif (débit chez la SCI), libellé non lu pour le sens ; sens opposé à la ligne de banque vérifié sans forçage (essai refait). Test cc-6 vert (même sens = rien)."
+   },
+   {
+    "cas": "Deux écritures de la SCI du même montant au centime dans la fenêtre (ou deux lignes de banque pour une écriture).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Test cc-8 vert (ambigu, « plusieurs », une écriture ne sert qu'une fois)."
+   },
+   {
+    "cas": "Inscription du même montant que la QP mais à une autre date que l'AG.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Test cc-6 vert ; vrai relevé : inscription à la date de l'AG du PV (égale)."
+   },
+   {
+    "cas": "Relevé d'une autre année (période imprimée ≠ exercice) ou période non imprimée.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Test cc-2 vert ; vrai relevé : période imprimée lue et égale à l'exercice."
+   },
+   {
+    "cas": "Relevé d'une autre SCI, ou ligne d'un compte d'une autre SCI.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Tests cc-5 et cc-6 verts (autre compte : rien)."
+   },
+   {
+    "cas": "PDF scanné sans texte.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Test cc-2 (texte vide : refus) vert ; le vrai PDF porte du texte."
+   },
+   {
+    "cas": "Total imprimé ≠ somme des lignes, ou solde final ≠ dernier solde progressif, ou une ligne du bloc refusée.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Test cc-2 vert ; vrai relevé : contrôles passés (lignes « Total Classe », « Total des Mouvements », « Total du Grand-Livre » sans effet)."
+   },
+   {
+    "cas": "Deux copies du même relevé dans deux dossiers OneDrive.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-chelsy-cc-sci-3.json (code 16450044206e020640d4c508724def71fc5cb4ea) : Essai hors dépôt (rangerPiecesEntite avec liste et base simulées, aucune écriture) : deux fichiers au motif = « plusieurs pièces au motif du relevé … : rien écrit » ; motif réel de config testé sur le nom réel : un seul fichier capté, dossier réglé = dossier réel."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests cc-2 (texte vide, sans période, sans bloc, sans Total, Total ≠ somme, solde final ≠ dernier solde progressif : refus du relevé entier) et cc-3 (refus gardé dans un fait, aucun relevé au jeu, « à prouver ») ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert.",
+   "service_sature": "Essai hors dépôt seulement (docs/essais/LOT-chelsy-cc-sci-3.json) : base simulée muette à la lecture du jeu = rangerPiecesEntite échoue avec l'erreur, rien écrit ; chemin d'écriture inchangé (faits.ajouter, ajout seul) ; pas de test du dépôt pour ce cas.",
+   "donnee_absente": "tests cc-9 (jeu ou relevé absent : rien rapproché), cc-7 (N absent ou illisible : aucune ligne de banque), cc-4 (fait pv-sci absent : refus), cc-14 (réglage cc absent : reglagesPiece null, sorte facultative sautée) ; limite (MOYEN de la relecture) : au passage « depuis la base », le jeu cc-<e> jamais rangé fait refuser la société (jeu-absent, journal en place gardé, aucun chiffre faux) jusqu'au premier passage complet ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert."
+  },
+  "tests": "relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/chelsy-cc-sci.test.js dix-huit tests, zéro échec ; npm test complet : un seul échec, écran hors lot (tests/ecrans-gardes.test.js « 49-2 », délai dépassé sous la charge), fichier relancé seul : tout vert ; git diff du code de chelsy-cc-sci-2 au code de ce lot, hors docs : nom du lot seul.",
+  "retour_arriere": "git revert des commits de code du lot (fiche gardée) : sorte cc, cc-sci.js, réglages cc et liasse-attente-8 retirés ; VERSION_JOURNAL et VERSION_LIASSE_ENTITE montées au numéro libre suivant pour réécrire les jeux ; faits cc-entite-v1 déjà rangés sans effet. Aucune donnée en base modifiée à la main.",
+  "controle_en_ligne": "Le jour de la mise en ligne, AVANT la nuit suivante : un passage complet de la société pour l'exercice jugé (sinon la nuit « depuis la base » la refuse : jeu-absent cc, MOYEN M1). Puis : Après le passage Chelsy 2025 suivant la mise en ligne : doc et faits cc-entite-v1 du relevé de sci-1 rangés sans refus ; jeu journal Chelsy 2025 le plus récent lu par clé exacte : version journal-6 ; QP-sci-1 (OD n° 6) et sa jambe 468 « a-prouver », raison nouvelle (segment relevé lu, papier P-QP-PAIEMENT) ; ligne de banque famille 10 de sci-1 (BQ1 n° 41) « a-prouver », raison nouvelle (convention seule) ; toutes les autres écritures, TOUS les statuts, raisons et montants identiques au jeu journal-5 précédent ; nombre d'écritures, balance et totaux deepEqual ; liasse-appli recalculée : case de la QP « en attente », compteur bloquant inchangé ou expliqué ligne à ligne. Journaux du robot lus, rien modifié."
+ },
+ "controle_en_ligne": "Le jour de la mise en ligne, AVANT la nuit suivante : un passage complet de la société pour l'exercice jugé (sinon la nuit « depuis la base » la refuse : jeu-absent cc, MOYEN M1). Puis : Après le passage Chelsy 2025 suivant la mise en ligne : doc et faits cc-entite-v1 du relevé de sci-1 rangés sans refus ; jeu journal Chelsy 2025 le plus récent lu par clé exacte : version journal-6 ; QP-sci-1 (OD n° 6) et sa jambe 468 « a-prouver », raison nouvelle (segment relevé lu, papier P-QP-PAIEMENT) ; ligne de banque famille 10 de sci-1 (BQ1 n° 41) « a-prouver », raison nouvelle (convention seule) ; toutes les autres écritures, TOUS les statuts, raisons et montants identiques au jeu journal-5 précédent ; nombre d'écritures, balance et totaux deepEqual ; liasse-appli recalculée : case de la QP « en attente », compteur bloquant inchangé ou expliqué ligne à ligne. Journaux du robot lus, rien modifié."
+}

@@ -55,19 +55,19 @@ test('lot base 2 : rangerFec range en bloc, 2e passage = 0 téléchargement et 0
   let f = { ...fichier }, octets = octets1252;
   const d = { faits, choisir: async () => f, telecharger: async () => { telecharges++; return octets; }, maintenant: new Date('2026-12-01T00:00:00Z') };
   const r1 = await rangerFec('jeton', 2025, d);
-  assert.equal(r1.lignes, 4); assert.equal(r1.ecrites, 7); // doc + 4 faits + jeu + fin
+  assert.equal(r1.lignes, 4); assert.equal(r1.ecrites, 9); // doc + 4 faits + jeu + fin ; lot fec-libelles-lmnp-4 : + jeu fec-libelles + sa fin
   const r2 = await rangerFec('jeton', 2025, { ...d, maintenant: new Date('2026-12-01T01:00:00Z') });
   assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0); assert.equal(telecharges, 1);
   // même contenu re-déposé (date changée) : téléchargé une fois, aucun nouveau doc ni fait ; seul le jeu (fichier lu) et sa fin
   f = { ...fichier, modifie: '2026-12-03T10:00:00Z' };
   const r3 = await rangerFec('jeton', 2025, { ...d, maintenant: new Date('2026-12-01T02:00:00Z') });
-  assert.equal(r3.ecrites, 2); assert.equal((await faits.tranche('fait:fec:')).length, 4);
+  assert.equal(r3.ecrites, 4); assert.equal((await faits.tranche('fait:fec:')).length, 4); // lot fec-libelles-lmnp-4 : jeux fec et fec-libelles + leurs fins
   assert.equal((await rangerFec('jeton', 2025, { ...d, maintenant: new Date('2026-12-01T02:30:00Z') })).ecrites, 0);
   // vraie correction du cabinet : nouveau doc, nouveaux faits à côté des anciens, nouveau jeu actif
   octets = Buffer.from(FEC.replace('100,00', '101,00').replace('\t100\t', '\t101\t'), 'latin1');
   f = { ...fichier, modifie: '2026-12-04T10:00:00Z' };
   const r4 = await rangerFec('jeton', 2025, { ...d, maintenant: new Date('2026-12-01T03:00:00Z') });
-  assert.equal(r4.ecrites, 7);
+  assert.equal(r4.ecrites, 9); // lot fec-libelles-lmnp-4 : + jeu fec-libelles + sa fin
   const actif = await faits.jeuActif('fec', 2025);
   assert.deepEqual(actif.valeur.totaux['706100'], { debit: 0, credit: 10100, lignes: 1 });
   assert.equal((await faits.tranche('fait:fec:')).length, 8, 'les anciens faits restent (ajout seul)');

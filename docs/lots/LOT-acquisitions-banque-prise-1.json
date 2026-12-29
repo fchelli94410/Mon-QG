@@ -1,0 +1,126 @@
+{
+ "lot": "acquisitions-banque-prise-1",
+ "objet": "Ligne de banque qui paie au centime un achat du FEC au verdict prouve-banque (même compte, sans réutilisation) plus relistée comme achat vu seulement en banque ; aucun montant écrit ne change.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent a01b0f751533400e7 (non) puis agent ad5f3e4427d005940 (neuf, pro)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d62a32f9428ec2bd03dcf76b13b869eca9500b90",
+ "relu": "5f1b340e3fb514439c24e5887bbd6fe0f392f8d8",
+ "rapport": "docs/lots/LOT-acquisitions-banque-prise-1-relecture.md",
+ "rapport_sha256": "bb975964899717fbc36e80047c25896fbea82e0245fe296aa3263731e41a7b54",
+ "refus": [
+  {
+   "raison": "relecture 1 (a01b0f751533400e7) : raison écrite sans R(…) dans lignePrise, test de liste fermée rouge ; corrigé en c439ff1f, relu « pro »"
+  }
+ ],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seule la liste des achats perd un double, aucune écriture ne change.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Recalés : version acquisitions-24 dans compta-lotA58c, compta-lotA5a2a2d, compta-lotA5a2a2e, compta-lotA5a4-regles, compta-lotA5a4b-corrections, compta-lotA5a5c-sans-suivant, compta-lotA5a6 ; compta-lotA23b : la ligne de paiement d'un verdict prouve-banque n'est plus relistée (assertion plus stricte).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 16 h 49 UTC : « À toi : fin d'année (achats comparés au tableau, sorties et cessions, familles non calculées), comparaison avec le cabinet, comptes sans cause (d'abord les 14 dus à l'appli et les 8 faux écarts), causes des prêts. »",
+    "fait": true,
+    "preuve": "Fin d'année : le seul blocage de la famille dotations en 2025 (achat compté deux fois, mesuré en base) est corrigé dans ce lot. Comptes sans cause et comparaison au cabinet : lots suivants (reste)."
+   },
+   {
+    "demande": "Même message : « Commence par la fin d'année et les comptes sans cause : ce sont elles qui tiennent aussi les dotations. […] Enchaîne sans accord ; écris-moi demain à 8 h avec le nombre de raisons levées, mesuré sur le passage LMNP 2025 de la nuit. »",
+    "fait": false,
+    "raison": "Le nombre de raisons levées se mesure après le passage LMNP 2025 qui suit la mise en ligne ; ce lot part avec l'envoi suivant (rien après minuit), donc pas mesurable sur le passage de cette nuit."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne de banque d'immobilisation qui paie au centime un achat du FEC au verdict « prouve-banque », achat encore à prouver pour sa durée",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Ligne de banque d'immobilisation qui paie au centime un acha… » vert ; attendu : la ligne n'est pas listée une seconde fois en source « banque » ; l'achat du FEC inchangé (statut, raisons, verdict, paiement). Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Ligne de banque d'immobilisation reliée à aucun achat",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Ligne de banque d'immobilisation reliée à aucun achat… » vert ; attendu : listée « banque », raison banque-non-reliee, comme avant. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Ligne de banque d'un achat dont le verdict est « a-prouver » (paiement non prouvé : montant différent, autre bien, compte non suivi)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Ligne de banque d'un achat dont le verdict est « a-prouver »… » vert ; attendu : encore listée « banque » : un lien non prouvé ne prend pas la ligne. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Même ligne de banque citée par deux achats (paiement-ligne-reutilisee)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Même ligne de banque citée par deux achats (paiement-ligne-r… » vert ; attendu : encore listée « banque » pour les deux, raisons des achats inchangées. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Achat au verdict « prouve-gerant » (fait de gérant, sans ligne de banque) et ligne de banque d'immobilisation du même montant",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Achat au verdict « prouve-gerant » (fait de gérant, sans lig… » vert ; attendu : la ligne reste listée « banque » : seul un paiement par cette ligne la prend. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Ligne de banque au crédit d'un compte d'immobilisation (remboursement)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Ligne de banque au crédit d'un compte d'immobilisation (remb… » vert ; attendu : toujours listée, avec banque-credit-immobilisation : un crédit n'est jamais ligne de paiement d'un achat « prouve-banque » (paiement-non-debit). Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Ligne de banque d'une autre année ou d'une autre entité",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Ligne de banque d'une autre année ou d'une autre entité… » vert ; attendu : ignorée comme avant. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Achat au statut « prouvee »",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Achat au statut « prouvee »… » vert ; attendu : sa ligne reste prise, comme avant. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Verdict de paiement absent ou illisible (null, autre forme)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Verdict de paiement absent ou illisible (null, autre forme)… » vert ; attendu : rien n'est pris de plus : la ligne reste listée « banque ». Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Effet sur la fin d'année : acquisitions sans source « banque », contrôles vides",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Effet sur la fin d'année : acquisitions sans source « banque… » vert ; attendu : acquisitionsLues vrai ; la famille dotations n'a plus « achats de l'exercice non comparés au tableau » ; toute autre raison de la famille reste. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Comparaison des comptes et totaux avant et après le lot",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Comparaison des comptes et totaux avant et après le lot… » vert ; attendu : la ligne en double disparaît de la liste, de compte.total et compte.a_prouver et des causes banque-non-reliee de son compte ; totauxPaiements inchangé (les lign. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Compte de la ligne de banque différent du compte de l'achat du FEC",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Compte de la ligne de banque différent du compte de l'achat … » vert ; attendu : la ligne n'est pas prise : elle reste listée « banque » à son compte. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Achat payé par plusieurs lignes (acompte et solde) au verdict « prouve-banque »",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Achat payé par plusieurs lignes (acompte et solde) au verdic… » vert ; attendu : toutes ses lignes au même compte sont prises. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Verdict « prouve-banque » avec réserves (bien non écrit en banque, crédits non justifiés, après le 31/12 non prouvé)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Verdict « prouve-banque » avec réserves (bien non écrit en b… » vert ; attendu : la ligne est prise, réserves et verdict inchangés. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Terrain payé par acte (verdict « a-prouver », paiement-terrain-non-juge)",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Terrain payé par acte (verdict « a-prouver », paiement-terra… » vert ; attendu : la ligne reste listée « banque » (limite connue). Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   },
+   {
+    "cas": "Effet sur la comparaison au FEC : achats lus, dotationsManquantes rend une liste au lieu de null",
+    "fait": true,
+    "preuve": "tests/acquisitions-banque-prise-1.test.js « Effet sur la comparaison au FEC : achats lus, dotationsManqu… » vert ; attendu : un compte 28 peut changer de cause (amortissement ou autre « non ») ; essai sur valeurs inventées de comparerFec ; aucun montant écrit ne change. Suite 17/17 ; 117 fichiers voisins (acquisitions, fin-lmnp, fin d'année, immobilisations, fec-causes, dotations) : mêmes échecs qu'avant le lot (environnement local) ; compta-lotA23b (relistage voulu retiré, test recalé) et compta-lotA5a2a2e (taille du fichier, 700 lignes) verts ; tsc et eslint propres. ; refait après la correction de la relecture 1 (R() dans acquisitions-paiement.js) : 117 fichiers voisins, aucun échec nouveau (compta-lotA5a2-acquisitions vert)."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Verdict ou lignes de paiement illisibles : ligne non prise, reste listée « banque » (essai « Verdict de paiement absent ou illisible »).",
+   "service_sature": "Sans objet : calcul pur, aucune lecture ni écriture ajoutée (diff).",
+   "donnee_absente": "Liste des lignes absente : rien listé ; achat sans paiement : rien pris (lignePrise rend faux)."
+  },
+  "reste": "FAIBLE de la relecture 2 (voir rapport) ; acquisitions.js à 699 lignes, à découper au prochain lot ; ensuite : comptes sans cause (14 dus à l'appli, 8 faux écarts) et comparaison au cabinet.",
+  "tests": "tests/acquisitions-banque-prise-1.test.js 17/17 ; 117 fichiers voisins : aucun échec nouveau (mêmes échecs d'environnement qu'avant) ; tsc, eslint propres.",
+  "retour_arriere": "git revert des commits du lot : acquisitions-23 revient, la ligne en double est relistée au calcul suivant.",
+  "controle_en_ligne": "Après le passage LMNP 2025 qui suit la mise en ligne : base-liasse:2025 › fin_lmnp.acquisitions en acquisitions-24 sans acquisition source « banque » ; base-journal-lmnp:2025 › fin_annee famille dotations sans « achats de l'exercice non comparés au tableau » ; compteurs de base-fec-comptes:2025 › comparaison avant et après ; montants écrits inchangés."
+ }
+}

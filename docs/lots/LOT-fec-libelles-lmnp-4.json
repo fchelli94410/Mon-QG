@@ -1,0 +1,127 @@
+{
+ "lot": "fec-libelles-lmnp-4",
+ "objet": "Forme du FEC de contrôle de la location meublée : CompteLib du FEC N-1 rangé une fois dans un jeu « fec-libelles » lié au même contenu et lu par la forme (libellés des comptes du cabinet) ; compte non_rattache repris (libelle-a-verifier) ; PCG d'abord pour attente et virement interne (forme-fec-11, forme-lmnp-2, lecteur fec-libelles-v1). Sociétés inchangées.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent aa0263df12f603963 puis agent ad7cc1252a063bdc1 (indépendants)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "54a8f097195606258d87b6ea10d27fe1983e0658",
+ "relu": "962e037bb0862a5f3328e6d873c895913976e9a6",
+ "rapport": "docs/lots/LOT-fec-libelles-lmnp-4-relecture.md",
+ "rapport_sha256": "872de6556e3921cb2866b75ed42bdad6885216826c0be7e4a87303975e9bc78d",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul l'ordre de lecture du libellé de compte du FEC de contrôle (jamais transmissible) change pour la location meublée.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Changés avec commentaire : tests/compta-faits-fec.test.js (écritures 7 → 9 et 2 → 4 : jeu fec-libelles et sa fin rangés avec le jeu fec), tests/fec-libelles-lmnp-1.test.js (version forme-fec-10 ou suivante).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. »",
+    "fait": false,
+    "raison": "Fait dans ce lot : libellés des comptes du cabinet de la location meublée (compte-sans-libelle) et compte non_rattache. Restent : dates de pièce des intermédiaires (fil Recettes), de la carte et de la TVA sur commissions ; SIREN de la location meublée (réglage privé) ; papiers et journal BR de FCI (fil FCI) ; choix Chelsy. Effet réel vu seulement après le passage de nuit (jeu fec-libelles:2024 à ranger)."
+   },
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 13 h 56 UTC : « Accord pour le lot limité à la location meublée (1 650 lignes sans libellé), sociétés inchangées et prouvées inchangées par un test. »",
+    "fait": true,
+    "preuve": "Lot limité à la location meublée : pcg_d_abord posé par cfgFormeLmnp seul, aucun jeu fec-libelles pour une entité ou « FEC seul » ; test « FEC d'une société … » : forme FCI et CHELSY égale au résultat figé sur la base 54a8f097 (rejouée par la relecture 2)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FEC LMNP N-1 déjà rangé en fec-v1, aucun jeu fec-libelles : passage op=fecfaits",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Base avec le seul jeu fec : un téléchargement, 2 clés écrites (jeu fec-libelles + fin), libellés lus sans espaces de bord, jeu fec et faits identiques, réponse deja + libelles « range » (test 5)"
+   },
+   {
+    "cas": "Passage suivant, même fichier",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : 0 téléchargement, 0 écriture, libelles « deja », message « déjà rangé, rien relu » (test 6)"
+   },
+   {
+    "cas": "Fichier re-déposé (autre date de modification) ou autre version du lecteur",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Un seul téléchargement, jeux fec et fec-libelles actifs portent la nouvelle date du fichier (test 7) ; autre version du lecteur du jeu fec : un téléchargement, jeux refaits (test 22)"
+   },
+   {
+    "cas": "Même compte avec deux CompteLib différents dans le FEC",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Libellé null, la forme compte libelle-ambigu 1 (test 3)"
+   },
+   {
+    "cas": "Même compte avec un CompteLib vide sur certaines lignes et rempli sur d'autres, ou rempli avec des espaces de bord différents",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Libellés lus, sans espaces de bord, sans_libelle 0 (test 2)"
+   },
+   {
+    "cas": "Compte sans CompteLib (colonne vide) ou colonne CompteLib absente",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Compte absent de libelles, sans_libelle 1 dans les deux cas ; en-têtes normés absents = erreur (test 4) ; sans jeu la forme garde compte-sans-libelle (test 12)"
+   },
+   {
+    "cas": "Forme LMNP 2025 avec jeu fec-libelles 2024 du même fichier que le jeu fec 2024",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : compte-sans-libelle 2 sans jeu, absent avec le jeu ; sources.fec_libelles = clé du jeu, branche forme-lmnp-2 (test 12)"
+   },
+   {
+    "cas": "Jeu fec-libelles d'un autre fichier que le jeu fec N-1 lu",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Dit libelles-autre-fichier, compte-sans-libelle 2, sources.fec_libelles null (test 13)"
+   },
+   {
+    "cas": "Compte que Mon QG crée (banque de passage, intermédiaire, carte) présent au FEC du cabinet sous le même numéro",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : libelle-propre 3, alerte libelles-differents 3, aucun compte-sans-libelle (test 15)"
+   },
+   {
+    "cas": "FEC d'une société (entite FCI ou CHELSY), et forme d'une société avec 471000 ou un compte du notaire libellé au FEC N-1 ou au grand livre",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Aucun jeu fec-libelles pour une entité ; forme FCI et CHELSY égale au résultat figé sur la base d'avant le lot (aucune erreur ni alerte, libelle-gl-n 10) (test 11)"
+   },
+   {
+    "cas": "Année sans cabinet ou FEC absent, ambigu, déséquilibré, hors exercice",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : FEC déséquilibré, hors exercice, absent : ok false, aucun jeu fec-libelles (test 10)"
+   },
+   {
+    "cas": "Octets téléchargés dont le doc fec-v1 recalculé diffère du doc du jeu fec actif",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : ok, deja, libelles « contenu-different », 0 écriture, jeu fec inchangé, message au robot « libellés non rangés (contenu différent) » (test 8)"
+   },
+   {
+    "cas": "Compte non_rattache présent au FEC du cabinet avec un libellé",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Compte dans la reprise ; erreur libelle-a-verifier 1, libellé du cabinet jamais pris (test 16)"
+   },
+   {
+    "cas": "471000 ou 580000 avec un libellé au FEC N-1 du cabinet",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : libelle-pcg 2, alerte libelles-differents 2 ; libellé du cabinet égal au PCG : pas d'alerte (test 17)"
+   },
+   {
+    "cas": "Jeu fec-libelles mal formé en base (version autre, numéro non numérique, libellé vide, sans_libelle absent)",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : 5 formes cassées : dit libelles-illisibles, compte-sans-libelle 2, sources.fec_libelles null (test 14)"
+   },
+   {
+    "cas": "Config non_rattache mal formée (pas un objet, compte absent ou non numérique)",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : 6 formes : compte absent de la reprise (test 18)"
+   },
+   {
+    "cas": "Doc fec-v1 recalculé différent : passages suivants",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-4.test.js vert : Retéléchargé à chaque passage (2 en 2 passages), rien rangé, ok true (test 9)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "En-têtes normés absents : erreur, aucun jeu fec-libelles (test « Compte sans CompteLib … ») ; jeu mal formé en base : dit libelles-illisibles, comportement d'avant (test « Jeu fec-libelles mal formé … »).",
+   "service_sature": "OneDrive en panne au téléchargement : erreur rendue au robot, rien écrit (test « panne : OneDrive saturé … ») ; un seul ajouter, fins en dernier.",
+   "donnee_absente": "Aucun jeu fec-libelles : compte-sans-libelle comme avant (test « Forme LMNP 2025 … ») ; jeu introuvable derrière sa fin : libelles-illisibles pour la forme, refait par le rangement (tests de panne et relecture 1)."
+  },
+  "reste": "FAIBLE : dit libelles-autre-fichier (nom du cas réel) au lieu de libelles-autre-contenu (précision de la fiche) ; jeu fec-libelles mal formé de même doc jamais refait (base abîmée seulement) ; contenu différent retéléchargé à chaque passage (voulu).",
+  "tests": "tests/fec-libelles-lmnp-4.test.js 22 verts ; compta-faits-fec, fec-libelles-lmnp-1, fec-seul-1, compta-lmnp-fec-controle, fec-forme-2025-1, compta-fec-forme, fci-71b-libelles, chelsy-sci-compte-2, societes-base, journal-provisoire, compta-lmnp-date-piece, forme-journaux : 0 échec ; tsc et eslint sans erreur.",
+  "retour_arriere": "git revert des commits d9f7f6b1 et 15ecf0ef : la forme revient à forme-fec-10 ; le jeu fec-libelles rangé reste en base sans effet (personne ne le lit).",
+  "controle_en_ligne": "Après le passage de nuit : jeu fec-libelles:2024 en base (libelles, sans_libelle, doc = doc du jeu fec:2024) ; base-fec-forme:lmnp:2025 : sources.fec_libelles rempli, compte-sans-libelle = lignes des comptes absents du FEC 2024 ou sans CompteLib seulement, libelle-a-verifier = lignes du compte non_rattache ; FCI et Chelsy : forme inchangée hors version. Sans rien modifier."
+ }
+}

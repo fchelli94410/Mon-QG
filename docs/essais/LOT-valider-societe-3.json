@@ -1,0 +1,96 @@
+{
+ "lot": "valider-societe-3",
+ "code": "25e3f4312ce2cdc49decde6329d49eda44f9aa37",
+ "cas": [
+  {
+   "cas": "Société sans aucune raison qui bloque, papiers en attente ou non",
+   "conforme": true,
+   "resultat": "VS3-1 : « prêt », quatre contrôles, empreinte du jeu actif, papiers en attente rendus."
+  },
+  {
+   "cas": "Contrôle banque",
+   "conforme": true,
+   "resultat": "VS3-2 : solde faux, autre date, liste vide ou illisible : jamais « prêt »."
+  },
+  {
+   "cas": "Contrôle équilibre et contrôle expert",
+   "conforme": true,
+   "resultat": "VS3-2 : équilibre, lignes, résultat et nombre sans cause, chacun faux, absent ou illisible : jamais « prêt »."
+  },
+  {
+   "cas": "Contrôle emprunts",
+   "conforme": true,
+   "resultat": "VS3-1 et VS3-2 : aucun compte 16 : dit sans coche ; compte 164 : « Contrôle non lu » ; dépôt reçu 165 accepté."
+  },
+  {
+   "cas": "Choix écrits (dépenses sans facture tranchées)",
+   "conforme": true,
+   "resultat": "VS3-1 : choix null, aucune phrase ; la page le refuse pour la location meublée."
+  },
+  {
+   "cas": "Clic sur une société prête",
+   "conforme": true,
+   "resultat": "VS3-3 : une fiche, clé et empreinte du jeu, jour de Paris, papiers de la page, aucune copie ; page « validée » ensuite."
+  },
+  {
+   "cas": "Des points bloquent, contrôle trop vieux, journal à recalculer, année pas finie, journal absent",
+   "conforme": true,
+   "resultat": "VS3-4 : 409, rien d'écrit, pour chaque raison ; journal absent : même code que la page."
+  },
+  {
+   "cas": "Autre calcul que celui affiché ; journal changé entre les deux lectures",
+   "conforme": true,
+   "resultat": "VS3-4 et VS3-5 : « journal-change » avant ou entre les deux lectures, aucune fiche."
+  },
+  {
+   "cas": "Deux clics ensemble ou l'un après l'autre, deux serveurs",
+   "conforme": true,
+   "resultat": "VS3-6 : une seule fiche, la première date gardée ; autre calcul : 409."
+  },
+  {
+   "cas": "Le robot range un autre journal pendant ou après la fiche",
+   "conforme": true,
+   "resultat": "VS3-7 : le validé redevient l'actif et est relu ; remise ratée ou fin dans le futur : 503 ; même envoi refait : validée."
+  },
+  {
+   "cas": "Même année d'une autre entité cliquée en même temps",
+   "conforme": true,
+   "resultat": "VS3-6 : une société lente ne retient pas l'autre, chacune sa fiche."
+  },
+  {
+   "cas": "La sauvegarde masquerait un libellé du journal ou de la fiche",
+   "conforme": true,
+   "resultat": "VS3-4 : libellé inventé que la sauvegarde masquerait : 409 « copie-masquee », rien d'écrit."
+  },
+  {
+   "cas": "Fiche de validation illisible, jeu validé absent ou modifié",
+   "conforme": true,
+   "resultat": "VS3-9 : fiche illisible, jeu modifié ou absent : 409 nommé à la page et au clic, fiche jamais remplacée."
+  },
+  {
+   "cas": "Entité inconnue, prototype, casse mêlée",
+   "conforme": true,
+   "resultat": "VS3-4 et VCL-7 : entité inconnue, prototype, vide : 400 sans lecture ; VS3-3 : majuscules ou minuscules."
+  },
+  {
+   "cas": "Pas de session, autre site, corps faux ou trop grand",
+   "conforme": true,
+   "resultat": "VS3-4 et VCL-7 : 401, 403, 400 avant toute lecture."
+  },
+  {
+   "cas": "Page d'une société prête",
+   "conforme": true,
+   "resultat": "VS3-10 : Chromium, 390 et 1440 : confirmation refusée puis acceptée, une demande, « Validée » en moins de 5 s ; VS3-1 : sans calcul, bouton gris."
+  },
+  {
+   "cas": "Location meublée",
+   "conforme": true,
+   "resultat": "Essais valider-clic-1, valider-clic-2, valider-ecran et valider-lecture-2 réussis ; seules les deux attentes nommées sur les sociétés changent."
+  },
+  {
+   "cas": "Statut d'un point repris du cabinet au texte de papier de la liste (essai demandé par la relecture du lot 2)",
+   "conforme": true,
+   "resultat": "VS2-18 : texte de papier de la liste, statut repris du cabinet ou inconnu : jamais levé ; l'essai tombe si la garde est retirée."
+  }
+ ]
+}

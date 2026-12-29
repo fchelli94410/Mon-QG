@@ -155,13 +155,17 @@ export function creerFaits(stockage) {
     verifier(l.length <= max && l.every((x) => String(x.cle).startsWith(prefixe)), `tranche ${prefixe} : plafond de ${max} lignes atteint (lecture incomplète, rien n'est rendu)`);
     return l;
   };
+  /** dernière marque de fin, sans lire son jeu @param {string} robot @param {number} exercice @returns {Promise<{ cle: string, valeur: any } | null>} */
+  const derniereFin = async (robot, exercice) => {
+    verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');
+    const fins = await tranche(`fin:${robot}:${exercice}:`, { max: 5000 });
+    return fins.length ? fins.reduce((a, b) => (a.cle > b.cle ? a : b)) : null;
+  };
   // lot societes-base : jeu actif et moment où il a été rangé (dans la clé de sa fin)
   /** @type {(robot: string, exercice: number) => Promise<{ cle: string, valeur: any, le: string } | null>} */
   const jeuActifDate = async (robot, exercice) => {
-    verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');
-    const fins = await tranche(`fin:${robot}:${exercice}:`, { max: 5000 });
-    if (!fins.length) return null;
-    const der = fins.reduce((a, b) => (a.cle > b.cle ? a : b));
+    const der = await derniereFin(robot, exercice);
+    if (!der) return null;
     const cle = der.valeur && der.valeur.jeu;
     const v = (await stockage.lire([cle])).get(cle);
     verifier(v !== undefined, `fin ${der.cle} : jeu ${String(cle).slice(0, 40)} introuvable`);
@@ -205,6 +209,9 @@ export function creerFaits(stockage) {
       return x && { cle: x.cle, valeur: x.valeur };
     },
     jeuActifDate,
+    // lot valider-societe-1 : clé du jeu actif seulement, son contenu n'est pas téléchargé
+    /** @param {string} robot @param {number} exercice @returns {Promise<string | null>} */
+    async cleActive(robot, exercice) { const f = await derniereFin(robot, exercice); return f ? (f.valeur && f.valeur.jeu) || null : null; },
     // lot jeu-neuf-societes-1 : un jeu de ce robot et de cet exercice est encore en base, même sans sa marque de fin (lu seulement quand la marque manque)
     /** @param {string} robot @param {number} exercice @returns {Promise<boolean>} */
     async jeuEnBase(robot, exercice) {

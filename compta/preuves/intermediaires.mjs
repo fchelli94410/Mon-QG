@@ -25,6 +25,12 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 
+/** message du rangement du FEC : déjà rangé, libellés rangés (lot fec-libelles-lmnp-4) @param {any} f */
+export function dejaOuLibelles(f) {
+  const lib = f.libelles === 'range' ? ', libellés rangés' : f.libelles === 'contenu-different' ? ', libellés non rangés (contenu différent)' : '';
+  return (f.deja ? (f.telecharge ? 'déjà rangé' : 'déjà rangé, rien relu') : 'rangé') + lib;
+}
+
 /** texte en UTF-8, sinon Windows-1252 (FEC du cabinet : export Windows, « à » sur un octet) ; jamais de caractère perdu en silence */
 export function texteBrut(/** @type {Buffer} */ octets) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(octets); } catch { return new TextDecoder('windows-1252').decode(octets); }
@@ -65,13 +71,13 @@ async function main() {
   const nonCompare = fecNonCompare(f, ff);
   if (nonCompare) console.log(`FEC ${AN} : ${SANS_CABINET}`);
   else if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
-  else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
+  else console.log(`FEC en faits : ${dejaOuLibelles(ff)} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
   // lot A-5a-6 : FEC de l'exercice précédent, même lecteur et même config (année en paramètre), juge de l'ouverture (a-nouveaux.js) ;
   // absent = avertissement (l'ouverture reste jugée sans lui, « à prouver ») ; toute autre erreur = bloquant
   const fp = await appli(`op=fecfaits&an=${AN - 1}`, {});
   if (!fp.ok && fp.absent) console.log(`::warning::FEC ${AN - 1} absent : ouverture ${AN} jugée sans lui`);
   else if (!fp.ok) { bloquants++; console.log(`::error::FEC ${AN - 1} en faits : ${sansChiffre(fp.erreur)}`); }
-  else console.log(`FEC ${AN - 1} en faits : ${fp.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fp.lignes} lignes, ${fp.ecrites} clés écrites, ${fp.ms} ms`);
+  else console.log(`FEC ${AN - 1} en faits : ${dejaOuLibelles(fp)} — ${fp.lignes} lignes, ${fp.ecrites} clés écrites, ${fp.ms} ms`);
   // lot base 3 : exports des plateformes qui ont un lecteur en faits (config/lecteurs.json), après le FEC (ils s'en servent)
   for (const id of cfg.sources.filter((/** @type {any} */ s) => s.faits && s.faits.type === 'plateforme').map((/** @type {any} */ s) => s.id)) {
     const fa = await appli(`op=plateformefaits&source=${encodeURIComponent(id)}&an=${AN}`, {});

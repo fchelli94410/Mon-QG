@@ -1279,7 +1279,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'deux factures pour la même année : listées par leur raison',
       'débit de la conciergerie classé en charge : famille refusée',
       'une ligne Cleerz « conciergerie » n\'entre pas dans la famille annuelle',
-      'le nom tronqué de la conciergerie est reconnu'
+      'le nom tronqué de la conciergerie est reconnu',
+      'preuve d\'une autre facture (autre clé du jeu) : ignorée',
+      'total perçu nul : aucune preuve',
+      'total perçu différent des versements, ou contrôles du bien refusés : aucune preuve',
+      'texte imprimé nommant un autre bien : non écrite',
+      'dossier d\'un autre bien, montant, exercice, devise, doute de lecture, entité : jugés',
+      'réserve écrite sur la ligne'
     ],
     sans_code: [
       'Le montant perçu imprimé sur la facture n\'est jamais écrit : les loyers bruts sont écrits d\'après les relevés des plateformes (lmnp-loyers-bruts-commissions) et les honoraires en charge, sans compensation entre charges et produits.',

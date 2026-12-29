@@ -1,0 +1,172 @@
+{
+ "lot": "grand-livre-papiers-2",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "deux agents relecteurs indépendants neufs (relectures du 29/12/2026, lot grand-livre-papiers-2)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7934d88ae62e41b779c1e7ca46424030b7be7cbb",
+ "relu": "4d24c69df976bf2ee526754d2efaade8564b8bc1",
+ "rapport": "docs/lots/LOT-grand-livre-papiers-2-relecture.md",
+ "rapport_sha256": "7d4ae6ac97e74c5dd5e867012c684000d9cd9acef65a6372f14f8d960f139155",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 4, « Le grand livre », montre aussi pour une société le papier de chaque ligne ouverte, en lien, à la place de « pas encore montré ici ».",
+    "fait": true,
+    "preuve": "GPS-1 et GPS-E1 : le papier de chaque ligne d'une société, en lien, à la place de « pas encore montré ici »"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. » « Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "GPS-5 et GPS-6 : société, année et comptes lus dans la page et les réglages ; écrans 390 et 1440, page, ligne et papier sous 5 s ; deux relectures indépendantes"
+   },
+   {
+    "demande": "Fiche du lot grand-livre-papiers-1 : « les sociétés suivent dans un lot à part ».",
+    "fait": true,
+    "preuve": "Lot annoncé dans la fiche du lot grand-livre-papiers-1 : fait ici"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Écriture dont une ligne prouvée ou reliée cite un document lu, fiche présente",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (UN DOC), GPS-5 et GPS-E1 : lien, ouvert dans un autre onglet, même papier sous la charge et sous la banque"
+   },
+   {
+    "cas": "Le même document cité par plusieurs lignes ou deux fois dans une preuve ; plusieurs documents",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (PLUSIEURS) : deux documents, une fois chacun, dans l'ordre des lignes"
+   },
+   {
+    "cas": "Document cité seulement par une ligne « à prouver » (contrat lu au montant différent, relevé de titres, note de frais sans justificatifs)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (CITE) et GPS-E1 : phrase puis lien ; image regardée à 390 : étiquette « sans preuve » gardée"
+   },
+   {
+    "cas": "Document cité par une ligne prouvée et par une ligne « à prouver » de la même écriture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (LES DEUX) : lien une fois, sans phrase"
+   },
+   {
+    "cas": "Preuve « total-annuel » : le document imprime le total de l'année, pas le versement",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (TOTAL) : phrase puis lien"
+   },
+   {
+    "cas": "Historique des titres ou relevé des cessions cité par une ligne prouvée ou reliée : la carte « cases prouvées » le laisse à prouver",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (TITRES, CESSIONS, FAIT TITRES) : phrase puis lien, ou « lu, pas ouvrable ici » ; règle estTitres partagée avec la carte (preuve-case.js), essais de la carte verts"
+   },
+   {
+    "cas": "Mélange dans une écriture : document cité par une ligne « à prouver » et fait lu cité par une ligne prouvée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (MELANGE) : les deux dits"
+   },
+   {
+    "cas": "Fait lu cité seulement par une ligne « à prouver » (facture reçue reliée pour la TVA seulement)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (FAIT CITE) et GPS-5 : les deux phrases"
+   },
+   {
+    "cas": "Deux lignes prouvées, l'une citant un document, l'autre un fait seul ; ou fait et document dans la même preuve",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (DEUX PREUVES, UN DOC) : lien et « lu » ; même preuve : lien seul"
+   },
+   {
+    "cas": "Preuve qui cite un fait lu (« fait:… », « enregistre:… ») sans jeton « doc: » : relevé du notaire, facture reçue, reçu lu par deux agents",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (FAIT, ENREGISTRE) : « lu, pas ouvrable ici », ni clé ni empreinte"
+   },
+   {
+    "cas": "Preuve écrite, mais sans document ni fait : facture de l'an dernier reprise à l'ouverture, calcul",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (CLE AN) : « non contrôlé ici »"
+   },
+   {
+    "cas": "Ligne de relevé sans aucune preuve écrite, avec un compte autre que ceux du cas suivant : charge, produit, tiers, attente, titres",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (SANS, ATTENTE, TIERS, PLACEMENT) : « aucun papier relié »"
+   },
+   {
+    "cas": "Virement entre deux comptes de la société : seulement des comptes de banque, de virement interne ou de capital d'emprunt (164)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (INTERNE, EMPRUNT) et GPS-6 : comptes lus dans les réglages reçus, banque du cabinet comprise"
+   },
+   {
+    "cas": "Écriture de l'appli ou à-nouveau, sans preuve écrite",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (OD SANS, à-nouveau) : « non contrôlé ici »"
+   },
+   {
+    "cas": "Document cité dont la fiche manque, dont la clé est trop courte pour la route des pièces, ou dont la fiche n'a pas d'identifiant de fichier bien formé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (SANS FICHE, SANS ID, ID ABIME, CLE COURTE) : « relié, pas ouvrable ici » ; clé courte jamais demandée"
+   },
+   {
+    "cas": "Fiche dont le nom est celui d'un papier de locataire",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 (LOCATAIRE) : dit une fois ; nom et identifiant absents"
+   },
+   {
+    "cas": "Journal rangé avant que les preuves des lignes soient gardées (« preuves_lignes » absent)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-2 : partout, aucune fiche lue"
+   },
+   {
+    "cas": "Fichier déplacé dans OneDrive",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : Lien montré sans regarder OneDrive (GPS-1) ; phrases de la route d'ouverture inchangées, code non touché"
+   },
+   {
+    "cas": "Clé de document mal formée, ou papier d'une autre forme, dans la réponse",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-5 : huit formes refusées, clé suivie d'un autre paramètre comprise"
+   },
+   {
+    "cas": "Fichier csv « Télécharger » d'une société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-3 : csv identique, 0 fiche lue"
+   },
+   {
+    "cas": "Location meublée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPA-1 à GPA-E1 : verts sans changer une attente"
+   },
+   {
+    "cas": "Nombres et statuts du grand livre d'une société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-3 et gle-op : tout le reste de la réponse égal au grand livre calculé"
+   },
+   {
+    "cas": "Nombre de lectures",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-1 : fiches en un appel ; GPS-E1 : une réponse par visite"
+   },
+   {
+    "cas": "Autre entité, autre année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-5 : lien de la page ouvert par la vraie recherche lienPieceDoc avec la règle des sociétés de la route"
+   },
+   {
+    "cas": "Nom de papier contenant du code de page, vide, ou très long",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-2.json : GPS-E1 : échappé, long nom sans débordement, 44 px ; GPS-5 : vide = « ouvrir le document »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "GPS-5 : huit formes refusées, champ absent = « pas encore montré ici »",
+   "service_sature": "GPS-4 : fiches en panne, muettes ou illisibles : grand livre montré, papiers « non lus » ; base en panne : 503",
+   "donnee_absente": "GPS-1 : preuve ou fiche absente dites, jamais un faux lien"
+  },
+  "tests": "Passage « Essais » 52470396478 sur 4d24c69df : 12 191 essais, 11 719 réussis, 0 échec, 472 sautés (écrans et vraies données, rejoués en recette) ; écrans du lot joués ici, 0 sauté ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : la page redit « pas encore montré ici » ; rien n'est écrit en base",
+  "controle_en_ligne": "Lecture seule : grand livre 2025 de chaque société : nombre d'écritures avec papier ouvrable égal au compte fait en base ; mêmes comptes et mêmes soldes qu'avant",
+  "reste": [
+   "Papiers lus sans lien (relevé du notaire, factures reçues) : à ouvrir dans un autre lot",
+   "Réserve à redire quand les fiches sont en panne",
+   "Validation d'une année de société : lot suivant"
+  ]
+ }
+}

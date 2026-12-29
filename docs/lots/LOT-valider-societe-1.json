@@ -1,0 +1,146 @@
+{
+ "lot": "valider-societe-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "trois agents relecteurs indépendants neufs (relectures du 29/12/2026, lot valider-societe-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a6fcef9f6ef5dab7c7ac8ce31cd8c1aba9ebb2a0",
+ "relu": "20f0090051123ce5c968b19ae4f3bcdde92901a0",
+ "rapport": "docs/lots/LOT-valider-societe-1-relecture.md",
+ "rapport_sha256": "3ffc68afa09d0473e2eef064b60f29ea4cd45cf2a5ef7195ac63fe20727cf537",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 29/12 : « Oui, prends la validation de l'année d'une société : personne d'autre ne l'a. (…) La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+    "fait": true,
+    "preuve": "Société : la validation avance d'un pas, la fraîcheur du journal est connue (VS-1 à VS-8)"
+   },
+   {
+    "demande": "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société.",
+    "fait": true,
+    "preuve": "Points 77 e, 78b et 79b : premier des trois lots ; ni papiers en attente ni clic ici"
+   },
+   {
+    "demande": "Ce lot, le premier de trois : savoir si le journal d'une société est à jour. Papiers en attente d'une société, puis clic « Valider » : deux lots à part. Aucun bouton ne s'allume ici.",
+    "fait": true,
+    "preuve": "VS-5 : jamais « prêt », aucune clé de clic, aucun bouton"
+   },
+   {
+    "demande": "Franck, règle 2 : jamais « probable », jamais deviné : la fraîcheur est dite avec la date du contrôle, ou pas dite.",
+    "fait": true,
+    "preuve": "VS-5 et VS-10 : heure du dernier calcul rendue et dite, ou raison « fraîcheur »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Passage qui refait un journal identique (« deja »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-1 : second passage « deja », 0 écriture du journal, trace annulée puis bonne avec la clé du jeu actif et l'heure du début ; « verifie : true »."
+   },
+   {
+    "cas": "Passage qui range un nouveau journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-1 : trace bonne écrite avec la clé du nouveau jeu ; VS-13 : fiche de validation apparue juste après le rangement, aucune bonne trace."
+   },
+   {
+    "cas": "Passage qui s'arrête avant la fin : ouverture illisible, base coupée, calcul en erreur",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-2 : ouverture absente, calcul en erreur, base coupée : trace annulée seulement ; exception rendue inchangée ; annulation manquée retentée ; VS-4 : fiche non lue, trace gardée."
+   },
+   {
+    "cas": "Journal rangé dont un contrôle est faux (soldes, équilibre, écart sans cause : controlesOk faux)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-1 : journal vide, contrôles faux, trace écrite ; la raison reste au jugement."
+   },
+   {
+    "cas": "Trace impossible à annuler ou à écrire (base fermée à l'écriture, sauvegarde trop vieille)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-3 : porte fermée ou réglage illisible : même réponse et même jeu, « verifie : false », une phrase au journal du robot."
+   },
+   {
+    "cas": "Journal provisoire d'un exercice en cours",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-4 : passage provisoire : aucune trace."
+   },
+   {
+    "cas": "Année validée, journal figé, ou fiche de validation illisible",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-4 : année validée et fiche illisible : aucune trace, réponse sans « verifie » ; VS-15 : écran « validée » même si les lectures de fraîcheur tombent en panne."
+   },
+   {
+    "cas": "Fiche de validation apparue pendant le calcul",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-4 : fiche apparue pendant le calcul : réponse figée, aucune bonne trace."
+   },
+   {
+    "cas": "Écran : trace de la clé du jeu actif, faite aujourd'hui ou hier (jour de Paris), même version du code, mêmes classement et relevés actifs que ceux du journal, mêmes réglages",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-5 : une seule raison en moins, heure rendue ; VS-8 : du vrai passage à la vraie route ; VS-10 : phrase d'une société."
+   },
+   {
+    "cas": "Réglages de la société changés depuis le passage (compte, règle, PV listé, choix comptable, nom du donateur cité), sans nouvelle version du journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-6 : réglages différents ou absents = fraîcheur ; VS-9 et VS-12 : chaque fichier et chaque référence citée (donateurs, titulaire, associés) changent l'empreinte, liste comparée aux imports du calcul."
+   },
+   {
+    "cas": "Deux passages en même temps (le robot redemande après une réponse perdue)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-6 : trace d'un autre jeu ou annulée = pas fraîche ; VS-14 : deux passages croisés joués, la trace vaut pour le seul jeu actif."
+   },
+   {
+    "cas": "Journal pas demandé la nuit (préparation refusée, classement en échec), ou source non comparée à l'ouverture changée après le passage (inventaire, grand livre, FEC, ouverture, pièces)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-5 et VS-10 : heure du passage montrée ; VS-6 : avant-hier = pas fraîche."
+   },
+   {
+    "cas": "Trace absente, d'un autre jeu, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-6 : douze formes de trace refusées, heure non rendue."
+   },
+   {
+    "cas": "Classement ou relevés rangés de nouveau après le journal (jeu actif différent de sources.classement ou sources.releves), ou version du code du journal différente de celle de l'appli",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-7 : classement, relevés, version : une seule raison, aucun nombre, malgré une trace bonne."
+   },
+   {
+    "cas": "Journal ancien sans sources.classement, sources.releves ou version_code",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-7 : champs absents, sources vides, nul avec un jeu actif = à recalculer ; nul sans jeu actif = fraîcheur, autres raisons gardées."
+   },
+   {
+    "cas": "Comparaison des sources à l'ouverture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-5 : aucun contenu de classement ni de relevés lu, seulement leurs clés."
+   },
+   {
+    "cas": "Trace fraîche et plus aucune raison pour une société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-5 : état « bloque », aucune clé « calcul », demande de clic nulle ; clic d'une société refusé : essai d'avant, valider-clic-1."
+   },
+   {
+    "cas": "Trace d'une société lue pour une autre société, ou pour la location meublée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-6 : trace d'une autre société ou de la location meublée ignorée ; clé de la location meublée inchangée."
+   },
+   {
+    "cas": "Autre société et autre année, réglages inventés",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-1.json : VS-11 : autre société, autre année : même trace, à son nom."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VS-6 : douze formes de trace comptées absentes",
+   "service_sature": "VS-3 : trace refusée, même journal, « verifie : false » dit par le robot ; VS-7 : lecture ratée à l'écran = 503",
+   "donnee_absente": "VS-5 et VS-6 : aucune trace = raison « fraîcheur »"
+  },
+  "tests": "Passage « Essais » 52476257096 sur 20f009005 : 0 échec ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : la raison « fraîcheur » revient ; la clé en base reste sans lecteur",
+  "controle_en_ligne": "Lecture seule, après la première nuit : trace 2025 de chaque société, même clé que le jeu actif ; raison « fraîcheur » absente, autres raisons inchangées",
+  "reste": [
+   "Papiers en attente d'une société : lot suivant",
+   "Clic « Valider » d'une société : lot d'après, qui refera tout le calcul"
+  ]
+ }
+}

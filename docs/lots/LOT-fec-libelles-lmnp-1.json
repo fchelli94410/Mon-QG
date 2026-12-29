@@ -1,0 +1,87 @@
+{
+ "lot": "fec-libelles-lmnp-1",
+ "objet": "Forme du FEC de contrôle de la location meublée : les comptes que Mon QG crée lui-même (banques de passage, intermédiaires, carte) portent le libellé que Mon QG leur donne en config, attente et virement interne le libellé du PCG comme les sociétés (forme-fec-10) ; aucune règle comptable changée.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent a7b8a3052aea85dd8 puis agent a4182cdadb97a6857 (indépendants)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b8db44b9f446f1a0bbfe15f94686d0a64c13d0ed",
+ "relu": "0cef8a298007433968c78aee167eafa58f2551fc",
+ "rapport": "docs/lots/LOT-fec-libelles-lmnp-1-relecture.md",
+ "rapport_sha256": "ba91a5ef16d03ff9240c821d5e7d365870bed9a32e892e60f423dcd5a845c2ae",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le libellé de compte du FEC de contrôle (jamais transmissible) change pour les comptes que Mon QG crée.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Changés avec commentaire : tests/compta-lmnp-fec-controle.test.js cas 1 et cas 7-16 (libelle-a-verifier remplacé par libelle-propre, libelle-pcg et l'alerte libelles-differents ; le libellé écrit est vérifié par le nouveau test), tests/compta-lmnp-date-piece.test.js cas 1 et 7 (dit libelle-propre en plus), tests/fec-forme-2025-1.test.js (version 9 ou plus récente).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. »",
+    "fait": false,
+    "raison": "Fait dans ce lot : libelle-a-verifier des comptes de Mon QG (banques, intermédiaires, carte) et compte-sans-libelle de 471000 et 580000. Restent : libellés des comptes du cabinet (FEC LMNP rangé sans CompteLib : relire le fichier en gardant CompteLib, lot fec-libelles-lmnp-2, avec un passage de nuit) ; compte non_rattache (son libellé de config dit « à prouver ») ; dates de pièce des intermédiaires, de la carte et de tva-commission ; papiers SIREN et relevés FCI."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne d'un compte de banque de passage 512 de la location meublée",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Ligne d'un compte de banque de passage 512 de la location meublée » vert : Libellé « Banque Zorglub » lu sur le journal inventé de la banque, dit libelle-propre ×2, aucune erreur de libellé"
+   },
+   {
+    "cas": "Ligne d'un compte d'intermédiaire 467 (gérant, plateforme, conciergerie)",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Ligne d'un compte d'intermédiaire 467 (gérant, plateforme, conciergerie) » vert : Libellé « Journal X - cle-z » (journal des intermédiaires inventé et clé), dit libelle-propre"
+   },
+   {
+    "cas": "Ligne du compte de la carte à débit différé",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Ligne du compte de la carte à débit différé » vert : Libellé « Carte Zorg » (journal carte inventé), dit libelle-propre"
+   },
+   {
+    "cas": "Ligne du compte d'attente 471000 ou du virement interne 580000 de la location meublée",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Ligne du compte d'attente 471000 ou du virement interne 580000 de la location meublée » vert : 471000 et 580000 de la config : libelle-pcg ×2, aucune compte-sans-libelle ; rangerLmnp passe libelles_pcg (tests/compta-lmnp-fec-controle.test.js cas 1 et 7)"
+   },
+   {
+    "cas": "Ligne d'un compte du cabinet (charges, produits, immobilisations, emprunts, 108) sans libellé au FEC N-1 rangé",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Ligne d'un compte du cabinet (charges, produits, immobilisations, emprunts, 108) sans libellé au FEC N-1 rangé » vert : 606100 et 108000 sans libellé N-1 : compte-sans-libelle ×2, inchangé"
+   },
+   {
+    "cas": "Banque de config sans journal ou journal sans libellé, intermédiaire sans clé lisible, deux comptes propres de même numéro avec des libellés différents",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Banque de config sans journal ou journal sans libellé, intermédiaire sans clé lisible, deux comptes propres de même numéro avec des libellés différents » vert : Banque sans journal, journal au libellé en espaces, même numéro avec deux libellés, clé d'intermédiaire vide, journal des intermédiaires sans libellé : aucun libellé propre, libelle-a-verifier comme avant"
+   },
+   {
+    "cas": "Sociétés (FCI, Chelsy) : pas de libelles_propres dans leur config de forme",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Sociétés (FCI, Chelsy) : pas de libelles_propres dans leur config de forme » vert : config.entites FCI et CHELSY : aucun libelles_propres"
+   },
+   {
+    "cas": "libelles_propres mal formé (pas un objet, numéro non numérique, libellé vide)",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « libelles_propres mal formé (pas un objet, numéro non numérique, libellé vide) » vert : tableau, texte, numéro non numérique, libellé vide, en espaces, nombre, null : libelles-propres-illisibles, aucun libelle-propre"
+   },
+   {
+    "cas": "Libellé propre et libellé du FEC N-1 pour le même numéro",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Libellé propre et libellé du FEC N-1 pour le même numéro » vert : Libellé propre gagne ; FEC N-1 lu autre : alerte libelles-differents ; même libellé aux espaces et à la casse près : aucune alerte ; CompteLib écrit dans le texte du FEC = « Banque Zorglub », le libellé du cabinet n’y figure pas"
+   },
+   {
+    "cas": "Compte non_rattache (sous-compte du 108 créé par la config)",
+    "fait": true,
+    "preuve": "tests/fec-libelles-lmnp-1.test.js « Compte non_rattache (sous-compte du 108 créé par la config) » vert : compte non_rattache de la vraie config absent des libellés propres"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "libelles_propres mal formé : libelles-propres-illisibles ; libellé de config vide ou double : aucun libellé propre, libelle-a-verifier comme avant.",
+   "service_sature": "Aucun appel extérieur ; base saturée : rien d'écrit, comme avant.",
+   "donnee_absente": "Aucun compte propre au journal : rien ne change ; FEC N-1 absent : comptes du cabinet comme avant."
+  },
+  "reste": "FAIBLE : config_sha élargi sans test ; clé d'intermédiaire brute ; libellé N-1 ambigu sans alerte. Effet attendu au calcul suivant : base-fec-forme:lmnp:2025 libelle-a-verifier 1811 lignes → le nombre des lignes du compte non_rattache seulement, libelle-propre le reste, compte-sans-libelle moins les lignes 471000 et 580000.",
+  "tests": "tests/fec-libelles-lmnp-1.test.js 11/11 ; 18 fichiers voisins de la forme : 287 verts, 0 échec ; tsc et eslint sans erreur.",
+  "retour_arriere": "git revert des commits du lot : libelle-a-verifier revient, forme-fec-9.",
+  "controle_en_ligne": "Après le calcul suivant de la forme LMNP 2025 (base-fec-forme:lmnp:2025, forme-fec-10), sans rien modifier ni envoyer : dits libelle-propre et libelle-pcg présents ; libelle-a-verifier réduit aux lignes du compte non_rattache ; compte-sans-libelle en baisse ; sociétés : mêmes erreurs qu'avant."
+ }
+}

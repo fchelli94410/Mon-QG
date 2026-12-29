@@ -133,7 +133,7 @@ for (const largeur of [390, 1440]) {
     const t = await duree(async () => { s = await ouvrir(undefined, { largeur }); await s.p.waitForSelector('.resume'); }), { p } = s, g = grandLivre(B.v, AN), texte = await p.textContent('main');
     assert.ok(t < LIMITE_MS, `page en ${Math.round(t)} ms`); assert.ok(g.lignes > 3500);
     assert.equal(await p.textContent('.resume .tag'), 'Brouillon'); assert.equal((await p.textContent('.n')).trim(), `${g.a_prouver} lignes sans preuve`);
-    assert.deepEqual(await p.locator('.leg li').allTextContents(), [`${g.lignes - g.a_prouver - 2} prouvées selon le journal`, '2 reprises de l’an dernier', `${g.a_prouver} sans preuve`]);
+    assert.deepEqual(await p.locator('.leg li').allTextContents(), [`${R.nombre(g.lignes - g.a_prouver - 2)} prouvées selon le journal`, '2 reprises de l’an dernier', `${g.a_prouver} sans preuve`]);
     assert.deepEqual(await p.locator('.groupe h2').allTextContents(), ['Réponse attendue', 'L’appli s’en occupe', 'Papier attendu']); assert.match(texte, /Un choix enregistré est refusé/); assert.match(texte, /Fraîcheur du journal pas entièrement contrôlée/); assert.match(texte, /Pas mesuré/);
     assert.ok(texte.includes(`Journal calculé le ${R.quand(MAJ)}`)); assert.match(R.quand(MAJ), /^\d.* 20\d\d à \d+ h \d\d$/); assert.doesNotMatch(texte, /SECRET/);
     await s.image('valider-annee');
@@ -182,15 +182,16 @@ test('VAE-E5 : choix de l’entité : même année, « Perso » absent, Échap r
 });
 
 // ── lot valider-fraicheur-1 (docs/lancements/LOT-valider-fraicheur-1.json) ──────────────────────────────────────────────────────
-const LE = '2032-02-05T05:40:00.000Z', PRET = (/** @type {any[]} */ raisons = []) => copie(lectureValider({ entite: 'LMNP', an: AN, gl: GL, rechercheLue: true, controle_le: LE, jugement: { validable: !raisons.length, raisons, en_attente: { par_raison: [] } } }));
+const CONTROLES = [['banque', true], ['equilibre', true], ['emprunts', true], ['expert', true]].map(([id, juste]) => ({ id, juste, texte: `texte ${id}` })); // inventé
+const LE = '2032-02-05T05:40:00.000Z', PRET = (/** @type {any[]} */ raisons = []) => copie(lectureValider({ entite: 'LMNP', an: AN, gl: GL, rechercheLue: true, controle_le: LE, controles: CONTROLES, choix: 0, jugement: { validable: !raisons.length, raisons, en_attente: { par_raison: [] } } }));
 test('VFR-10 règles : heure du contrôle lisible ou réponse refusée ; « pret » sans heure, avec un point, sans lignes ou sans papiers : refusé', () => {
-  const p = PRET(); assert.equal(p.etat, 'pret'); assert.equal(R.lire(p, ICI), p); assert.match(R.pret(p), /^Au contrôle du 5 février 2032 à 6 h 40, plus rien ne bloquait\. L’écran pour valider arrive\.$/);
+  const p = PRET(); assert.equal(p.etat, 'pret'); assert.equal(R.lire(p, ICI), p);
   for (const o of [{ controle_le: null }, { controle_le: undefined }, { controle_le: '2032-02-05' }, { controle_le: 7 }, { lignes: null }, { papiers: null }, { groupes: [] }, { groupes: rep([RAISON('x')]).groupes }, { valide_le: '2032-02-02' }]) assert.equal(R.lire({ ...p, ...o }, ICI), null, JSON.stringify(o).slice(0, 60));
   const b = rep([RAISON('x')]); assert.ok(R.lire({ ...b, controle_le: LE }, ICI)); assert.ok(R.lire({ ...b, controle_le: null }, ICI)); assert.equal(R.lire({ ...b, controle_le: 'hier' }, ICI), null);
 });
-for (const largeur of [390, 1440]) test(`VFR-E1 ${largeur} : des points bloquent : heure du contrôle sous la date du calcul ; plus rien ne bloque : la phrase et son heure, aucun bouton`, saut, async () => {
+for (const largeur of [390, 1440]) test(`VFR-E1 ${largeur} : des points bloquent : heure du contrôle sous la date du calcul ; plus rien ne bloque : l'écran « prêt », son heure, bouton encore grisé`, saut, async () => {
   reglage.ms = 0; let s = await ouvrir(undefined, { largeur, forcer: [200, { ...PRET([RAISON('x')]) }] }); await s.p.waitForSelector('.resume');
   const t = await s.p.textContent('.fin'); assert.doesNotMatch(await s.p.textContent('main'), /Fraîcheur/); assert.match(t, /Journal calculé le .*Contrôlé en entier le 5 février 2032 à 6 h 40/); assert.ok(await deborde(s.p) <= 0); await s.p.evaluate(() => window.scrollTo(0, 1e6)); await s.image('valider-annee-controle'); await s.fermer();
   s = await ouvrir(undefined, { largeur, forcer: [200, rep([RAISON('x')])] }); await s.p.waitForSelector('.resume'); assert.doesNotMatch(await s.p.textContent('main'), /Contrôlé en entier/); await s.fermer();
-  s = await ouvrir(undefined, { largeur, forcer: [200, PRET()] }); await s.p.waitForSelector('.attente[role=alert]'); assert.match(await s.p.textContent('#app'), /Au contrôle du 5 février 2032 à 6 h 40, plus rien ne bloquait/); assert.equal(await s.p.locator('.bas, [data-a="encore"]').count(), 0); assert.ok(await deborde(s.p) <= 0); await s.image('valider-annee-pret'); await s.fermer();
+  s = await ouvrir(undefined, { largeur, forcer: [200, PRET()] }); await s.p.waitForSelector('.resume'); assert.equal(await s.p.textContent('.resume .tag'), 'Prêt à valider'); assert.match(await s.p.textContent('.fin'), /Contrôlé en entier le 5 février 2032 à 6 h 40/); assert.equal(await s.p.locator('.bas button').isDisabled(), true); assert.match(await s.p.textContent('.bas'), /Journal non identifié : validation impossible/); assert.ok(await deborde(s.p) <= 0); await s.image('valider-annee-pret'); await s.fermer();
 });

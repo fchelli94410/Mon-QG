@@ -81,7 +81,8 @@ export function jeuxAttendus(E, an, cfg = JOURNAL) {
   const e = E.toLowerCase(), p = (cfg.pieces && cfg.pieces[E]) || {};
   return [
     { nom: nomJeu(E), an, version: VERSION_RELEVES }, { nom: `fec-${e}`, an: an - 1, version: VERSION_FEC_ENTITE }, { nom: `gl-${e}`, an, version: VERSIONS.gl },
-    ...Object.entries(VERSIONS).filter(([s]) => s !== 'gl' && p[s]).map(([s, version]) => ({ nom: `${s}-${e}`, an, version })),
+    // lot chelsy-cc-sci-3 : relevé du compte courant chez une SCI réglé sous pieces.<E>.sci.liste[i].cc
+    ...Object.entries(VERSIONS).filter(([s]) => s !== 'gl' && (s === 'cc' ? !!(p.sci && Array.isArray(p.sci.liste) && p.sci.liste.some((/** @type {any} */ x) => x && x.cc)) : p[s])).map(([s, version]) => ({ nom: `${s}-${e}`, an, version })),
     ...(p.liasse_precedente ? [{ nom: `liasse-${e}`, an: an - 1, version: VERSIONS.liasse }] : []),
     ...entreesDe(E).map((x) => ({ nom: nomJeuDocuments(E, x.id), an, version: (LECTEURS[x.lecteur] || {}).version, motif: x.motif, ...(x.dossiers ? { dossiers: x.dossiers } : {}), entree: x.id }))
   ];

@@ -1,0 +1,56 @@
+{
+  "lot": "FCI-78-choix-1",
+  "code": "8d3e6952ce8a2274cf6abd703939bdc659e66716",
+  "cas": [
+    {
+      "cas": "Exercice 2025 de la société : trois comptes bancaires suivis (courant, excédent, espèces titres), chacun avec son relevé lu et son journal de banque.",
+      "conforme": true,
+      "resultat": "Essai sur données inventées et réglage réel lu (tests/fci-78-choix.test.js, 78C-512) : trois subdivisions 512 distinctes lues dans config/journal-entites.json (comptes), trois journaux distincts (BQ1, BQ2, BQ3), arretes vrai ; solde de chaque 512 gardé à part au journal, aucune compensation. Panne fci-ca-excedent → même subdivision que le courant : 78C-512 échoue (vu par tests/compta-lot51e.test.js). En ligne (lecture seule, journal-fci:2025) : soldes de banque 3/3 déjà contrôlés aux arrêtés, rien changé par ce lot."
+    },
+    {
+      "cas": "Virement du compte courant vers le compte excédent, les deux lignes dans l'exercice et reliées par le classement (règle de virement interne).",
+      "conforme": true,
+      "resultat": "78C-580 : écritures v1 et v2 dans BQ1 et BQ2, chacune contre le compte de virements internes lu au réglage, lignes « reliee » ; virement_interne_solde 0 ; contrôles vrais. En ligne : 580000 soldé à 0, contrôle virement interne nul (statut seulement, aucun montant recopié)."
+    },
+    {
+      "cas": "Virement interne dont la moitié tombe dans l'exercice suivant (sortie le 31/12, entrée le 02/01) : une seule moitié dans l'exercice.",
+      "conforme": true,
+      "resultat": "78C-580-moitie : sortie seule le 31/12 : virement_interne_solde non nul, contrôles faux, 580 « a-prouver », ligne listée dans controles.a_prouver avec la raison « virement interne non soldé au 31/12 », aucune écriture qui solde le 580. Panne « fci-interne » → compte d'attente : le test échoue (51e). Réglage comparaison « a-comparer » vérifié par 78C-580."
+    },
+    {
+      "cas": "Virement rejeté puis annulé sur le même compte (statut « annulée » du classement, montants opposés au centime), passé par 580 dans un seul journal.",
+      "conforme": true,
+      "resultat": "78C-annulation : n1 et n2 (statut « annulee ») écrites dans le seul journal BQ3 contre 580 ; 580 soldé ; ligne d'annulation non appariée : aussi contre 580, « a-prouver », contrôles faux. Deux pannes, chacune vue par voitLaPanne : clé « annulation » du réglage de la société (contrepartie des deux lignes appariées) → compte d'attente : 78C-annulation échoue sur la paire n1/n2 (78C-panne-annulation) ; « fci-annulation » des contreparties (ligne seule non appariée) → compte d'attente : 78C-annulation échoue sur la ligne seule (78C-panne-annulation-seule). Le choix fci-virement-580 le dit comme un choix permis par « notamment », avec les deux puces de l'art. 1215-58 (78C-choix)."
+    },
+    {
+      "cas": "Compte de banque fermé en début d'exercice, sans relevé lu, dont le journal est repris du grand livre du cabinet (journal BR, réglage banque_cabinet).",
+      "conforme": true,
+      "resultat": "Compte fermé (réglage banque_cabinet) hors des comptes suivis et de leurs journaux (78C-512) ; le choix fci-banques-512 le nomme non couvert ; aucun code ni réglage changé : en ligne, jambes « à prouver » 140 avant, 140 après (calcul identique : aucune entrée lue par le code ne change, comparaison en mémoire de config/decisions-compta.json base ↔ lot, 0 choix existant changé)."
+    },
+    {
+      "cas": "Prélèvement de la DGFIP dont la nature (TVA, CFE ou IS) n'est pas lue sur le libellé ni sur un avis.",
+      "conforme": true,
+      "resultat": "78C-IS : prélèvement d'impôt inventé, nature non lue : compte d'attente « a-prouver », aucune ligne 695 ni 444 ; aucun réglage od.is pour la société. Panne « DGFIP » ajouté au tableau compte_libelle des impôts vers 695000 : 78C-IS échoue (51e). En ligne : 0 ligne 695 ou 444 au journal FCI 2025."
+    },
+    {
+      "cas": "Société à responsabilité limitée à associé unique personne physique (réglage de l'entité) : l'assujettissement à l'IS dépend d'une option, pas de la forme seule.",
+      "conforme": true,
+      "resultat": "fci-societe-is écrit en attente (verdict, relecteur et rapport vides), texte de l'avis : « reste « à prouver : option non lue » », jamais « IS de plein droit » (78C-choix) ; CGI 8, 206-3, 239 et ann. III art. 46 terdecies A nommés « à recopier, non lus » dans la source. À citer dans regles_en_attente de la fiche de fin."
+    },
+    {
+      "cas": "Règle titres : C. com. art. L123-12 toujours non lu ; le PCG art. 1021-3 (inventaire) est lu mot pour mot.",
+      "conforme": true,
+      "resultat": "fci-titres-cloture-releve non touchée : comparaison base ↔ lot en mémoire, entrée identique ; passage_l123_12 = « non vérifié (à recopier) », verdict vide (78C-choix). Règle du lot suivant (garde, PCG 1021-3 et 112-1, nouvel avis) écrite hors du code : fci/lot-78-choix-1-essai-reel.md § 4."
+    },
+    {
+      "cas": "Choix ajouté au journal des choix sans ligne dans tests/regles-choix.json, ou ligne à empreinte périmée après une retouche du texte du choix.",
+      "conforme": true,
+      "resultat": "tests/compta-lot51e.test.js passe avec les trois lignes (empreintes 821761754855a7cd, 16acd32b685de853, 59c189869f578a0e) ; avant les lignes, chaque choix nouveau sans ligne aurait été refusé (ecartsChoix) ; une empreinte périmée l'est aussi (51e, test existant). npm test (TZ=Europe/Paris, code 8d3e6952) : 12109 tests, 11856 réussis, 253 sautés, 0 échec."
+    },
+    {
+      "cas": "Virement de clôture du compte de banque fermé (journal BR, repris du grand livre du cabinet) vers un compte suivi : la jambe d'arrivée est lue sur un relevé, la jambe de départ ne l'est pas.",
+      "conforme": true,
+      "resultat": "78C-580 : statut du 580 « a-prouver » même soldé, parce que le réglage od.a_prouver « journal du compte bancaire non suivi » porte 580000. En ligne : 580 soldé, statut « a-prouver », 2 jambes 580 à prouver dont une venue du journal BR repris du cabinet ; ligne 580 de la comparaison au grand livre du cabinet : egal faux, statut « a-prouver » (soldes nuls des deux côtés, mouvements différents ; montants non recopiés). Aucune ligne devenue prouvée par ce lot."
+    }
+  ]
+}

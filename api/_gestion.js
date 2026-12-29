@@ -15,7 +15,7 @@ import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES, PRENOM, RE_SOI } from './_config.js';
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
 import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { rangementsParFiche } from './_boite_classement.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
-import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
+import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, anneeDossierDe, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.
@@ -272,7 +272,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
   const tous = de([...lus.keys()]);
   // « À classer » : un fichier reconnu par un document de N'IMPORTE QUEL groupe de la société n'est pas à classer
-  const docsSociete = soc.groupes.flatMap((gr) => gr.docs).filter((d) => String(d.mots) !== '/./');
+  const anneeDossier = anneeDossierDe(soc), docsSociete = soc.groupes.flatMap((gr) => gr.docs).filter((d) => String(d.mots) !== '/./');
   const { parFicheAilleurs, dec } = rangementsParFiche(soc, tous, an, decisions, fiches); // 07/12 (point 2) : fiche sûre « groupe|doc » (api/_boite_classement.js)
   const groupes = soc.groupes.map((gr) => {
     const chemins = cheminsGroupe(gr, an);
@@ -311,8 +311,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
     const ids = new Set(fichiers.map((f) => f.id));
     const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
-    const aClasser = [...nonReconnus(docsSociete, fichiers, an, dec, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
-      ...nonReconnus(docsSociete, unique(propres), an, dec, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, dec, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {}, anneeDossier }),
+      ...nonReconnus(docsSociete, unique(propres), an, dec, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {}, anneeDossier })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser, aSuivre: fichiers.filter((f) => /^suivre\|/.test(String(decisions[`fic|${f.id}`] || ''))).map((f) => ({ nom: f.nom, dossier: f.dossier, depuis: String(decisions[`fic|${f.id}`]).slice(7) })) }; // COL4 : nouveau papier à suivre
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };

@@ -4,14 +4,14 @@
 // contrôle viennent de regularisation.js, jamais refaits ici. Intérêts du mois = intérêts payés + (différés après − différés avant) +
 // montant capitalisé. Le prélèvement en banque n'est pas contrôlé dans ce lot : tout montant reste « à prouver ». Fonction pure.
 import { createRequire } from 'node:module';
-import { lireEcheances, tableauxDuPret, dansPeriode, entreeInvalide, dateDepart, interetsCapitalises, LECTEURS_ATTESTATION } from './prets-bilan.js';
+import { lireEcheances, tableauxDuPret, dansPeriode, entreeInvalide, quotePartInvalide, dateDepart, interetsCapitalises, LECTEURS_ATTESTATION } from './prets-bilan.js';
 import { regularisationLmnp, controlerRegularisation } from './regularisation.js';
 import { texteErreur } from './fin-lmnp.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
 const COMPTE = '1648';
-export const VERSION_INTERETS_COURUS = 'interets-courus-1';
+export const VERSION_INTERETS_COURUS = 'interets-courus-2'; // lot attente-papiers-1 : quote-part non prouvée = papier attendu nommé, non bloquant seul (2)
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
 /**
@@ -23,9 +23,21 @@ function echeanceCouvrante({ an, p, tableaux, lus, quotesParts }) {
   const ts = tableauxDuPret(tableaux, p.id).filter((x) => !LECTEURS_ATTESTATION.includes(x.lecteur) && dansPeriode(x, fin));
   if (!ts.length) return sans('aucun tableau d’amortissement déclaré en vigueur au 31/12');
   if (ts.length > 1) return sans('plusieurs tableaux déclarés en vigueur au 31/12');
-  const t = ts[0], inv = entreeInvalide(t, lus, quotesParts);
-  const refus = [inv && inv.cause, t.courus_refus].filter(Boolean);
-  if (refus.length) return sans(refus.join(' ; '), inv ? inv.statut : 'a-prouver');
+  // lot attente-papiers-1 : la quote-part non prouvée est un papier manquant (clé de config quotesParts, jamais déduite du bien) ; les autres
+  // refus (tableau, lecteur, période) restent des blocages de code, cherchés même quand la quote-part manque
+  const t = ts[0], qp = quotePartInvalide(t, quotesParts), inv = entreeInvalide(t, lus, quotesParts, true);
+  const refus = [qp && qp.cause, inv && inv.cause, t.courus_refus].filter(Boolean), papiers = qp ? [{ cle: `quote-part:${t.quotePart}`, papier: 'quote-part' }] : [];
+  if (refus.length > (qp ? 1 : 0)) return { ...sans(refus.join(' ; '), inv ? inv.statut : 'a-prouver'), ...(qp ? { papiers, bloque: true } : {}) };
+  const x = lecture(an, t, lus, quotesParts);
+  if (!qp) return x;
+  // relecture : intérêts différés encore dus lus sur le tableau = raison de code, gardée même quand la quote-part manque
+  if (x.etat === 'lue' && x.differes_dus_pret_entier) return { ...sans(`${qp.cause} ; ${CFG.raisons['interets-differes-dus']}`), papiers, bloque: true };
+  return x.etat === 'sans' ? { ...x, cause: `${qp.cause} ; ${x.cause}`, papiers, bloque: true } : { ...sans(qp.cause), papiers, bloque: false };
+}
+
+/** suite de echeanceCouvrante, tableau unique et entrée valable : échéance lue sur le tableau @param {number} an @param {any} t @param {Record<string, any>} lus @param {Record<string, any>} quotesParts @returns {any} */
+function lecture(an, t, lus, quotesParts) {
+  const fin = `${an}-12-31`, sans = (/** @type {string} */ cause, statut = 'a-prouver') => ({ etat: 'sans', statut, cause });
   const l = lus[t.pret], r = lireEcheances(l.texte, t.lecteur);
   if (!r.ok) return sans(r.raison, 'illisible');
   const k = r.lignes.findIndex((x) => x.date > fin), av = k < 0 ? r.lignes[r.lignes.length - 1] : k > 0 ? r.lignes[k - 1] : null;
@@ -70,7 +82,7 @@ export function interetsCourus({ an, fec, journauxOuverture, prets, tableaux, lu
   const lignes = lues.map(({ p, x }) => {
     const base = { pret: String(p.id), montant: /** @type {number | null} */ (null) };
     if (x.etat === 'rien') return { ...base, montant: 0, statut: 'rien-a-courir', cause: x.cause, sha256: x.sha256 };
-    if (x.etat === 'sans') return { ...base, statut: x.statut, cause: x.cause };
+    if (x.etat === 'sans') return { ...base, statut: x.statut, cause: x.cause, ...(x.papiers ? { papiers: x.papiers, bloque: x.bloque } : {}) };
     const { etat: _e, part, raisons, ...lu } = x, e = c.elements.find((/** @type {any} */ y) => y.cle === cle(p));
     if (e) return { ...base, ...lu, part, montant: e.montant, statut: 'a-prouver', cause: e.raisons.map((/** @type {string} */ k) => CFG.raisons[k]).join(' ; ') };
     if (enTaux.includes(String(p.id))) return { ...base, ...lu, statut: 'a-prouver', cause: 'part du bien écrite en taux, pas en fraction exacte : part non calculée' };
@@ -81,12 +93,15 @@ export function interetsCourus({ an, fec, journauxOuverture, prets, tableaux, lu
   // relecture : rien de lu = total vide, jamais 0 (sinon un FEC à 0 paraîtrait égal) ; différés LCL encore dus = total incomplet
   const total_lu = calcules.length ? calcules.reduce((s, x) => s + /** @type {number} */ (x.montant), 0) : null;
   const complet = calcules.length > 0 && !manquants.length && !lues.some(({ x }) => horsRestantDu(x));
+  // lot attente-papiers-1 : complet sauf les prêts qui n'attendent qu'un papier nommé (jamais « complet » : leur montant n'est pas dans le total)
+  const attente = lignes.filter((x) => x.montant === null && /** @type {any} */ (x).bloque === false && Array.isArray(/** @type {any} */ (x).papiers) && /** @type {any} */ (x).papiers.length).map((x) => x.pret);
+  const complet_hors_papiers = calcules.length > 0 && manquants.every((m) => attente.includes(m)) && !lues.some(({ x }) => horsRestantDu(x));
   const fecKo = ['fec-absent', 'fec-illisible', 'fec-vide', 'entree-illisible'].some((k) => r.raisons.includes(k)), fecLu = fecKo ? null : c.fec;
   const ecart = total_lu === null || fecLu === null ? null : total_lu - fecLu;
   const causes = [fecKo ? 'FEC de l’exercice absent, vide ou illisible : intérêts courus du cabinet non comparés' : ecart === null || ecart === 0 ? ''
     : fecLu === 0 ? 'aucun intérêt couru au FEC du cabinet (comptes 1648 et 1688 vides au 31/12)' : 'intérêts courus du FEC différents du calcul sur les tableaux',
   complet ? '' : `total incomplet, écart provisoire : ${manquants.length ? `prêts sans montant (${manquants.join(', ')})` : calcules.length ? 'intérêts différés encore dus à ajouter' : 'aucun prêt lu'}`].filter(Boolean);
-  return { version: VERSION_INTERETS_COURUS, an, compte: COMPTE, prets: lignes, total_lu, complet, manquants, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: causes.length ? causes.join(' ; ') : null,
+  return { version: VERSION_INTERETS_COURUS, an, compte: COMPTE, prets: lignes, total_lu, complet, complet_hors_papiers, manquants, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: causes.length ? causes.join(' ; ') : null,
     causes: c.causes, od: r.od.filter((/** @type {any} */ o) => o.source.startsWith(`regul-${COMPTE}-`)) };
 }
 const horsRestantDu = (/** @type {any} */ x) => !!x.differes_dus_pret_entier;

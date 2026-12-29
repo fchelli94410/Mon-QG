@@ -101,11 +101,11 @@ test('barre : à prouver, reprises, prouvées selon le journal ; somme = lignes 
 });
 
 const CFGS = { comptes: { ZED: '512010' }, journaux: { ZED: { code: 'BQ1', lib: 'Banque inventée' } } };
-test('société : lignes reprises de N-1 comptées à part, jamais prouvées ; papiers « non mesuré »', () => {
+test('société : lignes reprises de N-1 comptées à part, jamais prouvées ; aucun papier attendu : zéro mesuré (lot valider-societe-2)', () => {
   const v = jeuSociete(), g = grandLivreEntite({ cle: cleJeu('journal-zeta', AN, v), valeur: v, le: MAJ }, AN, 'ZETA', { cfg: CFGS, gel: { etat: 'absente' } });
   assert.equal(g.code, null);
   const r = lecture({ entite: 'ZETA', gl: g, rechercheLue: false });
-  assert.deepEqual([r.lignes.reprises, r.papiers.mesure, r.papiers.nombre], [3, 'non-mesure', null]);
+  assert.deepEqual([r.lignes.reprises, r.papiers.mesure, r.papiers.nombre], [3, 'mesure', 0]);
   assert.equal(r.lignes.prouvees, g.lignes - g.a_prouver - 3);
 });
 
@@ -229,7 +229,8 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
   const muet = { depot: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }), faits: new Proxy({}, { get: () => async () => { lectures++; throw new Error('secret'); } }) };
   for (const q of ['', '&e=', '&e=inconnue', '&e=lmnp&e=lmnp', '&e=__proto__']) assert.deepEqual([(await appel(`${q}&an=${AN}`, muet)).s, (await appel(`${q}&an=${AN}`, muet)).c.error], [400, 'entite'], q);
   for (const q of ['', '&an=', '&an=31', `&an=${AN}&an=${AN}`, '&an=1999']) assert.equal((await appel(`&e=lmnp${q}`, muet)).c.error, 'annee', q);
-  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'PUT' })).s, 405);
+  assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, method: 'POST' })).s, 401, 'sans session : refusé (lot valider-clic-1)');
   assert.equal((await appel(`&e=lmnp&an=${AN}`, { ...muet, guard: () => false })).s, undefined);
   assert.equal(lectures, 0);
   for (const e of ['lmnp', 'chelsy']) { const r = await appel(`&e=${e}&an=${AN}`, muet); assert.deepEqual([r.s, r.c.error], [503, 'base'], e); assert.doesNotMatch(JSON.stringify([r.c, r.dit]), /secret/); }
@@ -239,15 +240,16 @@ test('demandes fausses et pannes : 400, 405, 503 ; aucune lecture avant ; rien d
 
 // ── adresse, société ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function societe(/** @type {any} */ o = {}) {
-  const st = stockageMemoire(), faits = creerFaits(st), v = jeuSociete('CHELSY'), k = cleJeu('journal-chelsy', AN, v); // nom d'une entité réglée, montants inventés
+  const st = stockageMemoire(), faits = creerFaits(st), v = /** @type {any} */ (jeuSociete('CHELSY')); v.sources = { classement: null, releves: null }; // lot valider-societe-1 : sources dites
+  const k = cleJeu('journal-chelsy', AN, v); // nom d'une entité réglée, montants inventés
   await faits.ajouter([[k, v], [cleFin('journal-chelsy', AN, new Date('2026-01-05T10:00:00Z')), { jeu: k, version_code: 'x', ecritures: v.ecritures.length }]]);
   if (o.gel) await st.inserer([[cleValidation('CHELSY', AN), { version: VERSION_GEL, entite: 'CHELSY', an: AN, jour: '2032-01-07', le: '2032-01-07T10:00:00.123Z', auteur: 'utilisateur', cle: k, empreinte: empreinteEcritures(AN, v.ecritures), ecritures: v.ecritures.length }]]);
   if (o.autre) { const w = copie(v); w.version_code = 'plus-recent'; const kw = cleJeu('journal-chelsy', AN, w); await faits.ajouter([[kw, w], [cleFin('journal-chelsy', AN, new Date('2026-01-06T10:00:00Z')), { jeu: kw, version_code: 'x', ecritures: w.ecritures.length }]]); }
   return { v, r: await appel(`&e=${o.e || 'chelsy'}&an=${AN}`, { faits }) };
 }
-test('adresse, société : mêmes champs ; fraîcheur jamais contrôlée ; papiers « non mesuré » ; validée ; autre jeu actif que le validé = 409', async () => {
+test('adresse, société : mêmes champs ; fraîcheur jamais contrôlée ; papiers « au moins » (lot valider-societe-2) ; validée ; autre jeu actif que le validé = 409', async () => {
   const { r, v } = await societe();
-  assert.deepEqual([r.s, r.c.etat, r.c.entite, r.c.lignes.total, r.c.papiers.mesure], [200, 'bloque', 'CHELSY', v.ecritures.reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.lignes.length, 0), 'non-mesure']);
+  assert.deepEqual([r.s, r.c.etat, r.c.entite, r.c.lignes.total, r.c.papiers.mesure], [200, 'bloque', 'CHELSY', v.ecritures.reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.lignes.length, 0), 'au-moins']);
   assert.ok(vus(r.c).some((/** @type {any} */ x) => x.texte === 'Fraîcheur du journal pas entièrement contrôlée'));
   const g = (await societe({ gel: true })).r; assert.deepEqual([g.s, g.c.etat, g.c.valide_le, g.c.groupes], [200, 'valide', '2032-01-07', []]);
   const a = (await societe({ gel: true, autre: true })).r; assert.deepEqual([a.s, a.c.code], [409, 'journal-valide-different']);
@@ -289,11 +291,12 @@ test('VFR-8 : trace bonne mais source comparée changée depuis : « à recalcul
   }
   const v = await (await monde(async (x) => { x.controle = T(); await valider(x); })).appel(); assert.deepEqual([v.c.etat, v.c.controle_le], ['valide', null]);
 });
+const CONTROLES = [['banque', true], ['equilibre', true], ['emprunts', true], ['expert', true]].map(([id, juste]) => ({ id, juste, texte: `texte ${id}` })); // inventé
 test('VFR-9 : « pret » seulement avec l\'heure du contrôle, aucune raison et des lignes comptées ; papiers attendus ou non', () => {
   const vide = { ...JUG([]), validable: true }, attendus = { ...JUG([], [{ vu: PAP, nombre: 1, montant: 100 }]), pret: true }; // inventé
-  for (const [jugement, n] of /** @type {[any, number][]} */ ([[vide, 0], [attendus, 1]])) { const r = lecture({ jugement, controle_le: LE }); assert.deepEqual([r.etat, r.controle_le, r.groupes.map((/** @type {any} */ g) => g.points), r.papiers?.nombre, r.lignes?.total], ['pret', LE, [0, 0], n, GL.lignes]); }
+  for (const [jugement, n] of /** @type {[any, number][]} */ ([[vide, 0], [attendus, 1]])) { const r = lecture({ jugement, controle_le: LE, controles: CONTROLES, choix: 0 }); assert.deepEqual([r.etat, r.controle_le, r.groupes.map((/** @type {any} */ g) => g.points), r.papiers?.nombre, r.lignes?.total], ['pret', LE, [0, 0], n, GL.lignes]); }
   assert.equal(lecture({ jugement: vide }).etat, 'bloque');
   const d = lecture({ jugement: JUG([FRAICHE]), controle_le: LE }); assert.deepEqual([d.etat, d.controle_le, vus(d).length], ['bloque', null, 1], 'jugement qui dit la fraîcheur : il gagne');
-  const l = lecture({ jugement: vide, controle_le: LE, gl: { ...GL, a_prouver: GL.a_prouver + 1 } }); assert.deepEqual([l.etat, l.lignes, vus(l).map((/** @type {any} */ x) => [x.texte, x.nombre])], ['bloque', null, [['Lignes du grand livre non comptées', null]]]);
+  const l = lecture({ jugement: vide, controle_le: LE, controles: CONTROLES, choix: 0, gl: { ...GL, a_prouver: GL.a_prouver + 1 } }); assert.deepEqual([l.etat, l.lignes, vus(l).map((/** @type {any} */ x) => [x.texte, x.nombre])], ['bloque', null, [['Lignes du grand livre non comptées', null]]]);
   assert.equal(lecture({ jugement: JUG([R('zz')]), controle_le: LE }).etat, 'bloque');
 });

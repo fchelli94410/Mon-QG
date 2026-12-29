@@ -1,0 +1,36 @@
+{
+ "lot": "essais-nouvel-an-1",
+ "code": "658222cbe1af6ceb9446a5f3e9e566dadb9c3de1",
+ "cas": [
+  {
+   "cas": "Facture reconnue sans période, modifiée en novembre 2026, regardée pour 2026",
+   "conforme": true,
+   "resultat": "Date du jour, 01/01/2027 et 15/06/2028 : 43 essais sur 43 ; la facture est à classer en 2026 aux trois dates"
+  },
+  {
+   "cas": "Même facture sans date de modification, regardée pour l'année en cours",
+   "conforme": true,
+   "resultat": "1 dans l'année en cours et 0 l'année d'avant, le même fichier étant dans les chemins lus ; vrai aux trois dates"
+  },
+  {
+   "cas": "Nom du Word extrait",
+   "conforme": true,
+   "resultat": "Nom égal au titre du jour ; 2031 demandé : 2031 rendu ; sans année : celle du jour"
+  },
+  {
+   "cas": "Essai joué le 1er janvier entre minuit et 1 h, heure de Paris",
+   "conforme": true,
+   "resultat": "Horloge au 31/12/2026 à 23 h 20 en heure universelle, soit 0 h 20 à Paris : 43 sur 43"
+  },
+  {
+   "cas": "Facture sans période rangée dans le dossier de 2026 et modifiée en janvier 2027",
+   "conforme": true,
+   "resultat": "Rien n'est changé ni dit juste ici : le trou est nommé dans le reste, pour un lot à part"
+  },
+  {
+   "cas": "Code vraiment faux : facture avalée, ou titre sans l'année",
+   "conforme": true,
+   "resultat": "Copie abîmée exprès, horloge 2027 : titre figé à 2026, COL14 échoue ; facture avalée, M1 échoue"
+  }
+ ]
+}

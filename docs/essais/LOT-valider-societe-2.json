@@ -1,0 +1,116 @@
+{
+ "lot": "valider-societe-2",
+ "code": "56d76edf9f457c9209f5d3f59d3d28f81e6ddfe9",
+ "cas": [
+  {
+   "cas": "Jambe « à prouver » dont la raison est entièrement dans la liste (au moins un papier nommé, autres segments liés)",
+   "conforme": true,
+   "resultat": "VS2-1 : ligne en attente avec le nom du papier et son montant, journal inchangé ; deux papiers, une ligne, les deux noms."
+  },
+  {
+   "cas": "Jambe dont la pièce manquante est un cas nommé (pieceManque de l'écriture, cas de la liste, posé sur son compte)",
+   "conforme": true,
+   "resultat": "VS2-3 : cas de la liste en attente ; autre raison, cas hors liste, autre compte, pièce sans compte ou source en double : bloque."
+  },
+  {
+   "cas": "Raison à moitié dans la liste : un papier et un segment inconnu, une réserve, une lecture ratée",
+   "conforme": true,
+   "resultat": "VS2-2 : segment inconnu, réserve, raison vide, absente ou non texte : mêmes raisons qu'avant."
+  },
+  {
+   "cas": "Raison qui cite une « pièce à fournir » hors de la liste (avance entre sociétés, loyer du bureau, cotisation, note de frais)",
+   "conforme": true,
+   "resultat": "VS2-2 : avance entre sociétés et note de frais bloquent ; liste non touchée."
+  },
+  {
+   "cas": "Compte de la balance « à prouver »",
+   "conforme": true,
+   "resultat": "VS2-4, VS2-7 et VS2-18 : une cause bloquante, un point cité sous le numéro du grand livre ou sous un compte frère, ou aucune cause connue : le compte bloque."
+  },
+  {
+   "cas": "Compte « à prouver » par le seul réglage (convention d'un dépôt à terme non rangée), avec ou sans jambe à prouver, compte de banque suivi compris",
+   "conforme": true,
+   "resultat": "VS2-5 : dépôt à terme levé par son réglage, non mesuré ; une jambe de banque à prouver le bloque."
+  },
+  {
+   "cas": "Point « à prouver » (élément de statuts, avec ou sans écriture ; exemple : quote-part sans PV d'attribution)",
+   "conforme": true,
+   "resultat": "VS2-6 : point de la liste en attente sans montant ; texte incomplet ou autre objet : bloque."
+  },
+  {
+   "cas": "Ligne de comparaison au grand livre de l'expert-comptable, montants égaux, « à prouver » seulement parce que son compte l'est",
+   "conforme": true,
+   "resultat": "VS2-8 : ligne égale levée avec son compte, auxiliaire jugé sur son compte, jamais comptée deux fois."
+  },
+  {
+   "cas": "Ligne de comparaison en écart « à prouver », sans cause, ou de cause « explique » avec un statut « à prouver »",
+   "conforme": true,
+   "resultat": "VS2-8 : écart à prouver, « explique » et liste vide ou compte introuvable : bloque ; VS2-12 : écart sans cause bloque."
+  },
+  {
+   "cas": "Statut du résultat avant impôt « à prouver »",
+   "conforme": true,
+   "resultat": "VS2-8 et VS2-18 : résultat levé seulement avec toutes ses lignes ; une ligne 6 levée et une bloquante, ou aucune levée : bloque."
+  },
+  {
+   "cas": "Jambe de banque, de carte ou de virement interne « à prouver »",
+   "conforme": true,
+   "resultat": "VS2-9 : six comptes de banque, de carte et de virement interne : jamais levés."
+  },
+  {
+   "cas": "Ligne au compte d'attente (471 à 475 ou compte d'attente réglé)",
+   "conforme": true,
+   "resultat": "VS2-3 et VS2-4 : compte d'attente levé avec sa jambe, raison gardée sur le nombre restant."
+  },
+  {
+   "cas": "Mouvement repris du cabinet, jambe reprise de N-1, statut inconnu",
+   "conforme": true,
+   "resultat": "VS2-9 : repris du cabinet et statut inconnu bloquent ; reprise de N-1 ne bloque pas."
+  },
+  {
+   "cas": "Plusieurs jambes de la même écriture en attente ; deux à-nouveaux de sens contraire, même papier",
+   "conforme": true,
+   "resultat": "VS2-10 : montant une fois par écriture ; papiers différents non mesurés ; à-nouveaux de sens contraire additionnés."
+  },
+  {
+   "cas": "Le journal ne se recoupe pas : liste rangée des lignes à prouver différente des jambes douteuses du journal (repris du cabinet compris : ni prouvées, ni reliées, ni reprises de N-1), par numéro, compte, montant et raison",
+   "conforme": true,
+   "resultat": "VS2-11 : montant, raison, compte, numéro, doublon ou liste absente : rien n'est levé."
+  },
+  {
+   "cas": "Nombres des raisons restantes",
+   "conforme": true,
+   "resultat": "VS2-4 : chaque nombre baisse de ce qui est levé ; liste rangée retirée seulement si tout est levé."
+  },
+  {
+   "cas": "Papier levé et plus aucune autre raison",
+   "conforme": true,
+   "resultat": "VS2-1, VS2-5 et VS2-17 : jamais validable avec un papier en attente ; même papier mesuré et non mesuré en deux motifs ; corrections non validables."
+  },
+  {
+   "cas": "Autres contrôles de la société : ventes à prouver, relevé non contrôlé, écart sans cause, solde de banque faux",
+   "conforme": true,
+   "resultat": "VS2-12 : ventes, relevés, solde de banque et écart sans cause : mêmes raisons."
+  },
+  {
+   "cas": "Écran d'une société",
+   "conforme": true,
+   "resultat": "VS2-13 et VS2-16 : nombre, montant, « au moins », non mesuré ; raison « Contrôle non lu », aucune demande de clic."
+  },
+  {
+   "cas": "Année validée ou journal à recalculer",
+   "conforme": true,
+   "resultat": "valider-lecture-2 et valider-societe-1 (essais d'avant, inchangés sur ces points) : année validée et journal périmé, aucun papier recompté."
+  },
+  {
+   "cas": "Location meublée et compteur de l'étape 38",
+   "conforme": true,
+   "resultat": "VS2-15 : empreinte de la sortie du compteur prise sur le code d'avant, égale ; essais de l'étape 38 et de la location meublée inchangés ; VS2-13 : « Pas mesuré » et « au moins » de la location meublée inchangés."
+  },
+  {
+   "cas": "Autre société, autre année, réglages vides, sans comptes_a_prouver",
+   "conforme": true,
+   "resultat": "VS2-14 : société inventée, réglages vides ou de forme inconnue, toutes les sociétés réglées : aucune erreur."
+  }
+ ]
+}
