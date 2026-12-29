@@ -707,6 +707,7 @@
   "compta/preuves/fec-comptes.js": "moteur",
   "compta/preuves/compte-piece.js": "moteur",
   "compta/preuves/papiers-attendus.js": "moteur",
+  "compta/preuves/papiers-lus.js": "moteur",
   "compta/preuves/sans-justificatif.js": "moteur",
   "compta/preuves/groupes-depenses.js": "moteur",
   "compta/preuves/sans-justificatif-liste.js": "moteur",

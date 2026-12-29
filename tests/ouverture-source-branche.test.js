@@ -67,7 +67,7 @@ test('ouverture prouvée : rubrique rangée avec le jeu du journal, une pièce p
   assert.match(v.sources.part_privee_sha, /^[0-9a-f]{16,}$/); assert.ok(VERSIONS.includes('part-privee-controle-1')); // a7 branché : empreinte de la part privée dans les sources
   assert.deepEqual(siens(v), []); assert.deepEqual(inconnus(v), []);
   assert.ok(!JSON.stringify(r).includes('relevé arrêté') && !('ouverture_banque' in r)); // réponse publique inchangée
-  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-51'); /* lot attente-papiers-1 : 50 → 51 ; lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 ; lot a7-part-privee-1 : 40 → 41 ; lot d6-ouverture-havre-1 : 41 → 42 ; lot d6-ouverture-havre-2 : 42 → 43 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
+  assert.deepEqual([v.sources.releves_precedent, typeof v.sources.ouverture_banque_sha], [null, 'string']); assert.equal(VERSION_BRANCHEMENT, 'journal-lmnp-base-52'); /* fusion attente-papiers-1 et papiers-lus-1 : 51 → 52 ; lot lmnp-attente-en-face-1 : 38 → 39 ; lot d6-gerant-havre-1 : 39 → 40 ; lot a7-part-privee-1 : 40 → 41 ; lot d6-ouverture-havre-1 : 41 → 42 ; lot d6-ouverture-havre-2 : 42 → 43 */ assert.ok(VERSIONS.includes(VERSION_OUVERTURE_SOURCE));
 });
 
 test('compte ouvert après le 1er janvier : « sans-ouverture », ne bloque pas', async () => {

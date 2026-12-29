@@ -1,0 +1,174 @@
+{
+ "lot": "papiers-lus-1",
+ "objet": "Lignes dont le papier lu ne montre aucune location : compte de l'exploitant, à prouver, rien déduit",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a9964949e02c05493",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c4b8fa6c15518eb8da24e4e98c75e727d8ddf360",
+ "relu": "7d6d454ecd727c99f3879bc0a09f9964604be0a0",
+ "rapport": "docs/lots/LOT-papiers-lus-1-relecture.md",
+ "rapport_sha256": "f120784d24973a0c67f57ff189c4a561dbe47830b773e5ae6d005c4ba361d9a9",
+ "refus": [
+  {
+   "relecteur": "agent ad2e612c2c4cfa839",
+   "raison": "annulation dite par le juge acceptée sans vérifier la ligne désignée",
+   "corrige": "19ac0b1f3659b98e3a39db3315e7728b306c026b"
+  }
+ ],
+ "regles_comptables": [
+  "lmnp-papier-lu-non-deduit"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Planifier, 29/12/2026 : après les lignes de code, « puis 46 lignes hors location » du compte d'attente 2025, dont le papier a été retrouvé et lu ; 46 relues, 41 retenues, plus un remboursement qui solde un achat retenu ; écartées : une facture d'énergie d'un logement loué, un loyer de parking, trois remboursements dont l'achat n'est pas retrouvé",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : débit et crédit au 108000, paires entières, refus dits, verts ; liste de 39 lignes en base, relue par l'auteur : les 42 prévues moins une taxe d'habitation, un acte sans le montant du versement et un chèque sans ordre écrit"
+   },
+   {
+    "demande": "Règle 2 de Franck : un papier lu vaut mieux que l'attente ; ce qui n'est pas prouvé locatif n'est pas déduit et reste « à prouver » ; aucune donnée réelle dans le dépôt : la liste est en base",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : rien n'est déduit, chaque ligne reste « à prouver » avec sa raison, vert ; aucune donnée réelle dans le dépôt, la liste est en base"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Achat payé pour la société du loueur, facture lue au centime, absent du journal",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « achat de la société ou ticket sans usage écrit », vert"
+   },
+   {
+    "cas": "Ticket de caisse lu, aucun usage locatif écrit",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « achat de la société ou ticket sans usage écrit », vert"
+   },
+   {
+    "cas": "Achat puis remboursement du même montant, tous deux dans la liste",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « achat puis remboursement, ou virement », vert"
+   },
+   {
+    "cas": "Virement entre deux comptes suivis du loueur, deux relevés lus, les deux lignes dans la liste",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « achat puis remboursement, ou virement », vert"
+   },
+   {
+    "cas": "Crédit sans sa sortie du même montant dans la liste (achat déduit ou non retrouvé, compte non suivi, loyer)",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « crédit sans sa sortie, deux crédits », vert"
+   },
+   {
+    "cas": "Achat payé dans un relevé de carte (part #k)",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « part de carte », vert"
+   },
+   {
+    "cas": "Ligne reliée depuis à une pièce de location",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « pièce reliée depuis, ou citée », vert"
+   },
+   {
+    "cas": "Juge des pièces qui cite des pièces : les mêmes que celles examinées à la lecture",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « pièce reliée depuis, ou citée », vert"
+   },
+   {
+    "cas": "Juge des pièces qui cite une pièce jamais examinée",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « pièce reliée depuis, ou citée », vert"
+   },
+   {
+    "cas": "Libellé, montant, date ou compte changés depuis la lecture",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « ligne changée depuis la lecture », vert"
+   },
+   {
+    "cas": "Deux lignes pareilles le même jour, une seule dans la liste",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « deux lignes pareilles le même jour », vert"
+   },
+   {
+    "cas": "Ligne présente aussi dans la liste acceptée des dépenses mises à part",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « ligne aussi mise à part », vert"
+   },
+   {
+    "cas": "L'utilisateur a tranché la ligne dans l'écran",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « choix de l'utilisateur », vert"
+   },
+   {
+    "cas": "Ligne qui règle une dette de l'exercice précédent",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « ligne qui règle une dette », vert"
+   },
+   {
+    "cas": "Une des deux jambes est refusée (pièce trouvée, ligne changée)",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « une jambe refusée », vert"
+   },
+   {
+    "cas": "Ligne classée par une règle (déjà rangée ailleurs)",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « ligne qui règle une dette », vert"
+   },
+   {
+    "cas": "Écran des dépenses à trancher",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « écran », vert"
+   },
+   {
+    "cas": "Ligne de la liste absente du relevé",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « deux lignes pareilles le même jour », vert"
+   },
+   {
+    "cas": "Achat de la liste, crédit du même montant ensuite, hors de la liste",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « crédit du même montant après l'achat », vert"
+   },
+   {
+    "cas": "Achat par carte daté de l'année précédente",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « part de carte », vert"
+   },
+   {
+    "cas": "Papier qui porte l'adresse d'un logement loué, ou un article à usage locatif (facture de la société livrée au logement, taxe d'habitation d'un logement loué, ticket mixte)",
+    "fait": true,
+    "preuve": "Contrôle à la main de la liste le 29/12/2026 : chaque ligne relue avec son papier et sa nature ; une taxe d'habitation, un acte sans le montant du versement et un chèque sans ordre écrits en ont été retirés ; aucun papier retenu ne porte l'adresse d'un logement loué"
+   },
+   {
+    "cas": "Deux crédits pour une seule sortie",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « crédit sans sa sortie, deux crédits », vert"
+   },
+   {
+    "cas": "Retrait d'espèces lu sur le relevé",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « achat de la société ou ticket sans usage écrit », vert ; l'essai porte sur la nature « usage non écrit », celle donnée à un retrait d'espèces"
+   },
+   {
+    "cas": "Paire que le juge des pièces dit « annulée »",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « paire que le juge dit annulée », vert"
+   },
+   {
+    "cas": "Jambes sur deux exercices",
+    "fait": true,
+    "preuve": "tests/papiers-lus-1.test.js : « sortie de fin d'année », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/papiers-lus-1.test.js : « sans liste : journal identique au champ près ; liste d'une autre forme : illisible en entier, bloquante », vert",
+   "service_sature": "tests/papiers-lus-1.test.js : « base : … changée pendant le calcul ou lecture ratée = rien d'écrit », vert",
+   "donnee_absente": "tests/papiers-lus-1.test.js : « sans liste : journal identique au champ près », vert"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot, ou clé papiers-lus:<an> retirée de la base, puis Classement LMNP : les lignes reviennent au compte d'attente",
+  "controle_en_ligne": "Au Classement LMNP 2025 qui suit la mise en ligne, sans rien modifier : 39 lignes attendues dans sans_justificatif.papiers_lus, aucun refus ; compte d'attente en baisse du même nombre ; charges, produits et résultat inchangés au centime."
+ }
+}
