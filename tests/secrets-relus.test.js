@@ -82,6 +82,8 @@ test('très gros textes : jugés vite, sans erreur, comptés', () => {
   const longue = 'code : 482155, '.repeat(64_000);
   for (const g of [longue, `${'<a href="x"> '.repeat(80_000)}https://x.fr/?token=${t}`, Array.from({ length: 4000 }, (_, i) => `https://x.fr/${i}?token=${t}`).join(' '), 'mdp Hunter2xyz ; '.repeat(200)]) assert.ok(motifsCase(g, R).comptes.length);
   assert.ok(Date.now() - debut < 8000, `${Date.now() - debut} ms`);
+  const enorme = `https://graph.microsoft.com/v1.0/root/delta?token=${'a1B2_c3-'.repeat(800_000)}`;
+  assert.equal(motifsCase(enorme, R).comptes.length, 1, 'adresse énorme : comptée, sans erreur');
 });
 test('repère de suivi des dossiers : pas compté ; toute autre adresse : comptée', () => {
   const t = 'Zz' + 'a1B2_c3-'.repeat(8), bon = `https://graph.microsoft.com/v1.0/me/drive/root/delta?token=${t}`, R = aucune();

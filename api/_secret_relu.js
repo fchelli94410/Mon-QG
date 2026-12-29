@@ -64,13 +64,14 @@ function blocCompresse(s) {
   try { const r = /** @type {any} */ (gunzipSync(b, /** @type {any} */ ({ info: true, maxOutputLength: CLAIR_MAX }))); return r.engine.bytesWritten === b.length; } catch { return false; }
 }
 /** Repère de suivi des dossiers : la case entière est cette adresse, rien d'autre (alphabet fermé, aucun signe codé). */
+const REPERE_MAX = 1000; // les vrais font moins de 300 signes ; un texte énorme ferait échouer l’expression, donc la sauvegarde
 const RE_REPERE = new RegExp(`^https://graph\\.microsoft\\.com/v1\\.0/[A-Za-z0-9/]+/delta\\?(?:\\$select=[A-Za-z,]+&)?token=[A-Za-z0-9_-]{${LONGUEUR_MIN},}$`);
 /** Motifs d'un texte pour l'alerte : `comptes`, et `relus` (seulement dans des lignes relues). @param {string} s @param {Relus} relus
  * @returns {{ comptes: string[], relus: string[] }} */
 export function motifsCase(s, relus) {
   const passages = passagesProbables(s), comptes = new Set(), vus = new Set();
   if (!passages.length) return { comptes: [], relus: [] };
-  const bloc = passages.some((p) => !p.forme) && blocCompresse(s), repere = RE_REPERE.test(s), relue = lignesRelues(s, relus);
+  const bloc = passages.some((p) => !p.forme) && blocCompresse(s), repere = s.length <= REPERE_MAX && RE_REPERE.test(s), relue = lignesRelues(s, relus);
   for (const p of passages) {
     if (p.forme ? repere && p.motif === 'paramètre d’adresse sensible' : bloc) continue;
     (!p.forme && relue(p) ? vus : comptes).add(p.motif);
