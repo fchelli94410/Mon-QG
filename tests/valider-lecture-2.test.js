@@ -101,11 +101,11 @@ test('barre : à prouver, reprises, prouvées selon le journal ; somme = lignes 
 });
 
 const CFGS = { comptes: { ZED: '512010' }, journaux: { ZED: { code: 'BQ1', lib: 'Banque inventée' } } };
-test('société : lignes reprises de N-1 comptées à part, jamais prouvées ; papiers « non mesuré »', () => {
+test('société : lignes reprises de N-1 comptées à part, jamais prouvées ; aucun papier attendu : zéro mesuré (lot valider-societe-2)', () => {
   const v = jeuSociete(), g = grandLivreEntite({ cle: cleJeu('journal-zeta', AN, v), valeur: v, le: MAJ }, AN, 'ZETA', { cfg: CFGS, gel: { etat: 'absente' } });
   assert.equal(g.code, null);
   const r = lecture({ entite: 'ZETA', gl: g, rechercheLue: false });
-  assert.deepEqual([r.lignes.reprises, r.papiers.mesure, r.papiers.nombre], [3, 'non-mesure', null]);
+  assert.deepEqual([r.lignes.reprises, r.papiers.mesure, r.papiers.nombre], [3, 'mesure', 0]);
   assert.equal(r.lignes.prouvees, g.lignes - g.a_prouver - 3);
 });
 
@@ -247,9 +247,9 @@ async function societe(/** @type {any} */ o = {}) {
   if (o.autre) { const w = copie(v); w.version_code = 'plus-recent'; const kw = cleJeu('journal-chelsy', AN, w); await faits.ajouter([[kw, w], [cleFin('journal-chelsy', AN, new Date('2026-01-06T10:00:00Z')), { jeu: kw, version_code: 'x', ecritures: w.ecritures.length }]]); }
   return { v, r: await appel(`&e=${o.e || 'chelsy'}&an=${AN}`, { faits }) };
 }
-test('adresse, société : mêmes champs ; fraîcheur jamais contrôlée ; papiers « non mesuré » ; validée ; autre jeu actif que le validé = 409', async () => {
+test('adresse, société : mêmes champs ; fraîcheur jamais contrôlée ; papiers « au moins » (lot valider-societe-2) ; validée ; autre jeu actif que le validé = 409', async () => {
   const { r, v } = await societe();
-  assert.deepEqual([r.s, r.c.etat, r.c.entite, r.c.lignes.total, r.c.papiers.mesure], [200, 'bloque', 'CHELSY', v.ecritures.reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.lignes.length, 0), 'non-mesure']);
+  assert.deepEqual([r.s, r.c.etat, r.c.entite, r.c.lignes.total, r.c.papiers.mesure], [200, 'bloque', 'CHELSY', v.ecritures.reduce((/** @type {number} */ s, /** @type {any} */ e) => s + e.lignes.length, 0), 'au-moins']);
   assert.ok(vus(r.c).some((/** @type {any} */ x) => x.texte === 'Fraîcheur du journal pas entièrement contrôlée'));
   const g = (await societe({ gel: true })).r; assert.deepEqual([g.s, g.c.etat, g.c.valide_le, g.c.groupes], [200, 'valide', '2032-01-07', []]);
   const a = (await societe({ gel: true, autre: true })).r; assert.deepEqual([a.s, a.c.code], [409, 'journal-valide-different']);

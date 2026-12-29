@@ -1,0 +1,157 @@
+{
+ "lot": "valider-societe-2",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "deux agents relecteurs indépendants neufs (relectures du 29/12/2026, lot valider-societe-2)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e9f619fbcbde589fff7687187ab7bcd6961f5ebd",
+ "relu": "80f458a0b1197e8352a20b3809b72244c6cff035",
+ "rapport": "docs/lots/LOT-valider-societe-2-relecture.md",
+ "rapport_sha256": "e0b4f02490922ddf7cf8c4b247ba4a8e86374680fd13ff11a5c14af8d81e3d56",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Planifier la livraison, 29/12 : « La règle de l'écran reste la même que pour les locations : un papier manquant est affiché en attente et ne bloque pas. »",
+    "fait": true,
+    "preuve": "VS2-1 à VS2-6 et VS2-13 : un papier manquant nommé par la liste est en attente, avec son nom, et ne bloque pas"
+   },
+   {
+    "demande": "docs/FEUILLE-DE-ROUTE.md, actions 77 (e), 78b et 79b : validation du journal d'une société ; deuxième de trois lots (fraîcheur faite, clic ensuite).",
+    "fait": true,
+    "preuve": "Points 77 e, 78b et 79b : deuxième des trois lots ; le clic vient ensuite"
+   },
+   {
+    "demande": "Franck, règle 2 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente ; jamais « probable », jamais deviné ; un chiffre à prouver reste à prouver.",
+    "fait": true,
+    "preuve": "VS2-1 et VS2-17 : la ligne reste à prouver au journal, jamais « validable » ; montant non lu = « non mesuré »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Jambe « à prouver » dont la raison est entièrement dans la liste (au moins un papier nommé, autres segments liés)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-1 : ligne en attente avec le nom du papier et son montant, journal inchangé ; deux papiers, une ligne, les deux noms."
+   },
+   {
+    "cas": "Jambe dont la pièce manquante est un cas nommé (pieceManque de l'écriture, cas de la liste, posé sur son compte)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-3 : cas de la liste en attente ; autre raison, cas hors liste, autre compte, pièce sans compte ou source en double : bloque."
+   },
+   {
+    "cas": "Raison à moitié dans la liste : un papier et un segment inconnu, une réserve, une lecture ratée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-2 : segment inconnu, réserve, raison vide, absente ou non texte : mêmes raisons qu'avant."
+   },
+   {
+    "cas": "Raison qui cite une « pièce à fournir » hors de la liste (avance entre sociétés, loyer du bureau, cotisation, note de frais)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-2 : avance entre sociétés et note de frais bloquent ; liste non touchée."
+   },
+   {
+    "cas": "Compte de la balance « à prouver »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-4, VS2-7 et VS2-18 : une cause bloquante, un point cité sous le numéro du grand livre ou sous un compte frère, ou aucune cause connue : le compte bloque."
+   },
+   {
+    "cas": "Compte « à prouver » par le seul réglage (convention d'un dépôt à terme non rangée), avec ou sans jambe à prouver, compte de banque suivi compris",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-5 : dépôt à terme levé par son réglage, non mesuré ; une jambe de banque à prouver le bloque."
+   },
+   {
+    "cas": "Point « à prouver » (élément de statuts, avec ou sans écriture ; exemple : quote-part sans PV d'attribution)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-6 : point de la liste en attente sans montant ; texte incomplet ou autre objet : bloque."
+   },
+   {
+    "cas": "Ligne de comparaison au grand livre de l'expert-comptable, montants égaux, « à prouver » seulement parce que son compte l'est",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-8 : ligne égale levée avec son compte, auxiliaire jugé sur son compte, jamais comptée deux fois."
+   },
+   {
+    "cas": "Ligne de comparaison en écart « à prouver », sans cause, ou de cause « explique » avec un statut « à prouver »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-8 : écart à prouver, « explique » et liste vide ou compte introuvable : bloque ; VS2-12 : écart sans cause bloque."
+   },
+   {
+    "cas": "Statut du résultat avant impôt « à prouver »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-8 et VS2-18 : résultat levé seulement avec toutes ses lignes ; une ligne 6 levée et une bloquante, ou aucune levée : bloque."
+   },
+   {
+    "cas": "Jambe de banque, de carte ou de virement interne « à prouver »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-9 : six comptes de banque, de carte et de virement interne : jamais levés."
+   },
+   {
+    "cas": "Ligne au compte d'attente (471 à 475 ou compte d'attente réglé)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-3 et VS2-4 : compte d'attente levé avec sa jambe, raison gardée sur le nombre restant."
+   },
+   {
+    "cas": "Mouvement repris du cabinet, jambe reprise de N-1, statut inconnu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-9 : repris du cabinet et statut inconnu bloquent ; reprise de N-1 ne bloque pas."
+   },
+   {
+    "cas": "Plusieurs jambes de la même écriture en attente ; deux à-nouveaux de sens contraire, même papier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-10 : montant une fois par écriture ; papiers différents non mesurés ; à-nouveaux de sens contraire additionnés."
+   },
+   {
+    "cas": "Le journal ne se recoupe pas : liste rangée des lignes à prouver différente des jambes douteuses du journal (repris du cabinet compris : ni prouvées, ni reliées, ni reprises de N-1), par numéro, compte, montant et raison",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-11 : montant, raison, compte, numéro, doublon ou liste absente : rien n'est levé."
+   },
+   {
+    "cas": "Nombres des raisons restantes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-4 : chaque nombre baisse de ce qui est levé ; liste rangée retirée seulement si tout est levé."
+   },
+   {
+    "cas": "Papier levé et plus aucune autre raison",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-1, VS2-5 et VS2-17 : jamais validable avec un papier en attente ; même papier mesuré et non mesuré en deux motifs ; corrections non validables."
+   },
+   {
+    "cas": "Autres contrôles de la société : ventes à prouver, relevé non contrôlé, écart sans cause, solde de banque faux",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-12 : ventes, relevés, solde de banque et écart sans cause : mêmes raisons."
+   },
+   {
+    "cas": "Écran d'une société",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-13 et VS2-16 : nombre, montant, « au moins », non mesuré ; raison « Contrôle non lu », aucune demande de clic."
+   },
+   {
+    "cas": "Année validée ou journal à recalculer",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : valider-lecture-2 et valider-societe-1 (essais d'avant, inchangés sur ces points) : année validée et journal périmé, aucun papier recompté."
+   },
+   {
+    "cas": "Location meublée et compteur de l'étape 38",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-15 : empreinte de la sortie du compteur prise sur le code d'avant, égale ; essais de l'étape 38 et de la location meublée inchangés ; VS2-13 : « Pas mesuré » et « au moins » de la location meublée inchangés."
+   },
+   {
+    "cas": "Autre société, autre année, réglages vides, sans comptes_a_prouver",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-societe-2.json : VS2-14 : société inventée, réglages vides ou de forme inconnue, toutes les sociétés réglées : aucune erreur."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VS2-11 : jambe, point, balance ou liste de forme inconnue : rien n'est levé, aucune exception",
+   "service_sature": "aucune lecture nouvelle ; lecture ratée = 503, essais d'avant inchangés",
+   "donnee_absente": "VS2-2 et VS2-11 : liste ou raison absente : rien n'est levé"
+  },
+  "tests": "Passage « Essais » 52482573555 sur 80f458a0b : 0 échec ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : toutes les raisons redeviennent bloquantes ; rien en base",
+  "controle_en_ligne": "Lecture seule, après la nuit : papiers en attente de chaque société égaux au décompte fait à part en base ; montants et statuts du journal inchangés",
+  "reste": [
+   "Essai du statut d'un point à corriger au lot suivant",
+   "Clic « Valider » d'une société : lot suivant",
+   "Nombre des motifs non mesurés à l'écran"
+  ]
+ }
+}
