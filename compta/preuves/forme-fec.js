@@ -21,7 +21,9 @@ import { REPRIS } from './reprise-n1.js';
 // Lot fec-forme-2025-1 : paiement non relié (achat non payé, posé par journal-entite.js) = la preuve du paiement manque, pas la facture : la date
 // de pièce ne change pas (lue, ou date-piece-non-rangee), aucune alerte de papier, une entrée dans pieces_a_relier, avec ou sans date.
 // natures_pieces : « exacts » (égalité) à côté de « debuts ». Fiche : docs/lancements/LOT-fec-forme-2025-1.json.
-export const VERSION_FORME_FEC = 'forme-fec-9';
+// Lot fec-libelles-lmnp-1 : cfg.libelles_propres { numéro: libellé } = libellé que Mon QG donne aux comptes qu'il crée lui-même (location meublée),
+// lu avant la reprise ; dit libelle-propre ; alerte libelles-differents si le FEC N-1 en lit un autre. Fiche : docs/lancements/LOT-fec-libelles-lmnp-1.json.
+export const VERSION_FORME_FEC = 'forme-fec-10';
 const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
 /** pieceManque lisible : cas connu et papier non vide @param {any} m */
 const manqueLisible = (m, cas = CAS_MANQUE) => !!m && typeof m === 'object' && !Array.isArray(m) && cas.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
@@ -35,6 +37,10 @@ const textesOuAbsent = (t) => t === undefined || (Array.isArray(t) && t.length >
 /** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts?, exacts? : textes non vides, l'un des deux au moins }] ; mal formée = null @param {any} l */
 const naturesLisibles = (l) => (Array.isArray(l) && l.every((/** @type {any} */ x) => x && typeof x === 'object' && NATURES.has(x.nature) && (x.journal === null || (typeof x.journal === 'string' && x.journal.trim() !== ''))
   && textesOuAbsent(x.debuts) && textesOuAbsent(x.exacts) && (x.debuts !== undefined || x.exacts !== undefined)) ? l : null);
+
+/** lot fec-libelles-lmnp-1 : { numéro: libellé non vide } ; mal formé = null @param {any} l @returns {Record<string, string> | null} */
+const propresLisibles = (l) => (l && typeof l === 'object' && !Array.isArray(l) && Object.entries(l).every(([k, v]) => /^\d{3,}$/.test(k) && typeof v === 'string' && v.trim() !== '')
+  ? Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.trim()])) : null);
 
 /** lot FCI-71b : liste fermée { comptes: { numéro: libellé non vide } } ; mal formée = null @param {any} l @returns {Record<string, string> | null} */
 const pcgLisible = (l) => (l && typeof l === 'object' && !Array.isArray(l) && l.comptes && typeof l.comptes === 'object' && !Array.isArray(l.comptes)
@@ -81,6 +87,8 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   const glDouble = (/** @type {string} */ c) => !!(gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) && gl.totaux[c] && gl.totaux[c].double === true);
   const pcg = libellesPcg === undefined ? {} : pcgLisible(libellesPcg);
   if (!pcg) plus(erreurs, 'libelles-pcg-illisibles');
+  const propres = cfg.libelles_propres === undefined ? {} : propresLisibles(cfg.libelles_propres);
+  if (!propres) plus(erreurs, 'libelles-propres-illisibles');
   // lot FCI-71h : comptes créés par la config du notaire (compte associé, natures, correction), donnés par journal-entite.js seul
   const crees = new Set([cfg.attente, cfg.virement_interne, ...comptesCreesNotaire(cfg)].filter((x) => typeof x === 'string' && x).map(String));
   const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
@@ -188,7 +196,10 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (y.debit < 0 || y.credit < 0) plus(alertes, 'montant-negatif');
       if (!y.debit && !y.credit) plus(alertes, 'ligne-a-zero');
       let compteLib = '';
-      if (autreNumero.has(c)) {
+      if (propres && Object.hasOwn(propres, c)) {
+        compteLib = propres[c]; plus(dits, 'libelle-propre');
+        const n1 = avant.comptes.get(c); if (n1 && norm(n1) !== norm(compteLib)) plus(alertes, 'libelles-differents');
+      } else if (autreNumero.has(c)) {
         const r = libRenumerote(c);
         if (r.ambigu) plus(erreurs, 'libelle-ambigu');
         else if (!r.lib) plus(erreurs, 'libelle-a-verifier');

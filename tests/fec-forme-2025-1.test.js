@@ -20,7 +20,7 @@ function forme(es, cfg = cfgFormeLmnp(LM, AN)) {
 const PNR = (papier = 'relevé du paiement') => ({ cas: 'paiement-non-relie', papier });
 const AC = 'AC';
 
-test('version : forme-fec-9', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-9'));
+test('version : forme-fec-9 ou plus récente', () => assert.match(VERSION_FORME_FEC, /^forme-fec-(9|[1-9]\d+)$/)); // lot fec-libelles-lmnp-1 : forme-fec-10
 
 test("Écriture AC de Chelsy non payée (pieceManque cas paiement-non-relie, papier dit) avec une date de pièce lue", () => {
   const r = forme([E(AC, D('03-10'), 'achat|1', { pieceDate: D('03-02'), pieceManque: PNR() })]);
