@@ -1,0 +1,71 @@
+{
+ "lot": "siren-fec-1",
+ "code": "2f3a5203da3f314554de456be07fce632595a002",
+ "cas": [
+  {
+   "cas": "FEC N-1 rangé, nom « <SIREN>FEC<N-1>1231 » avec autre chose devant et derrière",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « nom réglementaire » et « forme rangée » ; verts"
+  },
+  {
+   "cas": "FEC N-1 au nom libre sans numéro, FEC N-2 ou N-3 au nom réglementaire",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « nom réglementaire » (trois années) et « nom libre en N-1, réglementaire en N-3 » ; verts"
+  },
+  {
+   "cas": "Deux FEC avec deux numéros différents",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « deux numéros » et « nouveau FEC discordant » ; verts"
+  },
+  {
+   "cas": "Numéro écrit dans la config : seul, pareil que les noms, puis différent",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « deux numéros, ou config différente » : quatre situations ; vert"
+  },
+  {
+   "cas": "Nom dont la date n'est pas le 31/12 de l'année du jeu",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « nom ressemblant mais refusé » : autre année, autre jour ; vert"
+  },
+  {
+   "cas": "Suite de plus de neuf chiffres avant « FEC », plus ou moins de huit après, clé de contrôle fausse, neuf zéros, deux numéros dans un même nom",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « nom ressemblant mais refusé » : neuf noms ; vert"
+  },
+  {
+   "cas": "Aucun FEC rangé dans les trois années",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « aucun FEC » ; vert ; tests/compta-lmnp-fec-controle.test.js, cas 1, inchangé et vert"
+  },
+  {
+   "cas": "Même calcul relancé, rien de changé",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « forme rangée » : second passage déjà rangé ; vert"
+  },
+  {
+   "cas": "Nouveau FEC du cabinet rangé, autre contenu, nom réglementaire",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « nouveau FEC discordant = forme refaite » ; vert"
+  },
+  {
+   "cas": "Marque de fin de N-2 ou N-3 dont le jeu a disparu",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « fiche absente, jeu perdu » et « jeu de N-2 disparu » ; verts"
+  },
+  {
+   "cas": "Lignes du FEC N-1 présentes, fiche « doc: » absente",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « fiche absente en N-1 : forme gardée » ; vert"
+  },
+  {
+   "cas": "Société (deux entités inventées)",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « sociétés » ; vert ; essais des sociétés d'avant inchangés et verts"
+  },
+  {
+   "cas": "Réponse de l'opération et journal du robot, publics",
+   "conforme": true,
+   "resultat": "tests/siren-fec-1.test.js, « forme rangée » : ni numéro ni nom dans la réponse et la fiche rangée ; vert"
+  }
+ ]
+}
