@@ -119,6 +119,31 @@ test('reprise illisible pendant une suspension : bloquant', async () => {
   zero(r, /robots arrêtés.*reprise non lue/);
 });
 
+// ---------- lot boite-lue-1 (29/12) : l'alerte d'un robot arrêté exprès n'est comptée qu'une fois ----------
+const A = { ...arret, noms: { 'tri.yml': 'Tri', 'pieces.yml': 'Pièces', 'bilan-nuit.yml': 'Bilan de nuit' } };
+const panne = (nom, maj_le = '2026-12-08T06:00:00Z', x = {}) => robot(`alerte:${nom}:2026-12-08`, { titre: `Robot en panne : « ${nom} »`, date: '2026-12-08', maj_le, ...x });
+const avec = (lignes, init, s = A, taches = []) => nuit({ suspendus: s, base: baseDe({ lignes, taches }) }, init);
+test('robot arrêté exprès, raté avant l’arrêt : mineure et nommée, l’arrêt reste la seule cause bloquante', async () => {
+  const r = await avec([panne('Tri')]);
+  assert.deepEqual(r.bloquantes, ['robots : 2 robots arrêtés exprès : nuit sans preuve']);
+  assert.ok(r.mineures.some((x) => /« Tri » \(arrêté exprès\)/.test(x)), r.mineures.join());
+  assert.equal(r.compteur.n, 0);
+});
+test('raté après l’arrêt, déjà repassé, suspension finie, reprise illisible, date illisible, autre robot : vraie panne bloquante', async () => {
+  zero(await avec([panne('Tri', '2026-12-09T06:00:00Z')]), /« Tri » \(2 nuits/);
+  zero(await avec([panne('Tri')], { 'robots:etat': { repris: { le: arret.le, robots: ['tri.yml'] } } }), /« Tri » \(2 nuits/);
+  zero(await avec([panne('Tri')], {}, { ...A, jusqu_au: '2026-12-10T05:00:00Z' }), /« Tri » \(2 nuits/);
+  zero(await avec([panne('Tri', 'x')]), /« Tri » \(2 nuits/);
+  zero(await avec([panne('Inconnu')]), /« Inconnu » \(2 nuits/);
+  const e = etat(), r = await bilanNuit({ ...calme, base: baseDe({ lignes: [panne('Tri')] }), suspendus: A, ecrire: e.ecrire, lire: async (k) => { if (k === 'robots:etat') throw new Error('panne'); return e.lire(k); } });
+  zero(r, /« Tri » \(2 nuits/); zero(r, /reprise non lue/);
+});
+test('jamais « arrêté exprès » : le bilan lui-même, un état qui dure, une ligne des tâches', async () => {
+  zero(await avec([panne('Bilan de nuit')]), /« Bilan de nuit » \(2 nuits/);
+  zero(await avec([panne('Tri', undefined, { source_id: 'alerte:Tri:en cours' })]), /« Tri » \(2 nuits/);
+  zero(await avec([], {}, A, [garde('alerte:Tri:2026-12-08', { titre: 'Robot en panne : « Tri »', maj_le: '2026-12-08T06:00:00Z' })]), /« Tri » \(2 nuits/);
+});
+
 // ---------- comparaison avec la veille ----------
 const rien = { bloquantes: [], mineures: [] };
 test('une nuit sans bilan : la suite repart à 1, avec la raison', () => {

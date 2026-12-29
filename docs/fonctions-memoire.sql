@@ -286,3 +286,38 @@ begin
 end $function$;
 revoke all on function public.qg_effacer_mails(text[], text[], text[], timestamp with time zone, timestamp with time zone, boolean) from public, anon, authenticated;
 grant execute on function public.qg_effacer_mails(text[], text[], text[], timestamp with time zone, timestamp with time zone, boolean) to service_role;
+
+-- Ménage de la base (procédure gardée par ordre de l'utilisateur, 23/12) : range les lignes, n'en efface aucune ; recopiée le 29/12 (lot boite-lue-1).
+CREATE OR REPLACE PROCEDURE public.qg_serrer(IN toast boolean, IN seuil integer, IN lot integer, IN secondes integer, INOUT lignes integer DEFAULT 0, INOUT fin text DEFAULT ''::text)
+ LANGUAGE plpgsql
+AS $procedure$
+declare ids text[]; r2 text[]; tr text; q text; tours int; t0 timestamptz := clock_timestamp(); g0 bigint; gonfle bigint; j0 pg_lsn; t1 timestamptz; taille text;
+begin
+  select reltoastrelid::regclass::text into tr from pg_class where oid = 'public.qg_memoire'::regclass;
+  if toast then
+    q := format('select array(select m.id from public.qg_memoire m where %%s (%s) limit %s)', (select string_agg(format('pg_column_toast_chunk_id(m.%I) in (select chunk_id from %s where ctid >= ''(%s,0)''::tid)', c, tr, seuil), ' or ') from unnest(array['texte', 'tsv', 'meta', 'refs', 'personnes']) c), lot);
+  else q := format('select array(select m.id from public.qg_memoire m where %%s m.ctid >= ''(%s,0)''::tid limit %s)', seuil, lot); end if;
+  taille := format('select pg_relation_size(''public.qg_memoire'') + pg_relation_size(%L::regclass)', tr);
+  loop
+    if not pg_try_advisory_xact_lock(20261223) then fin := 'déjà en cours'; exit; end if; -- rendu seul à chaque lot, même après une erreur
+    perform set_config('lock_timeout', '2s', true);
+    if clock_timestamp() - t0 > make_interval(secs => secondes) then fin := 'temps'; exit; end if;
+    if (select pg_wal_lsn_diff(pg_current_wal_lsn(), redo_lsn) from pg_control_checkpoint()) > 200e6 then fin := 'journal'; exit; end if;
+    execute format(q, '') into ids;
+    if cardinality(ids) = 0 then fin := 'fini'; exit; end if;
+    -- lignes prises dans l'ordre, sans attendre celles que l'appli écrit
+    t1 := clock_timestamp();
+    ids := array(select m.id from public.qg_memoire m where m.id = any(ids) order by m.id for update skip locked);
+    if cardinality(ids) = 0 then commit; fin := 'lignes occupées'; exit; end if;
+    r2 := ids; tours := 0; gonfle := 0; execute taille into g0; j0 := pg_current_wal_lsn();
+    while cardinality(r2) > 0 and tours < (case when toast then 15 else 60 end) and gonfle < 8e6 and pg_wal_lsn_diff(pg_current_wal_lsn(), j0) < 100e6 and clock_timestamp() - t1 < interval '3 seconds' loop
+      if toast then update public.qg_memoire set texte = texte || '', refs = refs || '', personnes = personnes || '', meta = case when jsonb_typeof(meta) = 'object' then meta || '{}' else meta end where id = any(r2);
+      else update public.qg_memoire set maj = maj where id = any(r2); end if;
+      execute format(q, 'm.id = any($1) and') using ids into r2; tours := tours + 1; execute taille into gonfle; gonfle := gonfle - g0;
+    end loop;
+    lignes := lignes + cardinality(ids);
+    commit;
+    if cardinality(r2) > 0 then fin := case when gonfle < 8e6 and clock_timestamp() - t1 >= interval '3 seconds' then 'lent' else 'plus de place' end; exit; end if;
+  end loop;
+end $procedure$;
+revoke all on procedure public.qg_serrer(boolean, integer, integer, integer, integer, text) from public, anon, authenticated;

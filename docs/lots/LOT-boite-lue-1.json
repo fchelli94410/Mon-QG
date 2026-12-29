@@ -1,0 +1,132 @@
+{
+ "lot": "boite-lue-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "deux agents relecteurs indépendants neufs (relectures du 29/12/2026, lot boite-lue-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "02c8877d38c5d09a4f59cb835d8f6e8b170455f7",
+ "relu": "e40ac1b2a276fad80a989a38fdd353b4be594028",
+ "rapport": "docs/lots/LOT-boite-lue-1-relecture.md",
+ "rapport_sha256": "9716400980aecc79fc200e8b84f297373363ef02ab5da8ecb9c7a33e80d8383a",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "La boîte mail de facturation de la société, non lue depuis le 22/12, est de nouveau lue plusieurs fois par jour",
+    "fait": true,
+    "preuve": "tests/reprise-robots.test.js, « boîtes en IMAP » : lue avant le tri, sept fois par jour, par une seule étape ; première vraie lecture au premier tri après la mise en ligne"
+   },
+   {
+    "demande": "« Contrôles de nuit » en échec : cause trouvée et corrigée",
+    "fait": true,
+    "preuve": "Cause : procédure de ménage de la base absente du dépôt ; recopiée, empreinte égale à la vraie base, comparée (tests/schema.test.js, tests/journaux-publics-robots.test.js)"
+   },
+   {
+    "demande": "Robots éteints exprès : une règle écrite dit ce qui est voulu, rien de masqué",
+    "fait": true,
+    "preuve": "tests/compteur-nuits.test.js : l'arrêt reste bloquant, l'alerte du même robot devient mineure et nommée ; toute autre panne reste bloquante"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tri des mails programmé, boîte de la société joignable",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) ; nombres seulement"
+   },
+   {
+    "cas": "Lecture de la boîte en échec, illisible ou coupée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : ok faux, erreur 500, page illisible, copie du dépôt ratée"
+   },
+   {
+    "cas": "Plus de 40 mails en attente depuis le 22/12",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/imap.test.js, « 41 mails en attente » : 40 lus, 1 en reste, passage pas noté, puis noté au suivant ; vert"
+   },
+   {
+    "cas": "Lecture et tri demandent le même accès OneDrive",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : ordre des étapes ; perte possible d'un passage noté : lue dans le code, non essayée"
+   },
+   {
+    "cas": "Passage dirigé vers l'appli de secours, sans mot de passe de la boîte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : « attente » sans avertissement ; tests/imap.test.js relancé, vert ; code de lecture inchangé"
+   },
+   {
+    "cas": "Contrôles de nuit rallumé un jour",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : une seule étape lit la boîte dans tous les robots"
+   },
+   {
+    "cas": "Pire durée du tri avec l'étape en plus",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/copie-orga.test.js et tests/reprise-robots.test.js, pires cas : verts à 10 minutes"
+   },
+   {
+    "cas": "Procédure de la base recopiée dans le dépôt",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : empreinte du texte recopié égale à celle lue dans la vraie base le 29/12 (sans les espaces) ; tests/schema.test.js, « procédures : à part des fonctions » : vert"
+   },
+   {
+    "cas": "Procédure changée ou absente dans la base, ou nouvelle procédure non recopiée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/journaux-publics-robots.test.js, « comparaison des fonctions de la base » et tests/schema.test.js : absente, changée ou nouvelle = écart ; verts"
+   },
+   {
+    "cas": "Alerte d'un robot arrêté exprès, raté avant l'arrêt et pas encore repassé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/compteur-nuits.test.js, « robot arrêté exprès, raté avant l'arrêt » : vert"
+   },
+   {
+    "cas": "Robot de la liste raté après l'arrêt, ou déjà repassé, ou suspension finie",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/compteur-nuits.test.js, « raté après l'arrêt, déjà repassé, suspension finie, reprise illisible, date illisible, autre robot » : vert"
+   },
+   {
+    "cas": "Liste des robots repassés illisible",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/compteur-nuits.test.js, « raté après l'arrêt, déjà repassé, suspension finie, reprise illisible, date illisible, autre robot » : vert"
+   },
+   {
+    "cas": "Robot « Bilan de nuit » dans la liste des arrêts et son alerte ouverte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/compteur-nuits.test.js, « jamais arrêté exprès : le bilan lui-même, un état qui dure, une ligne des tâches » : vert"
+   },
+   {
+    "cas": "Alerte rangée dans les tâches, sans date de dernier raté",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/compteur-nuits.test.js, « jamais arrêté exprès : le bilan lui-même, un état qui dure, une ligne des tâches » : vert"
+   },
+   {
+    "cas": "Deux passages du tri en même temps (horaire et lancement à la main)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : un seul groupe, sans coupure ; file de GitHub non essayée en vrai"
+   },
+   {
+    "cas": "Lecture sans réponse au bout de 70 secondes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : code 28, un seul appel, « pas de réponse à temps »"
+   },
+   {
+    "cas": "Écran des réglages de la boîte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-boite-lue-1.json : tests/reglages-r1.test.js, « REG5 » : vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai « boîtes en IMAP » : page illisible et erreur 500 = avertissement, le tri part",
+   "service_sature": "Même essai : code 28, « pas de réponse à temps », un seul appel",
+   "donnee_absente": "Même essai : « en attente » sans avertissement ; reprise illisible = panne bloquante (tests/compteur-nuits.test.js)"
+  },
+  "tests": "Passage « Essais » 52538164740 sur e40ac1b2a : 12495 essais, 0 échec, 473 sautés (vraies données absentes, rejouées en recette) ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : l'étape revient dans controles-nuit.yml ; pièces rangées et dernier mail lu gardés",
+  "controle_en_ligne": "Au premier tri après la mise en ligne : ligne « imap » avec le nombre de mails et de pièces, passage de la boîte noté ; au bilan suivant, plus d'alerte de boîte non lue",
+  "reste": [
+   "Mesure de la place de la base : autre lot",
+   "Textes à forme de secret : autre lot",
+   "Commentaire « étape de nuit » dans api/_compta_imap.js"
+  ]
+ }
+}

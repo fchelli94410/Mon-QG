@@ -113,7 +113,7 @@ test('rouge ou vert de chaque étape sur « ok: false », 500 et liste : comme a
   // [robot, étape, « ok: false », 500, liste] ; 1 = rouge
   const attendu = /** @type {[string, string, number, number, number][]} */ ([
     ['controles-nuit', 'Contrôle du contrôle', 0, 1, 1], ['controles-nuit', 'Contrôle de bout en bout', 1, 1, 1], ["controles-nuit", "Boîte d'arrivée", 1, 1, 1], ['controles-nuit', 'Abonnements', 1, 1, 1],
-    ['controles-nuit', 'Séance', 1, 1, 1], ['controles-nuit', 'Boîtes lues en IMAP', 1, 1, 1], ['controles-nuit', 'Factures cherchées', 1, 1, 1], ['controles-nuit', 'Robots du PC', 1, 1, 1], ['bilan-nuit', 'Faire le bilan', 0, 1, 1]
+    ['controles-nuit', 'Séance', 1, 1, 1], ['tri-mails', 'Boîtes lues en IMAP', 0, 0, 0], ['controles-nuit', 'Factures cherchées', 1, 1, 1], ['controles-nuit', 'Robots du PC', 1, 1, 1], ['bilan-nuit', 'Faire le bilan', 0, 1, 1]
   ]);
   for (const [f, nom, ...codes] of attendu) {
     const e = String(etapes(f).find((x) => x.startsWith(nom)));
@@ -172,7 +172,7 @@ test('passage normal : les nombres restent lisibles et vrais (vraie forme de cha
   assert.match(de('controles-nuit', 'Robots du PC', { ok: true, robots: { ok: false, detail: T, enService: 'abc' + T } }), /::warning::Robots du PC : pas à la version en ligne/);
   assert.match(de('bilan-nuit', 'Faire le bilan', { ok: true, date: '2026-12-22', bloquantes: [T, T], mineures: [], compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, notification: { ok: true, envoyes: 0, retires: 0, erreurs: [], attente: T } }), /"date":"2026-12-22","bloquantes":2,"mineures":0,"compteur":\{"n":3,"derniere":"2026-12-20"\},"notification":\{"ok":true,"envoyes":0,"retires":0,"erreurs":0,"attente":true\}/);
   const vide = jouer('controles-nuit', "Boîte d'arrivée", { reponses: [[200, 0, '{"ok":true,"societes":["fci"]}'], [200, 0, '{"ok":true,"annee_validee":true,"suivi":null}']] }); assert.match(vide.texte, /"suivi":null,"retenues":null,"pas_posees":null/);
-  const i = jouer('controles-nuit', 'Boîtes lues en IMAP', { reponses: [[200, 0, '{"ok":true,"boites":[{"boite":"x","ok":true,"mails":3,"ranges":["a","b"],"laisses":[{"raison":"x.pdf"}],"message":"x"}]}']] }); assert.match(i.texte, /"mails":3,"ranges":2.*"laisses":1.*"message":true/); assert.doesNotMatch(i.texte, /pdf/);
+  const i = jouer('tri-mails', 'Boîtes lues en IMAP', { reponses: [[200, 0, '{"ok":true,"boites":[{"boite":"x","ok":true,"mails":3,"ranges":["a","b"],"laisses":[{"raison":"x.pdf"}],"message":"x"}]}']] }); assert.match(i.texte, /"mails":3,"ranges":2.*"laisses":1.*"message":true/); assert.doesNotMatch(i.texte, /pdf/);
   const b = jouer('controles-nuit', "Boîte d'arrivée", { reponses: [[200, 0, '{"ok":true,"societes":["fci"]}'], [200, 0, '{"ok":true,"posees":2,"suivi":{"questions":5,"retenues_plafond":{"ouvertes_autres":4,"gardees":1,"montrees_le":["x"]},"pas_posee":{"a":2,"b":3}}}']] }); assert.equal(b.code, 0, b.texte); assert.match(b.texte, /boîte fci \d{4} : .*"posees":2.*"questions":5.*"retenues":\{"ouvertes_autres":4,"gardees":1\},"pas_posees":5/);
 });
 
@@ -181,7 +181,10 @@ test('comparaison des fonctions de la base : réponse « ok: false » ou fonctio
   for (const v of [{ ok: false, message: T }, [T], T, '', {}, { f: { [T]: T } }]) { const r = lancer(v); assert.equal(r.status, 1); assert.match(r.stdout, /réponse illisible/); }
   const sql = readFileSync(RACINE + 'docs/fonctions-memoire.sql', 'utf8');
   const bon = Object.fromEntries([...sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?\$function\$[\s\S]*?\$function\$;?/g)].map((m) => [m[1], m[0]]));
+  const seules = lancer(bon); assert.equal(seules.status, 1, 'procédure absente de la base = écart'); assert.match(seules.stdout, /fonction qg_serrer absente de la base/);
+  for (const m of sql.matchAll(/CREATE OR REPLACE PROCEDURE public\.(\w+)\([\s\S]*?\$procedure\$[\s\S]*?\$procedure\$;?/g)) bon[m[1]] = m[0];
   assert.equal(lancer(bon).status, 0);
+  const change = lancer({ ...bon, qg_serrer: bon.qg_serrer.replace("'2s'", "'9s'") }); assert.equal(change.status, 1); assert.match(change.stdout, /fonction qg_serrer : texte différent/);
   const r = lancer({ ...bon, qg_chercher: T, [T]: T }); assert.equal(r.status, 1); assert.match(r.stdout, /fonction qg_chercher : texte différent/); assert.match(r.stdout, /1 fonction\(s\) de la base absente\(s\)/);
 });
 

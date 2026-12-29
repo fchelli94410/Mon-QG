@@ -114,12 +114,7 @@ jobs:
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 180 --chemin '/api/home?op=garde&quoi=seance' || true)
           echo "séance : $(echo "$R" | bash scripts/public.sh '{ok, seances, retirees, inactif} | map_values(sur)')"
           [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
-      - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9, boîte de FCI)
-        if: ${{ !cancelled() }}
-        run: |
-          R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin '/api/home?op=garde&quoi=imap' || true)
-          echo "imap, une ligne par boîte : $(echo "$R" | bash scripts/public.sh '.boites // [] | .[] | {ok, attente, mails, ranges, deja, reste, laisses, erreurs, message: (.message != null)} | map_values(sur)')"
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::IMAP : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
+      # 29/12 (lot boite-lue-1) : la lecture des boîtes en IMAP est dans tri-mails.yml, sept fois par jour
       - name: Factures cherchées depuis chaque paiement à justifier (recherche ciblée dans Outlook, 08/12)
         if: ${{ !cancelled() }}
         run: |
