@@ -23,6 +23,7 @@ import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
 import { cfgSelonJournal } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 : comptes courants des SCI décidés au journal
 
 const req = createRequire(import.meta.url);
+/** @type {any} */ const REG_LMNP = req('../config/fin-lmnp.json').regularisation;
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 const LMNP = req('../config/journal-entites.json').lmnp;
 const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
@@ -80,6 +81,9 @@ export function cfgFormeLmnp(cfg = LMNP, an = 0) {
   c.natures_pieces = [
     { nature: 'interne', journal: null, debuts: [`dotation-${an}-`, 'regul-1648-', 'regul-418-'] },
     { nature: 'interne', journal: c.passage && c.passage.code ? String(c.passage.code) : '?', debuts: ['passage-ouverture|', 'passage-cloture|'] },
+    // lot fec-forme-2025-1 : affectation du résultat N-1 (affectation.js, égalité exacte) et extournes au 1er janvier des charges à payer de N-1
+    // (extournes-ouverture.js), toutes deux au journal des OD de la config ; entreprise individuelle : pas d'assemblée, la pièce est l'écriture
+    { nature: 'interne', journal: String(REG_LMNP.journal_od), exacts: [`affectation|${an}`], debuts: [`extourne-ouverture-${an - 1}-`] },
     { nature: 'echeancier', journal: c.journal_prets && c.journal_prets.code ? String(c.journal_prets.code) : '?', debuts: [...SOURCES_PRETS] }
   ];
   const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : [])].map(String);

@@ -18,17 +18,23 @@ import { REPRIS } from './reprise-n1.js';
 // date-piece-<cas> au lieu de date-piece-non-rangee, et une entrée { journal, num, cas, papier } dans pieces_a_relier (ni source, ni compte,
 // ni tiers, ni montant) ; un papier rangé n'y est jamais dit manquant. pieceManque mal formé : date-piece-non-rangee + alerte ; avec une date
 // lue : la date gagne, alerte ; banque et à-nouveaux : ignoré. Fiche : docs/lancements/LOT-FCI-71j.json.
-export const VERSION_FORME_FEC = 'forme-fec-8';
+// Lot fec-forme-2025-1 : paiement non relié (achat non payé, posé par journal-entite.js) = la preuve du paiement manque, pas la facture : la date
+// de pièce ne change pas (lue, ou date-piece-non-rangee), aucune alerte de papier, une entrée dans pieces_a_relier, avec ou sans date.
+// natures_pieces : « exacts » (égalité) à côté de « debuts ». Fiche : docs/lancements/LOT-fec-forme-2025-1.json.
+export const VERSION_FORME_FEC = 'forme-fec-9';
 const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
 /** pieceManque lisible : cas connu et papier non vide @param {any} m */
-const manqueLisible = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && CAS_MANQUE.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
+const manqueLisible = (m, cas = CAS_MANQUE) => !!m && typeof m === 'object' && !Array.isArray(m) && cas.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
+const PAIEMENT_MANQUE = new Set(['paiement-non-relie']);
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
 const vraieDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
-/** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts: textes non vides }] ; mal formée = null @param {any} l */
+/** liste de textes non vides, absente permise @param {any} t */
+const textesOuAbsent = (t) => t === undefined || (Array.isArray(t) && t.length > 0 && t.every((/** @type {any} */ d) => typeof d === 'string' && d !== ''));
+/** liste fermée des natures de pièces : [{ nature, journal (code ou null), debuts?, exacts? : textes non vides, l'un des deux au moins }] ; mal formée = null @param {any} l */
 const naturesLisibles = (l) => (Array.isArray(l) && l.every((/** @type {any} */ x) => x && typeof x === 'object' && NATURES.has(x.nature) && (x.journal === null || (typeof x.journal === 'string' && x.journal.trim() !== ''))
-  && Array.isArray(x.debuts) && x.debuts.length > 0 && x.debuts.every((/** @type {any} */ d) => typeof d === 'string' && d !== '')) ? l : null);
+  && textesOuAbsent(x.debuts) && textesOuAbsent(x.exacts) && (x.debuts !== undefined || x.exacts !== undefined)) ? l : null);
 
 /** lot FCI-71b : liste fermée { comptes: { numéro: libellé non vide } } ; mal formée = null @param {any} l @returns {Record<string, string> | null} */
 const pcgLisible = (l) => (l && typeof l === 'object' && !Array.isArray(l) && l.comptes && typeof l.comptes === 'object' && !Array.isArray(l.comptes)
@@ -80,7 +86,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
   if (!listeNatures) plus(erreurs, 'natures-pieces-illisibles');
   /** nature de la pièce d'une écriture sans date rangée : 'interne', 'echeancier' ou null @param {any} x */
-  const natureDe = (x) => { const src = String(x.source || ''), r = (listeNatures || []).find((/** @type {any} */ n) => (n.journal === null || n.journal === String(x.journal || '')) && n.debuts.some((/** @type {string} */ d) => src.startsWith(d))); return r ? r.nature : null; };
+  const natureDe = (x) => { const src = String(x.source || ''), r = (listeNatures || []).find((/** @type {any} */ n) => (n.journal === null || n.journal === String(x.journal || '')) && ((n.debuts || []).some((/** @type {string} */ d) => src.startsWith(d)) || (n.exacts || []).includes(src))); return r ? r.nature : null; };
   // lot FCI-71c : nom du tiers = auxiliaires du journal, puis FEC N-1 (deux noms = ambigu), puis compte auxiliaire de même code (ou redirigé
   // par cfg.aux_gl, comme journal-entite.js › comparer) au grand livre de l'exercice, pour un collectif de cfg.comparer_aux seulement et un
   // code porté par un seul collectif dans le journal (le grand livre ne dit pas le collectif) ; rendu { lib } | { ambigu } | { gl, lib } | {}
@@ -161,6 +167,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
     const rangee = x.pieceDate === undefined || x.pieceDate === null || x.pieceDate === '' ? null : x.pieceDate;
     if (rangee !== null && !vraieDate(rangee)) plus(alertes, 'date-piece-illisible', ls.length);
     const nature = x.origine === 'banque' || an1 ? null : natureDe(x);
+    const paiement = manque !== null && x.origine !== 'banque' && !an1 && manqueLisible(manque, PAIEMENT_MANQUE);
     if (x.origine === 'banque') pieceDate = x.date; // la pièce est la ligne du relevé
     else if (an1) { pieceDate = x.date; plus(dits, 'date-piece-enregistrement', ls.length); }
     else if (vraieDate(rangee)) {
@@ -169,8 +176,9 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (rangee < `${an}-01-01`) plus(alertes, 'date-piece-avant-exercice', ls.length);
     } else if (nature) { pieceDate = x.date; plus(dits, nature === 'interne' ? 'date-piece-interne' : 'date-piece-echeancier', ls.length); }
     else if (manque !== null && manqueLisible(manque)) { plus(erreurs, `date-piece-${manque.cas}`, ls.length); aRelier.push({ journal: jr, num: String(x.num || ''), cas: manque.cas, papier: manque.papier.trim() }); }
-    else { plus(erreurs, 'date-piece-non-rangee', ls.length); if (manque !== null) plus(alertes, 'piece-manque-illisible', ls.length); }
-    if (manque !== null && pieceDate && x.origine !== 'banque' && !an1) plus(alertes, 'piece-manque-et-date', ls.length);
+    else { plus(erreurs, 'date-piece-non-rangee', ls.length); if (manque !== null && !paiement) plus(alertes, 'piece-manque-illisible', ls.length); }
+    if (manque !== null && pieceDate && x.origine !== 'banque' && !an1 && !paiement) plus(alertes, 'piece-manque-et-date', ls.length);
+    if (paiement) aRelier.push({ journal: jr, num: String(x.num || ''), cas: manque.cas, papier: manque.papier.trim() });
     if (ls.some((/** @type {any} */ y) => y.statut === 'repris-cabinet')) plus(dits, 'reprises-cabinet');
     return { ...x, journalLib, pieceDate, lignes: ls.map((/** @type {any} */ y) => {
       const c = String(y.compte || '');
