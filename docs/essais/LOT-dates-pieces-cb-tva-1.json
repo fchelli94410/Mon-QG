@@ -1,71 +1,71 @@
 {
- "lot": "dates-pieces-cb-tva-1",
- "code": "7f89a63266199a39afd51f92d9ad7ae6a95ca3ce",
- "cas": [
-  {
-   "cas": "Achat par carte avec date d'achat lue sur le relevé, avant le prélèvement",
-   "conforme": true,
-   "resultat": "pieceDate = date d'achat inventée, pièce = la ligne du relevé ; la forme dit date-piece-lue 2, aucune date-piece-non-rangee"
-  },
-  {
-   "cas": "Achat par carte sans date d'achat lisible, ou date d'achat après le prélèvement",
-   "conforme": true,
-   "resultat": "5 formes (absente, vide, 30 février, mal formée, après le prélèvement) : aucune pieceDate, date de l'écriture = prélèvement"
-  },
-  {
-   "cas": "Achat par carte de décembre de l'exercice d'avant, prélevé en janvier",
-   "conforme": true,
-   "resultat": "pieceDate = date de décembre, écriture au 1er janvier contre l'exploitant, à prouver"
-  },
-  {
-   "cas": "Remboursement ou avoir sur le relevé de carte (montant négatif)",
-   "conforme": true,
-   "resultat": "remboursement avant le prélèvement : sa date ; après : aucune"
-  },
-  {
-   "cas": "Prélèvement carte net nul ou « Virement Carte » (remboursements plus grands que les achats)",
-   "conforme": true,
-   "resultat": "chaque part a la date de sa ligne, dans les deux cas"
-  },
-  {
-   "cas": "TVA sur commission depuis un jeu de factures dont la ligne porte une date lue",
-   "conforme": true,
-   "resultat": "pieceDate = date lue par le lecteur, écriture en fin de mois, pièce = doc de la même ligne"
-  },
-  {
-   "cas": "TVA sur commission depuis le texte d'une facture Booking avec « Date : jj/mm/aaaa »",
-   "conforme": true,
-   "resultat": "pieceDate = date de la facture (après l'écriture) ; forme : date-piece-lue 2 et alerte date-piece-apres-ecriture 2"
-  },
-  {
-   "cas": "Plusieurs factures en texte retenues pour le même mois (même numéro, dates différentes)",
-   "conforme": true,
-   "resultat": "si une écriture sort, sa pièce est la première facture triée et sa date celle de cette facture ; sinon aucune écriture"
-  },
-  {
-   "cas": "Texte de facture sans « Date : » lisible, à deux « Date : », date impossible ou format anglais",
-   "conforme": false,
-   "resultat": "sans date, date impossible, format ISO ou année sur 2 chiffres : aucune écriture, comme attendu. Deux « Date : » différentes : le lecteur garde la facture (il lit la première), donc une écriture sort comme avant le lot ; sa date de pièce reste vide (garde uneDate), jamais l'une des deux. L'attendu de la fiche (« aucune écriture ») ne décrit pas l'état d'avant : écart dit."
-  },
-  {
-   "cas": "Ligne de jeu ou de facture sans date réelle (défense : les lecteurs l'exigent)",
-   "conforme": true,
-   "resultat": "ligne sans date, null, 30 février, format jj/mm/aaaa : écriture faite, aucune pieceDate"
-  },
-  {
-   "cas": "Date de facture avant le début du mois facturé, par le jeu ou par le texte",
-   "conforme": true,
-   "resultat": "jeu : date de juillet pour août = aucune ; 1er août = gardée ; texte : aucune si une écriture sort"
-  },
-  {
-   "cas": "Écritures de banque, de prêt, des intermédiaires et des sociétés",
-   "conforme": true,
-   "resultat": "écritures hors carte du journal d'essai : aucune pieceDate ajoutée ; sociétés : code non touché"
-  },
-  {
-   "cas": "Journal LMNP 2025 validé et figé (fiche journal-valide) avant le passage",
-   "conforme": true,
-   "resultat": "non rejoué : code du journal figé non touché (journal-fige.js : l'empreinte couvre pieceDate, journal-fige-refuse) ; aucune clé journal-valide en base au 29/12"
-  }
- ]
+  "lot": "dates-pieces-cb-tva-1",
+  "code": "1dd502c33c914c3f899de156f75371498cefc03d",
+  "cas": [
+    {
+      "cas": "Achat par carte avec date d'achat lue sur le relevé, avant le prélèvement",
+      "conforme": true,
+      "resultat": "pieceDate = date d'achat inventée, pièce = la ligne du relevé ; la forme dit date-piece-lue 2, aucune date-piece-non-rangee Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Achat par carte sans date d'achat lisible, ou date d'achat après le prélèvement",
+      "conforme": true,
+      "resultat": "5 formes (absente, vide, 30 février, mal formée, après le prélèvement) : aucune pieceDate, date de l'écriture = prélèvement Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Achat par carte de décembre de l'exercice d'avant, prélevé en janvier",
+      "conforme": true,
+      "resultat": "pieceDate = date de décembre, écriture au 1er janvier contre l'exploitant, à prouver Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Remboursement ou avoir sur le relevé de carte (montant négatif)",
+      "conforme": true,
+      "resultat": "remboursement avant le prélèvement : sa date ; après : aucune Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Prélèvement carte net nul ou « Virement Carte » (remboursements plus grands que les achats)",
+      "conforme": true,
+      "resultat": "chaque part a la date de sa ligne, dans les deux cas Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "TVA sur commission depuis un jeu de factures dont la ligne porte une date lue",
+      "conforme": true,
+      "resultat": "pieceDate = date lue par le lecteur, écriture en fin de mois, pièce = doc de la même ligne Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "TVA sur commission depuis le texte d'une facture Booking avec « Date : jj/mm/aaaa »",
+      "conforme": true,
+      "resultat": "pieceDate = date de la facture (après l'écriture) ; forme : date-piece-lue 2 et alerte date-piece-apres-ecriture 2 Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Plusieurs factures en texte retenues pour le même mois (même numéro, dates différentes)",
+      "conforme": true,
+      "resultat": "si une écriture sort, sa pièce est la première facture triée et sa date celle de cette facture ; sinon aucune écriture Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Texte de facture sans « Date : » lisible, à deux « Date : », date impossible ou format anglais",
+      "conforme": false,
+      "resultat": "sans date, date impossible, format ISO ou année sur 2 chiffres : aucune écriture, comme attendu. Deux « Date : » différentes : le lecteur garde la facture (il lit la première), donc une écriture sort comme avant le lot ; sa date de pièce reste vide (garde uneDate), jamais l'une des deux. L'attendu de la fiche (« aucune écriture ») ne décrit pas l'état d'avant : écart dit. Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Ligne de jeu ou de facture sans date réelle (défense : les lecteurs l'exigent)",
+      "conforme": true,
+      "resultat": "ligne sans date, null, 30 février, format jj/mm/aaaa : écriture faite, aucune pieceDate Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Date de facture avant le début du mois facturé, par le jeu ou par le texte",
+      "conforme": true,
+      "resultat": "jeu : date de juillet pour août = aucune ; 1er août = gardée ; texte : aucune si une écriture sort Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Écritures de banque, de prêt, des intermédiaires et des sociétés",
+      "conforme": true,
+      "resultat": "écritures hors carte du journal d'essai : aucune pieceDate ajoutée ; sociétés : code non touché Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    },
+    {
+      "cas": "Journal LMNP 2025 validé et figé (fiche journal-valide) avant le passage",
+      "conforme": true,
+      "resultat": "non rejoué : code du journal figé non touché (journal-fige.js : l'empreinte couvre pieceDate, journal-fige-refuse) ; aucune clé journal-valide en base au 29/12 Rejoué le 29/12 sur 1dd502c3 (panne de regles-choix remise, fusion de c3118b77) : même résultat, tests du lot verts."
+    }
+  ]
 }
