@@ -245,3 +245,19 @@ test('pv-sci3-16 : quotesPartsLues réutilise la lecture de preuvePvSci et n\'ap
   assert.match(corps, /\(p\)\.lu/, 'résultat (lu) de preuvePvSci réutilisé');
   assert.match(corps, /!unPvListe\(s, an\)\.raison[^\n]*lirePvSci\(/, 'lirePvSci seulement si unPvListe passe');
 });
+
+test('pv-sci3-11 : config Chelsy : PV de sci-3 listé pour les comptes N-1 (un seul), même forme que les PV de sci-1 et sci-2 (empreinte, page, date vue, source, réserve citant les deux contradictions) ; commentaire « à lister » retiré', () => {
+  const s = journalDe('CHELSY').od.sci;
+  const pv = (/** @type {string} */ id) => s.liste.find((/** @type {any} */ x) => x.id === id).pv;
+  const p3 = pv('sci-3'), p1 = pv('sci-1');
+  assert.deepEqual(Object.keys(p3), Object.keys(p1));
+  const an = Object.keys(p1)[0];
+  assert.equal(p3[an].length, 1);
+  const e = p3[an][0];
+  assert.deepEqual(Object.keys(e), Object.keys(p1[an][0]));
+  assert.match(e.sha256, /^[0-9a-f]{64}$/); assert.ok(Number.isInteger(e.page) && e.page > 0); assert.match(e.date_vue, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(e.source, /vu à l'image/); assert.match(e.reserve, /portée au crédit/); assert.match(e.reserve, /non rémunéré/);
+  assert.ok(!s.liste.slice(0, 2).some((/** @type {any} */ x) => x.pv[an][0].sha256 === e.sha256));
+  assert.deepEqual(Object.keys(unPvListe(s.liste.find((/** @type {any} */ x) => x.id === 'sci-3'), Number(an) + 1)), ['c']);
+  assert.doesNotMatch(s._source_rattachement, /à lister sous pv/);
+});
