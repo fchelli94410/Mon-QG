@@ -147,9 +147,9 @@ test('A23b : terrain et entrée par le compte de l\'exploitant : à prouver ; cr
   assert.ok(par(r, 'f6').verdict_paiement.raisons.includes('facture-absente'));
   assert.equal(par(r, 'LB').verdict_paiement, null);
   const n = r.paiements; assert.equal(n.prouve_banque.nombre + n.prouve_gerant.nombre + n.a_prouver.nombre, r.acquisitions.filter((/** @type {any} */ a) => a.source === 'fec').length);
-  // le débit déjà relié, relisté comme ligne de banque, ne bloque pas l'achat et n'est pas compté deux fois
+  // le débit déjà relié ne bloque pas l'achat et n'est pas compté deux fois ; lot acquisitions-banque-prise-1 : ligne de paiement d'un verdict prouve-banque, plus relistée
   const s = calc({ lignes: [{ ...L1, bien: null }] });
-  assert.equal(par(s, 'L1').verdict_paiement, null); assert.equal(s.paiements.prouve_banque.nombre, 1);
+  assert.equal(par(s, 'L1'), undefined); assert.equal(s.paiements.prouve_banque.nombre, 1);
 });
 
 test('A23b : le même débit relié à deux achats du FEC : aucun des deux', () => {
