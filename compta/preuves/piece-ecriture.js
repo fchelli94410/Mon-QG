@@ -3,6 +3,7 @@
 // sinon null. Sans document connu : « sans pièce ». Fonctions pures, montants en centimes.
 import { createHash } from 'node:crypto';
 import { montantEcritA } from '../faits/gerant.js';
+import { dateOk } from './ligne-fec.js';
 
 export const SANS_PIECE = 'sans pièce';
 const FAIT = /^fait:gerant:([0-9a-f]{64}):o(\d+):/, DOC = /^doc:([0-9a-f]{64}):/;
@@ -37,6 +38,38 @@ export function placeDuFait(fait, montant, docs, textes) {
   if (typeof t !== 'string' || !d.texte_sha || !Number.isSafeInteger(montant) || createHash('sha256').update(t).digest('hex') !== d.texte_sha || montantEcritA(t, pos) !== Math.abs(montant)) return nu;
   const avant = t.slice(0, pos).split('\f');
   return { ...nu, page: avant.length, ligne: avant[avant.length - 1].split('\n').length };
+}
+
+// Lot dates-papiers-2 (29/12/2026) : date de papier (BOI-CF-IOR-60-40-20 § 190 : date figurant sur la pièce).
+// Gérants : seulement deux places imprimées exactes, jamais « Le » ou « Fait le » ailleurs dans le papier. Tout le reste = rien.
+const JOUR = '(\\d{2}/\\d{2}/\\d{4})';
+// récapitulatif : « Référence : chiffres, blanc de colonne, Fait le : jj/mm/aaaa » sur une seule ligne
+const RECAPITULATIF = new RegExp(`^[ \\t]*Référence[ \\t]*:[ \\t]*\\d+(?: \\d+)*[ \\t]{2,}Fait le[ \\t]*:[ \\t]*${JOUR}(?![\\d/])`, 'gmu');
+// compte rendu : « Le jj/mm/aaaa » seul à droite, puis la ligne « Libellé », puis la ligne « Période du … au … »
+const COMPTE_RENDU = new RegExp(`^[ \\t]{20,}Le ${JOUR}[ \\t\\r]*\\n[ \\t]*Libellé[ \\t][^\\n]*\\n[ \\t]*Période du ${JOUR} au ${JOUR}(?![\\d/])`, 'gmu');
+const iso = (/** @type {string} */ x) => `${x.slice(6)}-${x.slice(3, 5)}-${x.slice(0, 2)}`;
+
+/** date plausible pour un papier de cette période : du 1er jour de la période à n mois après, mois compris @param {any} d @param {any} periode AAAA-MM @param {number} n */
+export function dateDansPeriode(d, periode, n) {
+  const p = String(periode), rang = (/** @type {string} */ x) => Number(x.slice(0, 4)) * 12 + Number(x.slice(5, 7));
+  if (!dateOk(d) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(p)) return false;
+  return rang(d) >= rang(p) && rang(d) <= rang(p) + n;
+}
+
+/** date de papier à recopier sur une écriture, ou rien @param {any} d @returns {{ pieceDate?: string }} */
+export const dateLue = (d) => (dateOk(d) ? { pieceDate: d } : {});
+
+/**
+ * Date imprimée d'un papier de gérant à l'une de ses deux places exactes, ou rien : une seule date dans tout le papier, du mois de la période ou du suivant, et la période imprimée est celle de l'écriture.
+ * @param {{ type: string, doc: string } | null} ref pièce de l'écriture @param {any} docs documents du jeu @param {Record<string, any> | null | undefined} textes texte gardé par empreinte de PDF @param {any} periode AAAA-MM
+ * @returns {{ pieceDate?: string }}
+ */
+export function dateDuPapier(ref, docs, textes, periode) {
+  const d = ref ? documentDe(docs, (x) => x.id === ref.doc) : null, t = d ? ((textes || {})[String(empreinteDoc(d))] || {}).texte : null;
+  if (typeof t !== 'string' || docs.filter((/** @type {any} */ x) => x && x.id === d.id).length !== 1) return {};
+  const texte = t.normalize('NFC'), rendus = [...texte.matchAll(COMPTE_RENDU)], dates = new Set([...rendus, ...texte.matchAll(RECAPITULATIF)].map((m) => iso(m[1]))), [seule] = dates;
+  if (dates.size !== 1 || !dateDansPeriode(seule, periode, 1)) return {};
+  return rendus.every((m) => iso(m[2]).slice(0, 7) === periode && iso(m[3]).slice(0, 7) === periode) ? { pieceDate: seule } : {};
 }
 
 /** nom de la pièce montré à l'écran, sans code interne @param {any} ref @param {string} quoi @param {string} periode AAAA-MM @param {string} bien */

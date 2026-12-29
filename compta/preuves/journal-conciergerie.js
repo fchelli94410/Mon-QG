@@ -12,7 +12,7 @@ import { compteDette, contextePieces } from './compte-piece.js';
 import { finDeMois, motifDe } from './journal-plateformes.js';
 import { dateOk } from './ligne-fec.js';
 import { CONFIG_LIGNES, emissionDe, lireLignes, preuveFacture } from './lignes-conciergerie.js';
-import { documentEntier, nomDuBien, pieceDite } from './piece-ecriture.js';
+import { dateLue, documentEntier, nomDuBien, pieceDite } from './piece-ecriture.js';
 
 const req = createRequire(import.meta.url);
 // lot conciergerie-annuelle-1 : aussi la facture annuelle d'une conciergerie qui encaisse les loyers (règle lmnp-facture-conciergerie-annuelle)
@@ -20,7 +20,7 @@ const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @typ
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-9'; // lot soldes-tiers-1 : bien d'une facture annuelle prouvé par le total perçu (9) ; lot restes-plateformes-1 : facture annuelle et autres mouvements dits (8) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-10'; // lot dates-papiers-2 : date imprimée de la facture (10) ; lot soldes-tiers-1 : bien d'une facture annuelle prouvé par le total perçu (9) ; lot restes-plateformes-1 : facture annuelle et autres mouvements dits (8) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
@@ -182,7 +182,7 @@ function famille(source, e) {
     const causes = causesDe(raisons.map((y) => (u && y === PAIEMENT ? DETAIL_NON_LU : y)), l.doc), x = { statut: raison ? 'a-prouver' : 'reliee', raison, ...(raison ? { causes } : {}) }, charge = (/** @type {number} */ m, /** @type {any} */ y) => ({ compte: honoraires, debit: m, credit: 0, ...y });
     // facture sûre : services reliés, toute autre ligne à prouver pour son montant ; le paiement couvre le tout
     const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: ACHAT, causes: causesDe([ACHAT], l.doc) })];
-    od.push({ journal: PG.code, journalLib: PG.lib, date: an1 ? fin : finDeMois(l.periode), piece: an1 && ref ? `Facture annuelle de la conciergerie, année ${l.periode}, ${nomDuBien(biens, idBien)}` : pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
+    od.push({ journal: PG.code, journalLib: PG.lib, date: an1 ? fin : finDeMois(l.periode), piece: an1 && ref ? `Facture annuelle de la conciergerie, année ${l.periode}, ${nomDuBien(biens, idBien)}` : pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), ...(ref ? dateLue(l.date) : {}), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
       lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     // lot A77lc : facture sûre et la ligne de banque qui la règle, pour le lettrage (lettrage-lmnp.js) ; jamais une facture encore à prouver
     if (u && !raison) f.reglees.push({ source: String(l.doc), ligne: String(u.id), date: u.date });

@@ -131,7 +131,7 @@ test('crédit de plateforme déjà classé en recette 706 : famille refusée', (
 test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; partage par nuits reste dit, honoraires de la conciergerie annuelle dits par leur famille (lot conciergerie-annuelle-1) ; mêmes phrases en erreur', () => {
   const a = req('../config/taxe-tva.json').tva.autoliquidation, dites = F().non_calculees; assert.deepEqual(a.non_juges, ['airbnb', 'abritel']); assert.ok(a.factures.every((x) => /booking/i.test(x.jeu)));
   assert.deepEqual(dites, ['partage par nuits : ni pour une facture Booking du mois (séjour commencé avant la clôture et compris dans la facture du mois suivant)']); // lot listes-fixes-1 : TVA dite par tva_commissions, séjour à cheval par produits-constates-avance ; lot conciergerie-annuelle-1 : facture annuelle dite par sa famille (journal-conciergerie.js)
-  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-13');
+  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-14');
 });
 
 test('ce que le lot ne fait pas est dit : partage par nuits Booking ; conciergerie annuelle dite par sa famille (lot conciergerie-annuelle-1) ; TVA des commissions hors de cette liste, dite par sa famille (lot listes-fixes-1)', () => {

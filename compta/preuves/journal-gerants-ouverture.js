@@ -18,7 +18,7 @@ const non = (/** @type {string} */ raison) => ({ od: null, raison });
 /**
  * Écriture d'ouverture du 467 d'un gérant, ou la raison de ne pas l'écrire.
  * @param {{ an: number, id: string, compte: string, exploitant: any, janvier: any[], debuts: Map<string, number>, ouvertures: any[] | null, relies: { imprime: any, ligne: any }[],
- *   estOuverture: (l: any) => boolean, place: (l: any) => any, piece: (ref: any) => string, journal: string, journalLib: string }} x
+ *   estOuverture: (l: any) => boolean, place: (l: any) => any, piece: (ref: any) => string, dater?: (ref: any) => { pieceDate?: string }, journal: string, journalLib: string }} x
  *   janvier : lignes lues du compte rendu de janvier ; debuts : solde imprimé au début de chaque mois ; relies : virements imprimés reliés à la banque (virementsRelies)
  * @returns {{ od: any | null, raison: string | null }}
  */
@@ -39,7 +39,7 @@ export function ouvertureGerant(x) {
   // document inconnu (ou clé du fait absente ou en double) : rien
   if (!ref || typeof ref.doc !== 'string' || !ref.doc) return non('document du solde précédent inconnu');
   const ligne = (/** @type {string} */ c, /** @type {number} */ s) => ({ compte: c, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'prouve', raison: null });
-  return { raison: null, od: { journal: x.journal, journalLib: x.journalLib, date: `${x.an}-01-01`, piece: x.piece(ref), piece_ref: ref, source: `${SOURCE_OUVERTURE}|${x.an}|${x.id}`,
+  return { raison: null, od: { journal: x.journal, journalLib: x.journalLib, date: `${x.an}-01-01`, ...(x.dater ? x.dater(ref) : {}), piece: x.piece(ref), piece_ref: ref, source: `${SOURCE_OUVERTURE}|${x.an}|${x.id}`,
     lib: 'Ouverture du compte du gérant : solde précédent du compte rendu de janvier', statut: 'prouve', ouverture_gerant: x.id, lignes: [ligne(String(x.compte), debut), ligne(exploitant, -debut)] } };
 }
 

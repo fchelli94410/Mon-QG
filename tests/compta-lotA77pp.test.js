@@ -40,7 +40,7 @@ const loyers = (r) => r.od.filter((o) => o.source.startsWith('plateforme|')).len
 test('un reçu relié et contrôlé : 108 au débit, 467 au crédit, à la date et pour le montant du reçu ; le 467 est soldé, loyers inchangés', () => {
   const r = R(), [a, b] = recus(r);
   assert.deepEqual(a.lignes, [{ compte: X, debit: 8500, credit: 0, statut: 'reliee', raison: null }, { compte: KA, debit: 0, credit: 8500, statut: 'reliee', raison: null }]); // inventé
-  assert.deepEqual([a.date, a.piece, a.source, a.statut], ['2031-05-16', 'r1', `plateforme-paypal|${AN}|r1`, 'reliee']); assert.equal(b.date, '2031-06-17');
+  assert.deepEqual([a.date, a.piece, a.source, a.statut], ['2031-05-16', 'r1', `plateforme-paypal|${AN}|r1`, 'reliee']); assert.equal(b.date, '2031-06-17'); assert.deepEqual([a.pieceDate, b.pieceDate], ['2031-05-16', '2031-06-17']); /* lot dates-papiers-2 : date imprimée du reçu */
   assert.equal(reste(r), 0); assert.equal(fam(r).etat, 'complete'); assert.equal(loyers(r), 2);
   assert.deepEqual(fam(r).paypal, { recus: 2, montant: 14500, relies: 2, ecartes: 0, a_prouver: 0 }); // inventé
   assert.ok(r.od.filter((o) => /^plateforme-paypal/.test(o.source)).every((o) => o.lignes.every((l) => !/^[67]/.test(l.compte))));
