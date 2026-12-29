@@ -1,0 +1,98 @@
+{
+ "lot": "liste-suivie-1",
+ "objet": "Liste des papiers suivis refaite au début du Classement complet",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a78de6664fa016274 (tout le lot et la fusion, après la relecture de a2aba36d0c340815f)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "195fcdb65f4c594d67b1bea9469e1afc8064b35e",
+ "relu": "b443afb9f2b0b16ceff928191c6a96dcea171d5b",
+ "rapport": "docs/lots/LOT-liste-suivie-1-relecture.md",
+ "rapport_sha256": "f0437f66c3c6e81bd5807708332aae4145e3879ec4c7aeceef52fe8be65aeabd",
+ "refus": [],
+ "regles_comptables": [
+  "aucune : liste des fichiers à suivre, aucun chiffre comptable"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Sécurité, 29/12 : refaire la liste des papiers suivis au début du Classement complet, avant la lecture des papiers, pour l'année du passage ; pas de nouveau robot ni de nouvel horaire",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « branchement : op réservée au robot, POST, avant toute autre lecture du passage complet », vert"
+   },
+   {
+    "demande": "Par l'appli de secours, avec les octets comptés comme les autres appels",
+    "fait": true,
+    "preuve": "compta/preuves/liste-suivie.js : même appel compté que les autres étapes du robot ; tests/liste-suivie-1.test.js : « robot : nombres seulement au journal », vert"
+   },
+   {
+    "demande": "Ajouter ou mettre à jour les fichiers vus dans OneDrive, sans retirer une fiche ni relire un papier",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « papier rangé depuis la dernière liste », « une seule ligne, la nouvelle » et « gardé et compté, sa fiche intacte », verts"
+   },
+   {
+    "demande": "OneDrive muet ou liste partielle : garder l'ancienne liste et le dire au journal",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « pannes : rien n'est écrit, l'ancienne liste reste, un code de la liste fermée », vert"
+   },
+   {
+    "demande": "Écrire au journal le nombre de fichiers ajoutés, sans aucun nom",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « robot : nombres seulement au journal », vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Un papier rangé dans OneDrive depuis la dernière liste",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « papier rangé depuis la dernière liste », vert : ajouté avec son bien, vu par la liste suivie"
+   },
+   {
+    "cas": "Un fichier déjà suivi, modifié, renommé ou rangé sous un autre bien",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « fichier modifié, renommé ou rangé sous un autre bien », vert : trois mis à jour, aucun doublon, ordre des clés sans effet"
+   },
+   {
+    "cas": "Un fichier de l'ancienne liste qui n'est plus vu dans OneDrive (supprimé, archivé ou dossier déplacé)",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « fichier ou dossier entier plus vu dans OneDrive », vert : gardé, compté, fiche intacte"
+   },
+   {
+    "cas": "Un dossier entier introuvable (404) alors que ses fichiers étaient dans l'ancienne liste",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : même essai, vert : deux fichiers d'un dossier non rendu gardés et comptés"
+   },
+   {
+    "cas": "Rien n'a changé depuis la dernière liste",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « rien de changé », vert : aucune écriture ; document attendu ou bien changé seul écrit"
+   },
+   {
+    "cas": "La liste change en base pendant que OneDrive est lu",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « liste changée en base pendant la lecture », vert : écriture refusée, liste en base intacte"
+   },
+   {
+    "cas": "Aucune liste encore faite pour l'année du passage",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : « aucune liste pour l'année », vert : créée, tout est ajouté"
+   },
+   {
+    "cas": "Un bien de l'ancienne liste qui n'est plus au catalogue de l'année",
+    "fait": true,
+    "preuve": "tests/liste-suivie-1.test.js : même essai, vert : documents et nom du bien sorti du catalogue gardés"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/liste-suivie-1.test.js : « pannes : rien n'est écrit », codes onedrive, liste-vide et forme, vert",
+   "service_sature": "tests/liste-suivie-1.test.js : « pannes » et « délai de 3 minutes », le passage continue, verts",
+   "donnee_absente": "tests/liste-suivie-1.test.js : « aucune liste pour l'année : créée » et « pannes » (jeton, sauvegarde), verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot ; la liste en base reste lisible par l'ancien code",
+  "controle_en_ligne": "Au Classement LMNP complet qui suit la mise en ligne, sans rien modifier : la ligne « liste des papiers suivis » donne le nombre ajouté ; un papier rangé depuis l'ancienne liste y figure."
+ }
+}
