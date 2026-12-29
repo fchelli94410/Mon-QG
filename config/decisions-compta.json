@@ -1023,8 +1023,8 @@
       "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-51 (compte 512) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
       "passage": "Pour chaque compte bancaire dont elle est titulaire, l'entité utilise une subdivision distincte du compte 512 « Banques ». Aucune compensation ne peut être opérée entre les comptes à solde créditeur et les comptes à solde débiteur. (art. 1215-51)",
       "verdict": "pro",
-      "relecteur": "expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026)",
-      "rapport": "docs/lots/LOT-FCI-78-choix-1-regle.md",
+      "relecteur": "expert-comptable indépendant, avis règles 512 et 580 du lot FCI-78-br-releve-1 du 29/12/2026",
+      "rapport": "docs/lots/LOT-FCI-78-br-releve-1-regles-512-580-expert.md",
       "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
       "date_texte": "2025-01-01",
       "premiere_annee": "2025"
@@ -1036,8 +1036,8 @@
       "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) art. 1215-58 (comptes 58) ; avis d'expert du 29/12/2026 (lot FCI-78-choix-1)",
       "passage": "Les comptes 58 « Virements internes » sont des comptes de passage utilisés pour la comptabilisation pratique d'opérations au terme desquelles ils sont soldés. Ces comptes sont notamment destinés à permettre la centralisation, sans risque de double emploi : • des virements de fonds d'un compte de caisse ou de banque à un autre compte de banque ou de caisse ; • et, plus généralement, de toute opération faisant l'objet d'un enregistrement dans plusieurs journaux auxiliaires. (art. 1215-58)",
       "verdict": "pro",
-      "relecteur": "expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026)",
-      "rapport": "docs/lots/LOT-FCI-78-choix-1-regle.md",
+      "relecteur": "expert-comptable indépendant, avis règles 512 et 580 du lot FCI-78-br-releve-1 du 29/12/2026",
+      "rapport": "docs/lots/LOT-FCI-78-br-releve-1-regles-512-580-expert.md",
       "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-choix-1)",
       "date_texte": "2025-01-01",
       "premiere_annee": "2025"
