@@ -1,6 +1,6 @@
 {
  "lot": "boite-lue-1",
- "code": "0f354f625bfd90e4e7cd1bbad905794b876c1ab0",
+ "code": "6b61c788b9d15184f1c4d1700848cccd6edc52f5",
  "cas": [
   {
    "cas": "Tri des mails programmé, boîte de la société joignable",
@@ -15,7 +15,7 @@
   {
    "cas": "Plus de 40 mails en attente depuis le 22/12",
    "conforme": true,
-   "resultat": "tests/imap.test.js relancé, vert ; code de lecture inchangé"
+   "resultat": "tests/imap.test.js, « 41 mails en attente » : 40 lus, 1 en reste, passage pas noté, puis noté au suivant ; vert"
   },
   {
    "cas": "Lecture et tri demandent le même accès OneDrive",
