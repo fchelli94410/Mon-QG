@@ -1,0 +1,101 @@
+{
+ "lot": "valider-societe-1",
+ "code": "d871a7a91d22f930d5fefd96933103676dcd56ba",
+ "cas": [
+  {
+   "cas": "Passage qui refait un journal identique (« deja »)",
+   "conforme": true,
+   "resultat": "VS-1 : second passage « deja », 0 écriture du journal, trace annulée puis bonne avec la clé du jeu actif et l'heure du début ; « verifie : true »."
+  },
+  {
+   "cas": "Passage qui range un nouveau journal",
+   "conforme": true,
+   "resultat": "VS-1 : trace bonne écrite avec la clé du nouveau jeu ; VS-4 : après la relecture de la fiche de validation."
+  },
+  {
+   "cas": "Passage qui s'arrête avant la fin : ouverture illisible, base coupée, calcul en erreur",
+   "conforme": true,
+   "resultat": "VS-2 : ouverture absente, calcul en erreur, base coupée : trace annulée seulement ; exception rendue inchangée ; annulation manquée retentée ; VS-4 : fiche non lue, trace gardée."
+  },
+  {
+   "cas": "Journal rangé dont un contrôle est faux (soldes, équilibre, écart sans cause : controlesOk faux)",
+   "conforme": true,
+   "resultat": "VS-1 : journal vide, contrôles faux, trace écrite ; la raison reste au jugement."
+  },
+  {
+   "cas": "Trace impossible à annuler ou à écrire (base fermée à l'écriture, sauvegarde trop vieille)",
+   "conforme": true,
+   "resultat": "VS-3 : porte fermée ou réglage illisible : même réponse et même jeu, « verifie : false », une phrase au journal du robot."
+  },
+  {
+   "cas": "Journal provisoire d'un exercice en cours",
+   "conforme": true,
+   "resultat": "VS-4 : passage provisoire : aucune trace."
+  },
+  {
+   "cas": "Année validée, journal figé, ou fiche de validation illisible",
+   "conforme": true,
+   "resultat": "VS-4 : année validée et fiche illisible : aucune trace, réponse sans « verifie » ; écran « validée » : essai d'avant, valider-lecture-2."
+  },
+  {
+   "cas": "Fiche de validation apparue pendant le calcul",
+   "conforme": true,
+   "resultat": "VS-4 : fiche apparue pendant le calcul : réponse figée, aucune bonne trace."
+  },
+  {
+   "cas": "Écran : trace de la clé du jeu actif, faite aujourd'hui ou hier (jour de Paris), même version du code, mêmes classement et relevés actifs que ceux du journal, mêmes réglages",
+   "conforme": true,
+   "resultat": "VS-5 : une seule raison en moins, heure rendue ; VS-8 : du vrai passage à la vraie route ; VS-10 : phrase d'une société."
+  },
+  {
+   "cas": "Réglages de la société changés depuis le passage (compte, règle, PV listé, choix comptable, nom du donateur cité), sans nouvelle version du journal",
+   "conforme": true,
+   "resultat": "VS-6 : réglages différents ou absents = fraîcheur ; VS-9 : chaque fichier et le donateur cité changent l'empreinte, liste comparée aux imports du calcul."
+  },
+  {
+   "cas": "Deux passages en même temps (le robot redemande après une réponse perdue)",
+   "conforme": true,
+   "resultat": "VS-6 : trace d'un autre jeu ou annulée = pas fraîche ; VS-1 : la trace porte la clé rendue par le passage."
+  },
+  {
+   "cas": "Journal pas demandé la nuit (préparation refusée, classement en échec), ou source non comparée à l'ouverture changée après le passage (inventaire, grand livre, FEC, ouverture, pièces)",
+   "conforme": true,
+   "resultat": "VS-5 et VS-10 : heure du passage montrée ; VS-6 : avant-hier = pas fraîche."
+  },
+  {
+   "cas": "Trace absente, d'un autre jeu, d'avant-hier ou plus, datée du futur, ou de forme inconnue",
+   "conforme": true,
+   "resultat": "VS-6 : douze formes de trace refusées, heure non rendue."
+  },
+  {
+   "cas": "Classement ou relevés rangés de nouveau après le journal (jeu actif différent de sources.classement ou sources.releves), ou version du code du journal différente de celle de l'appli",
+   "conforme": true,
+   "resultat": "VS-7 : classement, relevés, version : une seule raison, aucun nombre, malgré une trace bonne."
+  },
+  {
+   "cas": "Journal ancien sans sources.classement, sources.releves ou version_code",
+   "conforme": true,
+   "resultat": "VS-7 : champs absents, sources vides, nul avec un jeu actif = à recalculer ; nul sans jeu actif = fraîcheur, autres raisons gardées."
+  },
+  {
+   "cas": "Comparaison des sources à l'ouverture",
+   "conforme": true,
+   "resultat": "VS-5 : aucun contenu de classement ni de relevés lu, seulement leurs clés."
+  },
+  {
+   "cas": "Trace fraîche et plus aucune raison pour une société",
+   "conforme": true,
+   "resultat": "VS-5 : état « bloque », aucune clé « calcul », demande de clic nulle ; clic d'une société refusé : essai d'avant, valider-clic-1."
+  },
+  {
+   "cas": "Trace d'une société lue pour une autre société, ou pour la location meublée",
+   "conforme": true,
+   "resultat": "VS-6 : trace d'une autre société ou de la location meublée ignorée ; clé de la location meublée inchangée."
+  },
+  {
+   "cas": "Autre société et autre année, réglages inventés",
+   "conforme": true,
+   "resultat": "VS-11 : autre société, autre année : même trace, à son nom."
+  }
+ ]
+}
