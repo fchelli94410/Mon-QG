@@ -162,7 +162,7 @@ test('cas 19 : borne de l\'impôt : réintégration du notaire ajoutée ; compte
   const b = (/** @type {number} */ d, /** @type {number} */ c) => ({ debit: d, credit: c, solde: d - c, statut: 'prouve' });
   const corr = { source: 'notaire-correction', lignes: [{ compte: '678000', debit: 40000, credit: 0 }, { compte: '467000', debit: 0, credit: 40000 }] }; // inventé
   const tr = { source: 'notaire-frais-transfert', lignes: [{ compte: '622600', debit: 5000, credit: 0 }, { compte: '467000', debit: 0, credit: 5000 }] }; // inventé
-  const J = (/** @type {any[]} */ ap) => ({ version_code: 'journal-7', controles: { ok: true, a_prouver: ap }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: { '678000': b(40000, 0), '622600': b(5000, 0) }, statuts: [], ecritures: [corr, tr] }); // inventé
+  const J = (/** @type {any[]} */ ap) => ({ version_code: 'journal-10', controles: { ok: true, a_prouver: ap }, comparaison: { resultat_avant_is: { appli: -50000 } }, sources: {}, balance: { '678000': b(40000, 0), '622600': b(5000, 0) }, statuts: [], ecritures: [corr, tr] }); // inventé
   const r = borneIs({ an: 2029, cfg, journal: J([]), sci: null, sciCle: null });
   assert.equal(r.detail && r.detail.notaire, 45000); // inventé
   assert.equal(r.borne, -50); // inventé : −500 + 450

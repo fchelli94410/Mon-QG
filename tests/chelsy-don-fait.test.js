@@ -281,7 +281,7 @@ test('cas 13 : effets aval : 330 = débit 623800, raison sans « lu par IA » ; 
   assert.equal(ligne330(run({ classement: cl, suivants: [], dons: undefined }))?.centimes, null, 'avant (fiche IA) : aucune OD');
   // borne : résultat avant IS lu sur la balance (classes 6 et 7) ; la charge du don est rajoutée
   const rai = (/** @type {any} */ b) => -Object.entries(b).filter(([c]) => /^[67]/.test(c) && !/^69[59]/.test(c)).reduce((t, [, v]) => t + /** @type {any} */ (v).solde, 0);
-  const borne = (/** @type {any} */ r) => borneIs({ an: AN, cfg: { od: { is_bornes: CFG0.od.is_bornes, don: D } }, journal: { version_code: 'journal-7', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: rai(r.journal.balance) } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => x.quoi === 'don'), ecritures: r.journal.ecritures }, sci: null, sciCle: null });
+  const borne = (/** @type {any} */ r) => borneIs({ an: AN, cfg: { od: { is_bornes: CFG0.od.is_bornes, don: D } }, journal: { version_code: 'journal-10', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: rai(r.journal.balance) } }, sources: {}, balance: r.journal.balance, statuts: r.statuts.filter((/** @type {any} */ x) => x.quoi === 'don'), ecritures: r.journal.ecritures }, sci: null, sciCle: null });
   for (const o of [{}, { classement: cl, suivants: [] }]) {
     const a = borne(run(o)), b = borne(run({ ...o, dons: undefined }));
     assert.equal(a.raison === null || typeof a.raison === 'string', true);
