@@ -1,119 +1,119 @@
 {
- "lot": "FCI-78-br-releve-1",
- "code": "2a24bc05fb511ce4be701cf0db0385aec10567fc",
- "cas": [
-  {
-   "cas": "Jour du journal de banque du cabinet sans aucun relevé du compte (trois jours de l'exercice : intérêts recrédités, encaissement client en deux lignes, frais).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-1 » : jours sans relevé : aucune écriture, 9 lignes à part « à prouver : relevé absent », papier et recherche nommés, jamais le mot interdit. Essai réel en mémoire (lecture seule, lignes BR du grand livre 2025 lues en base) : 4 jours, 9 lignes à part, raison « relevé absent » ; avant le robot : raison « relevés du compte pas encore cherchés »."
-  },
-  {
-   "cas": "Virement interne du compte sans relevé vers un compte suivi, dont la réception est lue sur le relevé du compte suivi (sens inverse, au centime, un jour après).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-2 » : écriture gardée à la date et pièce de la ligne reçue, deux jambes « prouve », 580 soldé. Essai réel en mémoire : virement du 16/04 gardé au 17/04, 512002 et 580000 « prouve »."
-  },
-  {
-   "cas": "Solde du compte de banque sans relevé et solde du client touché par un encaissement sorti du journal.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-3 » et « br-3b » : statuts « banque sans relevé » avec comptes (client : collectif et auxiliaire ; banque ; charge), papier P-RELEVES-BANQUE, « en attente » par liasse-etape38 avec le réglage réel ; recherche non notée = bloquant."
-  },
-  {
-   "cas": "Relevé du compte déposé plus tard dans son dossier (motif du nom et fin du numéro de la config), envoyé en « -layout » par le robot, lu et jugé bon, dont l'opération du jour est égale au centime et au sens.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-4 » (données inventées) et « br-20 » (op relevescabinet) : écriture du jour revenue, banque « prouve », contrepartie « a-prouver », date de pièce = date imprimée. Essai réel hors dépôt : relevé n° 1 du compte lu en « -layout », jugé bon, fin du numéro égale au réglage ; avec lui le 10/01 revient (512002 prouve, 661160 à prouver), 7 lignes restent à part."
-  },
-  {
-   "cas": "Seul relevé du compte déjà rangé en texte de pièce, mais jamais lu par le lecteur des relevés (texte sans colonnes).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-5 » : fichier vu non envoyé : raison exacte « relevé rangé, non lu par le lecteur des relevés » ; refusé : même raison suivie de « (refus : <raison>) » ; jamais « relevé absent » ; le texte de pièce n'est jamais lu."
-  },
-  {
-   "cas": "Même relevé sous deux fichiers de noms différents (dont un mal nommé), même empreinte.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-21 » : même empreinte sous deux noms : un seul relevé, deux sources."
-  },
-  {
-   "cas": "Relevé d'un compte personnel de la même banque avec des opérations aux mêmes dates et montants voisins.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-22 » et « br-24 » : fin du numéro imprimé différente du réglage : refusé avec sa raison, jamais lu ; motif du nom contrôlé par l'op (fichier hors motif jamais listé, br-20)."
-  },
-  {
-   "cas": "Jour couvert par un relevé lu dont l'opération diffère d'un centime ou de sens, ou jour dont une jambe de banque est couverte et l'autre non.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-8 » : opération différente d'un centime ou de sens, ou jour à moitié couvert : aucune écriture, tout le jour à part, raison « relevé lu couvrant le jour »."
-  },
-  {
-   "cas": "Réception du virement interne introuvable sur les relevés des comptes suivis (au-delà du délai, montant ou sens différent).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-9 » : hors délai, autre montant, autre sens : jour à part, 580 non soldé, contrôles faux."
-  },
-  {
-   "cas": "Compte dont les lignes sorties s'annulent (charge puis recrédit du même montant).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-10 » : lignes qui s'annulent : aucun statut sur le compte ; « br-13 » : cause « sans-releve-lu » seulement à écart exact."
-  },
-  {
-   "cas": "Mode relevé réglé : aucune écriture reprise du cabinet dans le journal.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-11 » et « br-26 » (réglage réel) : aucun statut « banque reprise du cabinet », aucune écriture reprise."
-  },
-  {
-   "cas": "Compte de banque sans relevé créditeur au 31/12 après la sortie des lignes (à-nouveau nul au FEC de l'exercice précédent).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-12 » : solde créditeur gardé, jamais compensé, statut en attente."
-  },
-  {
-   "cas": "Compte du cabinet dont la comparaison montre l'écart des seules lignes sorties, alors que les lignes de l'appli sur ce compte sont prouvées.",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-13 » : cause « sans-releve-lu », sansCause 0, liste recopiée en comparaison avec le nombre de lignes à part par compte ; autre écart : « a-prouver »."
-  },
-  {
-   "cas": "TVA des trimestres touchés, classement des lignes de banque et autres entités (sans réglage banque_cabinet).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-14 » : sans mode relevé, reprise d'avant inchangée ; ca3-entite.js n'importe pas le journal ; classement non touché (aucun fichier de classement changé) ; journaux figés de tests/causes-prets-1.test.js égaux à l'empreinte d'avant avec le moteur journal-12 (seul le moteur change)."
-  },
-  {
-   "cas": "Grand livre du cabinet non lu ou jour refusé par les gardes (compte inconnu, jour non équilibré, compte non égal au total imprimé).",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-15 » : grand livre non lu : statut sans compte bloquant ; jour non équilibré : refus écrit, lignes jamais inventées."
-  },
-  {
-   "cas": "Réception du virement interne cherchée par le contrôle de la reprise et par le mode relevé",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-16 » : ligneRecue seule fonction, appelée par controlerBanqueCabinet et banqueSansReleve ; même résultat sur les mêmes lignes."
-  },
-  {
-   "cas": "Compte à part qui a aussi un statut « à prouver » pour une autre raison",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-13b » : sans-releve-lu à écart exact, sinon a-prouver ; sansCause 0."
-  },
-  {
-   "cas": "Une des deux lignes d'un compte à effet net nul revient (relevé lu), l'autre reste à part",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-10 » : une ligne revient (relevé lu), l'autre reste : statut posé, calculé à chaque passage."
-  },
-  {
-   "cas": "Relevé du compte lu dont l'ancien solde ou le nouveau solde imprimé diffère du solde du journal du compte à sa date (à-nouveau du FEC précédent compris)",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-17 » : soldes imprimés différents : contrôle faux écrit, statut à prouver sur le compte de banque, écritures gardées, aucun à-nouveau corrigé."
-  }
- ],
- "pannes": [
-  {
-   "panne": "reponse_illisible",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-23 » : empreinte différente, fichier hors dossier, texte trop long : rien écrit ; « br-22 » : relevé refusé gardé « refuse » avec sa raison, ses jours à part avec « (refus : <raison>) » (br-5) ; jamais une date tirée d'un relevé refusé."
-  },
-  {
-   "panne": "service_sature",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-25 » : réponse en erreur = 1 écart au journal du robot, rien écrit ; jeu précédent gardé (écrit seulement s'il change, br-20) ; fichiers non envoyés « non-lu », redemandés (br-22). Non vérifié en ligne (lot pas en ligne)."
-  },
-  {
-   "panne": "donnee_absente",
-   "conforme": true,
-   "resultat": "tests/fci-78-br-releve.test.js « br-19 » : mode inconnu = erreur de réglage, mode absent = reprise ; « br-5 » : jeu absent ou d'une autre version = raison « pas encore cherchés » ; « br-23 » : réglage sans mode relevé = sans objet ; « br-15 » : grand livre absent = statut bloquant sans compte."
-  }
- ],
- "essais": "TZ=Europe/Paris, réglages privés inventés (node scripts/reglages-prives.mjs --essais). tests/fci-78-br-releve.test.js : 26 réussis, 0 échec. npm test complet sur le code commité : 12249 réussis, 1 échec : tests/ecarts-constates-ecran.test.js « envoi muet 21 s » (navigateur, délai de 8 s dépassé sous la charge du passage complet ; relancé seul : 34 réussis, 0 échec ; au passage complet précédent il réussissait). eslint et tsc sans erreur. Essai réel en lecture seule, hors dépôt : lignes BR du grand livre 2025 de la société lues en base (SELECT), relevé n° 1 du compte lu en « -layout » ; compteur de l'étape 38 avant : 0 juste / 180 en attente / 180 bloquantes (essai du lot 471) ; après : non recalculé en entier dans la session (jeux trop gros), attendu inchangé (les 7 cases directes des comptes touchés sont déjà bloquantes par « journal du compte bancaire non suivi »), à relire en ligne après le robot."
+  "lot": "FCI-78-br-releve-1",
+  "code": "148390d04498f977ab7c1d56d03b9e9ac9b953ae",
+  "cas": [
+    {
+      "cas": "Jour du journal de banque du cabinet sans aucun relevé du compte (trois jours de l'exercice : intérêts recrédités, encaissement client en deux lignes, frais).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-1 » : jours sans relevé : aucune écriture, 9 lignes à part « à prouver : relevé absent », papier et recherche nommés, jamais le mot interdit. Essai réel en mémoire (lecture seule, lignes BR du grand livre 2025 lues en base) : 4 jours, 9 lignes à part, raison « relevé absent » ; avant le robot : raison « relevés du compte pas encore cherchés »."
+    },
+    {
+      "cas": "Virement interne du compte sans relevé vers un compte suivi, dont la réception est lue sur le relevé du compte suivi (sens inverse, au centime, un jour après).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-2 » : écriture gardée à la date et pièce de la ligne reçue, deux jambes « prouve », 580 soldé. Essai réel en mémoire : virement du 16/04 gardé au 17/04, 512002 et 580000 « prouve »."
+    },
+    {
+      "cas": "Solde du compte de banque sans relevé et solde du client touché par un encaissement sorti du journal.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-3 » et « br-3b » : statuts « banque sans relevé » avec comptes (client : collectif et auxiliaire ; banque ; charge), papier P-RELEVES-BANQUE, « en attente » par liasse-etape38 avec le réglage réel ; recherche non notée = bloquant."
+    },
+    {
+      "cas": "Relevé du compte déposé plus tard dans son dossier (motif du nom et fin du numéro de la config), envoyé en « -layout » par le robot, lu et jugé bon, dont l'opération du jour est égale au centime et au sens.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-4 » (données inventées) et « br-20 » (op relevescabinet) : écriture du jour revenue, banque « prouve », contrepartie « a-prouver », date de pièce = date imprimée. Essai réel hors dépôt : relevé n° 1 du compte lu en « -layout », jugé bon, fin du numéro égale au réglage ; avec lui le 10/01 revient (512002 prouve, 661160 à prouver), 7 lignes restent à part."
+    },
+    {
+      "cas": "Seul relevé du compte déjà rangé en texte de pièce, mais jamais lu par le lecteur des relevés (texte sans colonnes).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-5 » : fichier vu non envoyé : raison exacte « relevé rangé, non lu par le lecteur des relevés » ; refusé : même raison suivie de « (refus : <raison>) » ; jamais « relevé absent » ; le texte de pièce n'est jamais lu."
+    },
+    {
+      "cas": "Même relevé sous deux fichiers de noms différents (dont un mal nommé), même empreinte.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-21 » : même empreinte sous deux noms : un seul relevé, deux sources."
+    },
+    {
+      "cas": "Relevé d'un compte personnel de la même banque avec des opérations aux mêmes dates et montants voisins.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-22 » et « br-24 » : fin du numéro imprimé différente du réglage : refusé avec sa raison, jamais lu ; motif du nom contrôlé par l'op (fichier hors motif jamais listé, br-20)."
+    },
+    {
+      "cas": "Jour couvert par un relevé lu dont l'opération diffère d'un centime ou de sens, ou jour dont une jambe de banque est couverte et l'autre non.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-8 » : opération différente d'un centime ou de sens, ou jour à moitié couvert : aucune écriture, tout le jour à part, raison « relevé lu couvrant le jour »."
+    },
+    {
+      "cas": "Réception du virement interne introuvable sur les relevés des comptes suivis (au-delà du délai, montant ou sens différent).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-9 » : hors délai, autre montant, autre sens : jour à part, 580 non soldé, contrôles faux."
+    },
+    {
+      "cas": "Compte dont les lignes sorties s'annulent (charge puis recrédit du même montant).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-10 » : lignes qui s'annulent : aucun statut sur le compte ; « br-13 » : cause « sans-releve-lu » seulement à écart exact."
+    },
+    {
+      "cas": "Mode relevé réglé : aucune écriture reprise du cabinet dans le journal.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-11 » et « br-26 » (réglage réel) : aucun statut « banque reprise du cabinet », aucune écriture reprise."
+    },
+    {
+      "cas": "Compte de banque sans relevé créditeur au 31/12 après la sortie des lignes (à-nouveau nul au FEC de l'exercice précédent).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-12 » : solde créditeur gardé, jamais compensé, statut en attente."
+    },
+    {
+      "cas": "Compte du cabinet dont la comparaison montre l'écart des seules lignes sorties, alors que les lignes de l'appli sur ce compte sont prouvées.",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-13 » : cause « sans-releve-lu », sansCause 0, liste recopiée en comparaison avec le nombre de lignes à part par compte ; autre écart : « a-prouver »."
+    },
+    {
+      "cas": "TVA des trimestres touchés, classement des lignes de banque et autres entités (sans réglage banque_cabinet).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-14 » : sans mode relevé, reprise d'avant inchangée ; ca3-entite.js n'importe pas le journal ; classement non touché (aucun fichier de classement changé) ; journaux figés de tests/causes-prets-1.test.js égaux à l'empreinte d'avant avec le moteur journal-12 (seul le moteur change)."
+    },
+    {
+      "cas": "Grand livre du cabinet non lu ou jour refusé par les gardes (compte inconnu, jour non équilibré, compte non égal au total imprimé).",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-15 » : grand livre non lu : statut sans compte bloquant ; jour non équilibré : refus écrit, lignes jamais inventées."
+    },
+    {
+      "cas": "Réception du virement interne cherchée par le contrôle de la reprise et par le mode relevé",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-16 » : ligneRecue seule fonction, appelée par controlerBanqueCabinet et banqueSansReleve ; même résultat sur les mêmes lignes."
+    },
+    {
+      "cas": "Compte à part qui a aussi un statut « à prouver » pour une autre raison",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-13b » : sans-releve-lu à écart exact, sinon a-prouver ; sansCause 0."
+    },
+    {
+      "cas": "Une des deux lignes d'un compte à effet net nul revient (relevé lu), l'autre reste à part",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-10 » : une ligne revient (relevé lu), l'autre reste : statut posé, calculé à chaque passage."
+    },
+    {
+      "cas": "Relevé du compte lu dont l'ancien solde ou le nouveau solde imprimé diffère du solde du journal du compte à sa date (à-nouveau du FEC précédent compris)",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-17 » : soldes imprimés différents : contrôle faux écrit, statut à prouver sur le compte de banque, écritures gardées, aucun à-nouveau corrigé."
+    }
+  ],
+  "pannes": [
+    {
+      "panne": "reponse_illisible",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-23 » : empreinte différente, fichier hors dossier, texte trop long : rien écrit ; « br-22 » : relevé refusé gardé « refuse » avec sa raison, ses jours à part avec « (refus : <raison>) » (br-5) ; jamais une date tirée d'un relevé refusé."
+    },
+    {
+      "panne": "service_sature",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-25 » : réponse en erreur = 1 écart au journal du robot, rien écrit ; jeu précédent gardé (écrit seulement s'il change, br-20) ; fichiers non envoyés « non-lu », redemandés (br-22). Non vérifié en ligne (lot pas en ligne)."
+    },
+    {
+      "panne": "donnee_absente",
+      "conforme": true,
+      "resultat": "tests/fci-78-br-releve.test.js « br-19 » : mode inconnu = erreur de réglage, mode absent = reprise ; « br-5 » : jeu absent ou d'une autre version = raison « pas encore cherchés » ; « br-23 » : réglage sans mode relevé = sans objet ; « br-15 » : grand livre absent = statut bloquant sans compte."
+    }
+  ],
+  "essais": "TZ=Europe/Paris, réglages privés inventés (node scripts/reglages-prives.mjs --essais). tests/fci-78-br-releve.test.js : 26 réussis, 0 échec. npm test complet sur le code commité : 12249 réussis, 1 échec : tests/ecarts-constates-ecran.test.js « envoi muet 21 s » (navigateur, délai de 8 s dépassé sous la charge du passage complet ; relancé seul : 34 réussis, 0 échec ; au passage complet précédent il réussissait). eslint et tsc sans erreur. Essai réel en lecture seule, hors dépôt : lignes BR du grand livre 2025 de la société lues en base (SELECT), relevé n° 1 du compte lu en « -layout » ; compteur de l'étape 38 avant : 0 juste / 180 en attente / 180 bloquantes (essai du lot 471) ; après : non recalculé en entier dans la session (jeux trop gros), attendu inchangé (les 7 cases directes des comptes touchés sont déjà bloquantes par « journal du compte bancaire non suivi »), à relire en ligne après le robot."
 }
