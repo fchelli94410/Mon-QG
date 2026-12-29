@@ -1,6 +1,6 @@
 {
  "lot": "attente-cherchee-1",
- "code": "ea1c41466451fd53a22a77a4b63a48cf6dafef8a",
+ "code": "1443ee91170f2b348f6b4bb50c704109e91462fe",
  "cas": [
   {
    "cas": "Virement reçu d'un particulier, recherche finie, rien n'indique un loyer",
@@ -55,7 +55,7 @@
   {
    "cas": "Ligne qu'une règle ou une pièce range ailleurs",
    "conforme": true,
-   "resultat": "tests/attente-cherchee-1.test.js : « ligne rangée ailleurs », vert"
+   "resultat": "tests/attente-cherchee-1.test.js : « ligne rangée ailleurs », vert ; « crédit déjà expliqué par un retrait PayPal », vert"
   },
   {
    "cas": "Dépense cherchée, encore à trancher par l'utilisateur",
