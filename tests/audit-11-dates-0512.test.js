@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 const D = await import('../api/_lmnp_dates.js');
 const { periodeDuDocument, dateDuNom, anneeDuNom, anneesCitees, anneesDuNom, datePropre } = D;
 const L = await import('../api/_lmnp.js');
+const { aujourdhuiParis } = L;
 const G = await import('../api/_gestion.js');
 
 const per = (nom, doc) => {
@@ -168,13 +169,21 @@ test('M1 racine — sociétés : facture reconnue sans période dans les facture
       const chemins = G.cheminsGroupe(gr, 2026, true);
       for (const [nom, attendu] of [[`${mot} ${soc.id.toUpperCase()} 15-11-2026.pdf`, 0], [`${mot} ${soc.id.toUpperCase()} - envoyée le 15-11-2026.pdf`, 1]]) {
         if (!d.mots.test(nom)) continue;
-        const f = { id: 'f1', nom, lien: 'l', dossier: chemins[0] };
+        const f = { id: 'f1', nom, lien: 'l', dossier: chemins[0], modifie: '2026-11-16T09:00:00Z' }; // date de modification, comme un vrai fichier
         const e = G.etatDepuisFichiers(soc, new Map(chemins.map((c, i) => [c, { fichiers: i === 0 ? [f] : [] }])), 2026, '2026-12-05');
         const g2 = e.groupes.find((x) => x.id === gr.id);
         assert.equal(g2.aClasser.length, attendu, `${soc.id} ${gr.id} ${nom}`);
         if (!attendu) assert.equal(g2.docs.find((x) => x.id === d.id).cases.find((c) => c.periode === '2026-11').etat, 'ok', nom);
         vus++;
       }
+      // sans date de modification ni période : dans l'année en cours, pas dans celle d'avant (nonReconnus, _lmnp.js)
+      const auj = aujourdhuiParis(), an = Number(auj.slice(0, 4)), nu = `${mot} ${soc.id.toUpperCase()} - envoyée.pdf`;
+      if (!d.mots.test(nu)) continue;
+      const compte = (/** @type {number} */ a) => {
+        const ch = G.cheminsGroupe(gr, a, true), f = { id: 'f2', nom: nu, lien: 'l', dossier: ch[0] };
+        return G.etatDepuisFichiers(soc, new Map(ch.map((c, i) => [c, { fichiers: i === 0 ? [f] : [] }])), a, auj).groupes.find((x) => x.id === gr.id).aClasser.length;
+      };
+      assert.deepEqual([compte(an), compte(an - 1)], [1, 0], `${soc.id} ${gr.id} ${nu}`);
     }
   }
   assert.ok(vus >= 4, `cas vus : ${vus}`);
