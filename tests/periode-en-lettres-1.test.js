@@ -69,3 +69,9 @@ test('cas 15 : OCR abîmé (« ler », collé, mois coupé, forme mixte, « jui.
 test('cas 16 et 17 : année sur deux chiffres ; année écrite au début seulement : non lue, raison gardée', () => {
   for (const t of ['1er sept. au 30 sept. 25', '1er janvier 2025 au 31 mars']) { assert.deepEqual(periodesImprimees(t), [], t); assert.match(raisons(t), LETTRES); }
 });
+
+test('relecture : « à » accentué ou « 1 er » dans une période non lue : raison gardée (jamais comptée sans période)', () => {
+  for (const t of ['Période du 1er décembre à 31 janvier 2026', 'du 16 décembre à 31 décembre', 'Du 16 à 31 décembre', 'du 1 er au 31 décembre']) {
+    assert.deepEqual(periodesImprimees(t), [], t); assert.match(raisons(t), LETTRES, t);
+  }
+});
