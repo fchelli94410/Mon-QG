@@ -25,7 +25,8 @@ import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouvertu
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
 import { RESULTAT_ENTITE } from '../preuves/ouverture-entite.js';
 import { preuveTiers, SUIVIS_CONFIG } from './notaire-tiers.js'; // lot chelsy-notaire-tiers-2
-import { donParFait, entreeSansFait, RAISONS_DON, PAPIERS_DON, CHOIX_CONFIG } from './don-fait.js'; // lot chelsy-don-fait
+import { donParFait, entreeSansFait, RAISONS_DON, PAPIERS_DON, CHOIX_CONFIG, refConfig } from './don-fait.js'; // lot chelsy-don-fait
+import { normaliserNom } from './fait-enregistre.js';
 import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
@@ -517,7 +518,7 @@ function journalCalcule(e) {
   if (Tcl) {
     // avis de règle du 28/12/2026 : règle du journal des choix (garde L123-12, G1) et ouverture lue (ouverture rangée ou FEC de N-1, F1)
     const regle = /** @type {any[]} */ (e.choix || CHOIX_CONFIG).find((c) => c && c.id === Tcl.cloture.regle) || null;
-    const r = clotureTitres({ an, T: Tcl, pva: pvaCloture, j, d: e.clotureTitres, regle, ouverture: !!lue || (e.fec || []).length > 0 });
+    const r = clotureTitres({ an, T: Tcl, pva: pvaCloture, j, d: e.clotureTitres, regle, ouverture: !!lue || (e.fec || []).length > 0, ...(e.resoudre ? { resoudre: e.resoudre } : {}) });
     statuts.push({ quoi: 'clôture des titres', statut: r.ok ? 'prouve' : 'a-prouver', raison: r.ok ? null : r.raison, comptes: [String(Tcl.compte)], controles: r.controles, ...(r.limite ? { limite: r.limite } : {}) });
     if (!r.ok) marquerAProuver(j, (x, y) => String(y.compte) === String(Tcl.compte), `titres : ${r.raison}`);
   }
@@ -1178,9 +1179,9 @@ export const RAISONS_CLOTURE = {
   limite: 'transfert de titres sans espèces non visible au relevé espèces : historique des titres de l\'exercice suivant non rangé ou lu avant la date d\'arrêté',
   // avis de règle du 28/12/2026 (verdict « non ») : G1, M1, F1
   l123: 'texte L123-12 à recopier : C. com. art. L123-12 non recopié dans la règle (champ passage_l123_12), réglage de clôture des titres sans effet',
-  rattachement: 'rattachement du relevé au compte-titres illisible au réglage (contrat et compte_sha256 attendus : jamais par le seul nom du fichier)',
+  rattachement: 'rattachement du relevé au compte-titres illisible au réglage (contrat et titulaire { ref, forme } vers le nom de l\'entité en config attendus : jamais par le seul nom du fichier)',
   autreContrat: 'relevé de portefeuille écarté : type de contrat imprimé différent du réglage (autre contrat)',
-  autreCompte: 'relevé de portefeuille écarté : n° du compte imprimé différent du compte-titres du réglage (empreinte), ou illisible',
+  autreTitulaire: 'relevé de portefeuille écarté : titulaire imprimé différent du nom de l\'entité du réglage (forme et nom, comparés sans casse, accents ni ponctuation), ou illisible',
   ouvertureAbsente: 'ouverture non lue (ni ouverture rangée ni FEC de l\'exercice précédent) : quantité d\'ouverture non prouvée',
   depreciation: 'dépréciation sans objet : aucun titre détenu à la clôture (PCG art. 222-1 renvoyant à l\'art. 221-6)'
 };
@@ -1191,10 +1192,12 @@ export const RAISONS_CLOTURE = {
  * remontée depuis le relevé de portefeuille rangé, SANS aucun calcul de quantité ni de position (M3) : réutilise l'appariement unique
  * pairesCessions déjà rangé (inventaire, plusValueAppli). Prouvée seulement si TOUT est vrai (sinon la 1re raison qui échoue) :
  * 0. (avis de règle du 28/12/2026, G1) la règle du journal des choix porte le texte recopié de C. com. art. L123-12 (passage_l123_12 non vide,
- *    sans « non vérifié ») : sinon le réglage n'a aucun effet (« texte L123-12 à recopier ») ; (M1) réglage contrat et compte_sha256 lisibles ;
+ *    sans « non vérifié ») : sinon le réglage n'a aucun effet (« texte L123-12 à recopier ») ; (M1) réglage contrat et titulaire lisibles
+ *    (titulaire = { ref : « <fichier>.json:<chemin> » vers le nom de l'entité déjà en config, forme imprimée }, jamais un nom écrit ;
+ *    décision du 29/12/2026 : plus d'empreinte du n° du compte, retrouvable en essayant toutes les valeurs) ;
  * 1. réglage delai_jours lisible ; relevé de l'exercice rangé (le plus proche du 31/12, api/_compta_faits_documents.js portefeuilleControle),
- *    contrôlé, rattaché au compte-titres par deux valeurs lues (type de contrat imprimé = réglage contrat ; empreinte du n° imprimé = réglage
- *    compte_sha256 ; sinon écarté avec la raison), arrêté du 31/12/N inclus au 31/12/N + delai_jours inclus, position imprimée vide ;
+ *    contrôlé, rattaché au compte-titres par deux valeurs lues (type de contrat imprimé = réglage contrat ; titulaire imprimé = forme et nom
+ *    de l'entité du réglage après normaliserNom ; sinon écarté avec la raison), arrêté du 31/12/N inclus au 31/12/N + delai_jours inclus, position imprimée vide ;
  * 2. arrêté après le 31/12 : relevés chargés du compte espèces titres qui couvrent sans trou du 01/01/N+1 à la date d'arrêté, et aucune
  *    ligne de ce compte datée dans cette période (date d'opération : la date de valeur n'est pas rangée en base, compta_lignes) ;
  *    historique des titres de N+1 rangé et lu à la date d'arrêté ou après : aucune opération dans la période ; sinon limite écrite ;
@@ -1203,10 +1206,10 @@ export const RAISONS_CLOTURE = {
  * 4. ouverture lue (ouverture rangée ou FEC de N-1, F1) et aucun à-nouveau non nul du compte titres (quantité d'ouverture nulle) : un
  *    à-nouveau non nul demande une position d'ouverture lue, aucun format de ligne de position n'est lu ;
  * 5. solde du compte titres du journal (toutes jambes) nul au centime.
- * @param {{ an: number, T: { compte: string, cloture: any }, pva: any, j: any, d: any, regle: any, ouverture: boolean }} x
+ * @param {{ an: number, T: { compte: string, cloture: any }, pva: any, j: any, d: any, regle: any, ouverture: boolean, resoudre?: (r: any) => string | null }} x
  * @returns {{ ok: boolean, raison: string | null, controles: { ok: boolean, texte: string }[], limite?: string }}
  */
-export function clotureTitres({ an, T, pva, j, d, regle, ouverture }) {
+export function clotureTitres({ an, T, pva, j, d, regle, ouverture, resoudre = refConfig }) {
   /** @type {{ ok: boolean, texte: string }[]} */ const controles = [];
   const non = (/** @type {string} */ raison) => ({ ok: false, raison, controles: [...controles, { ok: false, texte: raison }] });
   const vu = (/** @type {string} */ texte) => controles.push({ ok: true, texte });
@@ -1214,18 +1217,20 @@ export function clotureTitres({ an, T, pva, j, d, regle, ouverture }) {
   if (!Number.isInteger(n) || n < 0 || n > 366) return non(RAISONS_CLOTURE.reglage);
   const l123 = regle && typeof regle.passage_l123_12 === 'string' ? regle.passage_l123_12.trim() : '';
   if (!l123 || /non v[ée]rifi[ée]/i.test(l123)) return non(RAISONS_CLOTURE.l123);
-  if (typeof C.contrat !== 'string' || !C.contrat || typeof C.compte_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(C.compte_sha256)) return non(RAISONS_CLOTURE.rattachement);
+  const tit = C.titulaire && typeof C.titulaire === 'object' && typeof C.titulaire.forme === 'string' && C.titulaire.forme.trim() ? resoudre(C.titulaire.ref) : null;
+  const titulaire = tit ? normaliserNom(`${C.titulaire.forme} ${tit}`) : '';
+  if (typeof C.contrat !== 'string' || !C.contrat || !titulaire) return non(RAISONS_CLOTURE.rattachement);
   const pf = d && d.portefeuille;
   if (!pf || !pf.lu) return non(pf && pf.raison ? String(pf.raison) : RAISONS_CLOTURE.nonRange);
   if (!pf.releve) return non(RAISONS_CLOTURE.absent);
   const r = pf.releve, cloture = `${an}-12-31`, fin = plusJours(cloture, n);
   if (Array.isArray(r.aProuver) && r.aProuver.length) return non(RAISONS_CLOTURE.document(r.aProuver));
   if (r.contrat !== C.contrat) return non(RAISONS_CLOTURE.autreContrat);
-  if (r.compteSha256 !== C.compte_sha256) return non(RAISONS_CLOTURE.autreCompte);
+  if (typeof r.titulaire !== 'string' || normaliserNom(r.titulaire) !== titulaire) return non(RAISONS_CLOTURE.autreTitulaire);
   if (typeof r.arrete !== 'string' || r.arrete < cloture) return non(RAISONS_CLOTURE.absent);
   if (r.arrete > fin) return non(RAISONS_CLOTURE.loin(n));
   if (r.position !== 'vide') return non(RAISONS_CLOTURE.nonVide);
-  vu(`relevé de portefeuille arrêté au ${r.arrete} lu et contrôlé : aucune ligne de position ; type de contrat et empreinte du n° du compte imprimés égaux au réglage${pf.autres && pf.autres.length ? ` (${pf.autres.length} autre(s) relevé(s) plus loin de la clôture listé(s))` : ''}${pf.illisibles && pf.illisibles.length ? ` (${pf.illisibles.length} relevé(s) à date d'arrêté illisible listé(s), jamais choisi(s) : ${pf.illisibles.join(', ')})` : ''}`);
+  vu(`relevé de portefeuille arrêté au ${r.arrete} lu et contrôlé : aucune ligne de position ; type de contrat et titulaire imprimés égaux au réglage${pf.autres && pf.autres.length ? ` (${pf.autres.length} autre(s) relevé(s) plus loin de la clôture listé(s))` : ''}${pf.illisibles && pf.illisibles.length ? ` (${pf.illisibles.length} relevé(s) à date d'arrêté illisible listé(s), jamais choisi(s) : ${pf.illisibles.join(', ')})` : ''}`);
   /** @type {string | undefined} */ let limite;
   if (r.arrete > cloture) {
     const debut = plusJours(cloture, 1), b = d.banque;

@@ -3,12 +3,15 @@
 // (api/_compta_faits_documents.js, lecteur releve-portefeuille-ca). Texte « pdftotext -layout » seulement : un texte issu d'OCR est à
 // prouver (jamais lu). Valeurs IMPRIMÉES seulement :
 //   - date d'arrêté « Votre position arrêtée au jj/mm/aaaa » (une seule, vraie date) ;
-//   - type de contrat : le mot qui suit « COMPTE » sur la ligne « COMPTE <type> n° … » (une seule) ; le n° n'est JAMAIS gardé : seule son
-//     empreinte (empreinteCompte, même forme que empreinteTva : SHA-256 du n° sans espaces, en capitales) est rangée, pour rattacher le
-//     relevé au compte-titres du réglage (avis de règle du 28/12/2026, M1 : jamais par le seul nom du fichier) ;
+//   - type de contrat : le mot qui suit « COMPTE » sur la ligne « COMPTE <type> n° … » (une seule) ; le n° est contrôlé (chiffres seuls)
+//     mais JAMAIS gardé, ni son empreinte (décision du 29/12/2026 : une empreinte sans sel d'un n° de 11 chiffres se retrouve en essayant
+//     toutes les valeurs ; aucun réglage privé n'atteint le robot du journal) ;
+//   - titulaire : la ligne juste au-dessus du titre « RELEVE DE PORTEFEUILLE », dans la colonne de droite (blancs en tête), seule sur
+//     sa ligne ; gardé tel qu'imprimé (dénomination), comparé par le journal au nom de l'entité déjà en config (avis de règle du
+//     28/12/2026, M1 : rattachement par des valeurs lues, jamais par le seul nom du fichier) ;
 //   - position vide : la phrase exacte « Pas de ligne pour ce contrat » une fois ET la ligne « TOTAUX 0,00 0,00 0,00 » une fois.
 // Toute autre ligne entre la ligne du contrat et les totaux = « ligne de position non lue (format jamais vu) » : aucun relevé non vide
-// n'a été vu, son format n'est pas deviné. « Page 1 sur 1 » exigée (une seule mention de page). Nom et adresse du titulaire : jamais gardés.
+// n'a été vu, son format n'est pas deviné. « Page 1 sur 1 » exigée (une seule mention de page). Adresse du titulaire : jamais gardée.
 // Tout échec = document « à prouver », aucun fait de position (jamais « vide » par défaut).
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -17,8 +20,6 @@ import { cleDoc, cleFait } from '../../api/_faits.js';
 const req = createRequire(import.meta.url);
 export const VERSION_PORTEFEUILLE = req('../../config/lecteurs.json').releveportefeuille;
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
-/** empreinte d'un n° de compte imprimé (espaces retirés, capitales ; forme de empreinteTva), jamais le n° @param {string} n */
-export const empreinteCompte = (n) => sha(String(n).replace(/\s/g, '').toUpperCase());
 export const TITRE_PORTEFEUILLE = 'RELEVE DE PORTEFEUILLE';
 export const PHRASE_VIDE = 'Pas de ligne pour ce contrat';
 export const RAISONS_PORTEFEUILLE = {
@@ -27,6 +28,7 @@ export const RAISONS_PORTEFEUILLE = {
   date: 'date d\'arrêté « Votre position arrêtée au … » absente, répétée ou impossible',
   contrat: 'ligne du contrat « COMPTE <type> n° » absente ou répétée',
   numero: 'n° du compte illisible sur la ligne du contrat (chiffres seuls attendus)',
+  titulaire: `titulaire illisible (ligne seule de la colonne de droite juste au-dessus du titre « ${TITRE_PORTEFEUILLE} » attendue)`,
   vide: `phrase d'absence de ligne « ${PHRASE_VIDE} » absente ou répétée`,
   totaux: 'ligne des totaux à zéro « TOTAUX 0,00 0,00 0,00 » absente, répétée ou non nulle',
   ligne: 'ligne de position non lue (format jamais vu)',
@@ -49,12 +51,12 @@ export const exerciceDeArrete = (arrete) => (typeof arrete === 'string' && /^\d{
 
 /**
  * @param {string} texte @param {'texte'|'ocr'} [origine]
- * @returns {{ aProuver: string[], arrete: string | null, contrat: string | null, compteSha256: string | null, position: 'vide' | null, arretePos: number | null, contratPos: number | null, videPos: number | null }}
+ * @returns {{ aProuver: string[], arrete: string | null, contrat: string | null, titulaire: string | null, position: 'vide' | null, arretePos: number | null, contratPos: number | null, videPos: number | null }}
  */
 export function lireRelevePortefeuille(texte, origine = 'texte') {
   const t = String(texte || '');
   /** @type {string[]} */ const aProuver = [];
-  const rien = { arrete: null, contrat: null, compteSha256: null, position: /** @type {null} */ (null), arretePos: null, contratPos: null, videPos: null };
+  const rien = { arrete: null, contrat: null, titulaire: null, position: /** @type {null} */ (null), arretePos: null, contratPos: null, videPos: null };
   if (origine === 'ocr') return { aProuver: [RAISONS_PORTEFEUILLE.ocr], ...rien };
   if (t.split(TITRE_PORTEFEUILLE).length - 1 !== 1) return { aProuver: [RAISONS_PORTEFEUILLE.format], ...rien };
   const dates = [...t.matchAll(/Votre position arr[êe]t[ée]e au (\d\d\/\d\d\/\d{4})/g)];
@@ -67,6 +69,11 @@ export function lireRelevePortefeuille(texte, origine = 'texte') {
   if (!mContrat) aProuver.push(RAISONS_PORTEFEUILLE.contrat);
   const mNumero = mContrat ? /^\s*COMPTE\s+[A-Z][A-Z0-9]*\s+n[°o]\s*(\d(?:[\d ]*\d)?)\s*$/.exec(lignes[iContrat[0]]) : null;
   if (mContrat && !mNumero) aProuver.push(RAISONS_PORTEFEUILLE.numero);
+  // titulaire : ligne juste au-dessus du titre (une seule ligne de titre, vérifié plus haut), blancs en tête (colonne de droite), texte seul
+  const iTitre = lignes.findIndex((l) => l.includes(TITRE_PORTEFEUILLE));
+  const lTit = iTitre > 0 ? lignes[iTitre - 1] : '';
+  const titulaire = /^\s{2,}\S/.test(lTit) && !/\S\s{2,}\S/.test(lTit.trim()) ? lTit.trim() : null;
+  if (!titulaire) aProuver.push(RAISONS_PORTEFEUILLE.titulaire);
   const iVide = lignes.map((l, i) => (l.trim() === PHRASE_VIDE ? i : -1)).filter((i) => i >= 0);
   if (iVide.length !== 1 || t.split(PHRASE_VIDE).length - 1 !== 1) aProuver.push(RAISONS_PORTEFEUILLE.vide);
   const iTot = lignes.map((l, i) => (/^\s*TOTAUX\b/.test(l) ? i : -1)).filter((i) => i >= 0);
@@ -78,7 +85,7 @@ export function lireRelevePortefeuille(texte, origine = 'texte') {
   const pages = [...t.matchAll(/Page (\d+) sur (\d+)/g)];
   if (pages.length !== 1 || pages[0][1] !== '1' || pages[0][2] !== '1' || (t.match(/\f/g) || []).length > 1) aProuver.push(RAISONS_PORTEFEUILLE.pages);
   const r = [...new Set(aProuver)];
-  return { aProuver: r, arrete, contrat: mContrat ? mContrat[1] : null, compteSha256: mNumero ? empreinteCompte(mNumero[1]) : null, position: r.length ? null : 'vide',
+  return { aProuver: r, arrete, contrat: mContrat ? mContrat[1] : null, titulaire, position: r.length ? null : 'vide',
     arretePos: arrete ? /** @type {number} */ (dates[0].index) : null, contratPos: mContrat ? debuts[iContrat[0]] : null, videPos: iVide.length === 1 ? debuts[iVide[0]] : null };
 }
 
@@ -92,7 +99,7 @@ export function faitsRelevePortefeuille(f) {
   /** @type {[string, any][]} */ const faits = [];
   const fait = (/** @type {number} */ pos, /** @type {Record<string, any>} */ v) => faits.push([cleFait({ type: 'releve-portefeuille', sha: f.octetsSha, position: pos, version: VERSION_PORTEFEUILLE }), { ...v, texte_sha: texteSha }]);
   if (lu.arrete && lu.arretePos !== null) fait(lu.arretePos, { periode_imprimee: lu.arrete, champs: { etiquette: 'arrete' } });
-  if (lu.contrat && lu.contratPos !== null) fait(lu.contratPos, { libelle_imprime: lu.contrat, champs: { etiquette: 'contrat', ...(lu.compteSha256 ? { compte_sha256: lu.compteSha256 } : {}) } });
+  if (lu.contrat && lu.contratPos !== null) fait(lu.contratPos, { libelle_imprime: lu.contrat, champs: { etiquette: 'contrat', ...(lu.titulaire ? { titulaire: lu.titulaire } : {}) } });
   // fait de position seulement si TOUS les contrôles passent
   if (lu.position === 'vide' && lu.videPos !== null) fait(lu.videPos, { libelle_imprime: PHRASE_VIDE, montant: 0, champs: { etiquette: 'position', position: 'vide' } });
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_PORTEFEUILLE), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length || 1, origine, version_code: VERSION_PORTEFEUILLE, texte_sha: texteSha }]);
@@ -101,12 +108,12 @@ export function faitsRelevePortefeuille(f) {
 
 /**
  * Lecture tirée des faits (sans relire le PDF). @param {[string, any][]} faits
- * @returns {{ arrete: string | null, du: string | null, au: string | null, contrat: string | null, compteSha256: string | null, position: 'vide' | null }}
+ * @returns {{ arrete: string | null, du: string | null, au: string | null, contrat: string | null, titulaire: string | null, position: 'vide' | null }}
  */
 export function lecturePortefeuille(faits) {
   const de = (/** @type {string} */ e) => faits.filter(([, v]) => v.champs && v.champs.etiquette === e);
   const a = de('arrete'), c = de('contrat'), p = de('position');
   const arrete = a.length === 1 && /^\d{4}-\d\d-\d\d$/.test(String(a[0][1].periode_imprimee)) ? String(a[0][1].periode_imprimee) : null;
   return { arrete, du: arrete, au: arrete, contrat: c.length === 1 ? String(c[0][1].libelle_imprime) : null,
-    compteSha256: c.length === 1 && /^[0-9a-f]{64}$/.test(String(c[0][1].champs.compte_sha256)) ? String(c[0][1].champs.compte_sha256) : null, position: p.length === 1 && p[0][1].champs.position === 'vide' ? 'vide' : null };
+    titulaire: c.length === 1 && typeof c[0][1].champs.titulaire === 'string' && c[0][1].champs.titulaire.trim() ? c[0][1].champs.titulaire : null, position: p.length === 1 && p[0][1].champs.position === 'vide' ? 'vide' : null };
 }

@@ -418,7 +418,7 @@ export async function annuelDuJeu(an, entite, id, faits, annee = an) {
  * lu = false (avec la raison) : entrée absente, jeu absent ou d'une autre version, ou fichier du dossier non envoyé ou non lu (un relevé
  * plus proche a pu échapper). releve = null : aucun relevé de l'exercice.
  * @param {number} an @param {string} entite @param {string} id @param {any} faits
- * @returns {Promise<{ lu: false, raison: string, jeu?: string | null } | { lu: true, jeu: string, releve: null | { doc: string, arrete: string, position: 'vide' | null, contrat: string | null, compteSha256: string | null, aProuver: string[] }, autres: string[], illisibles: string[] }>}
+ * @returns {Promise<{ lu: false, raison: string, jeu?: string | null } | { lu: true, jeu: string, releve: null | { doc: string, arrete: string, position: 'vide' | null, contrat: string | null, titulaire: string | null, aProuver: string[] }, autres: string[], illisibles: string[] }>}
  */
 export async function portefeuilleControle(an, entite, id, faits) {
   const e = entreesDe(entite).find((x) => x.id === id && x.couverture === 'arrete' && LECTEURS[x.lecteur]);
@@ -432,8 +432,8 @@ export async function portefeuilleControle(an, entite, id, faits) {
   const illisibles = /** @type {any[]} */ (v.docs || []).filter((x) => !x.du).map((x) => String(x.doc));
   if (!de.length) return { lu: true, jeu: actif.cle, releve: null, autres: [], illisibles };
   const x = de[0], lu = x.a_prouver.length ? null : L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
-  // avis de règle M1 : type de contrat et empreinte du n° imprimés, comparés au réglage par le journal (clotureTitres)
-  return { lu: true, jeu: actif.cle, releve: { doc: x.doc, arrete: String(x.du), position: lu ? lu.position : null, contrat: lu ? lu.contrat : null, compteSha256: lu ? lu.compteSha256 : null, aProuver: [...x.a_prouver] }, autres: de.slice(1).map((y) => String(y.doc)), illisibles };
+  // avis de règle M1 : type de contrat et titulaire imprimés, comparés au réglage par le journal (clotureTitres)
+  return { lu: true, jeu: actif.cle, releve: { doc: x.doc, arrete: String(x.du), position: lu ? lu.position : null, contrat: lu ? lu.contrat : null, titulaire: lu ? lu.titulaire : null, aProuver: [...x.a_prouver] }, autres: de.slice(1).map((y) => String(y.doc)), illisibles };
 }
 
 /**
