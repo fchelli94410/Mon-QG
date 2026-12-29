@@ -1,0 +1,96 @@
+{
+  "lot": "FCI-32-8",
+  "code": "6f14a303e6ca11b99c897f701dcf5772803aa312",
+  "cas": [
+    {
+      "cas": "Débit d'un fournisseur dont la seule facture du montant est en base, mais son n° est cité par le libellé d'un autre débit du même fournisseur (point 1).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 point 1 » (raison « vue en base » au n° lu, aucun lien, jamais « aucune ») et tests/fci-32-achats-2.test.js cas 3 (même cas, raison corrigée) ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : la ligne du point 1 passe de « aucune facture candidate » à « achat : facture <n° lu> vue en base, lien à confirmer : numéro cité par un autre virement » (singulier, une seule facture au montant datée au plus tard du débit), statut à prouver, aucune preuve ; TVA déductible inchangée"
+    },
+    {
+      "cas": "Débit dont le libellé cite un n° de facture différent de la facture du montant, celle-ci lue avec sa TVA (point 2).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 point 2 et M1 » : « débit non relié : achat : n° de facture cité dans le libellé différent de la facture du montant », TVA non comptée ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : classement inchangé, jeu TVA « débit sans facture reliée (TVA non lue) » → « débit non relié : <raison du classement> », statut à prouver"
+    },
+    {
+      "cas": "Débit d'achat « plusieurs affectations possibles » ou « aurait pu payer »",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 point 2 et M1 » : lignes « plusieurs affectations possibles » et « aurait pu payer » = « débit non relié : <raison du classement> », jamais « TVA non lue », déductible 0, statut à prouver"
+    },
+    {
+      "cas": "Encaissements avec une facture candidate en base et un lien à confirmer (lettrage précédent non rangé, date ambiguë) (point 3).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 point 3 » : rc « encaissement non relié : <raison> le <date> », manque.raison sans la date, collectée inchangée ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : les 3 encaissements portent « encaissement non relié : vente : facture <n°> vue en base, lien à confirmer : <condition> » (lettrage N-1 non rangé pour deux, date ambiguë pour le troisième), aussi dans controle_annuel.causes.lignes ; aucun lien"
+    },
+    {
+      "cas": "Loyers mensuels du bureau : avenant signé trouvé en archives (scan manuscrit, trois actes dans un PDF, non rangé en base) et attestation en base non reliée (familles []) (point 4, hors code dans ce lot).",
+      "conforme": true,
+      "resultat": "Aucun fichier de lecteur ni de config touché (git diff base..code : achats-entite.js, banque-entite.js (version seule), ca3-entite.js, tests, avancement) ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : les 12 lignes de loyer gardent raison, statut et preuve (comparaison JSON avant / après). « Ouvre-le » et « corrige » : traités dans la fin (hors code, corrige fait: false)"
+    },
+    {
+      "cas": "La demande dit 11 loyers, la base en porte 12 sur l'exercice.",
+      "conforme": true,
+      "resultat": "Aucun code ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : 12 débits de loyer famille 6 en 2025 dans les causes du jeu TVA ; écart signalé dans le rapport hors dépôt"
+    },
+    {
+      "cas": "Deux autres débits du fournisseur citent le n° X ; la facture X est seule au montant d'un troisième débit qui ne cite rien.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 deux autres débits citent X » : base = nouvelle raison, n° écrit une fois, aucun lien ; variante 1 = troisième nouvelle raison, débit qui cite X « aurait pu payer » ; variante 2 = X reliée au débit qui la cite, troisième « aucune facture candidate »"
+    },
+    {
+      "cas": "La facture du montant est déjà reliée à un autre débit dans la solution finale du classement.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 « déjà reliée » » : trois jeux inventés, aucune raison « lien à confirmer » ne cite une facture restée reliée ; « déjà reliée » jamais écrite ; la nouvelle raison écrite deux fois dans ces jeux"
+    },
+    {
+      "cas": "Plusieurs factures ou combinaisons de factures au montant une fois l'exclusion citeesAilleurs retirée, lignes données dans deux ordres différents.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 plusieurs factures ou sommes » : forme plurielle, n° « FC2, FC3, FC9, FC10 » (tri localeCompare numérique), même texte dans les deux ordres de lignes et de factures, facture datée après le débit et facture d'un autre exercice jamais citées ; somme de deux factures = pluriel"
+    },
+    {
+      "cas": "Le débit cite lui-même un n° de facture et le pool est vide (achats-entite.js l.173, branche c.size).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 débit qui cite lui-même un n°, pool vide » : nouvelle raison (n° lu de la facture hors pool) au lieu de « cite » ; sans facture du montant hors pool : « aucune facture candidate » gardée ; statut à prouver"
+    },
+    {
+      "cas": "Ligne du classement sans raison (champ absent, jeu d'avant le lot) ou avec une raison illisible (pas une chaîne, vide, plus de 300 caractères).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 raison du classement absente ou illisible » : undefined, null, nombre, vide, espaces, 301 caractères = texte générique (encaissement et débit), jamais « undefined » ni « null » ; 300 caractères tout juste = lue"
+    },
+    {
+      "cas": "Format et ordre des raisons dans le jeu TVA, sur plusieurs trimestres et des lignes aux préfixes « vente : » ou « achat : ».",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 format et ordre » : préfixe jamais écrit deux fois de suite (raison qui commence déjà par « encaissement non relié : » ou « débit non relié : » gardée telle quelle), lignes dans l'ordre des trimestres, même raison à deux dates = deux entrées distinctes dans controle_annuel.raisons"
+    },
+    {
+      "cas": "Contrôle annuel du jeu TVA recalculé en ca3-entite-8 sur les mêmes entrées qu'en ca3-entite-7.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 contrôle annuel » : gauche, droite, écart, statuts, compteurs, totaux et cases égaux avec et sans raisons (forme ca3-entite-7), seuls les textes changent ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : main d'avant (ca3-entite-7) et ce lot (ca3-entite-8) donnent le même écart annuel, les mêmes statuts et compteurs ; 55 lignes de causes, 7 textes changés (nombre annoncé dans la fiche : 7)"
+    },
+    {
+      "cas": "Autre entité : CHELSY n'a pas d'entrée tva, mais son classement est recalculé en banque-entite-15.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 CHELSY » : entreeAchats(CHELSY) = null, classement identique dans les deux ordres, aucune raison « numéro cité » ; tests/chelsy-c2-2c7.test.js vert (version seule changée)"
+    },
+    {
+      "cas": "Journal FCI 2025 qui lit le classement (journal-entite.js pris par le fil Chelsy, non touché).",
+      "conforme": true,
+      "resultat": "journal-entite.js non modifié (git diff base..code) ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : statuts et preuves des lignes de classement identiques avant / après (seul le texte de la raison du point 1 change), donc montants et statuts du journal inchangés ; comparaison du jeu journal-fci au même passage du robot : en ligne, après la mise en ligne"
+    },
+    {
+      "cas": "Indemnités kilométriques et notes de frais dont le document du mois existe mais reste à prouver (lecture, total différent, mois non imprimé).",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 notes de frais et indemnités kilométriques » : raison de la famille des notes inchangée, jamais « débit non relié » ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : les lignes de notes de frais et d'indemnités gardent leurs raisons et statuts"
+    },
+    {
+      "cas": "Débit d'achat sans aucune facture du montant en base (aucun n° cité par un autre débit), dont la raison du classement est déjà vraie.",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 point 2 et M1 » (ligne « aucune facture candidate » = RAISONS_CA3.debit) et « 32-8 borne de nœuds » (aucune facture ôtée = « aucune ») ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : la ligne de ce cas garde « aucune facture candidate » au classement et « débit sans facture reliée (TVA non lue) » au jeu TVA"
+    },
+    {
+      "cas": "Débit à pool vide sans aucune facture ôtée par citeesAilleurs, et fournisseur proche de la borne de nœuds",
+      "conforme": true,
+      "resultat": "tests/fci-32-8.test.js « 32-8 borne de nœuds » : recherche sans exclusion seulement si une facture a été ôtée, comptée dans la même borne, borne dépassée = « recherche d'affectation trop longue » pour tous les débits du fournisseur ; tests/fci-32-achats-2.test.js 51t inchangé et vert (8 941 nœuds, « aucune ») ; essai réel en lecture seule (jeux FCI 2025 copiés de la base par SELECT, en mémoire, rien écrit en base ; montants hors du dépôt : refaire-zero/fci/lot-32-8-essai-reel.md) : nœuds avant → après : 20 → 20 pour un fournisseur, 24 → 27 pour celui du point 1"
+    }
+  ]
+}

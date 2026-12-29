@@ -178,7 +178,7 @@ test('471-2-10 : M1 : relevé annuel (forme « releve ») et attestation de paie
   const pay = { doc: 'doc:p1', lecture: { contrat: '000000000000333', annee: '2025', forme: 'paiement', nature: null, total: { cle: 'tp', montant: 2000 }, versements: [{ cle: 'w1', date: '2025-01-01', montant: 1000 }, { cle: 'w2', date: '2025-02-01', montant: 1000 }] } }; // inventé
   const p = juge([L('x1', '2025-01-03', -1000, 'Prlv AXA France Vie SA | I1-CONTRAT000000000000333AX1'), L('x2', '2025-02-03', -1000, 'Prlv AXA France Vie SA | I2-CONTRAT000000000000333AX1')], [ASS([pay])]); // inventé
   assert.equal(p.x1.statut, 'reliee'); assert.equal(p.x1.raison, PAR_TOTAL_CONTRAT);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-14');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
 });
 
 // ---------- (c) journal ----------
