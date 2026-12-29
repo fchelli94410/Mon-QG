@@ -1,0 +1,143 @@
+{
+ "lot": "entite-achat-paye-1",
+ "objet": "Écriture AC « prouve » seulement si son paiement est relié en banque au centime (règle 2 de Franck du 28/12/2026) ; sinon « à prouver » avec raison de faits lus et papier nommé ; montants inchangés ; journal-12",
+ "auteur": "agent codeur du lot entite-achat-paye-1",
+ "relecteur": "relecteur neuf du lot achat payé, 29/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change ; le lot applique la règle 2 de CLAUDE.md (preuve = document et paiement en banque) au statut des écritures AC, sans montant ni écriture changés.",
+ "regles_en_attente": [],
+ "tests_changes": [
+  {
+   "fichier": "tests/causes-prets-1.test.js",
+   "test": "Journal complet avant et après le lot",
+   "raison": "Empreintes FIGE recalculées : seule la version passe de journal-10 à journal-12 ; vérifié par le relecteur : jeux recalculés, version remise à journal-10, douze empreintes d’avant retrouvées."
+  },
+  {
+   "fichier": "tests/chelsy-c1-journal.test.js, tests/detail-408-ouverture.test.js, tests/ouverture-societes.test.js",
+   "test": "37b-6, 71j-6, avoirs et 408 d’ouverture",
+   "raison": "Facture sans ligne de banque dans ces essais : l’ancien « prouve » devient « à prouver » avec la seule raison du paiement (RAISON_AC_NON_RELIEE), ce qui prouve que la jambe était prouvée avant la règle : intention gardée ; 71j-6 : pieceManque « paiement-non-relie » au lieu d’absent (toujours pas « lecture-ia »)."
+  },
+  {
+   "fichier": "tests/chelsy-c2-isb-bornes.test.js, tests/chelsy-cc-sci.test.js, tests/chelsy-don-fait.test.js, tests/chelsy-notaire-v5.test.js, tests/chelsy-pv-sci3.test.js, tests/chelsy-sci-compte-2.test.js, tests/fci-34-471-2.test.js, tests/fci-34-attente-cg.test.js, tests/fci-34-portefeuille.test.js, tests/grand-livre-entite-1.test.js",
+   "test": "chaînes de version",
+   "raison": "Version journal-10 remplacée par journal-12, rien d’autre."
+  }
+ ],
+ "limites": [
+  "MOYEN M1 : forme-fec.js lit pieceManque comme « pièce à dater » ; le cas « paiement-non-relie » n’y est pas listé et l’AC garde pieceDate : alerte « piece-manque-et-date » pour une AC impayée. Aucun cas réel aujourd’hui ; lot suivant.",
+  "MOYEN M2 : liasse-etape38 ne connaît pas ce cas ni sa raison : AC impayée = cause hors liste, bloquante (prudent) ; papier à ranger dans la liste d’attente au lot suivant.",
+  "MOYEN M3 : raison et pieceManque de l’écriture remplacés (aucune AC prouvée n’en porte aujourd’hui) ; AC à deux jambes payée à moitié : la ligne de banque reliée reste « reliee » vers une AC « à prouver ».",
+  "Hors lot (fiche) : OD Facture non parvenue, paiement par un tiers, paiement en plusieurs fois, lignes de N+1, avoir relié."
+ ],
+ "base": "65c677cf7bca908f4b1181ca32d2af2e9b202c3e",
+ "relu": "fac7a7673bff2ef534e3f7ec76a78ffb92c828b8",
+ "rapport": "docs/lots/LOT-entite-achat-paye-1-relecture.md",
+ "rapport_sha256": "4f93601d9d7915ae24638718170b5a19960c35e9545ad477f93cb9daf1b7532b",
+ "fin": {
+  "points": [
+   {
+    "demande": "Signalement du fil Planifier (29/12/2026) : dans compta/faits/journal-entite.js, fonction « suite » (vers la ligne 311), une facture d'achat reçoit le statut « prouve » sans qu'on regarde si elle est payée. Règle 2 de Franck (CLAUDE.md, 28/12/2026) : un chiffre est prouvé par un document ET par le paiement en banque, au centime.",
+    "fait": true,
+    "preuve": "Fonction achatsPayes (journal-entite.js) appelée sans condition après relierReglements ; tests AP-1 à AP-18 de tests/entite-achat-paye.test.js ; essai réel Chelsy 2025 et FCI 2025 : zéro changement (docs/essais/LOT-entite-achat-paye-1.json) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "demande": "Une écriture AC est prouvée seulement si son paiement est relié en banque au centime. Sinon elle reste « à prouver », avec une raison faite de faits lus seulement : « facture lue, paiement non relié en banque dans l'exercice », complétée de « ; solde fournisseur créditeur au 31/12 » quand le solde lu de l'auxiliaire du fournisseur est créditeur, et l'écriture nomme le papier à fournir (relevé du paiement, ou preuve du paiement par un tiers).",
+    "fait": true,
+    "preuve": "achatsPayes : payée seulement si chaque jambe au crédit du compte fournisseur de config a sa ligne de banque « reliee » de preuve exacte et de débit égal au centime ; sinon jambes et écriture « à prouver », raison RAISON_AC_NON_RELIEE complétée de RAISON_SOLDE_CREDITEUR si le solde lu de j.auxiliaires est négatif, pieceManque « paiement-non-relie » avec le papier nommé ; tests AP-2, AP-3, AP-4, AP-5, AP-6, AP-13, AP-14 et AP-18 (bloquant, vu rouge sans l’appel selon les essais) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "demande": "L'écriture et les montants ne changent pas. Seuls les statuts et les raisons changent.",
+    "fait": true,
+    "preuve": "Test AP-10 : montants, dates, comptes, nombre d’écritures, balance et auxiliaires deepEqual avant et après sur un journal complet ; AP-1 et AP-8 : écriture payée ou déjà « à prouver » inchangée à l’octet ; essai réel : écritures, balance et auxiliaires deepEqual base et lot ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "demande": "Le lot est générique, pour toutes les entités (tout journal construit par journalEntite, quel que soit le chemin qui a écrit l'AC).",
+    "fait": true,
+    "preuve": "Fonction placée dans journalCalcule (journal-entite.js), suivie par tout journal construit par journalEntite, quel que soit le chemin de l’AC (suite, regles408) ; AP-11, AP-12, AP-16 et AP-18 sur journalEntite ; config sans reglements ni od.fnp couverte (AP-7, AP-16) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "demande": "Version du journal : journal-12 (journal-11 est pris par le lot FCI-34-471-causes-1, fusionné hors de la base 65c677cf).",
+    "fait": true,
+    "preuve": "VERSION_JOURNAL = journal-12 avec son texte (journal.js) ; tests de version passés à journal-12 ; empreintes de causes-prets-1 vérifiées par le relecteur égales aux anciennes avec la version remise à journal-10 (douze sur douze) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Cas réel Chelsy 2025 : AC « Factures soldant le 408 » (chemin regles408 cas 2), payée en une fois dans l'exercice, ligne de banque déjà reliée par relierReglements (même lettrage, même montant).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : Réel en lecture seule (script hors dépôt) : jeu actif journal-chelsy:2025 (journal-3) lu par clé exacte ; la seule écriture AC (chemin regles408 cas 2) a sa ligne de banque « reliee » de preuve exacte « num pièce » et de débit égal au centime au crédit fournisseur ; code de base et code du lot : statuts de l'AC et des trois statuts « 408 » identiques (prouve), écritures, balance et auxiliaires deepEqual. Inventé : tests/entite-achat-paye.test.js « AP-12 » vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Facture de l'exercice lue par programme (chemin suite), payée en une fois par virement dans l'exercice, au centime, même fournisseur.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-11 » : facture lue par programme payée en une fois au centime, ligne reliée par relierReglements, AC « prouve » inchangée ; « AP-1 » (fonction seule) : écriture deepEqual, verts. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : facture payée en plusieurs fois (deux virements dont la somme égale le TTC).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-13 » : deux virements dont la somme égale le TTC : AC « à prouver », raison de base (solde lu de l'auxiliaire nul), papier « relevé de banque du paiement de la facture <pièce>, ou preuve du paiement par un tiers », les deux lignes de banque « à prouver » avec leur raison, vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : facture de l'exercice payée l'année suivante (aucune ligne de banque de l'exercice reliée, solde lu de l'auxiliaire du fournisseur créditeur au 31/12).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-14 » : aucune ligne de l'exercice, solde lu de l'auxiliaire créditeur : raison « facture lue, paiement non relié en banque dans l'exercice ; solde fournisseur créditeur au 31/12 », papier nommé, montant au compte fournisseur inchangé, vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : facture payée par un tiers (associé, autre société) ou depuis un compte non suivi : aucune ligne de banque de l'entité.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-14 » (aucune ligne de banque de l'entité) et « AP-3 » (complément seulement si le solde lu est négatif ; débiteur, nul, auxiliaire absent : raison de base ; solde lu tel quel, jamais recalculé), verts. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : facture payée avant sa date (acompte ou prélèvement antérieur à la date de la facture).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-15 » : débit daté avant la facture : relierReglements ne relie rien, AC « à prouver », ligne de banque « à prouver », vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : facture payée par chèque, débit du chèque au même montant dans l'exercice.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-15 » : chèque sans nom de tiers (auxiliaire absent) : non relié, AC « à prouver » ; « AP-11 » : débit relié = prouvée, verts. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : avoir du fournisseur (écriture AC au sens inversé, compte fournisseur au débit).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-6 » : avoir (fournisseur au débit), même avec une ligne reliée de preuve exacte : « à prouver », raison exacte « facture lue, paiement non relié en banque dans l'exercice », papier « relevé du remboursement de l'avoir <pièce>, ou pièce de son imputation », vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : 408, facture de N soldant le 408 de N-1 (AC regles408) payée dans l'exercice puis le même montant payé deux fois (deux débits égaux).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-15 » : deux débits égaux : relierReglements dit « plusieurs crédits ou débits du même montant », AC « 408 » et statut « 408 <cle> » « à prouver » avec la raison de base ; « AP-9 » : autre clé inchangée, verts. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : OD « Facture non parvenue » au 31/12 (408, journal OD) et AC fnp-tva ou 408 de rattacher-408 déjà « a-prouver ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-17 » : OD « Facture non parvenue » (journal OD) inchangée ; « AP-8 » : AC déjà « à prouver » (fnp-tva), OD et banque deepEqual, raison d'origine gardée sur une jambe déjà « à prouver », verts. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : à-nouveau du compte fournisseur payé dans l'exercice (ligne de banque reliée à l'à-nouveau).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : Réel : ligne de banque Chelsy 2025 reliée à l'à-nouveau du 401 restée « reliee » (base = lot). tests/entite-achat-paye.test.js « AP-11 » : ligne reliée à l'à-nouveau inchangée, vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : une ligne de banque « reliee » dont la preuve ressemble à l'AC (autre num, pièce voisine) ou de montant différent.",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-4 » : preuve d'un autre numéro, espace en trop, pièce voisine, montant différent d'un centime, ligne non reliée, autre compte : non retenue, AC « à prouver », vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   },
+   {
+    "cas": "Piège : journal sans option reglements dans la config (relierReglements non appelé, aucune ligne reliée possible).",
+    "fait": true,
+    "preuve": "docs/essais/LOT-entite-achat-paye-1.json (code 330e49d26920453d89d84d9486102d78d3f942f8) : tests/entite-achat-paye.test.js « AP-16 » : config sans reglements : décision appelée, AC « à prouver », papier nommé, construit sans erreur ; « AP-18 » BLOQUANT : aucune AC « prouve » sans sa ligne reliée sur 9 journaux construits, 3 AC payées restent prouvées ; rouge quand l'appel est retiré (vu), vert. ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "La fonction ne lit aucun document, seulement le journal construit ; preuve différente de « num pièce » ou ligne non reliée : traitée comme paiement non relié (test AP-4) ; facture illisible refusée en amont, code inchangé ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec.",
+   "service_sature": "Aucun chemin d’écriture changé : achatsPayes calcule en mémoire dans journalCalcule ; le robot journal échoue avec l’erreur avant toute écriture, comme avant, l’ancien jeu reste actif ; pas de test du dépôt pour ce cas (lecture du code par le relecteur) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec.",
+   "donnee_absente": "Lignes de banque absentes, option reglements absente, compte fournisseur absent, auxiliaire ou solde absent : AC « à prouver », raison de base sans complément, papier nommé, jamais « prouve » par défaut ni solde recalculé (tests AP-3, AP-7, AP-14, AP-16) ; relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec."
+  },
+  "tests": "relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/entite-achat-paye.test.js : dix-neuf réussis, zéro échec ; npm test complet relancé après 330e49d2 : zéro échec (douze mille deux cents réussis, deux cent cinquante-quatre sautés, journal /tmp/acp-npm2.log) ; contrôle des montants à séparateur vide ; empreintes FIGE de causes-prets-1 retrouvées par le relecteur avec la version journal-10.",
+  "retour_arriere": "git revert du commit de code (fonction et appel) et de la version : le robot réécrit un jeu journal-10 au passage suivant ; les jeux sont en ajout seul, l'ancien reste en base et la dernière fin désigne le jeu actif ; aucune donnée modifiée en base par ce lot.",
+  "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié."
+ },
+ "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié."
+}
