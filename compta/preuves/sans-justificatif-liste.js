@@ -13,7 +13,7 @@ export const TOTAUX_NON_SURS = Object.freeze(['aucune-ligne-de-banque', 'classem
   ...['plateformes', 'gerants', 'conciergerie', 'tva-commissions'].flatMap((x) => [`${x}-en-erreur`, `${x}-refusees`]), 'autre-profil-en-erreur', 'attente-incoherente', 'charges-incoherentes', 'amortissements-superieurs']);
 // « autre-profil-refusees » (année sans facture annuelle de conciergerie) reste une réserve : sinon une telle année ne montrerait jamais ses totaux ; loyers absents dits à côté
 /** entrées du journal que « à jour » ne compare pas : rattrapées par le calcul de nuit */
-export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes', 'autre-profil', 'conciergerie', 'tva-commissions', 'releves', 'journal-de-banque', 'tableaux-de-pret', 'pieces']);
+export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes', 'autre-profil', 'conciergerie', 'tva-commissions', 'releves', 'journal-de-banque', 'tableaux-de-pret', 'pieces', 'mises-a-part']);
 /** codes qui laissent la liste des dépenses lisible */
 const LISIBLES = [null, 'appli-mise-a-jour', 'choix-a-calculer', 'totaux-non-surs'];
 /** codes où un choix attend le prochain calcul : seuls les refus du dernier calcul encore valables sont dits */
@@ -85,14 +85,14 @@ export function recherche(ligne, verdicts, r) {
 const logementNomme = (biens, nom) => (nom ? biens.find((b) => b && [b.id, b.nom, b.nomCourt].some((n) => n && net(n) === net(nom))) ?? null : null);
 
 /**
- * Dépenses examinées par le journal et sans décision actuelle ; null si l'une n'a pas sa ligne au classement ou en banque.
+ * Dépenses examinées par le journal, ni mises à part ni décidées aujourd'hui ; null si l'une n'a pas sa ligne au classement ou en banque.
  * @param {{ examinees: any[], jeu: any, banque: any[], verdicts: any, decisions: Record<string, any>, natures: any[], recherches: ReturnType<typeof lireRecherche>, biens?: any[], plafond?: number, groupes?: any, journaux?: any }} e groupes : config/groupes-depenses.json (absent = pas de rangement) ; journaux : noms des banques ; biens : logements des réglages ; plafond : celui du jour, en plus de celui du calcul
  * @returns {any[] | null}
  */
 export function depensesATrancher({ examinees, jeu, banque, verdicts, decisions, natures, recherches, biens = [], plafond = Infinity, groupes = null, journaux = {} }) {
   const classees = new Map(jeu.lignes.map((/** @type {any} */ l) => [String(l?.id), l])), enBanque = new Map(banque.map((l) => [String(l?.id), l]));
   if (!examinees.every((x) => classees.has(x.ligne) && enBanque.has(x.ligne))) return null;
-  return examinees.filter((x) => !Object.hasOwn(decisions, x.ligne)).map((x) => {
+  return examinees.filter((x) => !x.a_part && !Object.hasOwn(decisions, x.ligne)).map((x) => {
     const l = classees.get(x.ligne), libelle = enBanque.get(x.ligne).libelle ?? null, auDessus = x.plafond || -l.montant > plafond, permises = x.code || x.refus_compter ? [] : natures.filter((n) => n.compte && !(auDessus && n.plafond));
     const d = { id: x.ligne, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, libelle, bien: l.bien ?? null, logement_id: logementNomme(biens, l.bien)?.id ?? null, code: x.code ?? null, refus_compter: x.refus_compter ?? null, natures: permises.map((n) => n.id),
       recherche: recherche({ id: x.ligne, date: l.date, montant: l.montant, libelle: String(libelle ?? '') }, verdicts, recherches) };
