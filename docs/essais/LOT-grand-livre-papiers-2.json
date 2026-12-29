@@ -1,0 +1,131 @@
+{
+ "lot": "grand-livre-papiers-2",
+ "code": "159b3d98268483c6cc40d49f21708118735d5a7b",
+ "cas": [
+  {
+   "cas": "Écriture dont une ligne prouvée ou reliée cite un document lu, fiche présente",
+   "conforme": true,
+   "resultat": "GPS-1 (UN DOC), GPS-5 et GPS-E1 : lien, ouvert dans un autre onglet, même papier sous la charge et sous la banque"
+  },
+  {
+   "cas": "Le même document cité par plusieurs lignes ou deux fois dans une preuve ; plusieurs documents",
+   "conforme": true,
+   "resultat": "GPS-1 (PLUSIEURS) : deux documents, une fois chacun, dans l'ordre des lignes"
+  },
+  {
+   "cas": "Document cité seulement par une ligne « à prouver » (contrat lu au montant différent, relevé de titres, note de frais sans justificatifs)",
+   "conforme": true,
+   "resultat": "GPS-1 (CITE) et GPS-E1 : phrase puis lien ; image regardée à 390 : étiquette « sans preuve » gardée"
+  },
+  {
+   "cas": "Document cité par une ligne prouvée et par une ligne « à prouver » de la même écriture",
+   "conforme": true,
+   "resultat": "GPS-1 (LES DEUX) : lien une fois, sans phrase"
+  },
+  {
+   "cas": "Preuve « total-annuel » : le document imprime le total de l'année, pas le versement",
+   "conforme": true,
+   "resultat": "GPS-1 (TOTAL) : phrase puis lien"
+  },
+  {
+   "cas": "Historique des titres ou relevé des cessions cité par une ligne prouvée ou reliée : la carte « cases prouvées » le laisse à prouver",
+   "conforme": true,
+   "resultat": "GPS-1 (TITRES, CESSIONS) : phrase puis lien ; règle estTitres partagée avec la carte (preuve-case.js), essais de la carte verts"
+  },
+  {
+   "cas": "Mélange dans une écriture : document cité par une ligne « à prouver » et fait lu cité par une ligne prouvée",
+   "conforme": true,
+   "resultat": "GPS-1 (MELANGE) : les deux dits"
+  },
+  {
+   "cas": "Fait lu cité seulement par une ligne « à prouver » (facture reçue reliée pour la TVA seulement)",
+   "conforme": true,
+   "resultat": "GPS-1 (FAIT CITE) et GPS-5 : les deux phrases"
+  },
+  {
+   "cas": "Deux lignes prouvées, l'une citant un document, l'autre un fait seul ; ou fait et document dans la même preuve",
+   "conforme": true,
+   "resultat": "GPS-1 (DEUX PREUVES, UN DOC) : lien et « lu » ; même preuve : lien seul"
+  },
+  {
+   "cas": "Preuve qui cite un fait lu (« fait:… », « enregistre:… ») sans jeton « doc: » : relevé du notaire, facture reçue, reçu lu par deux agents",
+   "conforme": true,
+   "resultat": "GPS-1 (FAIT, ENREGISTRE) : « lu, pas ouvrable ici », ni clé ni empreinte"
+  },
+  {
+   "cas": "Preuve écrite, mais sans document ni fait : facture de l'an dernier reprise à l'ouverture, calcul",
+   "conforme": true,
+   "resultat": "GPS-1 (CLE AN) : « non contrôlé ici »"
+  },
+  {
+   "cas": "Ligne de relevé sans aucune preuve écrite, avec un compte autre que ceux du cas suivant : charge, produit, tiers, attente, titres",
+   "conforme": true,
+   "resultat": "GPS-1 (SANS, ATTENTE, TIERS, PLACEMENT) : « aucun papier relié »"
+  },
+  {
+   "cas": "Virement entre deux comptes de la société : seulement des comptes de banque, de virement interne ou de capital d'emprunt (164)",
+   "conforme": true,
+   "resultat": "GPS-1 (INTERNE, EMPRUNT) et GPS-6 : comptes lus dans les réglages reçus, banque du cabinet comprise"
+  },
+  {
+   "cas": "Écriture de l'appli ou à-nouveau, sans preuve écrite",
+   "conforme": true,
+   "resultat": "GPS-1 (OD SANS, à-nouveau) : « non contrôlé ici »"
+  },
+  {
+   "cas": "Document cité dont la fiche manque, dont la clé est trop courte pour la route des pièces, ou dont la fiche n'a pas d'identifiant de fichier bien formé",
+   "conforme": true,
+   "resultat": "GPS-1 (SANS FICHE, SANS ID, ID ABIME, CLE COURTE) : « relié, pas ouvrable ici » ; clé courte jamais demandée"
+  },
+  {
+   "cas": "Fiche dont le nom est celui d'un papier de locataire",
+   "conforme": true,
+   "resultat": "GPS-1 (LOCATAIRE) : dit une fois ; nom et identifiant absents"
+  },
+  {
+   "cas": "Journal rangé avant que les preuves des lignes soient gardées (« preuves_lignes » absent)",
+   "conforme": true,
+   "resultat": "GPS-2 : partout, aucune fiche lue"
+  },
+  {
+   "cas": "Fichier déplacé dans OneDrive",
+   "conforme": true,
+   "resultat": "Lien montré sans regarder OneDrive (GPS-1) ; phrases de la route d'ouverture inchangées, code non touché"
+  },
+  {
+   "cas": "Clé de document mal formée, ou papier d'une autre forme, dans la réponse",
+   "conforme": true,
+   "resultat": "GPS-5 : huit formes refusées, clé suivie d'un autre paramètre comprise"
+  },
+  {
+   "cas": "Fichier csv « Télécharger » d'une société",
+   "conforme": true,
+   "resultat": "GPS-3 : csv identique, 0 fiche lue"
+  },
+  {
+   "cas": "Location meublée",
+   "conforme": true,
+   "resultat": "GPA-1 à GPA-E1 : verts sans changer une attente"
+  },
+  {
+   "cas": "Nombres et statuts du grand livre d'une société",
+   "conforme": true,
+   "resultat": "GPS-3 et gle-op : tout le reste de la réponse égal au grand livre calculé"
+  },
+  {
+   "cas": "Nombre de lectures",
+   "conforme": true,
+   "resultat": "GPS-1 : fiches en un appel ; GPS-E1 : une réponse par visite"
+  },
+  {
+   "cas": "Autre entité, autre année",
+   "conforme": true,
+   "resultat": "GPS-5 : lien de la page ouvert par la vraie recherche lienPieceDoc avec la règle des sociétés de la route"
+  },
+  {
+   "cas": "Nom de papier contenant du code de page, vide, ou très long",
+   "conforme": true,
+   "resultat": "GPS-E1 : échappé, long nom sans débordement, 44 px ; GPS-5 : vide = « ouvrir le document »"
+  }
+ ]
+}
