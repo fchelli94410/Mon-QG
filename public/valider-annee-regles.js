@@ -24,7 +24,7 @@
     if (j.etat === 'valide') return !jourOk(j.valide_le) || j.groupes.length ? null : j.papiers === undefined ? { ...j, papiers: null } : j.papiers === null || papiersOk(j.papiers) ? j : { ...j, papiers: null, papiers_illisibles: true };
     if (j.controle_le !== undefined && j.controle_le !== null && !heureOk(j.controle_le)) return null;
     if (j.calcul !== undefined && !/^[0-9a-f]{64}$/.test(j.calcul)) return null;
-    if (j.etat === 'pret') return controlesOk(j.controles) && nb(j.choix) && j.controle_le && j.valide_le === null && j.lignes !== null && j.groupes.length === 2 && groupeOk(j.groupes[0], 'reponse') && groupeOk(j.groupes[1], 'appli') && !(j.groupes[0].points + j.groupes[1].points) && papiersOk(j.papiers) ? j : null;
+    if (j.etat === 'pret') return controlesOk(j.controles) && (nb(j.choix) || (j.choix === null && entite.toLowerCase() !== G.LMNP)) && j.controle_le && j.valide_le === null && j.lignes !== null && j.groupes.length === 2 && groupeOk(j.groupes[0], 'reponse') && groupeOk(j.groupes[1], 'appli') && !(j.groupes[0].points + j.groupes[1].points) && papiersOk(j.papiers) ? j : null;
     if (j.etat !== 'bloque' || j.valide_le !== null || j.groupes.length !== 2 || !groupeOk(j.groupes[0], 'reponse') || !groupeOk(j.groupes[1], 'appli') || !(j.groupes[0].points + j.groupes[1].points)) return null;
     return j.papiers === null ? (j.lignes === null ? j : null) : papiersOk(j.papiers) ? j : null;
   }
@@ -57,14 +57,14 @@
   /** écran « prêt » (lot valider-ecran-3) : phrases de la maquette validée ; @param {any} v @param {number} an */
   const effet = (an) => [`Les écritures de ${an} sont figées : elles ne changent plus.`, 'Un papier retrouvé après se note à part, par une correction datée. Rien n’est effacé.', 'Rien n’est envoyé aux impôts.'];
   /** ce que le clic envoie : le calcul reçu à l'affichage ; null = bouton grisé. Le serveur relit tout @param {any} v @param {{ entite: string, an: number }} o */
-  const demande = (v, { entite, an }) => (v && v.etat === 'pret' && entite === G.LMNP && v.calcul ? { e: entite, an, calcul: v.calcul } : null);
+  const demande = (v, { entite, an }) => (v && v.etat === 'pret' && v.calcul ? { e: entite, an, calcul: v.calcul } : null);
   const DOUTE = 'On ne sait pas encore si la validation est enregistrée.';
   /** phrase à montrer quand la relecture ne dit pas « validée » ; r : réponse du clic, null = perdue @param {{ statut: number, corps: any } | null} r */
   const apresClic = (r) => (r && r.statut !== 200 && objet(r.corps) && r.corps.code !== 'a-verifier' && plein(r.corps.code) && plein(r.corps.message) ? r.corps.message : DOUTE);
   /** année validée, mais pas le journal que la personne vient de confirmer : à dire même sur une année « Validée » */
   const autreCalcul = (r) => !!r && objet(r.corps) && r.corps.code === 'deja-autre-calcul';
   /** sous le bouton, avant tout clic */
-  const sousBouton = (v, o) => (v.etat !== 'pret' ? 'Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.' : demande(v, o) ? 'L’appli demande une confirmation. C’est définitif.' : o.entite === G.LMNP ? 'Journal non identifié : validation impossible.' : 'Valider une société n’est pas encore possible.');
+  const sousBouton = (v, o) => (v.etat !== 'pret' ? 'Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.' : demande(v, o) ? 'L’appli demande une confirmation. C’est définitif.' : 'Journal non identifié : validation impossible.');
   /** heure du dernier calcul complet ; société : la nuit, relevés et papiers ne sont pas relus, la phrase le dit (lot valider-societe-1) */
   const controle = (v, { entite }) => (entite === G.LMNP ? `Contrôlé en entier le ${G.quand(v.controle_le)}` : `Recalculé le ${G.quand(v.controle_le)}, avec les papiers déjà lus`);
   const choix = (v) => (v.choix > 0 ? `${nombre(v.choix)} dépense${v.choix > 1 ? 's' : ''} sans facture tranchée${v.choix > 1 ? 's' : ''} par choix écrit, comptée${v.choix > 1 ? 's' : ''} ou non.` : '');
