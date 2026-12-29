@@ -1,0 +1,110 @@
+{
+  "lot": "FCI-78-titres-garde-1",
+  "base": "9a38ffcf212f6e4649a8ea654fd431f3ba6f1acd",
+  "depend_de": "Consigne du coordinateur au lancement (29/12/2026), qui remplace le point M3 de l'avis avant code sur la base (« SHA complet de origin/main au lancement ») : base = tête de claude/lot-fci-164-controle-1b = 9a38ffcf212f6e4649a8ea654fd431f3ba6f1acd (git fetch du 29/12 au lancement ; commit de docs « essais sur le code 090297a8 »). Elle contient FCI-34-portefeuille-1, FCI-78-choix-1 et FCI-34-471-causes-1 (git merge-base --is-ancestor 8176d5e4a2ee49b470a1d0055f5a99455786f630 : oui), puis entite-achat-paye-1, FCI-78-br-releve-1, FCI-78-achats-2, FCI-78-ca3od-2 et FCI-164-controle-1 (journal-12 à journal-16). Ces lots ne sont pas encore en ligne sur main : envoi en ligne avec eux ou après eux, jamais avant. Version du moteur (M3) : VERSION_JOURNAL = journal-17, la suivante de la plus haute vue au lancement : journal-16 sur la base et sur les branches origin/claude/lot-fci-164-controle-1 et -1b ; aucune branche poussée (git show de compta/faits/journal.js sur toutes les branches origin/*, 29/12) ni aucune fiche de lancement commitée ou brouillon de fci/ ne porte journal-17. Numéro écrit dans le commentaire de version et dans la fin ; tests qui figent la version passés à journal-17 et à rien d'autre.",
+  "demande": [
+    "Fil de répartition, recopié : « L'article L123-12 : sources rangées dans refaire-zero/fci/L123-12-sources.md, texte intégral non obtenu ; appuie la règle sur l'article équivalent du PCG déjà rangé. »",
+    "La règle fci-titres-cloture-releve s'appuie, pour l'inventaire, sur le PCG art. 1021-3 et 112-1 recopiés mot pour mot de la copie ANC rangée (sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, apostrophe courbe de « l’annexe » gardée), écrits dans « passage » (forme « PCG art. 1021-3 : « … » ») ; C. com. art. L123-12 n'est cité que par son numéro et le début lu ; le champ passage_l123_12 est retiré.",
+    "La garde de la clôture des titres exige d'abord le verdict « pro » de la règle (verdict === 'pro', avant le contrôle du délai, F2), puis un passage d'inventaire PCG art. 1021-3 non vide ; ce passage est dans « passage », donc déjà dans l'empreinte du choix (M1 du 2e avis de règle de FCI-34-portefeuille-1, option b).",
+    "L'avis d'expert sur la règle réécrite est rendu (« pro », fci/LOT-FCI-78-titres-garde-1-avis-avant-code.md) : verdict, relecteur (« expert-comptable indépendant expert règle titres-garde 29/12 ») et rapport docs/lots/LOT-FCI-78-titres-garde-1-regle.md remplis dans la règle ; le rapport porte la ligne de l'expert et recopie choix, source, passage finaux et « Première année : 2025 » ; la ligne de la règle dans tests/regles-choix.json garde sa panne.",
+    "La limite « deux comptes-titres, même titulaire, même type de contrat, non distingués » est écrite dans la règle, dans le non_couvert du tableau des choix et dans le _source du réglage, dans les mêmes mots (M2 du 2e avis).",
+    "Les essais des cas 1 et 15 du lot FCI-34-portefeuille-1 sont corrigés (conforme: false, avec la raison écrite dans sa fiche de fin).",
+    "Effet attendu (M2) : nombre d'entrées de controles.a_prouver du jeu actif journal-fci de l'exercice qui citent le compte titres, avant moins après = toutes ces entrées ; « avant » mesuré sur le jeu en ligne juste avant la mise en ligne de ce lot (471, achats-2, OD de CA3 et 164 peuvent changer le total) ; calcul du 29/12, non mesuré : 140 → 115. Une attente, jamais un résultat : aucun jeu documents-fci-portefeuille n'est en base au 29/12."
+  ],
+  "existant": "Réutilisé sans le changer : clotureTitres et ses contrôles 1 à 5 (compta/faits/journal-entite.js, lot FCI-34-portefeuille-1), lecteur et rangement du relevé de portefeuille (compta/faits/releve-portefeuille.js, api/_compta_faits_documents.js portefeuilleControle), appariement unique pairesCessions, réglage FCI od.inventaire.titres.cloture (config/journal-entites.json, seul le _source change), contrôle des verdicts « pro » sur le modèle de don-fait.js et compte-sci.js, empreinteChoix de tests/aide-pannes.js (inchangé : le texte va dans « passage »). Tests qui lisent la règle ou le champ retiré : tests/fci-34-portefeuille.test.js (CHOIX_OK, PF-26, PF-30) et tests/fci-78-choix.test.js (l. 127 : l'assertion passe à « champ absent », M1 ; l. 128 : verdict). git grep passage_l123_12 refait au lancement sur la base 9a38ffcf : code compta/faits/journal-entite.js (garde), config/decisions-compta.json, ces deux tests et des docs/*.json figés (essais, fiches) seulement. Tests qui figent la version journal-16 : passés à journal-17 et à rien d'autre (empreintes de tests/causes-prets-1.test.js vérifiées égales hors moteur). Cherché dans la base 9a38ffcf (git grep passage_l123_12, verdict === 'pro', journal-16) et dans fci/ hors dépôt (L123-12-sources.md, textes-officiels-portefeuille.md, preparation-lot-78-choix-1.md, avis de règle 1 et 2 et relecture de portefeuille-1, essai réel).",
+  "preuve_de_fin": "npm test à 0 échec ; garde testée (verdict vide, « non » ou absent : aucun effet, même raison quel que soit le délai (F2) ; passage sans PCG art. 1021-3, vide, « non vérifié » ou guillemets vides : aucun effet ; champ passage_l123_12 rempli seul : aucun effet ; règle réelle sans champ passage_l123_12 ; tout rempli : prouvé ; montants identiques) ; passage égal octet pour octet à la recopie écrite dans le test (U+2019 dans « l’annexe » seulement) ; concordance de cette recopie avec la copie ANC (sha256 89b2f8c3…) vérifiée par l'auteur et par l'expert de la règle, écrite dans le rapport de règle (M4) ; empreinte du choix cassée par toute retouche du passage ; panne PF-13 rejouée ; PF-32 (deux paires le même jour ⇒ méthode de sortie, F3) ; règle : verdict pro, relecteur = celui de la ligne « Choix fci-titres-cloture-releve : pro (expert-comptable, …) » du rapport, différent de l'auteur et du relecteur du code ; rapport recopiant choix, source, passage finaux et « Première année : 2025 » (defautsRegles de controle-lot vert) (M5) ; relecture du code « pro » par un autre agent ; essai réel en lecture seule sur le code du lot, sans champ rempli à la main : jambes du compte titres levées en mémoire, ou raison « relevé de portefeuille non rangé » tant que le jeu manque ; en ligne (M2), après le passage du robot compta-journal.yml (compta/preuves/charger.mjs, op documentsfaits, entrée « portefeuille ») : jeu documents-fci-portefeuille rangé, statut « clôture des titres » prouvé, entrées de controles.a_prouver du jeu actif journal-fci de l'exercice qui citent le compte titres : avant moins après = toutes ces entrées, « avant » mesuré sur le jeu en ligne juste avant la mise en ligne ; tant que le jeu documents-fci-portefeuille manque au contrôle en ligne : « fait »: false avec la raison.",
+  "cas_reels": [
+    {
+      "cas": "Exercice réel de l'entité, règle réécrite avec le verdict « pro » et le passage PCG art. 1021-3 et 112-1, relevé de portefeuille arrêté après la clôture, rangé, sans ligne de position, aucun mouvement du compte espèces titres dans la période.",
+      "attendu": "Clôture des titres prouvée ; les 25 jambes du compte titres sortent des lignes à prouver ; montants inchangés ; aucune dépréciation (sans objet).",
+      "piege": false
+    },
+    {
+      "cas": "Même exercice, en ligne, avant que le robot ait rangé le relevé de portefeuille (aucun jeu de documents du portefeuille en base au 29/12).",
+      "attendu": "À prouver, raison « relevé de portefeuille non rangé » ; 0 jambe levée ; la fin dit « fait »: false tant que le jeu manque.",
+      "piege": true
+    },
+    {
+      "cas": "Règle avec le passage d'inventaire recopié mais verdict vide, « non » ou absent.",
+      "attendu": "À prouver, raison « sans verdict pro », réglage sans effet, montants identiques.",
+      "piege": true
+    },
+    {
+      "cas": "Règle « pro » dont le passage ne contient pas le PCG art. 1021-3, ou le contient vide, ou porte « non vérifié ».",
+      "attendu": "À prouver, raison « texte d'inventaire (PCG art. 1021-3) absent du passage », réglage sans effet.",
+      "piege": true
+    },
+    {
+      "cas": "Ancien champ passage_l123_12 rempli d'un texte, passage sans PCG 1021-3 et verdict vide.",
+      "attendu": "Aucun effet : le champ n'est plus lu ; la règle réelle ne le porte plus (test).",
+      "piege": true
+    },
+    {
+      "cas": "Passage de la règle retouché d'un seul caractère après l'avis (par exemple une apostrophe droite à la place de la courbe de « l’annexe » de l'art. 112-1).",
+      "attendu": "Le passage ne concorde plus avec la recopie du PCG (test en échec) et l'empreinte du choix change (tableau des choix en échec) : nouvel avis exigé.",
+      "piege": true
+    },
+    {
+      "cas": "Deux paires achat-vente appariées le même jour (ordre de la journée non imprimé) : essai annoncé au lot FCI-34-portefeuille-1 et manquant (MOYEN 5 de sa relecture, F3).",
+      "attendu": "À prouver, raison « méthode de sortie des titres fongibles non appliquée » ; montants identiques (PF-32).",
+      "piege": true
+    },
+    {
+      "cas": "Deux comptes-titres de la même entité, même titulaire imprimé et même type de contrat, relevé de l'un rangé sous le nom de fichier de l'autre.",
+      "attendu": "Non distingués (le n° n'est pas gardé) : limite écrite, mêmes mots, dans la règle, dans le non_couvert et dans le _source du réglage ; recoupée par l'historique, l'appariement, l'ouverture lue et le solde nul. Piste (F4, non exigée) : une pièce qui liste les contrats (IFU 2025 de la banque).",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité du réglage ou entité sans réglage de clôture des titres.",
+      "attendu": "Comportement identique à la base, seule la version du moteur change.",
+      "piege": false
+    },
+    {
+      "cas": "Essais du lot FCI-34-portefeuille-1 : cas 1 (exercice réel) et cas 15 (n° et nom du titulaire imprimés) marqués « conforme » à tort.",
+      "attendu": "Les deux passent à conforme: false avec la raison de la fiche de fin de ce lot ; le champ « code » de ces essais reste le même.",
+      "piege": false
+    },
+    {
+      "cas": "Version du moteur : un autre lot a pris journal-17 ou une version au-dessus avant la fusion.",
+      "attendu": "Version au-dessus de toutes les versions vues dans git au moment de la fusion, écrite dans la fin ; jamais une version partagée par deux comportements.",
+      "piege": true
+    },
+    {
+      "cas": "Changement de mise en page du relevé : titulaire ou type de contrat illisible.",
+      "attendu": "Relevé écarté avec sa raison, à prouver, jamais prouvé (comportement de la base inchangé, essai rejoué).",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Relevé de portefeuille illisible, tronqué ou à date d'arrêté illisible : lu par le seul module lire puis ranger ; jamais choisi, listé, à prouver avec la raison (code de la base inchangé). Règle illisible (verdict ou passage absent ou mal formé) : réglage sans effet, à prouver avec la raison, montants identiques.",
+    "service_sature": "Le code du journal ne fait aucun appel réseau : il reçoit des faits déjà rangés. Robot ou base muette : jeu non refait, la fin en ligne reste « non vérifié en ligne » ; le contrôle en ligne est une lecture seule de qg_etat, refaite plus tard, jamais présentée comme faite.",
+    "donnee_absente": "Relevé non rangé, règle absente du journal des choix, réglage absent, ouverture non lue ou historique non lu : à prouver avec la raison précise, aucun montant ni écriture changé (tests PF-11, PF-12, PF-26, PF-27)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent expert-comptable et développeur indépendant, avis avant code titres-garde du 29/12 (expert de la règle, pas relecteur du code)",
+    "verdict": "pro",
+    "avis": "Pro, sous réserve des points ci-dessous, intégrés à la fiche avant son commit.\n\nFond : le PCG art. 1021-3 (inventaire : relevé de chaque élément d'actif, en quantité et en valeur, au moins tous les douze mois) et l'art. 112-1 (comptes annuels de la clôture au vu de l'inventaire) suffisent à fonder l'inventaire des titres à la place de L123-12. L123-12 n'est cité que par son numéro. Remontée et délai de 31 jours : choix d'expert, dits comme tels. Textes vérifiés sur la copie ANC (sha256 89b2f8c3…), une seule apostrophe courbe, celle de « l’annexe ».\n\nGarde : verdict === 'pro' puis passage 1021-3 recopié ; texte dans « passage », donc dans l'empreinte (option b) ; passage_l123_12 retiré et plus lu : plus sûr que l'ancien interrupteur.\n\nM1 : tests/fci-78-choix.test.js:126 lit passage_l123_12 ; à ajouter aux fichiers ; git grep à refaire au lancement.\n\nM2 : l'effet est mesuré en ligne (entrées de controles.a_prouver citant le compte titres, « avant » pris juste avant l'envoi de ce lot) ; 140 → 115 n'est qu'un calcul ; relevé de portefeuille non rangé au 29/12 ⇒ fait: false tant qu'il manque.\n\nM3 : base = origin/main au lancement ; version = la suivante de la plus haute vue au lancement, au moins journal-14, numéro écrit dans la fin.\n\nM4 : le test compare à une recopie dans le test ; la concordance avec la copie ANC est prouvée par l'auteur et par l'expert de la règle.\n\nM5 : rapport de règle avec la ligne « Choix fci-titres-cloture-releve : pro (expert-comptable, expert-comptable indépendant expert règle titres-garde 29/12) », recopiant le texte final ; relecteur du code différent.\n\nRetouche des essais de portefeuille-1 (cas 1 et 15 à conforme: false) admise dans ce lot.\n\nDétail des MOYEN et FAIBLE, recopié du rapport fci/LOT-FCI-78-titres-garde-1-avis-avant-code.md :\n\n**M1. Un test oublié casse au retrait du champ.**\n\n`tests/fci-78-choix.test.js:126` affirme `t.passage_l123_12 === 'non vérifié (à recopier)'`. Ce fichier manque dans la liste des fichiers du brouillon et de la préparation. À ajouter dans `controles.fichiers_libres` et dans `existant` :\n\n> tests/fci-78-choix.test.js (l. 126 : l'assertion passe à « champ absent ») ;\n\nIl faut aussi relancer `git grep passage_l123_12` au lancement. Le résultat attendu : seulement des docs/*.md et des fiches figées.\n\n**M2. L'effet 140 → 115 doit être mesuré selon une définition écrite.**\n\nDans la demande (point 7) et dans `preuve_de_fin`, remplacer le chiffre par :\n\n> Effet attendu : nombre d'entrées de controles.a_prouver du jeu actif journal-fci de l'exercice qui citent le compte titres, avant moins après = toutes ces entrées ; « avant » mesuré sur le jeu en ligne juste avant la mise en ligne de ce lot (471, achats-2, OD de CA3 et 164 peuvent changer le total) ; calcul du 29/12, non mesuré : 140 → 115.\n\nLe relevé de portefeuille n'est pas rangé aujourd'hui. Tant que le jeu `documents-fci-portefeuille` manque au contrôle en ligne, la fin dit `fait: false`. Le robot qui le range doit être nommé dans la fiche.\n\n**M3. Base, dépendances et version : des textes qui restent justes au lancement.**\n\n- `base` : « SHA complet de origin/main au lancement (contient FCI-34-portefeuille-1, FCI-78-choix-1, FCI-34-471-causes-1, à vérifier par git merge-base --is-ancestor) ».\n- `depend_de` : remplacer « pas encore en ligne » par « en ligne sur la base ».\n- Version : « VERSION_JOURNAL = la version suivante de la plus haute vue au lancement (compta/faits/journal.js de la base, branches origin/claude/* poussées, fiches de lancement commitées ou brouillons qui en réservent une, dont le lot 164), au moins journal-14 ; numéro exact écrit dans le commentaire de version et dans la fin ; tests qui figent la version passés à ce numéro et à rien d'autre. »\n- Le cas « version prise » reste. Dans `preuve_de_fin` et `existant`, ne plus écrire « journal-14 » seul.\n\n**M4. Recopie du PCG : écrire ce que le test prouve, et ce qu'il ne prouve pas.**\n\nDans `preuve_de_fin`, remplacer « passage de la règle égal octet pour octet à la recopie du PCG » par :\n\n> passage égal octet pour octet à la recopie écrite dans le test (U+2019 dans « l’annexe » seulement) ; concordance de cette recopie avec la copie ANC (sha256 89b2f8c3…) vérifiée par l'auteur et par l'expert de la règle, écrite dans le rapport de règle.\n\nIl faut aussi écrire dans le passage le numéro tel qu'imprimé (« Art. 1021-3 ») ou la forme normalisée (« PCG art. 1021-3 »). La garde doit lire la forme choisie et le test doit la figer.\n\n**M5. Rapport et relecteur de la règle.**\n\nAjouter dans `preuve_de_fin` :\n\n> règle : verdict pro, relecteur = celui de la ligne « Choix fci-titres-cloture-releve : pro (expert-comptable, …) » du rapport, différent de l'auteur et du relecteur du code ; rapport recopiant choix, source, passage finaux et « Première année : 2025 » (defautsRegles de controle-lot vert).\n\nLa règle n'est pas « pro » sur main aujourd'hui (verdict vide) : aucun `changements_methode` n'est donc exigé. Si elle l'était au lancement, il faudrait l'écrire.\n\n- **F1.** Dans `source`, citer la copie par son nom de fichier (« 2025 - ANC - Plan comptable général - Règlement 2014-03 (version au 1er janvier 2025).txt ») et sa sha256, sans le chemin OneDrive complet. Le dépôt est public, et le chemin porte des noms de dossiers personnels.\n- **F2.** Faire passer la garde du verdict avant celle du délai. Ainsi, une règle sans « pro » donne toujours la même raison.\n- **F3.** Ajouter PF-32, « deux paires le même jour ⇒ méthode de sortie ». Le fichier est ouvert de toute façon.\n- **F4.** Pour le cas « deux comptes-titres », écrire aussi la piste proposée par le 2e avis : une pièce qui liste les contrats (IFU 2025 de la banque). Ce n'est pas exigé."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "La base 9a38ffcf contient portefeuille-1, choix-1 et 471-causes-1 (relus « pro ») et les lots journal-12 à journal-16 (git merge-base --is-ancestor). Les textes PCG 1021-3 et 112-1 sont lus et vérifiés le 29/12 sur la copie de l'ANC (sha256 89b2f8c3…), à la même empreinte que la préparation choix-1. L123-12 est hors du fondement par décision du fil de répartition. Avis d'expert sur la règle réécrite : « pro » (fci/LOT-FCI-78-titres-garde-1-avis-avant-code.md). Mise en ligne seulement avec ou après ces lots."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers : compta/faits/journal-entite.js (clotureTitres et RAISONS_CLOTURE seulement), compta/faits/journal.js (version), config/decisions-compta.json (une règle), config/journal-entites.json (_source d'un réglage FCI), tests/regles-choix.json (une ligne), tests/fci-34-portefeuille.test.js, tests/fci-78-choix.test.js (l. 127-128, M1), tests qui figent la version journal-16, docs/essais/LOT-FCI-34-portefeuille-1.json, docs/lots/LOT-FCI-78-titres-garde-1-regle.md. Branche claude/lot-fci-78-titres-garde-1 partie de la tête de claude/lot-fci-164-controle-1b, qui contient déjà achats-2, ca3od-2 et 164 : aucun de leurs fils n'a de commit plus récent sur ces fichiers au 29/12 (git fetch). Un seul écran à la fois : réception par fusion, jamais par rebase."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Textes recopiés depuis la copie rangée, empreinte notée hors dépôt. Tests sur données inventées. Essai réel en lecture seule : relevé lu depuis OneDrive en mémoire et jeux lus par SELECT, comme l'essai de portefeuille-1. Contrôle en ligne : SELECT sur qg_etat."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux « prouvé » par une règle non jugée : verdict « pro » exigé par le code. Texte changé sans avis : passage dans l'empreinte. PCG déguisé en L123-12 : champ L123-12 retiré, L123-12 cité seulement par son numéro. Apostrophes : recopie octet pour octet testée. Version partagée : journal-17 vérifiée libre au lancement (toutes les branches origin/*), à revérifier à la fusion. Effet annoncé sans mesure : fin à « fait »: false tant que le jeu en ligne n'est pas relu."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits de code du lot, avec sa propre fiche : garde, règle, _source, version et tests reviennent à la base, et le réglage retombe sans effet (raison de la base). Aucune écriture ni aucun montant n'a changé : le robot refait le jeu, rien à reprendre en base."
+    }
+  }
+}
