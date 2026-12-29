@@ -1,0 +1,76 @@
+{
+ "lot": "textes-complets-1",
+ "code": "f09924ccba4b885355ce58af737b7e37d774d7f0",
+ "cas": [
+  {
+   "cas": "Texte rangé incomplet et lecture du robot complète envoyée de nouveau après un nouveau téléchargement (même empreinte)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 1 » vert : texte rangé incomplet remplacé par la lecture complète renvoyée, complet, secret masqué, origine ocr."
+  },
+  {
+   "cas": "Texte rangé complet et nouvelle lecture du robot (complète ou non)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 2 et 3 » vert : texte complet jamais réécrit."
+  },
+  {
+   "cas": "Texte rangé incomplet et nouvelle lecture encore incomplète",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 2 et 3 » vert : texte incomplet gardé quand la nouvelle lecture est encore incomplète."
+  },
+  {
+   "cas": "Réparation : texte rangé incomplet, lecture gardée par le robot (clé pdf:<même empreinte>) complète à la version de lecture envoyée par le robot",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 4 » vert : réparé depuis cache-robot:lecture:pdf:<même empreinte> (texte, longueur, nom gardé, date du passage) ; second passage : 0."
+  },
+  {
+   "cas": "Réparation d'une lecture OCR : origine jamais « texte »",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 5 » vert : relues ou vierges > 0 = origine ocr ; aucune page relue = texte."
+  },
+  {
+   "cas": "Réparation : lecture gardée d'une autre version, avec une page non lue, sans texte ou illisible",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 6 » vert : autre version, page non lue, texte vide ou absent, nonLues ou version absents, valeur illisible : 0 réparé, 8 non réparés (autre version 1, pages non lues 1)."
+  },
+  {
+   "cas": "Réparation : version de lecture absente ou illisible dans la demande",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 7 » vert : version absente, vide, avec espace, non chaîne ou trop longue : raison version-illisible ; rangement des lectures envoyées inchangé (1 rangée)."
+  },
+  {
+   "cas": "Réparation : lecture gardée de pièce jointe de mail ou d'export (clé pj: ou export:)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 8 » vert : lectures export: et pj: jamais utilisées (sans lecture gardée 1)."
+  },
+  {
+   "cas": "Réparation : lecture gardée chiffrée (secret imprimé ou texte très long)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 9 » vert : lecture chiffrée déchiffrée puis masquée (secret absent du texte rangé) ; clé changée, chiffre abîmé ou clé absente : non réparé."
+  },
+  {
+   "cas": "Réparation : un texte complet est rangé par un autre chemin (lire_piece_jointe) pendant la réparation",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 10 » vert : texte complet écrit entre la lecture et l'écriture : écriture conditionnelle refusée, compté déjà complet, texte de l'autre chemin gardé."
+  },
+  {
+   "cas": "Réparation : plus de textes à réparer que la limite d'un appel",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 11 » vert : limite MAX_REPARES réparée, 3 restants dits, réparés au passage suivant."
+  },
+  {
+   "cas": "Coût : textes qui restent incomplets (page vraiment non lue, autre version, autre chemin)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 12 » vert : lecture gardée d'une autre version jamais lue en entier (champs v et nonLues seulement), texte complet jamais lu."
+  },
+  {
+   "cas": "Page jugée vierge par le robot (vierges > 0, aucune page non lue)",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 13 » vert : page vierge sans page non lue : réparé, complet."
+  },
+  {
+   "cas": "Effet 2025 : 21 pièces des charges d'avance mises à part pour « texte incomplet » avec lecture complète gardée",
+   "conforme": true,
+   "resultat": "tests/textes-complets-1.test.js « cas 14 » vert : texteDe (charges-avance.js) rend « texte incomplet » avant, aucune raison après. Mesure en base 29/12 : 21 pièces des charges d'avance 2025 dans ce cas (lecture gardée complète à la version actuelle) ; effet réel à lire après le passage du robot Classement."
+  }
+ ]
+}
