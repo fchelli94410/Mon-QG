@@ -1,0 +1,154 @@
+{
+  "lot": "FCI-34-471-causes-1",
+  "auteur": "fil Claude du lot FCI-34-471-causes-1 (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant (lecture seule, 29/12/2026), qui n'a écrit ni la fiche, ni le code, ni l'avis avant code",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7934d88ae62e41b779c1e7ca46424030b7be7cbb",
+  "relu": "a971f204a84e43a2143b2d3912ff9c038a622de1",
+  "rapport": "docs/lots/LOT-FCI-34-471-causes-1-relecture.md",
+  "rapport_sha256": "533577240b736146de5e1ed6ae7a7befad4e6e0ec29741c4392e657ce120a4f8",
+  "refus": [],
+  "regles_comptables": "aucune : config/decisions-compta.json n'est pas touché (git diff base..relu vide sur ce fichier) ; le lot juge un segment de raison et admet un texte de famille déjà écrit, aucune règle comptable ajoutée, changée ni retirée, aucun montant calculé autrement, aucune case passée juste",
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil de répartition, recopié mot pour mot : « Mets « en attente » celles dont le papier est cherché et nommé (relevés BRED de février à avril et lettre de clôture, décision de rémunération, CFE, solde d'IS). […] Code ensuite les causes communes, la plus grosse d'abord. »",
+        "fait": true,
+        "preuve": "Les deux lignes restées au compte 471000 (FCI 2025) sont « en attente » : chacune ne garde que des papiers nommés et cherchés (P-APPEL-ASSUREUR, P-DECOMPTE-DETTE, avec P-RELEVES-BANQUE déjà nommé), essai réel en lecture seule du 29/12 (SELECT, vrai code en mémoire, hors dépôt : /mnt/project-files/refaire-zero/fci/lot-471-causes-1-essai-reel.md ; résumé cas par cas dans docs/essais/LOT-FCI-34-471-causes-1.json). Cause commune la plus grosse codée : le segment « relevés de ces comptes non jugés ici » des familles 6/10/11, jugé par l'appli (8 lignes FCI, 4 CHELSY). Effet mesuré sur le compteur de l'étape 38 de la liasse FCI 2025 : 0 juste / 14 en attente / 346 bloquantes avant, 0 / 180 / 180 après ; 166 cases passent de bloquante à en attente, 0 juste de plus, aucun montant ni statut de case changé (toutes « à prouver »)."
+      },
+      {
+        "demande": "Points du lot (préparation du 28/12, revue le 29/12 sur le code fusionné cg-2 + portefeuille + 32-8 + 32-9 ; non dits par Franck) : étape 34 FCI 2025, suite du lot FCI-34-attente-cg-2 : traiter les vraies causes des deux lignes restées au compte 471000, pour que la raison de chaque ligne ne garde que des papiers nommés et cherchés, sans jamais rien dire « prouvé » ni « juste » à tort.",
+        "fait": true,
+        "preuve": "Relecture « pro » (point central) : chaque segment admis est un papier nommé et cherché ; décompte et appel « trouvé (mail), à ranger en base », jamais « lu » ; aucune jambe dite prouvée (les deux restent « à prouver ») ; aucune case juste de plus. Le compteur bouge (0/14/346 → 0/180/180) parce que les deux jambes du 471 portent chacune leur pièce : cause « dépend de compte 471000 à prouver », en attente, au lieu de « nature inconnue ; pièce non nommée en config », bloquante. Rien n'est dit juste ni prouvé à tort."
+      },
+      {
+        "demande": "Ligne du solde de dette (famille 10) : le segment « relevés de ces comptes non jugés ici » est jugé par l'appli. Pour chaque autre compte suivi de l'exercice :\n- relevés complets seulement si un jeu actif des relevés d'une entité du compte le contient, avec le compte « prouve » dans lignesSoldes (solde au 31/12 calculé, aucun point à prouver du compte) et le jeu « complet » ;\n- aucun jeu actif d'une entité du compte ne le porte non prouvé ;\n- CHAQUE relevé de l'exercice de ce compte dans ce jeu est présent dans journalDesReleves à VERSION_LECTEUR (même garde que rangerClassementEntite) ;\n- chaque ligne lue de ce compte vient d'un de ces relevés.\nLes états viennent de lignesSoldes. Les relevés viennent du champ docs de la même valeur de jeu, lue une seule fois par entité. Aucun 2e calcul de complétude. Sinon « relevés de <id> incomplets », bloquant.",
+        "fait": true,
+        "preuve": "api/_compta_faits_releves.js (jugement des autres comptes, états lus par lignesSoldes via la valeur du jeu lue une fois par entité ; chaque relevé du jeu au journal de banque à VERSION_LECTEUR, même garde que rangerClassementEntite ; chaque ligne lue issue d'un de ces relevés) et compta/faits/banque-entite.js (segment « relevés de l'exercice complets » ou « relevés de <id> incomplets », bloquant). Tests 471c-1, 471c-3, 471c-7 à 471c-11 verts. Essai réel : 8 autres comptes suivis pour FCI et 8 pour CHELSY, tous complets ; 113 relevés tous au journal à releves-3 ; 0 ligne lue hors relevés. Relecture : garde contrôlée, aucun 2e calcul de complétude (soldesDuJeu extrait de lignesSoldes, qui l'appelle). FAIBLE 1 de la relecture (garde sur l'en-tête seul, relevé sans ligne jugé complet, absent des données réelles) noté pour un lot suivant."
+      },
+      {
+        "demande": "Ligne de l'assureur (famille 4) : la recherche de famille datée et dépassée (« aucun appel ») est remplacée, pour cette seule ligne, par la recherche plus récente notée dans son entrée de leve_attente.",
+        "fait": true,
+        "preuve": "compta/faits/journal-entite.js : pour la ligne de l'assureur, la recherche de famille est remplacée par celle de l'entrée de leve_attente si elle est strictement plus récente. Tests 471c-13, 471c-14, 471c-19 verts. Essai réel : recherche de l'entrée du 28/12/2026 plus récente que la recherche de famille du 22/12/2026, la jambe ne porte plus la recherche de famille. Limite : MOYEN 1 de la relecture (journal-entite.js:765, derniereDateRecherche ne voit pas une date « JJ MM AAAA » écrite avec des espaces) ; aucun cas réel (texte de config au gabarit JJ/MM/AAAA, mesuré) ; correction et test dans 471c-13 au lot suivant."
+      },
+      {
+        "demande": "Texte générique de la famille de la règle admis seulement si l'entrée de leve_attente porte raison_famille_admise = { autres_preuves, recherche } :\n- autres_preuves : texte sans « ; { } » ni chiffre, qui nomme les papiers du texte générique comme autres preuves possibles cherchées, jamais comme pièces à fournir (avis Q2) ;\n- recherche : contrôlée par rechercheNotee (date, ref, resultat « non trouvé », candidats_non_lus 0, couverture avec ses limites).\nValeur true, objet incomplet, ou recherche non notée : rien n'est admis. Le papier de l'entrée (P-DECOMPTE-DETTE, P-APPEL-ASSUREUR) ne change pas. Tout autre segment reste bloquant.",
+        "fait": true,
+        "preuve": "raison_famille_admise = { autres_preuves, recherche } contrôlé (texte sans « ; { } » ni chiffre, rechercheNotee) ; true seul, objet incomplet, recherche non notée, autre exercice : rien d'admis ; papiers P-DECOMPTE-DETTE et P-APPEL-ASSUREUR inchangés (config/liasse-attente.json non touché) ; tout autre segment bloquant (égalité exacte). Tests 471c-15, 471c-17, 471c-20, 471c-24 verts ; relecture : aucune raison admise à tort trouvée (cas d'attaque 4 et 5)."
+      },
+      {
+        "demande": "Un seul calcul du texte générique (fonction exportée de compta/faits/banque-entite.js, réutilisée par le journal) ; versions banque-entite-17 et journal-8 (banque-entite-16 et journal-5 pris par FCI-32-9 et FCI-34-portefeuille-1 ; journal-6 et journal-7 pris par le fil Chelsy ; numéros relus au lancement contre origin/recette et les branches Chelsy ouvertes).",
+        "fait": true,
+        "preuve": "raisonGenerique exportée de compta/faits/banque-entite.js, seul texte générique, réutilisée par journal-entite.js (relecture : « pas de 2e calcul »). Versions banque-entite-17 et journal-8 (test 471c-24 et tests de versions mis à jour). Dépendance de version : FCI-32-8 (banque-entite-15) et FCI-32-9 (banque-entite-16) ne sont pas dans la base ; ce lot part après eux, conflit attendu à la fusion sur la ligne de version et sur banque-entite.js (texte de règle) et _compta_faits_releves.js : fusion, jamais rebasage, fiche élargie (même nom, même base, nouveau relu)."
+      },
+      {
+        "demande": "Admission du texte générique limitée aux familles 4 et 10 (liste fermée en code) ; une entrée d'une autre famille qui porte le drapeau n'admet rien.",
+        "fait": true,
+        "preuve": "Liste fermée en code (familles 4 et 10). Test 471c-16 vert : drapeau sur une ligne de famille 6 ou 11, rien d'admis ; relecture, cas d'attaque 5 : famille 5, 6 ou 11 avec le drapeau, rien d'admis."
+      },
+      {
+        "demande": "Le jeu du classement porte les clés des jeux des relevés lus pour juger les autres comptes (autres_releves : { <compte> : <clé> | null }) ; une nouvelle clé change la clé du classement.",
+        "fait": true,
+        "preuve": "Champ autres_releves { <compte> : <clé> | null } dans le jeu du classement, entré dans sa clé. Test 471c-5 vert (nouvelle clé = nouvelle clé du classement) ; 471c-12 (lecture une fois par entité). Le jugement des autres comptes n'est refait qu'au classement suivant de l'entité (clé tracée par autres_releves)."
+      },
+      {
+        "demande": "liasse-entite.js non touché (partagé avec le fil Chelsy) : MOYEN M1 et M3 de la relecture 2 du lot FCI-34-attente-cg-2 vont dans un micro-lot à part.",
+        "fait": true,
+        "preuve": "git diff base..relu ne touche pas compta/faits/liasse-entite.js (33 fichiers relus par la relecture ; liasse-entite.js et liasse-etape38.js non modifiés). MOYEN M1 et M3 de la relecture 2 du lot FCI-34-attente-cg-2 restent pour un micro-lot à part."
+      },
+      {
+        "demande": "Relu au lancement (29/12, base 7934d88ae62e41b779c1e7ca46424030b7be7cbb) : la base est à banque-entite-14 et journal-7 ; FCI-32-8 (banque-entite-15) et FCI-32-9 (banque-entite-16) ne sont pas encore dans la base : ce lot prend banque-entite-17 et journal-8 et DÉPEND d'eux : il part en ligne après eux (fusion de leurs branches ou de main qui les contient, jamais un rebasage ; conflit de version ou de texte réglé en élargissant cette fiche, même nom, même base). FAIBLE levés : cg-26 inchangé sans état ; rouge test par test ; RAISONS[10] non touché (lot à part) ; raison d'origine admise gardée dans pieceManque.raison_origine (texte seul, sans effet sur compte()) ; aucun libellé ni montant réel des deux lignes en dépôt public ; jugement refait au classement suivant, dit dans « fin ».",
+        "fait": true,
+        "preuve": "Versions prises : banque-entite-17 et journal-8. FAIBLE levés : cg-26 inchangé sans état (test 471c-2, texte « non jugés ici » octet pour octet) ; tests vus rouges test par test (commit des tests avant le code, 23 échecs) ; RAISONS[10] non touché ; raison d'origine gardée dans pieceManque.raison_origine, texte seul ; aucun libellé ni montant réel des deux lignes en dépôt public (relecture). Dépendance à FCI-32-8 et FCI-32-9 maintenue : envoi après eux, conflit de version attendu à la fusion, réglé en élargissant cette fiche."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ligne réelle du solde de dette (famille 10, aucun tiers connu), relevés de l'exercice de tous les autres comptes suivis complets en base, lignes lues issues des mêmes relevés, entrée avec drapeau, recherche notée (candidats_non_lus 0) et décompte trouvé hors base.",
+        "fait": true,
+        "preuve": "Raison de classement = raisonGenerique(10) (égalité vraie) avec « relevés de l'exercice complets » ; pièce attente-decompte-dette posée, décompte du cabinet « trouvé (mail), à ranger en base », jamais « lu » ; jambe 471 à prouver ; raison d'origine gardée en texte. essai réel en lecture seule du 29/12 (SELECT, vrai code en mémoire, hors dépôt : /mnt/project-files/refaire-zero/fci/lot-471-causes-1-essai-reel.md ; résumé cas par cas dans docs/essais/LOT-FCI-34-471-causes-1.json) ; tests 471c-1, 471c-18 verts."
+      },
+      {
+        "cas": "Ligne réelle de l'assureur (famille 4, aucun n° de contrat), recherche de famille datée et antérieure à la recherche de l'entrée, appel trouvé hors base, décision de rémunération non trouvée.",
+        "fait": true,
+        "preuve": "Texte générique de la famille 4 admis (recherche de l'entrée du 28/12/2026 plus récente que celle de famille du 22/12/2026) ; la jambe ne porte plus la recherche de famille ; pièce attente-appel-assureur posée avec la recherche de l'entrée, appel « trouvé (mail), à ranger en base » ; à prouver, en attente. Essai réel ; tests 471c-14, 471c-19 verts. Décision de rémunération non trouvée : reste à fournir."
+      },
+      {
+        "cas": "Un seul autre compte suivi dont le jeu de relevés de l'exercice est incomplet, absent, ou a un point à prouver (cas courant pour l'exercice en cours, jeu provisoire compris).",
+        "fait": true,
+        "preuve": "Tests 471c-3 et 471c-9 verts : jeu absent, non complet, point à prouver ou solde non calculé = « relevés de <id> incomplets », bloquant, aucune pièce. Données réelles 2025 : aucun cas (tous complets)."
+      },
+      {
+        "cas": "État des relevés des autres comptes non fourni (ancien appelant, tests existants) ou lignes lues d'une autre version du lecteur, ou d'un relevé absent du jeu complet.",
+        "fait": true,
+        "preuve": "Test 471c-2 vert : sans état, texte « non jugés ici » gardé octet pour octet, aucun champ autres_releves ; 471c-8 : ligne lue d'un relevé absent du jeu complet = incomplets ; 471c-22 : aucune pièce ; cg-26 inchangé et vert (npm test)."
+      },
+      {
+        "cas": "Ligne de famille 6, 10 ou 11 avec une ligne de montant opposé trouvée dans un autre compte suivi.",
+        "fait": true,
+        "preuve": "Test 471c-4 vert : segment « candidate non prouvée » inchangé, même avec les relevés complets, bloquant."
+      },
+      {
+        "cas": "Entrée sans raison_famille_admise, valeur true seule, objet sans recherche notée, ou entrée d'un autre exercice",
+        "fait": true,
+        "preuve": "Tests 471c-15 et 471c-20 verts : drapeau absent, true seul, objet sans recherche notée, autres_preuves avec chiffre ou « ; », autre exercice : rien d'admis, raison d'origine remise en tête, bloquante."
+      },
+      {
+        "cas": "Recherche de l'entrée plus ancienne ou du même jour que la plus récente date de la recherche de famille ; aucune date ; ou une suite de chiffres en forme de date hors du gabarit JJ/MM/AAAA (date sans année, date ISO, mois en lettres) dans le texte de famille ; ou recherche de famille « non notée pour l'exercice ».",
+        "fait": true,
+        "preuve": "Tests 471c-13 et 471c-14 verts (même jour ou plus ancienne, aucune date, date sans année, ISO, mois en lettres, recherche de famille non notée : rien d'admis). Trou connu : MOYEN 1 de la relecture (journal-entite.js:765), une date « JJ MM AAAA » avec des espaces n'est pas vue ; aucun cas réel (config au gabarit JJ/MM/AAAA) ; corrigé au lot suivant avec un test dans 471c-13."
+      },
+      {
+        "cas": "Raison générique suivie d'un autre segment (montant différent d'une échéance, motif en face, mention provisoire, plusieurs n° de contrat).",
+        "fait": true,
+        "preuve": "Test 471c-17 vert : texte générique suivi d'un autre segment, « non jugés ici » ou « incomplets » : égalité exacte refusée, aucune pièce, bloquante."
+      },
+      {
+        "cas": "Une seule des deux lignes admise (par exemple la dette sans drapeau).",
+        "fait": true,
+        "preuve": "Test 471c-21 vert : une seule des deux lignes admise : cause « compte d'attente 471000 : nature inconnue », bloquante."
+      },
+      {
+        "cas": "Jambe d'à-nouveau ou jambe prouvée au compte d'attente avec les deux lignes en attente.",
+        "fait": true,
+        "preuve": "Tests cg-27 à cg-30 de tests/fci-34-attente-cg.test.js verts dans npm test (jambesAttenteNommees inchangé) : cause globale bloquante. Données réelles : le journal en ligne n'a que les deux écritures du 471."
+      },
+      {
+        "cas": "Jeu Chelsy (aucune entrée leve_attente ; règles de familles 6 et 10 présentes en config).",
+        "fait": true,
+        "preuve": "Essai réel CHELSY (48 lignes, journal refait avant et après) : 0 pièce posée ; statuts, lettrages et preuves des 96 jambes égaux ; reliées 39 avant et après ; compteurs du classement (reliée 39, à prouver 9) et des jambes (prouvé 48, reliée 39, à prouver 9) égaux ; 4 raisons de famille 10 changées, seul le segment « non jugés ici » devenu « relevés de l'exercice complets », chacune bloquante avant et après ; test 471c-22 vert."
+      },
+      {
+        "cas": "Loyer FCI de famille 6 et autres relevés complets (avenant rangé par le lot 32-9, pas encore dans la base).",
+        "fait": true,
+        "preuve": "Essai réel : loyers FCI de famille 6 tous avec une ligne en face, raison inchangée ; test 471c-6 vert (seul le segment de fin change). FCI-32-9 pas dans la base : partieAvenant à revérifier par ses tests à la fusion."
+      },
+      {
+        "cas": "Autre compte suivi dont le jeu des relevés est complet, mais dont un relevé de l'exercice n'a pas ses lignes dans compta_lignes à la version du lecteur (version changée, relevé pas encore relu)",
+        "fait": true,
+        "preuve": "Test 471c-7 vert : lignes d'un seul des deux relevés à la version du lecteur = incomplets. Données réelles : 113 relevés sur 113 à releves-3. Limite : FAIBLE 1 de la relecture (relevé à la version du lecteur avec en-tête mais sans aucune ligne jugé complet ; absent des données réelles), garde « lignes = operations » au lot suivant."
+      },
+      {
+        "cas": "Entrée avec le drapeau sur une ligne de famille 6 ou 11",
+        "fait": true,
+        "preuve": "Test 471c-16 vert : rien d'admis, bloquante."
+      },
+      {
+        "cas": "Autre compte suivi servi par deux entités, jeu des relevés d'une seule entité présent et complet",
+        "fait": true,
+        "preuve": "Test 471c-10 vert : un seul jeu présent et complet = complets ; l'autre jeu le porte non prouvé = incomplets. Données réelles : releves-perso absent, comptes jugés sur le jeu releves (complets)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Jeu de relevés sans champ complet lisible, a_prouver non tableau, compte absent de comptes[] : « incomplets », sans erreur (test 471c-11) ; date de recherche mal formée : rien d'admis (471c-13) ; drapeau non objet complet : rien d'admis (471c-15). Jamais présenté comme jugé.",
+      "service_sature": "Lecture des jeux de relevés ou de compta_lignes en échec pendant le classement : l'erreur remonte, classement non calculé pour ce passage, jeu précédent gardé (comportement existant de rangerClassementEntite, aucun nouvel appel hors de ce chemin) ; jamais un état « complet » supposé (relecture, point C1).",
+      "donnee_absente": "Jeu de relevés d'un autre compte absent : « relevés de <id> incomplets », bloquant (471c-9) ; recherche de l'entrée absente : rien d'admis, bloquante (471c-15) ; recherche de famille absente ou non notée : rien d'admis (471c-13, 471c-14) ; pièce trouvée non rangée : « à ranger en base », jamais « lu » (471c-18, 471c-19, essai réel). faitsAttente non branché, voulu : aucun appelant ne le fournit en production, aucune pièce rangée ni « lue » ; à faire avec le rangement en base et un contrôle de présence."
+    },
+    "tests": "npm test complet sur relu (relecture du 29/12) : 12 210 tests, 11 957 réussis, 0 échec, 253 sautés, code de sortie 0. tests/fci-34-471-causes.test.js : 23 tests (471c-1 à 471c-24, pas de 471c-23 : FAIBLE 4 de la relecture), écrits avant le code et vus rouges test par test (23 échecs), 0 échec après. Tests touchés par le lot (fci-34-attente-cg, societes-base, classement-provisoire, causes-prets-1, fci-34-471-2, grand-livre-entite-1, forme-journaux, chelsy-*, fci-32-*, fci31*, fci-34-portefeuille, frais-motif, regles-reglages-valeurs) : 0 échec ; seules les versions comparées et les lignes qui lisent la config réelle de l'entrée de la dette sont adaptées. FAIBLE 2 de la relecture (état vide sans autre compte suivi = « complets », vrai mais non figé par un test) noté au lot suivant.",
+    "retour_arriere": "git revert des commits de code du lot, avec sa propre fiche : versions redescendues à banque-entite-14 et journal-7, le robot de nuit réécrit classement, journal et liasse avec l'ancien texte ; le lot n'écrit aucune donnée en base.",
+    "controle_en_ligne": "Après la mise en ligne (qui suit celles de FCI-32-8 et FCI-32-9) et le passage FCI 2025 qui la suit (classement, journal puis liasse recalculés), lire en SELECT seulement, sans rien modifier ni envoyer, par clé exacte : (1) jeu journal de FCI 2025 à la version journal-8 et jeu classement à banque-entite-17 (ou la version de la fusion, si 32-8 et 32-9 l'ont fait monter : fiche élargie) ; (2) jeu liasse-appli de FCI 2025 : compteur de l'étape 38 attendu 0 juste, 180 en attente, 180 bloquantes, cause du 471 « dépend de compte 471000 à prouver » ; (3) les deux lignes du 471000 (famille 4 et famille 10) : jambe à prouver, pièce en attente (attente-appel-assureur et attente-decompte-dette, « trouvé (mail), à ranger en base », jamais « lu »), raisons recopiées (ids et textes seulement, jamais libellé bancaire ni montant) ; (4) CHELSY 2025 : les 4 raisons de famille 10 avec « relevés de l'exercice complets », compteurs du classement et des jambes égaux à ceux d'avant (reliée 39, à prouver 9 ; prouvé 48), 0 pièce posée. Fait: false jusqu'à ce passage (lot pas encore en ligne).",
+    "reste": "MOYEN 1 de la relecture (journal-entite.js:765, date « JJ MM AAAA » avec espaces) : lot suivant, avec un test dans 471c-13. FAIBLE 1 (garde sur l'en-tête du relevé seul), FAIBLE 2 (état vide non figé par un test), FAIBLE 3 (le segment ne parle que des comptes suivis ; banque reprise couverte par P-RELEVES-BANQUE), FAIBLE 4 (numérotation sans 471c-23) : notés, au lot suivant. faitsAttente non branché, voulu : aucune pièce rangée. Résultat attendu et résultat mesuré : la fiche laissait attendre un compteur inchangé (0/14/346), mesuré 0/180/180 ; la relecture juge l'écart juste : les deux jambes du 471 portent chacune une pièce nommée et cherchée, donc la cause globale du 471 passe de bloquante à en attente sur 166 cases, sans case juste de plus ni montant changé (liasse-entite.js et liasse-etape38.js non touchés). Le décompte et l'appel restent à ranger en base, la décision de rémunération à fournir ; sortie de la dette du compte d'attente : hors lot. Jugement des autres comptes refait seulement au classement suivant de l'entité.",
+    "fusion": "Dépend de FCI-32-8 (banque-entite-15) et FCI-32-9 (banque-entite-16), absents de la base : conflit attendu à la fusion (ligne VERSION_BANQUE_ENTITE, texte de règle de banque-entite.js, api/_compta_faits_releves.js). Fusion de leurs branches ou de main qui les contient, jamais rebasage ; conflit réglé en élargissant cette fiche (même nom, même base, nouveau relu, relecture de la fusion), partieAvenant revérifié par ses tests."
+  }
+}
