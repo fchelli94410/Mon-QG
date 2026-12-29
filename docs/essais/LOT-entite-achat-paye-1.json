@@ -1,0 +1,72 @@
+{
+ "lot": "entite-achat-paye-1",
+ "code": "330e49d26920453d89d84d9486102d78d3f942f8",
+ "cas": [
+  {
+   "cas": "Cas réel Chelsy 2025 : AC « Factures soldant le 408 » (chemin regles408 cas 2), payée en une fois dans l'exercice, ligne de banque déjà reliée par relierReglements (même lettrage, même montant).",
+   "conforme": true,
+   "resultat": "Réel en lecture seule (script hors dépôt) : jeu actif journal-chelsy:2025 (journal-3) lu par clé exacte ; la seule écriture AC (chemin regles408 cas 2) a sa ligne de banque « reliee » de preuve exacte « num pièce » et de débit égal au centime au crédit fournisseur ; code de base et code du lot : statuts de l'AC et des trois statuts « 408 » identiques (prouve), écritures, balance et auxiliaires deepEqual. Inventé : tests/entite-achat-paye.test.js « AP-12 » vert."
+  },
+  {
+   "cas": "Facture de l'exercice lue par programme (chemin suite), payée en une fois par virement dans l'exercice, au centime, même fournisseur.",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-11 » : facture lue par programme payée en une fois au centime, ligne reliée par relierReglements, AC « prouve » inchangée ; « AP-1 » (fonction seule) : écriture deepEqual, verts."
+  },
+  {
+   "cas": "Piège : facture payée en plusieurs fois (deux virements dont la somme égale le TTC).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-13 » : deux virements dont la somme égale le TTC : AC « à prouver », raison de base (solde lu de l'auxiliaire nul), papier « relevé de banque du paiement de la facture <pièce>, ou preuve du paiement par un tiers », les deux lignes de banque « à prouver » avec leur raison, vert."
+  },
+  {
+   "cas": "Piège : facture de l'exercice payée l'année suivante (aucune ligne de banque de l'exercice reliée, solde lu de l'auxiliaire du fournisseur créditeur au 31/12).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-14 » : aucune ligne de l'exercice, solde lu de l'auxiliaire créditeur : raison « facture lue, paiement non relié en banque dans l'exercice ; solde fournisseur créditeur au 31/12 », papier nommé, montant au compte fournisseur inchangé, vert."
+  },
+  {
+   "cas": "Piège : facture payée par un tiers (associé, autre société) ou depuis un compte non suivi : aucune ligne de banque de l'entité.",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-14 » (aucune ligne de banque de l'entité) et « AP-3 » (complément seulement si le solde lu est négatif ; débiteur, nul, auxiliaire absent : raison de base ; solde lu tel quel, jamais recalculé), verts."
+  },
+  {
+   "cas": "Piège : facture payée avant sa date (acompte ou prélèvement antérieur à la date de la facture).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-15 » : débit daté avant la facture : relierReglements ne relie rien, AC « à prouver », ligne de banque « à prouver », vert."
+  },
+  {
+   "cas": "Piège : facture payée par chèque, débit du chèque au même montant dans l'exercice.",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-15 » : chèque sans nom de tiers (auxiliaire absent) : non relié, AC « à prouver » ; « AP-11 » : débit relié = prouvée, verts."
+  },
+  {
+   "cas": "Piège : avoir du fournisseur (écriture AC au sens inversé, compte fournisseur au débit).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-6 » : avoir (fournisseur au débit), même avec une ligne reliée de preuve exacte : « à prouver », raison exacte « facture lue, paiement non relié en banque dans l'exercice », papier « relevé du remboursement de l'avoir <pièce>, ou pièce de son imputation », vert."
+  },
+  {
+   "cas": "Piège : 408, facture de N soldant le 408 de N-1 (AC regles408) payée dans l'exercice puis le même montant payé deux fois (deux débits égaux).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-15 » : deux débits égaux : relierReglements dit « plusieurs crédits ou débits du même montant », AC « 408 » et statut « 408 <cle> » « à prouver » avec la raison de base ; « AP-9 » : autre clé inchangée, verts."
+  },
+  {
+   "cas": "Piège : OD « Facture non parvenue » au 31/12 (408, journal OD) et AC fnp-tva ou 408 de rattacher-408 déjà « a-prouver ».",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-17 » : OD « Facture non parvenue » (journal OD) inchangée ; « AP-8 » : AC déjà « à prouver » (fnp-tva), OD et banque deepEqual, raison d'origine gardée sur une jambe déjà « à prouver », verts."
+  },
+  {
+   "cas": "Piège : à-nouveau du compte fournisseur payé dans l'exercice (ligne de banque reliée à l'à-nouveau).",
+   "conforme": true,
+   "resultat": "Réel : ligne de banque Chelsy 2025 reliée à l'à-nouveau du 401 restée « reliee » (base = lot). tests/entite-achat-paye.test.js « AP-11 » : ligne reliée à l'à-nouveau inchangée, vert."
+  },
+  {
+   "cas": "Piège : une ligne de banque « reliee » dont la preuve ressemble à l'AC (autre num, pièce voisine) ou de montant différent.",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-4 » : preuve d'un autre numéro, espace en trop, pièce voisine, montant différent d'un centime, ligne non reliée, autre compte : non retenue, AC « à prouver », vert."
+  },
+  {
+   "cas": "Piège : journal sans option reglements dans la config (relierReglements non appelé, aucune ligne reliée possible).",
+   "conforme": true,
+   "resultat": "tests/entite-achat-paye.test.js « AP-16 » : config sans reglements : décision appelée, AC « à prouver », papier nommé, construit sans erreur ; « AP-18 » BLOQUANT : aucune AC « prouve » sans sa ligne reliée sur 9 journaux construits, 3 AC payées restent prouvées ; rouge quand l'appel est retiré (vu), vert."
+  }
+ ],
+ "reel": "Lecture seule, SELECT une requête à la fois par préfixe fin: puis clé exacte. Chelsy 2025 : jeu actif journal-3, une écriture AC, payée et reliée : 0 changement de statut, écritures, balance et auxiliaires deepEqual base / lot. FCI 2025 : jeu actif journal-3, aucune écriture AC, aucun statut 408 : 0 changement. Limite : jeux en ligne en journal-3, journal non reconstruit depuis toutes ses entrées ; essai fait sur le journal rangé (AC, banque sur 401, OD 401/408, à-nouveau). Simulation sans la ligne du paiement : AC et statut 408 de son exercice « à prouver », raison complétée, papier nommé."
+}
