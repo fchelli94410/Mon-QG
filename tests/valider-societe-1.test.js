@@ -131,6 +131,7 @@ test('VS-9 réglages : un changement, ou un nom de donateur cité, change l\'emp
   while (pile.length) { const f = /** @type {string} */ (pile.pop()); if (vus.has(f) || !existsSync(f) || relative('.', f).startsWith('api')) continue; vus.add(f); noter(f); for (const m of code(f).matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) pile.push(resolve(dirname(f), m[1])); }
   assert.ok(vus.size > 20); for (const f of ['api/_compta_journal_entite.js', 'api/_compta_journal.js', 'compta/preuves/ouverture-lue.js', 'compta/preuves/releves.js']) noter(f);
   lus.delete('annees-jugees.json'); // décide seulement si l'on calcule
+  lus.delete('liasses-deposees.json'); // réglage privé, importé par compta/preuves/prets-interets.js : textes des prêts de la location meublée, aucun usage par une société
   lus.delete('${m[1]}'); // refConfig : toute « ref » des réglages de la société est résolue dans l'empreinte (VS-12)
   assert.deepEqual([...lus].sort(), Object.keys(FICHIERS).sort());
 });
