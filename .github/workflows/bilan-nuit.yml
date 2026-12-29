@@ -15,7 +15,7 @@ permissions:
 jobs:
   bilan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12 # 11 min 10 s au pire (tests/copie-orga) : 2 minutes de plus pour les nuits de calcul
     env:
       QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
