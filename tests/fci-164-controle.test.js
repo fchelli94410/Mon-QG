@@ -40,7 +40,7 @@ test('164-0 exports, versions journal-16 et restant-du-entite-1', () => {
   for (const x of ['controleEmprunts', 'restantAu31']) fn(RD, x);
   fn(API, 'empruntsLus');
   assert.equal(RD.VERSION_RESTANT_DU, 'restant-du-entite-1');
-  assert.equal(VERSION_JOURNAL, 'journal-16');
+  assert.equal(VERSION_JOURNAL, 'journal-17');
 });
 
 test('164-1 un prêt, un 164, tableau lu, restant au 31/12 = solde : egal, écart 0, document cité, statut global egal', () => {

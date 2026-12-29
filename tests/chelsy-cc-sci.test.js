@@ -192,7 +192,7 @@ const q = (/** @type {any} */ o = {}) => quotesPartsLues({ an: 2030, comptes: { 
 
 test('cc-12 : liasse : liste version liasse-attente-9 (P-QP-PAIEMENT et C-QP-RELEVE-CC retirés, lot chelsy-qp-prouve-1) ; raison famille 10 bloquante ; versions du lot', () => {
   assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-10');
-  assert.equal(VERSION_JOURNAL, 'journal-16'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
+  assert.equal(VERSION_JOURNAL, 'journal-17'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
   assert.ok(!LIASSE_ATTENTE.papiers.some((p) => p.id === 'P-QP-PAIEMENT'));
   assert.ok(!LIASSE_ATTENTE.contextes.some((c) => c.id === 'C-QP-RELEVE-CC'));
   assert.equal(q().od[0].statut, 'prouve');

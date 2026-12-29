@@ -74,7 +74,7 @@ test('OD-0 exports, version journal-16 (journal-15 de ce lot, puis FCI-164-contr
   for (const x of ['tvaPourJournal', 'odCa3', 'garderCa3', 'relierPaiementsCa3', 'controleCa3']) fn(OD, x);
   cst(OD, 'TEXTES_OD_CA3'); fn(API, 'tvaDuJournal');
   assert.equal(cst(OD, 'VERSION_OD_CA3'), 'od-ca3-1');
-  assert.equal(VERSION_JOURNAL, 'journal-16');
+  assert.equal(VERSION_JOURNAL, 'journal-17');
 });
 
 test('OD-1 frais bancaires pas comptés deux fois : frais toutes taxes comprises au compte de frais, TVA des frais dans la case déductible → aucune OD, compte déductible jamais crédité, charge inchangée', () => {

@@ -1267,8 +1267,9 @@ export const RAISONS_CLOTURE = {
   ouverture: 'quantité d\'ouverture non lue : à-nouveau du compte titres non nul, aucune ligne de position lue au relevé de clôture de l\'exercice précédent',
   solde: (/** @type {string} */ sens) => `solde du compte titres non nul à la clôture (${sens}) alors que le relevé de portefeuille est vide`,
   limite: 'transfert de titres sans espèces non visible au relevé espèces : historique des titres de l\'exercice suivant non rangé ou lu avant la date d\'arrêté',
-  // avis de règle du 28/12/2026 (verdict « non ») : G1, M1, F1
-  l123: 'texte L123-12 à recopier : C. com. art. L123-12 non recopié dans la règle (champ passage_l123_12), réglage de clôture des titres sans effet',
+  // lot FCI-78-titres-garde-1 (remplace la garde L123-12 de l'avis de règle du 28/12/2026, G1) : verdict « pro » puis passage d'inventaire du PCG
+  verdict: 'règle de clôture des titres sans verdict « pro » d\'un expert-comptable indépendant : réglage sans effet',
+  inventaire: 'texte d\'inventaire (PCG art. 1021-3) absent du passage de la règle : réglage sans effet',
   rattachement: 'rattachement du relevé au compte-titres illisible au réglage (contrat et titulaire { ref, forme } vers le nom de l\'entité en config attendus : jamais par le seul nom du fichier)',
   autreContrat: 'relevé de portefeuille écarté : type de contrat imprimé différent du réglage (autre contrat)',
   autreTitulaire: 'relevé de portefeuille écarté : titulaire imprimé différent du nom de l\'entité du réglage (forme et nom, comparés sans casse, accents ni ponctuation), ou illisible',
@@ -1281,8 +1282,9 @@ export const RAISONS_CLOTURE = {
  * fci-titres-cloture-releve de config/decisions-compta.json ; PCG art. 221-2, 221-6, 222-1) : position des titres à la clôture prouvée par
  * remontée depuis le relevé de portefeuille rangé, SANS aucun calcul de quantité ni de position (M3) : réutilise l'appariement unique
  * pairesCessions déjà rangé (inventaire, plusValueAppli). Prouvée seulement si TOUT est vrai (sinon la 1re raison qui échoue) :
- * 0. (avis de règle du 28/12/2026, G1) la règle du journal des choix porte le texte recopié de C. com. art. L123-12 (passage_l123_12 non vide,
- *    sans « non vérifié ») : sinon le réglage n'a aucun effet (« texte L123-12 à recopier ») ; (M1) réglage contrat et titulaire lisibles
+ * 0. (lot FCI-78-titres-garde-1, qui remplace la garde L123-12 de l'avis de règle du 28/12/2026, G1) la règle du journal des choix porte le
+ *    verdict « pro » d'un expert-comptable indépendant, puis un passage « PCG art. 1021-3 : « … » » non vide, sans « non vérifié » (texte
+ *    dans « passage », donc dans l'empreinte du choix) : sinon le réglage n'a aucun effet ; (M1) réglage contrat et titulaire lisibles
  *    (titulaire = { ref : « <fichier>.json:<chemin> » vers le nom de l'entité déjà en config, forme imprimée }, jamais un nom écrit ;
  *    décision du 29/12/2026 : plus d'empreinte du n° du compte, retrouvable en essayant toutes les valeurs) ;
  * 1. réglage delai_jours lisible ; relevé de l'exercice rangé (le plus proche du 31/12, api/_compta_faits_documents.js portefeuilleControle),
@@ -1303,10 +1305,14 @@ export function clotureTitres({ an, T, pva, j, d, regle, ouverture, resoudre = r
   /** @type {{ ok: boolean, texte: string }[]} */ const controles = [];
   const non = (/** @type {string} */ raison) => ({ ok: false, raison, controles: [...controles, { ok: false, texte: raison }] });
   const vu = (/** @type {string} */ texte) => controles.push({ ok: true, texte });
+  // lot FCI-78-titres-garde-1 : verdict « pro » d'abord (F2 : même raison quel que soit le réglage), puis passage PCG art. 1021-3 recopié,
+  // guillemets fermés, non vide, sans « non vérifié » ; le texte est dans « passage », donc dans l'empreinte du choix ; passage_l123_12 n'est plus lu
+  if (!regle || regle.verdict !== 'pro') return non(RAISONS_CLOTURE.verdict);
+  const inv = typeof regle.passage === 'string' ? /PCG art\. 1021-3 : « ([^«»]*) »/.exec(regle.passage) : null;
+  const texteInv = inv ? inv[1].trim() : '';
+  if (!texteInv || /non v[ée]rifi[ée]/i.test(texteInv)) return non(RAISONS_CLOTURE.inventaire);
   const C = T.cloture || {}, n = C.delai_jours;
   if (!Number.isInteger(n) || n < 0 || n > 366) return non(RAISONS_CLOTURE.reglage);
-  const l123 = regle && typeof regle.passage_l123_12 === 'string' ? regle.passage_l123_12.trim() : '';
-  if (!l123 || /non v[ée]rifi[ée]/i.test(l123)) return non(RAISONS_CLOTURE.l123);
   const tit = C.titulaire && typeof C.titulaire === 'object' && typeof C.titulaire.forme === 'string' && C.titulaire.forme.trim() ? resoudre(C.titulaire.ref) : null;
   const titulaire = tit ? normaliserNom(`${C.titulaire.forme} ${tit}`) : '';
   if (typeof C.contrat !== 'string' || !C.contrat || !titulaire) return non(RAISONS_CLOTURE.rattachement);

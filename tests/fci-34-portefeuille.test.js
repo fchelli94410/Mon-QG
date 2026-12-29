@@ -14,6 +14,7 @@ import { journalEntite, clotureTitres, RAISONS_CLOTURE } from '../compta/faits/j
 import { refConfig } from '../compta/faits/don-fait.js';
 import { VERSION_INVENTAIRE } from '../compta/faits/inventaire-entite.js';
 import { VERSION_JOURNAL } from '../compta/faits/journal.js';
+import { empreinteChoix } from './aide-pannes.js';
 
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const RACINE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -174,9 +175,15 @@ const NUM = '99999999999'; // inventé (n° du compte-titres imprimé sur le rel
 // titulaire : référence de config (jamais un nom écrit), résolue ici par un résolveur de test (inventé)
 const CLOTURE = { entree: 'portefeuille', historique: 'titres', delai_jours: 31, regle: 'fci-titres-cloture-releve', contrat: 'XXCTO', titulaire: { ref: 'inventee.json:identite.nom', forme: 'SARL' } };
 const RES = (/** @type {any} */ r) => (r === 'inventee.json:identite.nom' ? 'Société Inventée' : null); // inventé
-// règle du journal des choix : copie de la vraie, champ L123-12 rempli d'un texte INVENTÉ (le vrai n'est pas encore recopié)
+// règle du journal des choix : copie de la vraie, verdict « pro » posé en mémoire (lot FCI-78-titres-garde-1 : la garde lit le verdict, puis le passage PCG art. 1021-3)
 const REGLE_REELLE = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/decisions-compta.json'), 'utf8')).choix.find((/** @type {any} */ c) => c.id === 'fci-titres-cloture-releve');
-const CHOIX_OK = [{ ...REGLE_REELLE, passage_l123_12: '« Texte inventé pour le test, à la place de L123-12. »' }];
+const CHOIX_OK = [{ ...REGLE_REELLE, verdict: 'pro' }];
+// lot FCI-78-titres-garde-1 (M4) : recopie du PCG (copie ANC, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, vérifiée par l'auteur
+// et par l'expert de la règle, hors dépôt) ; une seule apostrophe courbe U+2019, celle de « l’annexe » (art. 112-1) ; les autres sont droites
+const PCG_1021_3 = 'PCG art. 1021-3 : « Toute entité contrôle au moins une fois tous les douze mois les données d\'inventaire. L\'inventaire est un relevé de tous les éléments d\'actif et de passif, au regard desquels sont mentionnées la quantité et la valeur de chacun d\'eux à la date d\'inventaire. Les données d\'inventaire sont conservées et organisées de manière à justifier le contenu de chacun des postes du bilan. »';
+const PCG_112_1 = 'PCG art. 112-1 : « Le bilan, le compte de résultat et l’annexe qui forment un tout indissociable sont établis à la clôture de l\'exercice au vu des enregistrements comptables et de l\'inventaire. »';
+// limite écrite dans les mêmes mots dans la règle, dans le non_couvert du tableau des choix et dans le _source du réglage (M2 du 2e avis)
+const LIMITE = 'deux comptes-titres du même titulaire et du même type de contrat ne sont pas distingués (n° non gardé) : le relevé de l\'un peut prouver la position de l\'autre ; cas étroit, recoupé par l\'historique, l\'appariement, l\'ouverture lue et le solde nul';
 const TITRES = { compte: T, frais: FA, banque: 'bt', plusValue: PA, cloture: CLOTURE };
 const CFG = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { bt: '512300' }, journaux: { bt: { code: 'BQ3' } }, contreparties: { tit: T },
   od: { inventaire: { journal: 'OD', titres: TITRES } } };
@@ -307,7 +314,7 @@ test('PF-21 (Chelsy et entités sans réglage de clôture) : journal identique a
   const a = jr({ cfg: CFG_ANCIEN, ct: SANS }), b = jr({ cfg: CFG_ANCIEN, ct: CT() });
   assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
   assert.ok(!a.statuts.some((/** @type {any} */ s) => s.quoi === 'clôture des titres'));
-  assert.equal(VERSION_JOURNAL, 'journal-16');
+  assert.equal(VERSION_JOURNAL, 'journal-17');
 });
 
 test('PF-22 : réglage réel de l\'entité : clé du compte titres retirée de lignes_a_prouver seulement avec le réglage de clôture', () => {
@@ -363,17 +370,32 @@ test('PF-25 (M1, piège relevé d\'un autre contrat ou d\'un autre titulaire ran
   assert.ok(!JSON.stringify(f.faits).includes('99999999999'));
 });
 
-test('PF-26 (G1, garde L123-12) : règle sans texte L123-12 recopié (vide, absent ou « non vérifié ») : réglage sans effet, « texte L123-12 à recopier » ; rempli : prouvé', () => {
-  for (const v of [undefined, '', '   ', 'non vérifié (à recopier)', 'Non vérifié']) {
-    const { passage_l123_12: _p, ...sans } = CHOIX_OK[0];
-    aProuverAvec(jr({ choix: [v === undefined ? sans : { ...sans, passage_l123_12: v }] }), /texte L123-12 à recopier/);
+test('PF-26 (garde, lot FCI-78-titres-garde-1, F2) : verdict « pro » exigé d\'abord, puis passage PCG art. 1021-3 recopié ; passage_l123_12 n\'est plus lu ; montants identiques', () => {
+  const R = CHOIX_OK[0], sans1021 = R.passage.replace(PCG_1021_3 + ' ', '');
+  assert.notEqual(sans1021, R.passage);
+  for (const v of [undefined, '', 'non', 'Pro', ' pro ', 'pro sans effet']) {
+    const { verdict: _v, ...sans } = R;
+    const r = jr({ choix: [v === undefined ? sans : { ...sans, verdict: v }] });
+    aProuverAvec(r, /sans verdict « pro »/); assert.deepEqual(montants(r), montants(jr()));
   }
-  aProuverAvec(jr({ choix: [] }), /texte L123-12 à recopier/); // règle absente du journal des choix
+  aProuverAvec(jr({ choix: [] }), /sans verdict « pro »/); // règle absente du journal des choix
+  // F2 : sans « pro », la même raison même quand le délai du réglage est illisible
+  const base = { an: 2030, pva: { lu: true, paires: [] }, d: CT({ historique: { lu: true, operations: [] } }), j: { ecritures: [] }, ouverture: true, resoudre: RES };
+  assert.equal(clotureTitres({ ...base, T: { ...TITRES, cloture: { ...CLOTURE, delai_jours: -1 } }, regle: { ...R, verdict: '' } }).raison, RAISONS_CLOTURE.verdict);
+  assert.equal(clotureTitres({ ...base, T: { ...TITRES, cloture: { ...CLOTURE, delai_jours: -1 } }, regle: R }).raison, RAISONS_CLOTURE.reglage);
+  // passage sans 1021-3, vide, guillemets vides, « non vérifié », autre article sous le même texte
+  for (const p of [sans1021, '', '   ', `PCG art. 1021-3 : «  » ${sans1021}`, `PCG art. 1021-3 : « non vérifié (à recopier) » ${sans1021}`, R.passage.replace('PCG art. 1021-3 :', 'C. com. art. L123-12 :'), R.passage.replace('PCG art. 1021-3 : « ', 'PCG art. 1021-3 : ')]) {
+    const r = jr({ choix: [{ ...R, passage: p }] });
+    aProuverAvec(r, /texte d'inventaire \(PCG art\. 1021-3\) absent du passage de la règle/); assert.deepEqual(montants(r), montants(jr()));
+  }
+  // ancien champ rempli seul : aucun effet (le champ n'est plus lu)
+  aProuverAvec(jr({ choix: [{ ...R, verdict: '', passage: sans1021, passage_l123_12: '« Texte inventé pour le test. »' }] }), /sans verdict « pro »/); // inventé
+  aProuverAvec(jr({ choix: [{ ...R, passage: sans1021, passage_l123_12: '« Texte inventé pour le test. »' }] }), /PCG art\. 1021-3/); // inventé
   assert.equal(statutCloture(jr()).statut, 'prouve');
-  // config réelle du dépôt aujourd'hui (texte non recopié) : aucun effet, jambes du compte titres à prouver
-  const r = journalEntite({ an: 2030, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: BQ.length }, lignes: BQ }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire: inv(), ouverture: OUV, clotureTitres: CT() });
-  aProuverAvec(r, /texte L123-12 à recopier/);
-  assert.equal(REGLE_REELLE.passage_l123_12, 'non vérifié (à recopier)');
+  // config réelle du dépôt (règle « pro », passage PCG recopié, sans champ passage_l123_12) : prouvé, montants identiques
+  const r = journalEntite({ an: 2030, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: BQ.length }, lignes: BQ }, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, inventaire: inv(), ouverture: OUV, clotureTitres: CT(), resoudre: RES });
+  assert.equal(statutCloture(r).statut, 'prouve');
+  assert.ok(!('passage_l123_12' in REGLE_REELLE));
   assert.deepEqual(montants(r), montants(jr()));
 });
 
@@ -397,16 +419,56 @@ test('PF-29 (F3, rangement) : relevé sans date d\'arrêté lisible rendu dans �
   assert.equal(p.releve.arrete, '2031-01-09'); assert.equal(p.illisibles.length, 1);
 });
 
-test('PF-30 (M2, M3, F4) : texte de la règle = ce que fait le code ; sources séparées ; L123-12 « à recopier, non vérifié »', () => {
+test('PF-30 (M2, M3, F4 ; FCI-78-titres-garde-1) : texte de la règle = ce que fait le code ; inventaire sur le PCG art. 1021-3 et 112-1 ; L123-12 cité par son numéro seulement ; limite des deux comptes-titres aux trois endroits', () => {
   const r = REGLE_REELLE;
-  for (const x of ['01/01/N+1', 'date de valeur', 'non contrôlée', 'ouverture lue', 'ouverture rangée ou FEC de N-1', 'type de contrat', 'titulaire', 'jamais le nom du fichier seul', 'choix d\'expert', 'texte L123-12 à recopier']) assert.ok(r.choix.includes(x), x);
-  for (const x of ['222-1', '221-6', '221-2', 'L123-12 (à recopier, non vérifié)', 'choix d\'expert', 'copie']) assert.ok(r.source.includes(x), x);
-  for (const x of ['art. 222-1', 'art. 221-2', 'art. 221-6', 'coût d’achat moyen pondéré', 'au cours moyen du dernier mois']) assert.ok(r.passage.includes(x), x);
+  for (const x of ['01/01/N+1', 'date de valeur', 'non contrôlée', 'ouverture lue', 'ouverture rangée ou FEC de N-1', 'type de contrat', 'titulaire', 'jamais le nom du fichier seul', 'choix d\'expert', 'verdict « pro »', 'PCG art. 1021-3', LIMITE]) assert.ok(r.choix.includes(x), x);
+  for (const x of ['PCG art. 1021-3', '112-1', '222-1', '221-6', '221-2', 'C. com. art. L123-12', 'non utilisé comme fondement', 'choix d\'expert', 'copie', '89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b']) assert.ok(r.source.includes(x), x);
+  for (const x of ['PCG art. 1021-3 : « ', 'PCG art. 112-1 : « ', 'art. 222-1', 'art. 221-2', 'art. 221-6', 'coût d’achat moyen pondéré', 'au cours moyen du dernier mois']) assert.ok(r.passage.includes(x), x);
+  assert.ok(!/non vérifié|à recopier/.test(`${r.choix} ${r.source} ${r.passage}`));
+  assert.ok(!r.passage.includes('L123-12'), 'L123-12 jamais dans le passage');
+  assert.ok(!('passage_l123_12' in r));
+  assert.ok(!/\/mnt\/|OneDrive|Juridique/.test(r.source), 'F1 : copie citée par son nom et sa sha256, sans chemin');
   assert.ok(!/empreinte du n°|compte_sha256/.test(JSON.stringify(r)));
+  // tableau des choix : non_couvert avec la limite, le titulaire lu et la garde, sans l'ancienne garde
+  const L = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-choix.json'), 'utf8')).choix.find((/** @type {any} */ c) => c.id === 'fci-titres-cloture-releve');
+  const nc = L.non_couvert.join(' ');
+  for (const x of [LIMITE, 'type de contrat et titulaire lus', 'garde : verdict « pro » et passage PCG 1021-3 (PF-26, PF-31)']) assert.ok(nc.includes(x), x);
+  assert.ok(!/empreinte du n°|passage_l123_12|L123-12/.test(nc));
   // réglage réel : rattachement par le type de contrat et le titulaire (référence au nom de l'entité déjà en config), jamais le n° ni son empreinte
   const C = JSON.parse(fs.readFileSync(path.join(RACINE, 'config/journal-entites.json'), 'utf8')).entites.FCI.od.inventaire.titres.cloture;
   assert.equal(C.regle, 'fci-titres-cloture-releve'); assert.match(C.contrat, /^[A-Z][A-Z0-9]*$/);
   assert.ok(!('compte_sha256' in C)); assert.ok(!/compte_sha256|empreinte du n°/.test(C._source));
+  assert.ok(C._source.includes(LIMITE)); assert.ok(C._source.includes('PCG art. 1021-3'));
+  assert.ok(!/passage_l123_12|L123-12 : à recopier|texte L123-12 à recopier/.test(C._source));
   assert.equal(C.titulaire.ref, 'fci.json:identite.nom'); assert.ok(refConfig(C.titulaire.ref)); assert.equal(typeof C.titulaire.forme, 'string');
   assert.ok(!/\d{9,}|[0-9a-f]{64}/.test(JSON.stringify(C)));
+});
+
+test('PF-31 (M4, M5, FCI-78-titres-garde-1) : passage de la règle réelle = recopie du PCG octet pour octet ; retouche ⇒ empreinte changée ; verdict « pro » d\'un expert-comptable, rapport présent', () => {
+  const r = REGLE_REELLE;
+  assert.ok(r.passage.startsWith(`${PCG_1021_3} ${PCG_112_1} PCG art. 222-1 : « `), 'passage = 1021-3 puis 112-1 puis 222-1, mot pour mot');
+  assert.equal([...`${PCG_1021_3}${PCG_112_1}`].filter((c) => c === '\u2019').length, 1);
+  assert.ok(PCG_112_1.includes('l\u2019annexe')); assert.ok(!PCG_1021_3.includes('\u2019'));
+  // l'empreinte du choix (tableau des choix) casse à toute retouche du passage : nouvel avis exigé
+  const L = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-choix.json'), 'utf8')).choix.find((/** @type {any} */ c) => c.id === 'fci-titres-cloture-releve');
+  assert.equal(empreinteChoix(r), L.empreinte);
+  assert.notEqual(empreinteChoix({ ...r, passage: r.passage.replace('l\u2019annexe', 'l\'annexe') }), L.empreinte);
+  assert.notEqual(empreinteChoix({ ...r, passage: r.passage.replace(PCG_1021_3 + ' ', '') }), L.empreinte);
+  // verdict « pro » d'un expert-comptable différent de l'auteur, rapport commité avec sa ligne
+  assert.equal(r.verdict, 'pro');
+  assert.equal(r.relecteur, 'expert-comptable indépendant expert règle titres-garde 29/12');
+  assert.notEqual(r.relecteur, r.auteur);
+  assert.equal(r.rapport, 'docs/lots/LOT-FCI-78-titres-garde-1-regle.md');
+  const rap = fs.readFileSync(path.join(RACINE, r.rapport), 'utf8');
+  assert.equal(rap.split('\n')[0], 'Verdict : pro');
+  assert.ok(rap.split('\n').includes(`Choix fci-titres-cloture-releve : pro (expert-comptable, ${r.relecteur})`));
+  for (const x of [r.choix, r.source, r.passage, 'Première année : 2025']) assert.ok(rap.includes(x));
+});
+
+test('PF-32 (F3, MOYEN 5 de la relecture de portefeuille-1) : deux paires le même jour (ordre de la journée non imprimé) : méthode de sortie non appliquée, montants inchangés', () => {
+  const P1 = { ...PAIRE, date: '2030-04-02', achat: 'o1', vente: 'o2' }, P2 = { date: '2030-04-02', cession: 'c2', vente: 'o4', achat: 'o3', montant: 500 }; // inventé
+  const ops = [op('o1', '2030-04-02', 'ACHAT COMPTANT'), op('o2', '2030-04-02', 'VENTE COMPTANT'), op('o3', '2030-04-02', 'ACHAT COMPTANT'), op('o4', '2030-04-02', 'VENTE COMPTANT')]; // inventé
+  const r = jr({ inventaire: inv({ lu: true, paires: [P1, P2] }), ct: CT({ historique: { lu: true, operations: ops } }) });
+  aProuverAvec(r, /méthode de sortie des titres fongibles non appliquée/);
+  assert.deepEqual(montants(r), montants(jr({ inventaire: inv({ lu: true, paires: [P1, P2] }), ct: CT({ historique: { lu: true, operations: ops } }), choix: [] })));
 });

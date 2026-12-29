@@ -14,7 +14,7 @@ const SCI = { sci: [{ id: 'sci-a', exercice: `${AN}-12-31`, ir: true, rf_associe
 const qpA = { source: 'qp-sci-a', lignes: [{ compte: '455000', debit: 50000, credit: 0 }, { compte: '761000', debit: 0, credit: 50000 }] }; // inventé
 const qpB = { source: 'qp-sci-b', lignes: [{ compte: '655000', debit: 10000, credit: 0 }, { compte: '455001', debit: 0, credit: 10000 }] }; // inventé
 const J = (/** @type {any} */ x = {}) => ({
-  version_code: 'journal-16', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 20000 } }, sources: { sci: 'jeu:sci' }, // inventé
+  version_code: 'journal-17', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 20000 } }, sources: { sci: 'jeu:sci' }, // inventé
   balance: { '622600': b(30000, 0), '623800': b(100000, 0), '761000': b(0, 50000), '655000': b(10000, 0), '261000': b(5000, 0) }, // inventé
   statuts: [{ quoi: 'don', statut: 'a-prouver' }, { quoi: 'quote-part SCI sci-a', statut: 'a-prouver' }], ecritures: [qpA, qpB], ...x });
 const go = (/** @type {any} */ j, /** @type {any} */ s = SCI, cle = 'jeu:sci') => borneIs({ an: AN, cfg: CFG, journal: j, sci: s, sciCle: cle });

@@ -124,8 +124,9 @@ test('78C-choix : fci-banques-512 et fci-virement-580 écrits « pro » avec leu
   assert.ok(is.choix.includes('reste « à prouver : option non lue »'));
   assert.ok(!/IS de plein droit/i.test(is.choix));
   const t = choix('fci-titres-cloture-releve');
-  assert.equal(t.passage_l123_12, 'non vérifié (à recopier)');
-  assert.equal(t.verdict, '');
+  // lot FCI-78-titres-garde-1 (M1) : champ passage_l123_12 retiré, inventaire fondé sur le PCG art. 1021-3 et 112-1, verdict « pro » de l'expert de la règle
+  assert.ok(!('passage_l123_12' in t));
+  assert.equal(t.verdict, 'pro');
   // ordre : les trois choix juste après fci-prevoyance-gerant (fiche, MOYEN 1)
   const ids = CHOIX.map((/** @type {any} */ c) => c.id), i = ids.indexOf('fci-prevoyance-gerant');
   assert.deepEqual(ids.slice(i + 1, i + 4), ['fci-banques-512', 'fci-virement-580', 'fci-societe-is']);
