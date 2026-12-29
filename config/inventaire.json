@@ -759,6 +759,7 @@
   "compta/preuves/tableau-nuit.js": "moteur",
   "compta/preuves/tableau-reporte.js": "a-brancher",
   "compta/preuves/ouverture-cases-lmnp.js": "moteur",
+  "compta/preuves/papiers-entite.js": "moteur",
   "compta/preuves/preuve-case.js": "moteur",
   "compta/preuves/tva-frais-plateformes.js": "moteur",
   "compta/preuves/verdicts.js": "moteur",

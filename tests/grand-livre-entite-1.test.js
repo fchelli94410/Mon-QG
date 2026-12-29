@@ -186,7 +186,8 @@ async function appel(/** @type {string} */ q, /** @type {any} */ faits, x = {}) 
 test('gle-op : jeu actif rendu en JSON et en CSV, jamais le provisoire ; clé du jeu rendue ; rien d\'écrit ; journal du serveur sans montant', async () => {
   const { faits, v } = await monde(), r = await appel(`&s=chelsy&an=${AN}`, faits);
   const attendu = copie(grandLivreEntite({ cle: cleJeu('journal-chelsy', AN, v), valeur: v, le: '2026-01-05T10:00:00.000Z' }, AN, 'CHELSY', { cfg: journalDe('CHELSY'), gel: { etat: 'absente' } })); // inventé
-  assert.deepEqual([r.s, r.c], [200, attendu]);
+  const { papiers, papiers_non_lus, ...reste } = r.c; // lot grand-livre-papiers-2 : papiers essayés dans tests/grand-livre-papiers-2.test.js
+  assert.deepEqual([r.s, reste], [200, attendu]); assert.ok(papiers && papiers_non_lus === false);
   assert.equal(r.c.jeu, cleJeu('journal-chelsy', AN, v));
   const c = await appel(`&s=CHELSY&an=${AN}&format=csv`, faits);
   assert.deepEqual([c.s, c.texte, c.entetes['Cache-Control']], [200, csvGrandLivre(r.c), 'no-store']);
