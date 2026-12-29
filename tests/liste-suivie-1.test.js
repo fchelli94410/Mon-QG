@@ -55,6 +55,9 @@ test('rien de changé (même ordre de clés ou non) : aucune écriture ; un docu
   const a = ancienne([range('a')], { docs: { mer: [{ freq: 'an', nom: 'Eau', id: 'eau' }] } });
   const { r, ecrits } = await jouer(a, [vu('a')]);
   assert.deepEqual([r.ok, r.ajoutes, r.mis_a_jour, ecrits], [true, 0, 0, 0]);
+  const sans = range('a'); delete sans.taille;
+  const u = await jouer(ancienne([sans]), [vu('a', { taille: undefined })]); // champ non rendu par OneDrive : la base ne le garde pas
+  assert.deepEqual([u.r.mis_a_jour, u.ecrits], [0, 0]);
   const d = [...DOCS, { id: 'gaz', nom: 'Gaz', freq: 'an' }];
   const x = await jouer(ancienne([range('a')]), [vu('a', { docs: d })]);
   assert.deepEqual([x.ecrits, x.v.docs.mer], [1, d]);
@@ -87,13 +90,13 @@ test('pannes : rien n’est écrit, l’ancienne liste reste, un code de la list
     const x = await jouer(a, fichiers, { opts });
     assert.deepEqual([x.r, x.ecrits, x.v], [{ ok: false, code }, 0, a], code);
   }
-  for (const forme of [{ fichiers: 'x' }, { fichiers: [null] }, { fichiers: [range('a')], docs: [], biens: [] }, { fichiers: [range('a')], docs: {}, biens: {} }]) {
+  for (const forme of [{ fichiers: 'x' }, { fichiers: [null] }, { fichiers: [{ nom: 'sans id' }], docs: {}, biens: [] }, { fichiers: [range('a')], docs: [], biens: [] }, { fichiers: [range('a')], docs: {}, biens: {} }]) {
     const x = await jouer(forme, [vu('b')]);
     assert.deepEqual([x.r, x.ecrits, x.v], [{ ok: false, code: 'forme' }, 0, forme]);
   }
   assert.deepEqual((await jouer(null, [vu('b')], { depot: Object.assign(depotMemoire(), { etatLireMaj: async () => { throw new Error('base 500'); } }) })).r, { ok: false, code: 'lecture-ratee' });
   assert.deepEqual((await jouer(null, [vu('b')], { depot: Object.assign(depotMemoire(), { etatEcrireSi: async () => { throw new Error('base 500'); } }) })).r, { ok: false, code: 'ecriture-ratee' });
-  assert.deepEqual(await refaireListeSuivie('j', NaN, { depot: depotMemoire(), porte, source: async () => [vu('b')] }), { ok: false, code: 'annee' });
+  for (const an of [NaN, 1999, 2101, 2031.5]) assert.deepEqual(await refaireListeSuivie('j', an, { depot: depotMemoire(), porte, source: async () => [vu('b')] }), { ok: false, code: 'annee' }, String(an));
 });
 
 test('robot : nombres seulement au journal ; toute panne dite sans arrêter le passage ; délai de 3 minutes', async (t) => {
@@ -106,14 +109,14 @@ test('robot : nombres seulement au journal ; toute panne dite sans arrêter le p
   await etapeListeSuivie({ an: AN, log, appel: async () => ({ ok: false, code: 'secret.pdf' }) });
   await etapeListeSuivie({ an: AN, log, appel: async () => ({ ok: true, code: 'ok', ajoutes: 'secret.pdf' }) });
   await etapeListeSuivie({ an: AN, log, appel: async () => { throw new Error('secret'); } });
-  assert.deepEqual(l.slice(1), ['onedrive', 'reponse-illisible', 'reponse-illisible', 'appel-rate'].map((c) => `liste des papiers suivis ${AN} : pas refaite (${c}), l'ancienne est gardée`));
+  assert.deepEqual(l.slice(1), ["pas refaite (onedrive), l'ancienne est gardée", ...['reponse-illisible', 'reponse-illisible', 'appel-rate'].map((c) => `pas confirmée (${c}), à revoir au passage suivant`)].map((x) => `liste des papiers suivis ${AN} : ${x}`));
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let fini = false;
   const p = etapeListeSuivie({ an: AN, log, appel: () => new Promise(() => {}) }).then(() => { fini = true; });
   t.mock.timers.tick(179999); await Promise.resolve(); await Promise.resolve();
   assert.equal(fini, false);
   t.mock.timers.tick(1); await p;
-  assert.match(l[5], /trop-long/);
+  assert.match(l[5], /pas confirmée \(trop-long\)/);
 });
 
 test('branchement : op réservée au robot « Classement », POST, avant toute autre lecture du passage complet', () => {
