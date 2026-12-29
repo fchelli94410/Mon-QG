@@ -1,0 +1,201 @@
+{
+ "lot": "soldes-tiers-1",
+ "objet": "Compte d'un gérant réglé l'année d'avant et facture annuelle de conciergerie sans bien imprimé : comparés au papier",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent aeff2a055f175d7fe (tout le lot, après la relecture de a84eb107dd3b3871f)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "3e3a61d0cb7e1c9aeae257e67cae1ab2159da4bf",
+ "relu": "be444914ea898b4e4909e5c520784e90e7b7e645",
+ "rapport": "docs/lots/LOT-soldes-tiers-1-relecture.md",
+ "rapport_sha256": "7e6d818c6ef2844ac2e6f0bdb70d87202dc9e5d0262f805fea4ee20e2cb9ffb7",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-gerant-solde-papier",
+  "lmnp-facture-conciergerie-annuelle"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "changements_methode": [
+  {
+   "id": "lmnp-gerant-solde-papier",
+   "raison": "La règle ne disait pas quoi faire d'un solde du 1er janvier réglé par un virement daté de l'année d'avant : le compte n'était jamais comparé.",
+   "effet": "Aucune écriture ni solde changé ; le compte d'un gérant passe de « pas comparé » à « en attente » du relevé de l'année d'avant."
+  },
+  {
+   "id": "lmnp-facture-conciergerie-annuelle",
+   "raison": "La règle ne disait pas quoi faire d'une facture annuelle qui n'imprime pas le bien, alors que son total perçu le prouve au centime.",
+   "effet": "Une écriture de plus en 2025, à prouver : la facture annuelle au 622 contre son 467."
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 28/12 : la raison « solde pas comparé au papier de l'intermédiaire » est à ce fil ; petits lots, le plus grand nombre de raisons levées d'abord",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « juge : égal au solde attendu » et « cas réel : bien prouvé par le total perçu », verts ; vraie facture rejouée hors ligne avec ce code"
+   },
+   {
+    "demande": "Règle 2 du projet : un papier manquant ne bloque pas, il est « à prouver » ; tout ce qui vient du code continue de bloquer",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : le compte égal passe en attente du relevé manquant ; « un centime d'écart = bloque », vert"
+   },
+   {
+    "demande": "Rien n'est deviné : le bien d'une facture qui ne l'imprime pas n'est retenu que s'il est prouvé au centime",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « preuve refusée », « texte imprimé qui nomme un autre bien », « total perçu égal aux versements », verts"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Gérant à autres lots : début imprimé différent de 0, réglé par des virements imprimés en janvier et datés de l'année d'avant, à-nouveaux lus et nuls, 12 virements rapprochés, compte égal au solde attendu",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » (deux virements dont la somme fait le solde), vert, données inventées ; aucune vraie donnée de cette forme vue"
+   },
+   {
+    "cas": "PIÈGE : même gérant, compte différent d'un centime du solde attendu",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « juge : égal au solde attendu », vert"
+   },
+   {
+    "cas": "PIÈGE : virements de janvier datés de l'année d'avant d'un autre montant que le solde du 1er janvier, ou sans date lisible",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+   },
+   {
+    "cas": "PIÈGE : à-nouveaux non lus, ou compte ouvert dans les à-nouveaux alors que le solde a été réglé l'année d'avant",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+   },
+   {
+    "cas": "PIÈGE : un mois de récapitulatif manque, ou les soldes imprimés ne se suivent pas",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+   },
+   {
+    "cas": "Gérant à autres lots avec un début imprimé à 0 et gérant sans récapitulatif",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « début imprimé à 0 », vert ; essais du lot intermediaires-papier-1, verts"
+   },
+   {
+    "cas": "PIÈGE : journal rangé avant ce lot, sans le fait nouveau, ou fait qui n'est pas exactement vrai",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « juge : sans le fait nouveau », vert"
+   },
+   {
+    "cas": "Facture annuelle de conciergerie sans bien imprimé, total perçu prouvé égal au centime aux versements du bien, rangée dans le dossier de ce bien",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert ; la vraie facture 2025 rejouée hors ligne avec ce code : écrite, équilibrée, à prouver ; branchement au journal : tests/compta-lotA77vg-branchement.test.js, vert"
+   },
+   {
+    "cas": "PIÈGE : preuve du total perçu refusée (écart d'un centime, export absent, facture à prouver)",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « total perçu égal aux versements » et « preuve refusée », verts"
+   },
+   {
+    "cas": "PIÈGE : preuve calculée sur une autre clé du jeu de la conciergerie, sur un autre jeu ou pour un autre bien",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « preuve refusée, d'une autre clé », vert"
+   },
+   {
+    "cas": "PIÈGE : pièce rangée dans le dossier d'un autre bien, ou pièce qui porte un autre bien",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « bien prouvé, mais la pièce est jugée en entier », vert"
+   },
+   {
+    "cas": "PIÈGE : facture mensuelle d'une conciergerie sans bien noté",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « facture mensuelle sans bien noté », vert"
+   },
+   {
+    "cas": "PIÈGE : janvier imprime un autre virement daté de l'exercice en plus de celui de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+   },
+   {
+    "cas": "PIÈGE : un crédit du montant du solde d'ouverture, ou au nom du gérant, non rapproché d'un récapitulatif, est en banque début janvier, classé sous une autre règle ou non classé",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « crédit de janvier non rapproché », vert"
+   },
+   {
+    "cas": "PIÈGE : solde imprimé du 1er janvier négatif (l'exploitant doit au gérant)",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « à-nouveaux non lus ou ouverts », vert"
+   },
+   {
+    "cas": "PIÈGE : aucun virement du gérant rapproché en janvier (relevé de janvier peut-être non lu)",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « sans relevé de janvier », vert"
+   },
+   {
+    "cas": "PIÈGE : libellé du virement de janvier qui ne porte pas une date complète (jour, mois, année)",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « pièges du virement imprimé », vert"
+   },
+   {
+    "cas": "PIÈGE : texte imprimé de la facture annuelle absent ou illisible en base",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « texte imprimé qui nomme un autre bien », vert"
+   },
+   {
+    "cas": "Solde d'ouverture réglé par deux virements imprimés, tous deux datés de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » (deux virements dont la somme fait le solde), vert, données inventées ; aucune vraie donnée de cette forme vue"
+   },
+   {
+    "cas": "PIÈGE : bien prouvé, mais pièce au montant non vérifié ou différent, d'un autre exercice, en autre devise, notée « à vérifier » ou d'une autre entité",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « bien prouvé, mais la pièce est jugée en entier », vert"
+   },
+   {
+    "cas": "PIÈGE : bien prouvé, mais facture déjà au 401, reliée à un débit, ou de même montant ailleurs",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « doubles comptes et copies », vert"
+   },
+   {
+    "cas": "PIÈGE : le texte imprimé de la facture nomme un autre bien",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « texte imprimé qui nomme un autre bien », vert"
+   },
+   {
+    "cas": "PIÈGE : total perçu nul, ou jeu « taxe-tva » ou liasse périmés",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « total perçu égal aux versements » et « preuve refusée », verts"
+   },
+   {
+    "cas": "Bien prouvé à quote-part",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+   },
+   {
+    "cas": "Bien prouvé, dossier de la pièce absent",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+   },
+   {
+    "cas": "Réserve nouvelle sur la ligne",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+   },
+   {
+    "cas": "PIÈGE : deux copies de la facture annuelle notées différemment, l'une avec le bien, l'autre sans",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « doubles comptes et copies », vert"
+   },
+   {
+    "cas": "Facture annuelle dont la pièce porte déjà le bien",
+    "fait": true,
+    "preuve": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/soldes-tiers-1.test.js : « entrées illisibles : jamais vrai, jamais une exception » et « preuve refusée », verts",
+   "service_sature": "sans objet : aucun appel réseau nouveau",
+   "donnee_absente": "tests/soldes-tiers-1.test.js : « jeu périmé, export absent » et « à-nouveaux non lus », verts"
+  },
+  "tests": "Suite complète : un échec de minuterie sous charge, vert relancé seul ; 0 échec sinon ; relancée par la recette.",
+  "retour_arriere": "git revert du lot, puis Classement LMNP de l'année fermée",
+  "controle_en_ligne": "Au Classement LMNP de l'année fermée qui suit la mise en ligne, sans rien modifier : plus de raison « solde pas comparé » ni de solde à trancher pour les intermédiaires ; une seule écriture ajoutée (facture annuelle de conciergerie, 622 contre son 467, à prouver) ; aucune autre écriture changée."
+ }
+}
