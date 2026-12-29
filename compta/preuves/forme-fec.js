@@ -18,8 +18,8 @@ import { REPRIS } from './reprise-n1.js';
 // date-piece-<cas> au lieu de date-piece-non-rangee, et une entrée { journal, num, cas, papier } dans pieces_a_relier (ni source, ni compte,
 // ni tiers, ni montant) ; un papier rangé n'y est jamais dit manquant. pieceManque mal formé : date-piece-non-rangee + alerte ; avec une date
 // lue : la date gagne, alerte ; banque et à-nouveaux : ignoré. Fiche : docs/lancements/LOT-FCI-71j.json.
-export const VERSION_FORME_FEC = 'forme-fec-8';
-const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
+export const VERSION_FORME_FEC = 'forme-fec-9'; // lot FCI-78-ca3od-2 : cas piece-introuvable (date-piece-piece-introuvable), aussi dans dejaDits.obligatoires
+const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia', 'piece-introuvable']); // lot FCI-78-ca3od-2 : OD de CA3 dont la déclaration déposée est introuvable
 /** pieceManque lisible : cas connu et papier non vide @param {any} m */
 const manqueLisible = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && CAS_MANQUE.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
 const PROUVES = new Set(['prouve', 'reliee']);
@@ -224,7 +224,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   // contrôles communs : seulement leur nom et leur nombre (leurs détails portent comptes et montants)
   // champs vides, lettrage et numérotation : chaque cause est déjà comptée une par une plus haut ; le contrôle commun ne compte à part
   // que s'il voit une faute sans qu'aucune de ces causes n'ait été vue ici
-  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'date-piece-releve-non-relie', 'date-piece-lecture-ia', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
+  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'date-piece-releve-non-relie', 'date-piece-lecture-ia', 'date-piece-piece-introuvable', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom', 'tiers-ambigu'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
   for (const k of c.controles) if (!k.ok && !(/** @type {any} */ (dejaDits)[k.id] || []).some((/** @type {string} */ x) => erreurs[x])) plus(erreurs, `fec-${k.id}`, k.nombre);
   return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits, ...(aRelier.length ? { pieces_a_relier: aRelier } : {}) };
 }
