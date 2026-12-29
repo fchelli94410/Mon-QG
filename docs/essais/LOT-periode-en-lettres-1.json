@@ -1,0 +1,91 @@
+{
+  "lot": "periode-en-lettres-1",
+  "code": "274ee59fab17a57283194798aff2428d12089ef1",
+  "cas": [
+    {
+      "cas": "Période « du 1er au 30 septembre 2025 » : jour de début seul, mois et année écrits une fois à la fin",
+      "conforme": true,
+      "resultat": "tests/periode-en-lettres-1.test.js cas 1 à 3 : lue du 1er au 30 septembre, comptée finie"
+    },
+    {
+      "cas": "Période « 01 novembre au 01 décembre 2025 » : année écrite une fois, mois du début avant celui de la fin",
+      "conforme": true,
+      "resultat": "même test cas 1 à 3 : lue du 1er novembre au 1er décembre"
+    },
+    {
+      "cas": "Période « 1er janvier 2025 au 31 décembre 2025 » : tout écrit",
+      "conforme": true,
+      "resultat": "même test cas 1 à 3 : lue du 1er janvier au 31 décembre"
+    },
+    {
+      "cas": "Phrase « du 16 au 31 décembre inclus » sans aucune année",
+      "conforme": true,
+      "resultat": "même test cas 4 et 5 : [] et raison « écrite en toutes lettres » ; test « relecture » : mêmes phrases avec « à » ou « 1 er », raison gardée"
+    },
+    {
+      "cas": "Période en lettres dont le mois du début vient après celui de la fin avec une seule année (« 1er décembre au 31 janvier 2026 »)",
+      "conforme": true,
+      "resultat": "même test cas 4 et 5 : [] et raison gardée"
+    },
+    {
+      "cas": "Date impossible ou période de plus de 366 jours écrite en lettres (« 31 février 2025 au 1er mars 2025 »)",
+      "conforme": true,
+      "resultat": "même test cas 6 : null et « période illisible »"
+    },
+    {
+      "cas": "Même période écrite en chiffres et en lettres dans le texte",
+      "conforme": true,
+      "resultat": "même test cas 7 et 8 : une seule période"
+    },
+    {
+      "cas": "Deux périodes en lettres différentes dans le texte",
+      "conforme": true,
+      "resultat": "même test cas 7 et 8 : deux périodes, « plusieurs périodes »"
+    },
+    {
+      "cas": "Mois abrégé avec point (« 1er sept. au 30 sept. 2025 »)",
+      "conforme": true,
+      "resultat": "même test cas 9 et 10 : lue avec « sept. »"
+    },
+    {
+      "cas": "Texte sans période, avec une date isolée en lettres (« le 12 mars 2025 »)",
+      "conforme": true,
+      "resultat": "même test cas 9 et 10 : [] sans raison"
+    },
+    {
+      "cas": "Une période en lettres lue et un autre fragment en lettres non lu dans le même texte (« du 1er au 30 septembre 2025 » puis « du 16 au 31 décembre inclus »)",
+      "conforme": true,
+      "resultat": "même test cas 11 et 12 : reste vrai, raison gardée"
+    },
+    {
+      "cas": "Une période en chiffres et une phrase en lettres non lue dans le même texte",
+      "conforme": true,
+      "resultat": "même test cas 11 et 12 : reste vrai avec une période en chiffres, raison gardée"
+    },
+    {
+      "cas": "Phrase d'explication avec une année qui n'est pas la période facturée (« prochaine échéance du 1er au 31 janvier 2026 ») à côté de la vraie période",
+      "conforme": true,
+      "resultat": "même test cas 13 : « plusieurs périodes »"
+    },
+    {
+      "cas": "Formes d'écriture : « 1ᵉʳ » en exposant, « 1 er », majuscules, mois sans accent (« decembre », « aout »), « jusqu'au » avec l'une ou l'autre apostrophe, « à », « a » sans accent, « - », « inclus »",
+      "conforme": true,
+      "resultat": "même test cas 14 : toutes les formes lues pareil"
+    },
+    {
+      "cas": "Formes d'OCR abîmées : « ler » au lieu de « 1er », texte collé (« 30septembre2025 »), mois coupé en fin de ligne (« sep-\\ntembre »), forme mixte « 1er au 30/09/2025 », mois « jui. » ambigu",
+      "conforme": true,
+      "resultat": "même test cas 15 : [] sans « illisible », comme avant"
+    },
+    {
+      "cas": "Année sur deux chiffres en lettres (« 1er sept. au 30 sept. 25 ») et jour impossible (« 1er au 31 septembre 2025 »)",
+      "conforme": true,
+      "resultat": "même test cas 16 : « 1er sept. au 30 sept. 25 » [] et raison gardée ; test cas 6 : « du 1er au 31 septembre 2025 » null et « période illisible »"
+    },
+    {
+      "cas": "Année écrite au début seulement (« 1er janvier 2025 au 31 mars »)",
+      "conforme": true,
+      "resultat": "même test cas 17 : « 1er janvier 2025 au 31 mars » [] et raison gardée"
+    }
+  ]
+}
