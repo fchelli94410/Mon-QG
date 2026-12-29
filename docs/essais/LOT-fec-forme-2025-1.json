@@ -1,0 +1,61 @@
+{
+ "lot": "fec-forme-2025-1",
+ "code": "a41fd440e7639704e21078d14bdef9e027790dca",
+ "cas": [
+  {
+   "cas": "Écriture AC de Chelsy non payée (pieceManque cas paiement-non-relie, papier dit) avec une date de pièce lue",
+   "conforme": true,
+   "resultat": "tests/fec-forme-2025-1.test.js : date lue prise (date-piece-lue), aucune alerte piece-manque-et-date, entrée dans pieces_a_relier ; hors exercice : alertes avant-exercice et après-écriture comme avant"
+  },
+  {
+   "cas": "Même écriture sans date de pièce lue",
+   "conforme": true,
+   "resultat": "date-piece-non-rangee gardée, aucun code date-piece-paiement-non-relie, aucune alerte piece-manque-illisible, entrée dans pieces_a_relier"
+  },
+  {
+   "cas": "pieceManque paiement-non-relie avec papier vide ou cas inconnu",
+   "conforme": true,
+   "resultat": "papier vide, espaces, cas inconnu, papier absent, texte au lieu d'objet : comme avant (non rangée + alerte ; avec date : alerte piece-manque-et-date), aucune entrée"
+  },
+  {
+   "cas": "pieceManque releve-non-relie et lecture-ia (FCI)",
+   "conforme": true,
+   "resultat": "releve-non-relie et lecture-ia inchangés : avec date alerte et aucune entrée ; sans date date-piece-<cas> et entrée"
+  },
+  {
+   "cas": "LMNP : écriture d'affectation du résultat N-1 (source exactement « affectation|<an> », journal des OD lu dans config/fin-lmnp.json › regularisation.journal_od)",
+   "conforme": true,
+   "resultat": "affectation|<an> au journal des OD (lu dans config/fin-lmnp.json) : date-piece-interne, aucune erreur ni alerte"
+  },
+  {
+   "cas": "LMNP : extourne au 1er janvier d'une charge à payer de N-1 (source « extourne-ouverture-<an-1>-… », même journal des OD)",
+   "conforme": true,
+   "resultat": "extourne-ouverture-<an-1>-… au journal des OD : date-piece-interne"
+  },
+  {
+   "cas": "LMNP : écriture « tva-commission » (pièce = facture de commission) et écritures PG des intermédiaires, CB carte",
+   "conforme": true,
+   "resultat": "tva-commission, PG plateforme/gérant/conciergerie, carte : date-piece-non-rangee inchangé"
+  },
+  {
+   "cas": "Source proche sans être la nature : « affectation-x », « affectation|<an-1> », « affectation|<an>x », « extourne-x », extourne d'une autre année « extourne-ouverture-<an-2>-… », bon début dans un autre journal",
+   "conforme": true,
+   "resultat": "10 sources proches (affectation-x, affectation|<an-1>, affectation|<an>x, affectation|<an>|, extourne-x, extourne d'une autre année ou de l'année même, préfixe seul, bon début dans un autre journal) : toutes date-piece-non-rangee"
+  },
+  {
+   "cas": "Contrôle commun des champs obligatoires avec une erreur date-piece-non-rangee d'un paiement non relié",
+   "conforme": true,
+   "resultat": "fec-obligatoires absent avec un paiement non relié sans date"
+  },
+  {
+   "cas": "Sociétés (FCI, Chelsy) : liste natures_pieces de leur config",
+   "conforme": true,
+   "resultat": "config fci et chelsy : aucune nature affectation, listes lisibles, affectation non interne ; cfgFormeLmnp porte { interne, journal OD, exacts [affectation|<an>], debuts [extourne-ouverture-<an-1>-] }"
+  },
+  {
+   "cas": "Champ « exacts » mal formé (vide, texte vide, pas une liste) ou entrée sans « debuts » ni « exacts »",
+   "conforme": true,
+   "resultat": "exacts vide, texte vide, texte au lieu de liste, nombre, entrée sans debuts ni exacts, debuts vide : natures-pieces-illisibles ; exacts seul : lisible"
+  }
+ ]
+}
