@@ -1,6 +1,6 @@
 {
   "lot": "FCI-78-choix-1",
-  "code": "76574ac21efc488458b3d1e7bb5b88403e8f7990",
+  "code": "8d3e6952ce8a2274cf6abd703939bdc659e66716",
   "cas": [
     {
       "cas": "Exercice 2025 de la société : trois comptes bancaires suivis (courant, excédent, espèces titres), chacun avec son relevé lu et son journal de banque.",
@@ -20,7 +20,7 @@
     {
       "cas": "Virement rejeté puis annulé sur le même compte (statut « annulée » du classement, montants opposés au centime), passé par 580 dans un seul journal.",
       "conforme": true,
-      "resultat": "78C-annulation : n1 et n2 (statut « annulee ») écrites dans le seul journal BQ3 contre 580 ; 580 soldé ; ligne d'annulation non appariée : aussi contre 580, « a-prouver », contrôles faux. Panne « fci-annulation » → compte d'attente : 78C-annulation échoue (vu par 78C-panne-annulation, voitLaPanne). Le choix fci-virement-580 le dit comme un choix permis par « notamment », avec les deux puces de l'art. 1215-58 (78C-choix)."
+      "resultat": "78C-annulation : n1 et n2 (statut « annulee ») écrites dans le seul journal BQ3 contre 580 ; 580 soldé ; ligne d'annulation non appariée : aussi contre 580, « a-prouver », contrôles faux. Deux pannes, chacune vue par voitLaPanne : clé « annulation » du réglage de la société (contrepartie des deux lignes appariées) → compte d'attente : 78C-annulation échoue sur la paire n1/n2 (78C-panne-annulation) ; « fci-annulation » des contreparties (ligne seule non appariée) → compte d'attente : 78C-annulation échoue sur la ligne seule (78C-panne-annulation-seule). Le choix fci-virement-580 le dit comme un choix permis par « notamment », avec les deux puces de l'art. 1215-58 (78C-choix)."
     },
     {
       "cas": "Compte de banque fermé en début d'exercice, sans relevé lu, dont le journal est repris du grand livre du cabinet (journal BR, réglage banque_cabinet).",
@@ -45,7 +45,7 @@
     {
       "cas": "Choix ajouté au journal des choix sans ligne dans tests/regles-choix.json, ou ligne à empreinte périmée après une retouche du texte du choix.",
       "conforme": true,
-      "resultat": "tests/compta-lot51e.test.js passe avec les trois lignes (empreintes 821761754855a7cd, 16acd32b685de853, 59c189869f578a0e) ; avant les lignes, chaque choix nouveau sans ligne aurait été refusé (ecartsChoix) ; une empreinte périmée l'est aussi (51e, test existant). npm test : 11855 réussis, 0 échec."
+      "resultat": "tests/compta-lot51e.test.js passe avec les trois lignes (empreintes 821761754855a7cd, 16acd32b685de853, 59c189869f578a0e) ; avant les lignes, chaque choix nouveau sans ligne aurait été refusé (ecartsChoix) ; une empreinte périmée l'est aussi (51e, test existant). npm test (TZ=Europe/Paris, code 8d3e6952) : 12109 tests, 11856 réussis, 253 sautés, 0 échec."
     },
     {
       "cas": "Virement de clôture du compte de banque fermé (journal BR, repris du grand livre du cabinet) vers un compte suivi : la jambe d'arrivée est lue sur un relevé, la jambe de départ ne l'est pas.",
