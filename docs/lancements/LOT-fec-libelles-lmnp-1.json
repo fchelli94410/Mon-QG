@@ -1,0 +1,93 @@
+{
+ "lot": "fec-libelles-lmnp-1",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 13 h UTC : « Étape 71, partie 2025 : le FEC de contrôle des trois entités doit sortir sans erreur de forme. Relève en base les erreurs de forme restantes (LMNP, FCI, Chelsy), trie-les en code, choix, papier, puis corrige le code. »"
+ ],
+ "existant": "Mesure en base (29/12, base-fec-forme:lmnp:2025, forme-fec-8) : libelle-a-verifier 1811 lignes et compte-sans-libelle 2007 lignes. Cause (code) : cfgFormeLmnp (api/_compta_fec_forme.js) range les comptes que la config de la location meublée numérote elle-même (comptes de banque de passage 512, comptes des intermédiaires 467, carte) en « reprise » sous le même numéro : forme-fec.js les met dans autreNumero et libRenumerote exclut la reprise identique (« leur libellé chez le cabinet peut désigner autre chose ») : libelle-a-verifier. Les autres comptes cherchent leur libellé dans le FEC N-1, rangé en fec-v1 sans CompteLib (jeu:fec:2024, doc …:fec-v1 ; jeu:fec:2025 aussi fec-v1) : compte-sans-libelle ; la location meublée ne reçoit pas les libellés du PCG (libellesPcg) que reçoivent les sociétés pour les comptes créés par la config (attente 471000, virement interne 580000 : config/journal-entites.json › libelles_pcg). Choix du 24/12 (refaire-zero/preparation/lmnp-fec-libelles-choix.md, relu pro) : libellés de journal = ceux que Mon QG donne à ses propres journaux (config) ; libellés de plan-comptable-lmnp.json refusés (recopiés à la main) ; lire le FEC LMNP avec ses libellés = lot à part. CE LOT : (1) comptes que Mon QG numérote lui-même = libellé que Mon QG leur donne en config : banque de passage = libellé de son journal (lmnp.journaux[<banque>].lib), carte = libellé du journal carte (journal_carte.lib), intermédiaire = libellé du journal des intermédiaires (journal_intermediaires.lib) suivi de sa clé de config ; dit libelle-propre ; (2) attente et virement interne : libellés du PCG comme pour les sociétés (libelle-pcg). HORS LOT (code, robot, lot fec-libelles-lmnp-2) : relire le FEC LMNP du cabinet en gardant CompteLib (nouveau jeu des libellés, lu une fois au passage de nuit) pour les comptes du cabinet (6, 7, 2, 28, 16…) ; sans calcul lancé ici. Précisions (avis avant code) : forme exacte du libellé d'un intermédiaire = « <journal_intermediaires.lib> - <clé de config brute> » (libellé de journal réutilisé, au pluriel, dit tel quel) ; libellés et clés venus de config nettoyés (trim) et refusés vides ; libelles_propres { numéro: libellé } est lu AVANT autreNumero dans forme-fec.js (sinon la reprise identique l'emporte) ; config_sha de la location meublée inclut désormais PCG et libelles_propres ; libellés PCG gardent la réserve de leur _source (« à relire sur le texte officiel »). Hors lot : compte non_rattache (sous-compte du 108, son lib de config dit « à prouver », impropre à un CompteLib) reste libelle-a-verifier ; une ligne d'à-nouveau du cabinet sur un numéro 512/467 identique à un compte de Mon QG : sans effet aujourd'hui (fec-v1 sans CompteLib), à tester au lot fec-libelles-lmnp-2.",
+ "preuve_de_fin": "tests/fec-libelles-lmnp-1.test.js vert (valeurs inventées) ; tests voisins de la forme : aucun nouvel échec ; relecture indépendante « pro » ; après le calcul suivant : base-fec-forme:lmnp:2025 libelle-a-verifier 1811 → 0 lignes, dits libelle-propre + 1811 lignes, compte-sans-libelle en baisse des lignes 471000 et 580000 (dites libelle-pcg), version forme-fec-10.",
+ "cas_reels": [
+  {
+   "cas": "Ligne d'un compte de banque de passage 512 de la location meublée",
+   "attendu": "libellé = libellé du journal de cette banque en config (lmnp.journaux[<clé>].lib), dit libelle-propre, aucune erreur libelle-a-verifier",
+   "piege": false
+  },
+  {
+   "cas": "Ligne d'un compte d'intermédiaire 467 (gérant, plateforme, conciergerie)",
+   "attendu": "libellé = « <journal_intermediaires.lib> - <clé de config> » (exemple inventé : « Journal X - cle-y »), dit libelle-propre",
+   "piege": false
+  },
+  {
+   "cas": "Ligne du compte de la carte à débit différé",
+   "attendu": "libellé = libellé du journal carte en config, dit libelle-propre",
+   "piege": false
+  },
+  {
+   "cas": "Ligne du compte d'attente 471000 ou du virement interne 580000 de la location meublée",
+   "attendu": "libellé du PCG (config libelles_pcg), dit libelle-pcg, comme pour les sociétés",
+   "piege": false
+  },
+  {
+   "cas": "Ligne d'un compte du cabinet (charges, produits, immobilisations, emprunts, 108) sans libellé au FEC N-1 rangé",
+   "attendu": "inchangé : compte-sans-libelle (lot suivant : relire le FEC avec CompteLib)",
+   "piege": true
+  },
+  {
+   "cas": "Banque de config sans journal ou journal sans libellé, intermédiaire sans clé lisible, deux comptes propres de même numéro avec des libellés différents",
+   "attendu": "aucun libellé propre pour ce compte : libelle-a-verifier comme avant (jamais un libellé inventé ni choisi entre deux)",
+   "piege": true
+  },
+  {
+   "cas": "Sociétés (FCI, Chelsy) : pas de libelles_propres dans leur config de forme",
+   "attendu": "forme inchangée hors version",
+   "piege": false
+  },
+  {
+   "cas": "libelles_propres mal formé (pas un objet, numéro non numérique, libellé vide)",
+   "attendu": "erreur libelles-propres-illisibles, aucun libellé propre pris",
+   "piege": true
+  },
+  {
+   "cas": "Libellé propre et libellé du FEC N-1 pour le même numéro",
+   "attendu": "le libellé propre gagne (compte de Mon QG, le numéro du cabinet peut désigner autre chose), dit libelle-propre ; alerte libelles-differents si le libellé N-1 lu diffère",
+   "piege": true
+  },
+  {
+   "cas": "Compte non_rattache (sous-compte du 108 créé par la config)",
+   "attendu": "hors lot : inchangé (libelle-a-verifier)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Config mal formée : libelles-propres-illisibles ; libellé absent pour un compte : libelle-a-verifier comme avant.",
+  "service_sature": "Aucun appel extérieur : calcul pur ; base saturée : rien d'écrit, comme avant.",
+  "donnee_absente": "Aucun compte propre dans le journal : rien ne change ; FEC N-1 absent : comportement d'avant pour les comptes du cabinet."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a251c3bd03362a514 (expert neuf)",
+  "verdict": "pro",
+  "avis": "Exact dans le code et la config (reprise identique l. 89-90, reprisDe exclut k === c, rangerLmnp sans libellesPcg, 5 banques = 5 journaux avec lib, 13 numéros distincts). Fond : CompteLib = libellé du compte dans le plan de l'entité qui tient ce journal (arrêté du 29/07/2013, BOI-CF-IOR-60-40-20) ; pour un compte créé et numéroté par Mon QG, ce plan est sa config : libellé lu, ni déduit ni emprunté ; PCG d'attente et virement interne comme pour les sociétés. Aucun GRAVE. Manques repris dans la fiche : non_rattache hors lot, forme exacte du libellé d'intermédiaire, libellé de journal au pluriel dit, config_sha élargi, réserve PCG recopiée, à-nouveau sur numéro identique au lot 2, place avant autreNumero, trim et refus du vide."
+ },
+ "refus_precedents": "Aucun refus sur ce lot. Choix du 24/12 : libellés de plan-comptable-lmnp.json refusés (recopiés à la main) : ce lot ne les lit pas ; il ne prend que des libellés que Mon QG donne lui-même à ses comptes et journaux, ou ceux du PCG déjà admis pour les sociétés.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot fec-forme-2025-1 fini (PR 290) ; cette branche en part (b8db44b9)."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/forme-fec.js et api/_compta_fec_forme.js › cfgFormeLmnp : aucun autre fil ne les tient."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle en base : libellés tirés de la config du dépôt ; forme rangée sous base-fec-forme:<e>:<an>, codes et nombres seulement."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucun libellé de compte du cabinet emprunté ni deviné ; un libellé propre ne vaut que pour un numéro que la config de Mon QG crée elle-même ; le FEC reste « de contrôle, non transmissible »."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : libelle-a-verifier revient."
+  }
+ }
+}
