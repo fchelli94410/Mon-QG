@@ -1,6 +1,6 @@
 {
   "lot": "chelsy-qp-prouve-1",
-  "code": "d97a9f2277dcb5492cb0cc82dbb91e58209ab99d",
+  "code": "a49458d24c64dfaa1f4b015b53f1ee1fcc612937",
   "cas": [
     {
       "cas": "Cas réel sci-1 : bénéfice, PV listé (un seul) et lu à deux, statuts lus, OD QP-sci-1 au compte courant décidé, relevé du compte courant chez la SCI rangé : inscription au crédit chez la SCI à la date de l'AG, même montant que la quote-part imprimée du PV.",
@@ -30,7 +30,7 @@
     {
       "cas": "Montant différent : inscription au relevé à la date de l'AG mais d'un montant différent au centime de la quote-part imprimée du PV (un centime d'écart, ou montant d'une autre SCI).",
       "conforme": true,
-      "resultat": "Test qpp-3 (un centime d'écart au relevé : aucun rapprochement, raison d'avant à l'octet) et qpp-1 (garde de la décision : montant lu différent d'un centime, absent, ou quote-part imprimée absente : faux). Panne de tests/regles-choix.json (condition de montant retirée) vue rouge sur qpp-1. Cas réel sci-1 : montant lu égal."
+      "resultat": "Test qpp-3 (un centime d'écart au relevé : aucun rapprochement, raison d'avant à l'octet) et qpp-1 (garde de la décision : montant lu différent d'un centime, absent, ou quote-part imprimée absente : faux). Panne de tests/regles-choix.json (condition de montant retirée) vue rouge sur qpp-1. Cas réel sci-1 : montant lu égal. Refait sur le code a49458d2 (montants inventés du cas « un centime d'écart » de qpp-3 changés pour le contrôle des valeurs privées : crédit 249,99, solde 150,01 puis 180,01, Total 430,00 / 249,99 / 180,01, toujours un centime sous la quote-part de 250,00) : tests/chelsy-qp-prouve.test.js relancé, 8/8 ; panne des deux gardes de montant (rapprocherCc et contrepartieQpProuvee) vue rouge sur ce cas. Aucun autre fichier changé : cas réels non touchés."
     },
     {
       "cas": "Relevé absent, refusé (période d'une autre année, Total ≠ somme, à-nouveau non identifié, dénomination ou associé différent du PV, formes illisibles) ou jeu cc absent.",
