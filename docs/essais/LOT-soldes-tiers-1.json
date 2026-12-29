@@ -1,11 +1,11 @@
 {
  "lot": "soldes-tiers-1",
- "code": "7a3f20d8bf7594667a3155a62e519e3951422d82",
+ "code": "4fc6b4cb42d44c782793382573edfed94342e466",
  "cas": [
   {
    "cas": "Gérant à autres lots : début imprimé différent de 0, réglé par des virements imprimés en janvier et datés de l'année d'avant, à-nouveaux lus et nuls, 12 virements rapprochés, compte égal au solde attendu",
    "conforme": true,
-   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » et « juge : égal », verts ; vraies lignes de janvier 2025 lues en base : un seul virement, daté de décembre"
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » (deux virements dont la somme fait le solde), vert, données inventées ; aucune vraie donnée de cette forme vue"
   },
   {
    "cas": "PIÈGE : même gérant, compte différent d'un centime du solde attendu",
@@ -40,7 +40,7 @@
   {
    "cas": "Facture annuelle de conciergerie sans bien imprimé, total perçu prouvé égal au centime aux versements du bien, rangée dans le dossier de ce bien",
    "conforme": true,
-   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert ; la vraie facture 2025 rejouée hors ligne avec ce code : écrite, équilibrée, à prouver"
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : bien prouvé par le total perçu », vert ; la vraie facture 2025 rejouée hors ligne avec ce code : écrite, équilibrée, à prouver ; branchement au journal : tests/compta-lotA77vg-branchement.test.js, vert"
   },
   {
    "cas": "PIÈGE : preuve du total perçu refusée (écart d'un centime, export absent, facture à prouver)",
@@ -95,7 +95,7 @@
   {
    "cas": "Solde d'ouverture réglé par deux virements imprimés, tous deux datés de l'année d'avant",
    "conforme": true,
-   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » et « juge : égal », verts ; vraies lignes de janvier 2025 lues en base : un seul virement, daté de décembre"
+   "resultat": "tests/soldes-tiers-1.test.js : « cas réel : solde du 1er janvier réglé l'année d'avant » (deux virements dont la somme fait le solde), vert, données inventées ; aucune vraie donnée de cette forme vue"
   },
   {
    "cas": "PIÈGE : bien prouvé, mais pièce au montant non vérifié ou différent, d'un autre exercice, en autre devise, notée « à vérifier » ou d'une autre entité",
