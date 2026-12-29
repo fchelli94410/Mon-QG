@@ -1,0 +1,209 @@
+{
+ "lot": "attente-restes-1",
+ "objet": "Dernières lignes du compte d'attente : papier au même montant sans lien prouvé, même montant parti puis revenu, loyer direct et revenu d'une autre activité",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a916c56970f9f81f3",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "29dc8ca7293fb8d287daedd6d0c5d7a5290dc30b",
+ "relu": "12d7b12ce25798753910257acb6630128f5a8326",
+ "rapport": "docs/lots/LOT-attente-restes-1-relecture.md",
+ "rapport_sha256": "9c59ad0d8dbe3fdf26c0948301ac244adcfa0c246cc234c086deb05bdc4a2db7",
+ "refus": [],
+ "regles_comptables": [
+  "lmnp-recherche-finie-suite",
+  "lmnp-entree-lue"
+ ],
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Planifier, 28 et 29/12/2026 : lever les raisons de code qui bloquent la validation du journal 2025 de la location meublée ; petits lots, enchaîner sans accord. Restent les deux raisons du compte d'attente",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « juge : lignes cherchées de tous constats et paire annulée lettrée », vert ; vraie liste relue avec ce code, sans rien écrire : aucune ligne refusée"
+   },
+   {
+    "demande": "Même fil, 29/12 : une entrée qui est un loyer retrouvé s'écrit à sa place, jamais à part « non comptée en recettes » ; une entrée sans papier reste « à prouver », avec une raison précise",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : au compte », vert : la recette est écrite au compte du bien, à prouver ; les autres entrées restent au compte d'attente avec leur raison"
+   },
+   {
+    "demande": "Règle 2 de Franck : un papier manquant ne bloque la fin d'aucune étape ; le chiffre reste « à prouver » et visible",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « juge » : les lignes cherchées ne bloquent plus, restent au compte d'attente et comptées, vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Chèque sans nom au montant exact d'une facture lue d'un logement",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « papier au même montant », vert"
+   },
+   {
+    "cas": "Deux factures du même vendeur et du même montant pour trois débits",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « papier au même montant », vert"
+   },
+   {
+    "cas": "Constat « lien non prouvé » sur une entrée, ou sans papier du même montant déclaré",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « lien non prouvé sur une entrée », vert"
+   },
+   {
+    "cas": "Le juge des pièces cite un papier que la liste ne nomme pas",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « lien non prouvé sur une entrée », vert"
+   },
+   {
+    "cas": "Achat chez un marchand puis même montant rendu un mois plus tard, aucun papier",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « achat rendu un mois », vert"
+   },
+   {
+    "cas": "Entrée qui rend une dépense déjà mise à part, rien déduit",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « entrée qui rend une dépense », vert"
+   },
+   {
+    "cas": "Taxe payée fin décembre et rendue en entier en février suivant",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « taxe rendue en février », vert"
+   },
+   {
+    "cas": "L'autre ligne nommée n'existe pas, a changé de montant ou de date, ou précède quand elle doit suivre",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « la dépense nommée est en charge », « retour mal nommé », vert"
+   },
+   {
+    "cas": "L'entrée nomme une dépense en charge, à l'actif, en dette, ou comptée par choix de l'utilisateur",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « la dépense nommée est en charge », « la dépense nommée règle une dette », vert"
+   },
+   {
+    "cas": "Une autre dépense du même montant, non nommée, dans le délai avant l'entrée",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « autre ligne du même montant », vert"
+   },
+   {
+    "cas": "La dépense nomme son retour, mais un second crédit du même montant existe dans le délai",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « dépense qui nomme son retour », vert"
+   },
+   {
+    "cas": "Virement d'un voyageur connu, motif loyer et adresse d'un logement loué",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : au compte », vert"
+   },
+   {
+    "cas": "Loyer direct suivi d'un débit du même montant (caution rendue)",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : débit », vert"
+   },
+   {
+    "cas": "Loyer direct au même montant qu'une autre entrée de la banque de l'exercice",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : même montant », vert"
+   },
+   {
+    "cas": "Loyer direct d'un bien inconnu ou sans compte de recettes unique",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct d'un bien inconnu », vert"
+   },
+   {
+    "cas": "Loyer d'une place de parking louée seule, papier lu",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « place de parking », vert"
+   },
+   {
+    "cas": "Place de parking louée avec un logement meublé, ou papier qui ne montre pas les conditions du § 400 (local non aménagé, contrat d'au moins un mois, aucun service autre qu'un simple gardiennage)",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « place de parking », vert"
+   },
+   {
+    "cas": "Dépense glissée dans le tableau des entrées",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « entrées : dépense glissée », vert"
+   },
+   {
+    "cas": "Ligne présente dans deux tableaux",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « entrées : dépense glissée », vert"
+   },
+   {
+    "cas": "Entrée expliquée par un retrait PayPal, reliée, classée par une règle ou changée depuis la lecture",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « entrée lue reliée », vert"
+   },
+   {
+    "cas": "Choix de l'utilisateur sur la ligne",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « entrée lue reliée », vert"
+   },
+   {
+    "cas": "Liste d'avant, sans les ajouts",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « liste d'avant », vert"
+   },
+   {
+    "cas": "Journal rangé avant ce lot, bilan à deux constats seulement",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « juge : bilan rangé », vert"
+   },
+   {
+    "cas": "Nombre ou total d'un constat neuf différent du bilan rangé",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « juge : bilan rangé », vert"
+   },
+   {
+    "cas": "Loyer direct au 706, à prouver",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : au compte », « juge : loyer direct », vert"
+   },
+   {
+    "cas": "La dépense nomme une entrée écrite en recette, reliée, ou qui annule déjà une autre dépense",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « dépense qui nomme son retour », vert"
+   },
+   {
+    "cas": "Entrée du même montant qu'une dépense, mais qui porte un indice de loyer (motif, voyageur, séjour, bail ou relevé de plateforme)",
+    "fait": true,
+    "preuve": "Contrôle à la main le 29/12/2026, avant d'écrire la liste : chaque entrée nommée en retour a été comparée aux séjours, aux baux et aux relevés de plateformes ; l'appli ne lit pas cet indice, la règle le dit"
+   },
+   {
+    "cas": "Deux dépenses du même montant nomment le même retour",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « retour mal nommé », vert"
+   },
+   {
+    "cas": "Loyer direct de fin d'année, caution rendue en janvier suivant",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : débit », vert"
+   },
+   {
+    "cas": "Loyer direct au même montant qu'une créance des à-nouveaux",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « loyer direct : même montant », vert"
+   },
+   {
+    "cas": "Revenu d'une place qui figure à l'actif ou dans les charges de la location meublée",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « place de parking », vert"
+   },
+   {
+    "cas": "Compte d'attente fait seulement de lignes cherchées de tous constats et de paires annulées",
+    "fait": true,
+    "preuve": "tests/attente-restes-1.test.js : « juge : compte d'attente », « juge : lignes cherchées de tous constats et paire », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/attente-restes-1.test.js : liste mal formée ou constat inconnu, refusée en entier, vert",
+   "service_sature": "Chemin inchangé : lecture de la liste ratée, le journal n'est pas calculé et l'ancien reste ; tests/papiers-lus-1.test.js, vert",
+   "donnee_absente": "tests/attente-restes-1.test.js : banque suivante absente, taxe rendue refusée et dite ; biens connus absents, loyer direct refusé, verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot puis Classement LMNP 2025 : la liste avec constats neufs serait refusée en entier par l'ancien code ; remettre d'abord la liste d'avant (45 lignes, 27 cherchées, 19 reliées)",
+  "controle_en_ligne": "Au Classement LMNP 2025 qui suit, sans rien modifier : aucune ligne de la liste refusée, un loyer direct au compte de recettes du bien, deux entrées de parking au 108000, aucune charge changée ; les deux raisons du compte d'attente tombent si plus aucune ligne n'y est sans raison."
+ }
+}

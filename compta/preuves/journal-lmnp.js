@@ -26,6 +26,7 @@ import { codePieceAttendue } from './causes-pieces.js';
 import { causeDe } from './causes.js';
 import { achatAEcrire, codesAchatsDecembre, motifAchat } from './veille-cloture.js';
 import { facturesDites } from './factures-dites.js';
+import { compteLoyer } from './journal-plateformes.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
@@ -419,8 +420,12 @@ function construire(/** @type {any} */ e) {
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
   const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
   const retraitsPaypal = creditsPaypal({ an, jeu: e.paypalBanque, classement });
+  // lot attente-restes-1 : lignes de l'exercice suivant déjà lues avec la banque, créances des à-nouveaux et compte de recettes d'un bien (papiers-lus.js)
+  const lignesSuivantes = banque.filter((/** @type {any} */ l) => l && dateOk(l.date) && l.date.startsWith(`${an + 1}-`)).map((/** @type {any} */ l) => ({ ...l, id: `${cleDe(l)}#0` }));
+  const creances = ouvertures ? new Set([...[...soldesAn].filter(([c]) => /^4/.test(c)).map(([, s]) => s), ...ouv.filter((o) => /^4/.test(String(o.compte))).map((o) => o.debit || 0)].filter((m) => m > 0)) : null;
+  const loyerDe = (/** @type {string} */ b) => { const bien = contexte.biens && contexte.biens.get(net(b)), compte = bien && Array.isArray(biensConnus) ? compteLoyer(bien, biensConnus) : null; return bien && compte ? { compte, bien } : null; };
   const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, extournees: ext.charges, virements,
-    retraitsPaypal, quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, aPart: e.aPart ?? null, papiersLus: e.papiersLus ?? null, expliquees: retraitsPaypal, pieces: contexte, unites, debitsNonClasses: jugees.filter(({ l, u }) => u.raison && l.montant < 0).map(({ l }) => l), creditsSuivants: (Array.isArray(banque) ? banque : []).filter((/** @type {any} */ l) => l && dateOk(l.date) && l.date.startsWith(`${an + 1}-`) && l.montant > 0), libelles, verdicts, biens: contexte.biens, quotes, credits, deja: dettesAvant ? new Set([...deja, ...dettesAvant.montants]) : deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles, ...(dettesAvant ? { reglees: dettesAvant.lignes } : {}) }) };
+    retraitsPaypal, quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, aPart: e.aPart ?? null, papiersLus: e.papiersLus ?? null, expliquees: retraitsPaypal, pieces: contexte, unites, nonClassees: jugees.filter(({ u }) => u.raison).map(({ l }) => l), lignesSuivantes, creances, compteLoyer: loyerDe, libelles, verdicts, biens: contexte.biens, quotes, credits, deja: dettesAvant ? new Set([...deja, ...dettesAvant.montants]) : deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles, ...(dettesAvant ? { reglees: dettesAvant.lignes } : {}) }) };
   // lot dette-reglee-2 : ligne qui règle une dette de l'exercice précédent ; une charge répond à l'extourne du 408 seulement si le journal garde les extournes
   const extournesGardeesToutes = ext.gardees.length === (e.odExtournes || []).length;
   x.reglement = (/** @type {any} */ u) => {
@@ -497,7 +502,7 @@ function construire(/** @type {any} */ e) {
   refusees.push(...fin.controles.refusees);
   // lot A77b1 : biens sur la ligne de contrepartie des écritures de banque et d'achat de carte, posés avant l'empreinte du journal
   /** @type {Map<string, string[]>} */ const biensParSource = new Map();
-  for (const { l, u } of jugees) { biensParSource.set(cleDe(l), u.entiere ? biensDe(u.entiere, x) : []); for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x)); }
+  for (const { l, u } of jugees) { const lu = u.entiere && x.decisions.bienLu(u.entiere); biensParSource.set(cleDe(l), lu ? [lu] : u.entiere ? biensDe(u.entiere, x) : []); for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x)); }
   for (const { u } of zeros) for (const p of u.parts || []) biensParSource.set(String(p.id), biensDe(p, x));
   for (const e of fin.ecritures) if ((e.origine === 'banque' || (e.origine === 'od' && e.journal === cfg.journal_carte.code)) && biensParSource.has(String(e.source)) && e.lignes.length === 2) e.lignes[1].biens = biensParSource.get(String(e.source));
   for (const e of fin.ecritures) if (e.origine === 'banque' && codesParSource.has(String(e.source)) && e.lignes.length === 2 && e.lignes[1].statut === 'a-prouver') e.lignes[1].causes = /** @type {string[]} */ (codesParSource.get(String(e.source))).map((code) => ({ code, ref: String(e.source) }));
