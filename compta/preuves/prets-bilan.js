@@ -377,6 +377,8 @@ export function refusRaison(ecart, t, brut, q, fec) {
   if (Math.abs(ecart) > borne) return `écart hors de la borne de l’arrondi (${borne} centimes au plus)`;
   return null;
 }
+// Lot FCI-164-controle-1 : même règle et mêmes refus, sur les faits d'un tableau rangé (prêts d'une société) : compta/preuves/restant-du-entite.js ›
+// restantAu31 (pas de mise en commun : ici un texte relu par lireEcheances, là des faits ; concordance testée par tests/fci-164-controle.test.js).
 /**
  * Capital restant dû au 31/12 de l'exercice : dernière échéance datée de l'exercice ou avant, à condition que le tableau
  * continue après le 31/12 (sinon il peut s'arrêter avant la fin : illisible), ou que le restant soit nul (prêt soldé).

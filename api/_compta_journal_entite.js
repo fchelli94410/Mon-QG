@@ -12,7 +12,7 @@ import { raisonInventaireEcarte } from './_compta_faits_inventaire.js';
 import { QUOI_CCA } from '../compta/faits/cca-ouverture.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
-import { annuelsControles, annuelDuJeu, achatsDuJeu, ventesDuJeu, portefeuilleControle } from './_compta_faits_documents.js';
+import { annuelsControles, annuelDuJeu, achatsDuJeu, ventesDuJeu, portefeuilleControle, entreesDe } from './_compta_faits_documents.js';
 import { empreinteTva } from '../compta/faits/fnp-tva.js';
 import { achatsJournal as achatsJournalDe } from './_compta_achats_journal.js'; // lot FCI-78-achats-1
 import { depotSupabase } from './_pieces.js';
@@ -167,7 +167,11 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const dons = await donsLus(base, cfg, e, an, comptes); // lot chelsy-don-fait
   // lot C2-2c5 : relevé annuel contrôlé du compte rémunéré (entrée de documents config › od.interets_suivants.annuel), faits déjà rangés
   const idAnnuel = cfg.od && cfg.od.interets_suivants && cfg.od.interets_suivants.annuel;
-  const ann = idAnnuel ? (await annuelsControles(an, E, faits)).find((x) => x.id === idAnnuel) || null : null;
+  // lot FCI-164-controle-1 : tableaux des prêts (réglage emprunts) rendus par le même appel, faits déjà rangés, aucune relecture ; une panne remonte
+  const reglEmprunts = Array.isArray(cfg.emprunts) && cfg.emprunts.length > 0;
+  const annuels = idAnnuel || reglEmprunts ? await annuelsControles(an, E, faits) : [];
+  const ann = idAnnuel ? annuels.find((x) => x.id === idAnnuel) || null : null;
+  const emprunts = reglEmprunts ? empruntsLus(E, annuels) : null;
   const it = ann && ann.lecture && ann.lecture.interets;
   const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
   const ventes = cfg.ventes ? await ventesDuJeu(an, E, faits) : null; // lot FCI-B3-78a-3a
@@ -188,7 +192,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot reprise-n1-2 : sans ouverture rangée, chaque solde de départ est jugé contre la plaquette N-1 et son texte rangés en base ; absents = à prouver
   const lN1 = ouverture ? null : await faits.jeuActif(`liasse-${e}`, an - 1);
   const repriseN1 = ouverture ? undefined : { liasse: lN1 && lN1.valeur, plaquette: await textePlaquette(lN1 && lN1.valeur, faits), libelles: Object.fromEntries(Object.entries((fe && fe.valeur && fe.valeur.totaux) || {}).map(([k, t]) => [k, t && t.lib])) };
-  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, ...(cc ? { cc: cc.valeur } : {}), inventaire: invSur && invSur.valeur, ventes, ...(clotureTitres ? { clotureTitres } : {}), jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ...(rc ? { relevesCabinet: rc.valeur } : {}), ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(achatsJournal ? { achatsJournal } : {}), ...(tva ? { tva } : {}), ...(repriseN1 ? { repriseN1 } : {}) }); // lot FCI-B3-78a-2a-1
+  const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, ...(cc ? { cc: cc.valeur } : {}), inventaire: invSur && invSur.valeur, ventes, ...(clotureTitres ? { clotureTitres } : {}), jur: jur && jur.valeur, ...(tiers !== undefined ? { tiers } : {}), ...(dons ? { dons } : {}), ...(fecHisto ? { fecHisto } : {}), assureurs, ecrituresGl, ...(rc ? { relevesCabinet: rc.valeur } : {}), ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined, glOuverture: cite ? cite.toutes : undefined, achats, ...(achatsJournal ? { achatsJournal } : {}), ...(tva ? { tva } : {}), ...(repriseN1 ? { repriseN1 } : {}), ...(emprunts ? { emprunts } : {}) }); // lot FCI-B3-78a-2a-1 ; emprunts : lot FCI-164-controle-1
   // lot VR-1d : le calcul dit « absent » ; un inventaire rangé mais écarté dit sa vraie raison, dans le même point
   if (ecarte) r.statuts = r.statuts.map((/** @type {any} */ s) => (s.quoi === 'écritures d\'inventaire' ? { ...s, raison: ecarte } : s));
   const j = r.journal, c = r.comparaison;
@@ -225,6 +229,19 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   if (gel3 && gel3.reponse) return { ...gel3.reponse, ms: Date.now() - t0 };
   if (d.range) d.range(jeu[0]); // lot valider-societe-1 : clé du jeu rangé par CE passage, pour sa trace
   return { ...reponseJournal(contenu, cfg), deja, ecrites, ms: Date.now() - t0 };
+}
+
+/**
+ * Lot FCI-164-controle-1 : entrée du contrôle du restant dû (compta/preuves/restant-du-entite.js › controleEmprunts) : prêts du classement de
+ * l'entité (config/classement-entites.json › prets, ids seulement) et chaque entrée rendue par annuelsControles avec la couverture de son
+ * entrée de documents (le contrôle n'admet qu'un tableau à couverture contrat). Fonction pure.
+ * @param {string} E entité @param {any[]} annuels sortie d'annuelsControles
+ * @returns {{ prets: string[], tableaux: { id: string, couverture: string | null, jeu: string | null, doc: string | null, lecture: any }[] }}
+ */
+export function empruntsLus(E, annuels) {
+  const ent = CLASSEMENT.entites && CLASSEMENT.entites[E], couv = new Map(entreesDe(E).map((/** @type {any} */ x) => [x.id, x.couverture]));
+  return { prets: (ent && Array.isArray(ent.prets) ? ent.prets : []).map((/** @type {any} */ p) => String(p.id)),
+    tableaux: (annuels || []).map((/** @type {any} */ x) => ({ id: x.id, couverture: couv.get(x.id) || null, jeu: x.jeu || null, doc: x.doc || null, lecture: x.lecture || null })) };
 }
 
 /**

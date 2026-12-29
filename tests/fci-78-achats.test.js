@@ -49,7 +49,7 @@ const eq = (/** @type {any} */ x) => { const d = x.lignes.reduce((s, /** @type {
 test('78A-0 exports, version journal-14, règle de déduction exportée', () => {
   fn(M, 'ecrituresAchats'); fn(M, 'controlerReglageAchats'); cst(M, 'RAISONS_AC'); fn(CA3, 'achatRefus'); fn(API, 'achatsJournal');
   fn(M, 'raisonNonLevee'); fn(M, 'raisonPlusieurs'); cst(M, 'SOURCE_AC'); fn(JE, 'achatsPayes'); // lot FCI-78-achats-2
-  assert.ok(['journal-14', 'journal-15'].includes(VERSION_JOURNAL)); // lot FCI-78-ca3od-2 : journal-15
+  assert.ok(['journal-14', 'journal-15', 'journal-16'].includes(VERSION_JOURNAL)); // lot FCI-78-ca3od-2 : journal-15 ; lot FCI-164-controle-1 : journal-16
 });
 
 test('78A-1 facture de services payée plus tard par un seul virement du même montant, relié au classement : 401 et TVA en attente « prouvé » parce que la facture est payée et reliée au centime', () => {

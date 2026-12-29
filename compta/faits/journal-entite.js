@@ -34,6 +34,7 @@ import { donParFait, entreeSansFait, RAISONS_DON, PAPIERS_DON, CHOIX_CONFIG, ref
 import { normaliserNom } from './fait-enregistre.js';
 import { classerComptesSci, passagesSci } from './compte-sci.js'; // lot chelsy-sci-compte-2
 import { banqueSansReleve, statutsSansReleve, causeSansReleve, ligneRecue, joursCabinet, soldeAuJour } from './banque-sans-releve.js'; // lot FCI-78-br-releve-1
+import { controleEmprunts } from '../preuves/restant-du-entite.js'; // lot FCI-164-controle-1
 const req = createRequire(import.meta.url);
 const REGLES_LIASSE = req('../../config/liasse_is.json');
 // lot FCI-32-achats-2 : familles de l'entrée « achats » (lecteur facture-recue) de toutes les entités : débit « reliee » à une facture
@@ -606,6 +607,9 @@ function journalCalcule(e) {
   // lot FCI-B3-78a-2b-1 : correspondance inverse : un compte du grand livre « à prouver » marque CHAQUE compte de l'appli qui y correspond
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
+  // lot FCI-164-controle-1 : restant dû des emprunts (balance finale, tableau lu par annuelsControles) ; lecture seule, absent sans compte 16 ni réglage
+  const emprunts = controleEmprunts({ an, balance: j.balance, ecritures: j.ecritures, reglage: cfg.emprunts, emprunts: e.emprunts });
+  if (emprunts) j.controles.emprunts = emprunts;
   return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ...(sr ? { aPart: sr.a_part } : {}), ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0 && fecSur, anAppli: new Set(ouv.map((o) => String(o.compte))), ...(pertesLues.length ? { pertesLues } : {}), notaire: statuts.find((s) => s.quoi === 'frais du notaire' && s.statut === 'prouve') || null }) }; // lot FCI-B3-33-1d-2 ; notaire : lot chelsy-notaire-v5
 }
 

@@ -70,11 +70,11 @@ const fac = (/** @type {any} */ o = {}) => { n++; const cle = `fait:facture-recu
 const jeuAchats = (/** @type {any[]} */ factures) => ({ lu: true, complet: true, raison: null, cle: `jeu:documents-x-achats:${AN}:${'d'.repeat(64)}`, familles: [15], fournisseurs: FOURNISSEURS, factures }); // inventé
 const payee = (/** @type {any} */ f, /** @type {string} */ date) => L(date, -f.ttc, 'r-fourn', { libelle: 'VIR ALPHA', famille: 15, statut: 'reliee', preuve: f.cle }); // inventé
 
-test('OD-0 exports, version journal-15, module od-ca3-1', () => {
+test('OD-0 exports, version journal-16 (journal-15 de ce lot, puis FCI-164-controle-1), module od-ca3-1', () => {
   for (const x of ['tvaPourJournal', 'odCa3', 'garderCa3', 'relierPaiementsCa3', 'controleCa3']) fn(OD, x);
   cst(OD, 'TEXTES_OD_CA3'); fn(API, 'tvaDuJournal');
   assert.equal(cst(OD, 'VERSION_OD_CA3'), 'od-ca3-1');
-  assert.equal(VERSION_JOURNAL, 'journal-15');
+  assert.equal(VERSION_JOURNAL, 'journal-16');
 });
 
 test('OD-1 frais bancaires pas comptés deux fois : frais toutes taxes comprises au compte de frais, TVA des frais dans la case déductible → aucune OD, compte déductible jamais crédité, charge inchangée', () => {

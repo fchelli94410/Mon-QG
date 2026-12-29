@@ -605,6 +605,7 @@
   "compta/faits/achats-entite.js": "moteur",
   "compta/faits/achats-journal.js": "moteur",
   "compta/faits/od-ca3.js": "moteur",
+  "compta/preuves/restant-du-entite.js": "moteur",
   "compta/archive/archive.mjs": "moteur",
   "compta/garde/garde.mjs": "moteur",
   "compta/garde/acces.mjs": "moteur",
