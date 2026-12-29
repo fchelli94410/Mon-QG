@@ -1,0 +1,170 @@
+{
+ "lot": "grand-livre-papiers-2",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 4, « Le grand livre », montre aussi pour une société le papier de chaque ligne ouverte, en lien, à la place de « pas encore montré ici ».",
+  "Planifier la livraison, 28/12 : « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. » « Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+  "Fiche du lot grand-livre-papiers-1 : « les sociétés suivent dans un lot à part »."
+ ],
+ "existant": "Papier cité par une ligne d'une société : jetons « doc:<empreinte>:<lecteur> » de sa preuve, lus par compta/preuves/preuve-case.js › docsDe (carte « cases prouvées », déjà en ligne). Ouverture : route existante /api/compta-etat?vue=piece-doc (api/_compta_piece_doc.js), qui n'ouvre qu'un document cité par le journal actif de cette société et de cette année, et refuse un papier de locataire. Phrases : PAPIER de compta/preuves/ouverture-cases-lmnp.js. Page : public/grand-livre-regles.js › papiers. Aucune seconde règle de lecture ni d'ouverture.",
+ "maquette": "Écran 4 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h ; page déjà en ligne pour les sociétés. Seule la valeur derrière « Papier » change.",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées, par la vraie route ; dans un vrai navigateur, 390 et 1440, base à 200 ms par lecture et journal plus grand que le plus gros en ligne : page prête, ligne ouverte et papier ouvert en moins de 5 s chacun ; captures regardées ; npm test à 0 échec ; relecture « pro » par un autre agent ; en ligne, lecture seule : nombre d'écritures avec papier ouvrable égal au compte fait en base pour chaque société.",
+ "cas_reels": [
+  {
+   "cas": "Écriture dont une ligne prouvée ou reliée cite un document lu, fiche présente",
+   "attendu": "« Papier » : nom du fichier en lien, ouvert dans un autre onglet par la route existante des pièces de société ; même papier sous toutes les lignes de l'écriture, compte de banque compris",
+   "piege": false
+  },
+  {
+   "cas": "Le même document cité par plusieurs lignes ou deux fois dans une preuve ; plusieurs documents",
+   "attendu": "chaque document une fois, tous montrés, dans l'ordre des lignes",
+   "piege": true
+  },
+  {
+   "cas": "Document cité seulement par une ligne « à prouver » (contrat lu au montant différent, relevé de titres, note de frais sans justificatifs)",
+   "attendu": "lien montré, précédé de « cité, mais ne suffit pas à prouver » ; étiquette « sans preuve » et raison gardées ; jamais présenté comme le papier qui prouve",
+   "piege": true
+  },
+  {
+   "cas": "Document cité par une ligne prouvée et par une ligne « à prouver » de la même écriture",
+   "attendu": "lien montré une fois, sans la phrase ; l'étiquette de chaque ligne reste la sienne",
+   "piege": true
+  },
+  {
+   "cas": "Preuve « total-annuel » : le document imprime le total de l'année, pas le versement",
+   "attendu": "lien montré, précédé de « total de l’année seulement, versement pas imprimé »",
+   "piege": true
+  },
+  {
+   "cas": "Historique des titres ou relevé des cessions cité par une ligne prouvée ou reliée : la carte « cases prouvées » le laisse à prouver",
+   "attendu": "lien montré, précédé de « relevé de titres, contrôle pas montré ici » ; liste des lecteurs exclus lue au même endroit que la carte",
+   "piege": true
+  },
+  {
+   "cas": "Mélange dans une écriture : document cité par une ligne « à prouver » et fait lu cité par une ligne prouvée",
+   "attendu": "les deux sont dits : le lien avec sa phrase, et « lu, pas ouvrable ici »",
+   "piege": true
+  },
+  {
+   "cas": "Fait lu cité seulement par une ligne « à prouver » (facture reçue reliée pour la TVA seulement)",
+   "attendu": "« cité, mais ne suffit pas à prouver », puis « lu, pas ouvrable ici »",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes prouvées, l'une citant un document, l'autre un fait seul ; ou fait et document dans la même preuve",
+   "attendu": "deux lignes : le lien et « lu, pas ouvrable ici » ; même preuve : le lien seul, c'est le même papier",
+   "piege": true
+  },
+  {
+   "cas": "Preuve qui cite un fait lu (« fait:… », « enregistre:… ») sans jeton « doc: » : relevé du notaire, facture reçue, reçu lu par deux agents",
+   "attendu": "« lu, pas ouvrable ici », sans clé ni empreinte ; jamais « aucun ». Limite dite : 6 écritures de banque de 2025 dans ce cas (2 et 4 selon la société) ; leur ouverture demande un changement de la route des pièces, lot suivant",
+   "piege": true
+  },
+  {
+   "cas": "Preuve écrite, mais sans document ni fait : facture de l'an dernier reprise à l'ouverture, calcul",
+   "attendu": "« papier non contrôlé ici » ; jamais « aucun papier »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de relevé sans aucune preuve écrite, avec un compte autre que ceux du cas suivant : charge, produit, tiers, attente, titres",
+   "attendu": "« aucun papier relié »",
+   "piege": true
+  },
+  {
+   "cas": "Virement entre deux comptes de la société : seulement des comptes de banque, de virement interne ou de capital d'emprunt (164)",
+   "attendu": "« aucun papier relié ; cette écriture ne touche ni charge ni produit », comptes lus dans les réglages de cette société, jamais ceux de la location meublée ; compte de banque du cabinet compris",
+   "piege": true
+  },
+  {
+   "cas": "Écriture de l'appli ou à-nouveau, sans preuve écrite",
+   "attendu": "« papier non contrôlé ici »",
+   "piege": true
+  },
+  {
+   "cas": "Document cité dont la fiche manque, dont la clé est trop courte pour la route des pièces, ou dont la fiche n'a pas d'identifiant de fichier bien formé",
+   "attendu": "« relié, pas ouvrable ici », sans clé",
+   "piege": true
+  },
+  {
+   "cas": "Fiche dont le nom est celui d'un papier de locataire",
+   "attendu": "« protégé », dit une fois ; ni nom ni clé dans la réponse",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé avant que les preuves des lignes soient gardées (« preuves_lignes » absent)",
+   "attendu": "« papier non contrôlé ici » partout ; jamais « aucun papier »",
+   "piege": true
+  },
+  {
+   "cas": "Fichier déplacé dans OneDrive",
+   "attendu": "lien montré ; la route d'ouverture répond par sa phrase d'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Clé de document mal formée, ou papier d'une autre forme, dans la réponse",
+   "attendu": "page « La réponse est illisible. » ; la page contrôle la forme de la clé avant d'écrire un lien",
+   "piege": true
+  },
+  {
+   "cas": "Fichier csv « Télécharger » d'une société",
+   "attendu": "identique au caractère près à celui d'aujourd'hui ; aucune fiche lue pour lui",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée",
+   "attendu": "réponse, page et essais du lot grand-livre-papiers-1 inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Nombres et statuts du grand livre d'une société",
+   "attendu": "tous inchangés : seuls les champs « papiers » et « papiers_non_lus » s'ajoutent",
+   "piege": true
+  },
+  {
+   "cas": "Nombre de lectures",
+   "attendu": "une seule réponse du grand livre par visite, aucun appel au clic sur une ligne ; en base, un appel de plus, pour quelques dizaines de fiches",
+   "piege": false
+  },
+  {
+   "cas": "Autre entité, autre année",
+   "attendu": "lien : identifiant de la société tel que la page le porte (minuscules, celui que la route des pièces connaît) et année de la réponse, dont la page a déjà contrôlé qu'elle est celle de cette société ; essayé sur la vraie recherche du lien (lienPieceDoc) avec la règle des sociétés de la route ; aucun nom de société dans le code",
+   "piege": true
+  },
+  {
+   "cas": "Nom de papier contenant du code de page, vide, ou très long",
+   "attendu": "échappé ; vide : « ouvrir le document » ; retour à la ligne sans déborder ; lien d'au moins 44 px de haut",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« papiers » présent mais de forme inconnue, ou sans l'écriture d'une ligne : « La réponse est illisible. », aucun montant ; absent pour une société (réponse d'une version d'avant) : « pas encore montré ici ». Jamais « aucun papier » par défaut.",
+  "service_sature": "Fiches en échec ou muettes : délai propre de 5 s ; le grand livre est montré, « non lus : recharge la page » à la place des seuls liens ; journal ou base en panne : 503 et phrase, comme aujourd'hui.",
+  "donnee_absente": "Preuve absente : « aucun papier relié » pour une ligne de relevé, « non contrôlé ici » sinon ; fiche absente : « relié, pas ouvrable ici »."
+ },
+ "avis_avant_code": {
+  "relecteur": "second agent indépendant neuf (29/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis d'un autre agent : non (identifiant de société en majuscules dans le lien, titres, faits sans document, mélange) ; corrigé. Second avis : pro, 0 grave ; trois points moyens écrits dans les cas : fait cité par une ligne à prouver, document et fait sur deux lignes prouvées, clé trop courte."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot grand-livre-papiers-1 relu « pro », en ligne depuis le 29/12 à 1 h 32 ; branche repartie de recette 7934d88a."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : api/_compta_grand_livre.js, api/_compta_papiers_lus.js, compta/preuves/preuve-case.js (règle des titres partagée, résultat inchangé), un petit module compta/preuves, public/grand-livre-regles.js, versions ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Formes des preuves, nombres et fiches des deux journaux 2025 lus en base le 29/12 (lecture seule) : chaque document cité a sa fiche, son nom et son identifiant."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Faire croire qu'un papier prouve : phrase devant le lien quand seule une ligne « à prouver » le cite. Montrer un papier protégé : nom contrôlé ici, nom et dossier réels contrôlés à l'ouverture. Lenteur : une lecture de plus, bornée à 5 s."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la page redit « pas encore montré ici » ; rien n'est écrit en base."
+  }
+ }
+}

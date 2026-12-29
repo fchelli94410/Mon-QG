@@ -12,6 +12,7 @@
 //   GET  ?op=pieces&an=AAAA            pièces des intermédiaires (config/intermediaires.json), dossiers LMNP<aa> et LMNP<aa-1>
 //   GET  ?op=piece&source=ID&id=ITEM   une pièce d'une source (base64) et son empreinte
 //   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
+//   POST ?op=listesuivie&an=AAAA       lot liste-suivie-1 : liste des papiers suivis LMNP refaite, jamais une fiche ni un papier touché
 //   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   &lien=1 (ops pdf, piece, piecebien, fec) : lot onedrive-direct, lien temporaire OneDrive, taille et empreinte au lieu du contenu
@@ -208,6 +209,7 @@ async function repondre(req, res) {
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });
     if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an')), String(u.get('entite') || 'LMNP'))); // lot FCI-30 : entité des comptes suivis
     if (op === 'pieces') return send(res, 200, await im.listerPieces(at, Number(u.get('an'))));
+    if (op === 'listesuivie') return req.method === 'POST' ? send(res, 200, await (await import('./_compta_liste_suivie.js')).refaireListeSuivie(at, Number(u.get('an')))) : send(res, 405, { ok: false, code: 'demande-inconnue' }); // lot liste-suivie-1, robot vérifié par opAutorisee
     if (op === 'piecesbiens') return send(res, 200, await im.listerPiecesBiens(at, Number(u.get('an'))));
     // lot onedrive-direct (22/12/2026) : &lien=1 (ops pdf, piece, piecebien, fec) = mêmes contrôles, puis le lien temporaire OneDrive, sa taille
     // et son empreinte au lieu du contenu ; le robot prend le fichier lui-même (compta/preuves/fichier-direct.js)

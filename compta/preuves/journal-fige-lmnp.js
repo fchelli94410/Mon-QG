@@ -75,7 +75,8 @@ export async function remettreLmnp(an, gel, d) {
 
 /**
  * Copie et fiche d'un journal jugé validable. Rien n'est écrit ici : la route rangera la copie, puis la fiche, puis relira (remettreLmnp).
- * @param {{ an: number, trio: any[], calculVerifie: string, jugement: { validable: boolean, raisons: any[] } | null, auteur: string, maintenant: Date, ficheLue: { presente: boolean, valeur?: any } }} e
+ * @param {{ an: number, trio: any[], calculVerifie: string, jugement: { validable: boolean, raisons: any[] } | null, auteur: string, maintenant: Date, jour?: string, papiers?: any, ficheLue: { presente: boolean, valeur?: any } }} e
+ *   jour : celui de Paris, donné par la route ; papiers : ce que la page dit encore attendu, gardé tel quel dans la fiche (lot valider-clic-1)
  *   trio : valeurs lues ensemble (journal, comparaison, cases) ; calculVerifie : « calcul » du journal montré à l'utilisateur
  * @returns {{ ok: true, copie: [string, any], cle: string, fiche: any } | { ok: false, erreur?: string, raisons?: any[] }}
  */
@@ -91,5 +92,5 @@ export function validerJournalLmnp(e) {
   if (e.calculVerifie !== e.trio[0].calcul) return non('journal vérifié différent du journal lu');
   const [journal, comparaison, cases] = e.trio.map((v) => JSON.stringify(v)), copie = { an, calcul: e.calculVerifie, journal, comparaison, cases }, cle = cleJeu(MOT, an, copie);
   const es = ecrituresDe(JSON.parse(journal)), le = e.maintenant.toISOString();
-  return { ok: true, copie: [cle, copie], cle: cleValidation(E, an), fiche: { version: VERSION_GEL, entite: E, an, jour: le.slice(0, 10), le, auteur: 'utilisateur', cle, empreinte: empreinteEcritures(an, es), ecritures: es.length } };
+  return { ok: true, copie: [cle, copie], cle: cleValidation(E, an), fiche: { version: VERSION_GEL, entite: E, an, jour: e.jour || le.slice(0, 10), le, auteur: 'utilisateur', cle, empreinte: empreinteEcritures(an, es), ecritures: es.length, ...(e.papiers ? { papiers: e.papiers } : {}) } };
 }

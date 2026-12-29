@@ -342,7 +342,8 @@ test('serveur : entité sans réglage banque_tiers : aucune requête, paramètre
   const faits = creerFaits(stockageMemoire()), urls = /** @type {string[]} */ ([]);
   const { vu } = await rangerJournalEntite(AN, 'FCI', { premiereAnnee: 2040, faits, base: baseDe(urls), maintenant: M, jour: '2026-12-27', calcul: (/** @type {any} */ e) => { assert.equal(e.tiers, undefined); return journalEntite(e); } }).then((r) => ({ vu: r }));
   assert.ok(vu);
-  assert.ok(!urls.some((x) => x.includes('montant=in.') || x.startsWith('compta_releves')));
+  // lot FCI-34-portefeuille-1 : la seule requête de relevés permise est celle du compte espèces titres de la clôture des titres (compte=eq.)
+  assert.ok(!urls.some((x) => x.includes('montant=in.') || (x.startsWith('compta_releves') && !/&compte=eq\.fci-ca-titres&/.test(x))));
 });
 
 test('51t : débit du tiers jusqu\'à quinze jours avant le crédit du notaire, un jour de plus à prouver', () => {

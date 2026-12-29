@@ -28,10 +28,14 @@ test('78a-1b-1 : config FCI valide ; chaque règle de classement FCI a sa contre
   for (const r of regles.filter((/** @type {string} */ r) => !parNom.includes(r))) assert.notEqual(F.contreparties[r], F.attente, `${r} : compte unique`);
   assert.deepEqual(Object.keys(F.comptes).sort(), Object.keys(CL.entites.FCI.comptes ? Object.fromEntries(CL.entites.FCI.comptes.map((/** @type {string} */ c) => [c, 1])) : {}).sort());
   assert.equal(F.annulation, F.virement_interne); assert.equal(F.plan_comptes, true); assert.equal(F.comparaison, 'a-comparer');
-  for (const c of ['503128', '764000']) assert.ok(F.lignes_a_prouver[c], `${c} à prouver (relecture 2 du plan, G1)`);
+  // lot FCI-34-portefeuille-1 : 503128 sorti de lignes_a_prouver (jambes levées seulement par la clôture des titres prouvée, sinon à prouver avec la raison)
+  for (const c of ['764000']) assert.ok(F.lignes_a_prouver[c], `${c} à prouver (relecture 2 du plan, G1)`);
+  assert.equal(F.lignes_a_prouver['503128'], undefined);
   // lot 78a-2a-1 : 518000 et 768000 sortis de lignes_a_prouver (courus de l'exercice construits depuis les ICNE lus ; extourne à prouver par ouverture.a_prouver)
   for (const c of ['518000', '768000']) assert.equal(F.lignes_a_prouver[c], undefined, c);
-  assert.deepEqual(F.od.extourne, ['518000']); assert.deepEqual(F.od.inventaire, { journal: 'OD', titres: { compte: '503128', frais: '627100', banque: 'fci-ca-titres', plusValue: '767100' } }); assert.equal(F.ouverture.a_prouver, undefined);
+  assert.deepEqual(F.od.extourne, ['518000']); const { cloture, ...titresSansCloture } = F.od.inventaire.titres;
+  assert.deepEqual({ ...F.od.inventaire, titres: titresSansCloture }, { journal: 'OD', titres: { compte: '503128', frais: '627100', banque: 'fci-ca-titres', plusValue: '767100' } });
+  assert.deepEqual([cloture.entree, cloture.historique, cloture.delai_jours], ['portefeuille', 'titres', 31]); assert.equal(F.ouverture.a_prouver, undefined);
   assert.ok(F.aux_libelle.obligatoire); assert.ok(F.compte_libelle.find((/** @type {any} */ t) => t.regles.includes('fci-avances')).verifier_gl);
   assert.equal(J.fec.FCI.journal, undefined, 'étape « pièces et journal » active pour FCI');
   assert.ok(!/\b\d{1,3}(?:[ .]\d{3})*,\d\d\b/.test(JSON.stringify(F)), 'aucun montant');

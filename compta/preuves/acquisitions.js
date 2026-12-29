@@ -89,15 +89,15 @@ import { comptesSuivisEntite } from './completude.js';
 import { ouverturePrise, entreesDesPreuves } from './acquisitions-preuves.js';
 import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js';
 import { dureeUsuelle } from './durees-usuelles.js';
-import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
+import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement, lignePrise } from './acquisitions-paiement.js';
 import { fenetreAchat } from './acquisitions-fenetre.js';
 export { figer };
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
 //  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
 //  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js). Lot A23c (acquisitions-23) : complétude exigée au 31/12, fenêtre de chaque achat (acquisitions-fenetre.js).
-export const VERSION_ACQUISITIONS = 'acquisitions-23';
-export { ouverturePrise };
+export const VERSION_ACQUISITIONS = 'acquisitions-24'; // lot acquisitions-banque-prise-1 : ligne de paiement d'un verdict prouve-banque prise (24) ;
+export { ouverturePrise, lignePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
 /** raison de la liste fermée (repérée par le test config ↔ code) @param {string} x */
@@ -601,10 +601,10 @@ export function acquisitionsLmnp(e) {
       o: { net, dateOk, ecartJ, commence, montantLu, motsVendeur, vendeurColleDans, motsDoublePassage, bienPiece } });
     a.statut = a.raisons.length ? 'a-prouver' : 'prouvee';
   }
-  // lignes de banque de l'exercice classées en immobilisation, reliées à aucune acquisition prouvée : rien n'est déduit
-  const prises = new Set(acquisitions.filter((x) => x.statut === 'prouvee').flatMap((x) => (x.paiement && x.paiement.lignes) || []));
+  // lignes de banque en immobilisation hors achat prouvé ou paiement « prouve-banque » du même compte (acquisitions-banque-prise-1) : rien n'est déduit
+  const achats = [...acquisitions];
   for (const b of lignes || []) {
-    if (!b || !String(b.date || '').startsWith(`${an}-`) || b.type !== 'lmnp' || !commence(b.pcg, cfg.comptes_immobilisation) || prises.has(b.id)) continue;
+    if (!b || !String(b.date || '').startsWith(`${an}-`) || b.type !== 'lmnp' || !commence(b.pcg, cfg.comptes_immobilisation) || lignePrise(achats, b)) continue;
     const m = Number.isSafeInteger(b.montant) ? -b.montant : null;
     acquisitions.push({ cle: b.id, source: 'banque', compte: b.pcg, date: b.date, montant: /** @type {any} */ (m), libelle: b.libelle ?? null, bien: B.idDe(b.bien),
       terrain: commence(b.pcg, cfg.comptes_terrain), plan: planDe({ compte: b.pcg, libelle: b.libelle }, cfg), piece: null, paiement: { lignes: [b.id], gerant: null },

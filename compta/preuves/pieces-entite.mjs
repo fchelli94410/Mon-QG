@@ -19,9 +19,9 @@ import { createRequire } from 'node:module';
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json'), CLASSEMENT = createRequire(import.meta.url)('../../config/classement-entites.json');
 
 const TEXTES = ['textes', 'textes_deja', 'textes_non_lus', 'textes_masques', 'textes_non_gardes'];
-export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci', 'jur'];
+export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci', 'cc', 'jur']; // cc : lot chelsy-cc-sci-3 (relevé du compte courant chez une SCI)
 /** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
-const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not', 'jur']; // jur : lot C2-FG1a-1 (attestation de détention du capital) ; sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
+const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not', 'jur', 'cc']; // jur : lot C2-FG1a-1 (attestation de détention du capital) ; sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
 
 /** @param {number} an @param {string} entite @param {string} sorte @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {(o: Buffer) => string} [ocr] */
 export async function rangerPieces(an, entite, sorte, appel = appli, log = console.log, lire = texteDuPdf, ocr = texteOcrColonnes) {
@@ -48,6 +48,9 @@ export async function rangerPieces(an, entite, sorte, appel = appli, log = conso
   return 0;
 }
 
+/** sorte réglée pour l'entité ; cc (lot chelsy-cc-sci-3) : au moins une SCI de pieces.<E>.sci.liste avec un réglage cc @param {any} cfg @param {string} entite @param {string} s */
+const regle = (cfg, entite, s) => { const p = cfg.pieces && cfg.pieces[entite]; return s === 'cc' ? !!(p && p.sci && Array.isArray(p.sci.liste) && p.sci.liste.some((/** @type {any} */ x) => x && x.cc)) : !!(p && p[s]); };
+
 /** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {any} [cfg]
  * @param {boolean} [juger] lot annee-en-cours-1 : false = exercice pas encore à juger : FEC N-1 (jamais reçu = « manquant ») puis journal provisoire ; un FEC en échec arrête avant */
 export async function journalEntite(an, entite, appel = appli, log = console.log, cfg = JOURNAL, juger = true) {
@@ -58,7 +61,7 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   if (!juger) { log(`pièces et journal définitif ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return journalProvisoire(an, entite, appel, log); }
   let c = 0, plaquetteEnErreur = false, jurEnErreur = false, glEnErreur = false;
   for (const s of SORTES) {
-    if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
+    if (FACULTATIVES.includes(s) && !regle(cfg, entite, s)) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
     const cs = await rangerPieces(an, entite, s, appel, log);
     if (s === 'gl' && cs) glEnErreur = true;
     if (s === 'liasse' && cs) plaquetteEnErreur = true;
@@ -124,6 +127,7 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   if (j.fige) log(ligneFige(an, entite, j));
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver${Number.isInteger(j.repris) ? `, ${j.repris} solde(s) de départ repris des comptes approuvés` : ''} ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
+  if (j.verifie === false) log(`journal ${entite} ${an} : trace du calcul complet non gardée`); // lot valider-societe-1
   c = Math.max(c, j.controlesOk ? 0 : 1);
   const ln1 = ligneControleOuverture(an, entite, j, plaquetteN1EnErreur);
   if (ln1) log(ln1);

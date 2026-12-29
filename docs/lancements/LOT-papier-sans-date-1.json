@@ -1,0 +1,108 @@
+{
+ "lot": "papier-sans-date-1",
+ "demande": [
+  "Trou trouvé par un relecteur le 29/12/2026 : une facture de société sans période dans son nom, rangée dans le dossier de frais d'une année mais modifiée l'année suivante, n'est « à classer » dans aucune année. La montrer dans l'année du dossier.",
+  "Règle déjà écrite dans api/_lmnp.js (05/12, audit 11, M1) : « un fichier RECONNU mais SANS période ne disparaît jamais ». Règle 7 de Franck : chaque erreur devient un test."
+ ],
+ "existant": "nonReconnus (api/_lmnp.js) choisit l'année d'un fichier sans période : date du nom, puis dossier (anneeDuDossier : « 2026 », « Revenus 2026 », « LMNP26 »), puis date de modification, puis année en cours. Le dossier de frais des sociétés s'écrit avec {an} dans config/gestion.json : anneeDuDossier ne le lit pas, et il n'est lu que par la vue de son année. Appelé par etatDepuisFichiers (api/_gestion.js), qui connaît ces dossiers.",
+ "preuve_de_fin": "Essais écrits avant le code, rouges puis verts, sur sociétés et dossiers des réglages d'essai ; essais existants de « à classer » inchangés et verts ; npm test à 0 échec ; relecture « pro » par un autre agent. En ligne, lecture seule : le nombre « à classer » 2025 et 2026 des sociétés avant et après, chaque papier en plus nommé.",
+ "cas_reels": [
+  {
+   "cas": "Facture reconnue sans période, dossier de l'année 2026, modifiée en novembre 2026",
+   "attendu": "à classer en 2026, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Même facture, modifiée en janvier 2027, vues 2025, 2026 et 2027",
+   "attendu": "à classer en 2026 seulement, une seule fois",
+   "piege": true
+  },
+  {
+   "cas": "Même facture dont le nom porte une date d'envoi de janvier 2027 (« envoyée le »)",
+   "attendu": "à classer en 2026 : le dossier de l'année, seul lu par cette vue, gagne sur une date qui n'est pas une période",
+   "piege": true
+  },
+  {
+   "cas": "Même facture dans un sous-dossier du dossier de l'année",
+   "attendu": "à classer en 2026",
+   "piege": true
+  },
+  {
+   "cas": "Dossier de l'année suivante lu aussi par la vue 2026 (documents reçus en N+1)",
+   "attendu": "un fichier sans période rangé dans le dossier 2027 n'est à classer qu'en 2027, jamais deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Dossier déjà compris (« Revenus 2026 »), lu par deux groupes, papier daté de 2027",
+   "attendu": "rien ne change : compté comme avant, jamais une seconde fois ; la règle nouvelle ne sert que si anneeDuDossier ne lit aucune année",
+   "piege": true
+  },
+  {
+   "cas": "Vue 2026 qui lit le dossier écrit avec l'année suivante",
+   "attendu": "l'année prise est celle écrite dans le chemin (2027), jamais celle de la vue",
+   "piege": true
+  },
+  {
+   "cas": "Papier dont le nom porte une période 2027, rangé dans le dossier 2026",
+   "attendu": "hors de ce lot : règle d'avant, à noter dans le reste",
+   "piege": true
+  },
+  {
+   "cas": "Dossier sans année dans son chemin (banque, juridique)",
+   "attendu": "rien ne change : nom, puis modification, puis année en cours",
+   "piege": true
+  },
+  {
+   "cas": "Fichier NON reconnu, sans date, dans le dossier de l'année",
+   "attendu": "rien ne change : toujours pas montré là où chaque fichier est une facture du mois",
+   "piege": true
+  },
+  {
+   "cas": "Fichier avec sa période, ignoré par décision ou rangé par sa fiche",
+   "attendu": "rien ne change : jamais à classer",
+   "piege": true
+  },
+  {
+   "cas": "Nom de dossier avec accents décomposés (OneDrive), ou dossier voisin qui commence pareil",
+   "attendu": "reconnu pareil ; « … 2026 bis » n'est pas pris pour « … 2026 »",
+   "piege": true
+  },
+  {
+   "cas": "Biens de la location meublée",
+   "attendu": "rien ne change : ils ne passent pas par ces dossiers",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : aucune lecture ajoutée ; un dossier illisible est déjà dit « absent » par l'appelant.",
+  "service_sature": "sans objet : fonction pure, aucun service appelé.",
+  "donnee_absente": "Dossier du fichier absent ou vide : règle d'avant (nom, modification, année en cours)."
+ },
+ "avis_avant_code": {
+  "relecteur": "un second agent indépendant neuf (29/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier agent : « non » tant que la règle pouvait compter deux fois un dossier lu par deux groupes et prendre l année de la vue. Fiche complétée ; second agent : « pro », à respecter : égal ou sous-dossier, comparaison NFC, les deux appels de nonReconnus, chemin sans année unique = rien, essai en plus « Facture Free 2025 » rangée en 2026."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot essais-nouvel-an-1 relu « pro », même branche ; le trou y est nommé dans le reste."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_lmnp.js et api/_gestion.js : deux anciennes branches les touchent, aucune en cours d'envoi cette nuit."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle : le chemin du dossier est déjà rendu par la lecture de OneDrive."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Montrer deux fois ou montrer trop : essais sur trois années et sur les fichiers non reconnus. Aucun chiffre comptable ne change."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : l'ancien choix d'année revient ; rien n'est écrit en base ni sur OneDrive."
+  }
+ }
+}

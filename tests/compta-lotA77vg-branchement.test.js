@@ -10,7 +10,8 @@ import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classem
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
 import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
-import { VERSION_CONCIERGERIE } from '../compta/preuves/journal-conciergerie.js';
+import { VERSION_CONCIERGERIE, ecrituresConciergerie } from '../compta/preuves/journal-conciergerie.js';
+import { ecrituresAutreProfil } from '../compta/preuves/journal-autre-profil.js';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { VERSION_VIREMENTS_GERANTS } from '../compta/preuves/virements-gerants.js';
 import { BIENS, GERANT, K, RECAP, REGLE, annee } from './aide-gerant-paye.js';
@@ -91,4 +92,11 @@ test('lettrage qui change au second journal : seule sa ligne retombe à prouver,
   const instable = (e) => { const x = journalLmnp(e); if ((e.lettres || []).includes(LIGNE)) { n += 1; for (const y of x.ecritures) if (y.source === FACTURE) for (const z of y.lignes) z.statut = 'a-prouver'; } return x; };
   const r = await lancer(b, { ...o, modules: { ecrituresConciergerie: conciergerie(), journalLmnp: instable } }), [j] = await lu(b); assert.equal(r.ok, true, JSON.stringify(r)); assert.ok(n > 0);
   assert.deepEqual(jambe(j, LIGNE, KC), ['a-prouver']); for (const l of w.banque) assert.deepEqual([...jambe(j, `BB|${S1}|${l.rang}`, K), ...jambe(j, `gerant-lots|${AN}|BB|${S1}|${l.rang}#0`, K)], ['reliee', 'reliee']);
+});
+
+test('lot soldes-tiers-1 : le bien prouvé par le total perçu, calculé avec les versements des plateformes, arrive au journal de la conciergerie', async () => {
+  const { b, o } = await payee(), PREUVE = [{ bien: 'zorglub', jeu: 'zorglub', cle: 'z' }], vu = {};
+  const modules = { ecrituresAutreProfil: (e) => { vu.plateformes = e; return ecrituresAutreProfil(e); }, biensDuPercu: (e) => { vu.preuve = e; return PREUVE; }, ecrituresConciergerie: (e) => { vu.recu = e.biensPercu; return ecrituresConciergerie(e); } };
+  const r = await lancer(b, { ...o, modules }); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(vu.recu, PREUVE);
+  assert.ok(vu.plateformes && vu.preuve === vu.plateformes, 'la preuve et les écritures des plateformes lisent les mêmes entrées');
 });

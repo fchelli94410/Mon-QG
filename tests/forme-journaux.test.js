@@ -89,7 +89,10 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
   // lot FCI-34-causes-1 : données .statuts[].leve et .statuts[].lignes (compte, débit, crédit) ajoutées
   // lot FCI-34-471-2 : donnée .statuts[].cases (cases de la liasse nommées par un statut, M3) ajoutée
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '93847d8274ac517a', /* lot causes-pret-expliquees-1 : .comparaison.causes_calculees[].pieces ajoutée ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  // lot FCI-34-attente-cg-1 : données .statuts[].controles[] (texte, ok), .statuts[].recherche_notee et .ecritures[].pieceManque (cas, papier) ajoutées
+  // lot FCI-34-attente-cg-1, relecture 1 (G1) : donnée .ecritures[].pieceManque.compte (compte d'attente visé par la pièce) ajoutée
+  // lot FCI-34-attente-cg-2 (d) : données .statuts[].recherche et .ecritures[].pieceManque.recherche (texte de la recherche notée) ajoutées
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '32da578d5a7abac5', /* fusion : lot causes-pret-expliquees-1 : .comparaison.causes_calculees[].pieces ajoutée ; lot a-part-1 : données « .journal.sans_justificatif.a_part » (accord, nombre, total, refus), marque a_part des lignes, code « non-rattache-illisible » bloquant ; lot soldes-tiers-1 : donnée « .gerants.familles[].ouverture_reglee_avant » ; lot FCI-34-attente-cg-2 : statuts et pièces de la banque reprise et du compte d'attente, relus ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

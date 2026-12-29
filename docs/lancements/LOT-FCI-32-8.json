@@ -1,0 +1,142 @@
+{
+  "lot": "FCI-32-8",
+  "base": "f366551826883f91a7ad06290266a84620c5d2d1",
+  "reprise_de": "FCI-32-7, mis de côté le 29/12/2026 après deux avis avant code « non » (note : refaire-zero/lots-de-cote/LOT-FCI-32-7.md) ; même besoin repris sous un nouveau nom, fiche repartie de celle de FCI-32-7 avec les corrections des deux avis. Préparation hors dépôt : refaire-zero/fci/preparation-lot-32-7.md ; demande intégrale et table des repères hors dépôt : refaire-zero/fci/lot-32-7-demande.md (mêmes repères).",
+  "demande": [
+    "Demande du fil de répartition (étape 32, TVA FCI 2025, 29/12/2026), recopiée mot pour mot, sauf sa dernière ligne (C122, article L123-12), sans rapport avec ce lot, qui n'est pas recopiée ; seuls les montants, le nom du fournisseur, les deux n° de facture et le nom du fichier réels sont remplacés par des repères entre crochets (dépôt public ; texte intégral et table des repères hors du dépôt : refaire-zero/fci/lot-32-7-demande.md).",
+    "32 rejugée cette nuit : pas cochable, mais pas pour ce que dit ta note. L'égalité n'est PAS exigée : l'écart de [écart annuel] chiffré avec ses causes suffit. Ce qui bloque, ce sont des raisons fausses :",
+    "1. 18/07, [montant A] [fournisseur F] : « aucune facture égale au montant », alors que [facture A] ([montant A] TTC, TVA [TVA A]) est en base. Le code l'écarte parce que le virement du 24/06 cite son numéro (achats-entite.js, citeesAilleurs). Écrire : « facture vue en base, lien à confirmer : numéro cité par un autre virement ». Aucun lien forcé.",
+    "2. 24/06, [montant B] : « TVA non lue », alors que [facture B] est lue (TVA [TVA B]).",
+    "3. Encaissements des 28/05, 02/06 et 02/09 : le jeu TVA dit encore « non relié » sans citer la facture. Reprendre la raison du classement.",
+    "4. 11 loyers de [loyer mensuel] « bail en attente » : un scan [scan d'archives] est dans OneDrive, 90 - Archives. Ouvre-le ; si c'est l'avenant signé, corrige.",
+    "Priorité avant la 34. Contrôle de même chaque papier dit absent dans les 55 lignes. Une seule mise en ligne par jour : fais juger hors ligne par un relecteur neuf, critère de la ligne 214 mot à mot, AVANT de donner le lot au fil Chelsy (22 h au plus tard).",
+    "Consignes du lot (ajoutées par le chef de lot, hors du message d'origine) : pas de lien forcé, la raison seule change, le statut reste « à prouver » ; aucune valeur déduite ; aucune autre entité touchée ; journal-entite.js non touché (pris par le fil Chelsy) ; tests avant le code ; relecture par un autre agent ; aucun montant ni nom réel dans le dépôt."
+  ],
+  "existant": "Lot FCI-32-7 mis de côté le 29/12/2026 après deux avis avant code « non » (note hors dépôt : refaire-zero/lots-de-cote/LOT-FCI-32-7.md) ; ce lot reprend son besoin. Vérifié le 29/12/2026 sur origin/main f366551826883f91a7ad06290266a84620c5d2d1 et en base (SELECT seulement). Point 1 : compta/faits/achats-entite.js l.168 retire du « pool » toute facture dont le n° est cité par un autre débit (citeesAilleurs, l.152) ; pool vide → l.175 RAISONS_ACHATS.aucune (l.29), texte faux quand la facture du montant est en base ; l.173 (branche c.size : le débit cite lui-même un n°) a le même défaut si le pool est vide. Point fixe « aurait pu payer » (l.203-214, non changé par ce lot) : pour chaque débit resté à prouver, sommes de factures égales à son montant parmi toutes les factures ouvertes datées au plus tard du débit, sans l'exclusion citeesAilleurs ; tout débit relié à l'une d'elles passe à RAISONS_ACHATS.auraitPu (à prouver). En fin de jugement, aucune facture de ces sommes ne reste donc reliée. Point 2 : le classement donne la bonne raison (RAISONS_ACHATS.cite) ; compta/faits/ca3-entite.js l.260 la remplace par RAISONS_CA3.debit (l.79, « TVA non lue ») ; l.268 (frais) et l.278 (débits hors achats) font de même mais restent hors de ce lot (choix de bornage). Point 3 : ca3-entite.js l.238 écrit RAISONS_CA3.encaissement (l.76) sans reprendre la raison du classement (« facture … vue en base, lien à confirmer : … ») ; controle_annuel reprend ces « manque » (l.346, dédoublonnés par un Set l.343) : une correction suffit. La raison écrite par achats-entite.js va dans le jeu classement-fci (banque-entite.js l.258 jugerAchats), versionné par VERSION_BANQUE_ENTITE = banque-entite-14 (l.25), lu par _compta_societe_base.js l.72 (ancienClassement). Point 4 : le scan est un PDF de 4 pages sans texte (trois actes : une convention puis deux avenants, le dernier signé, dont la somme des deux montants manuscrits égale le débit mensuel) ; il n'est pas en base ; compta/faits/convention-loyer.js ne le lit pas (référence, date d'effet en lettres, deux montants, trois actes dans un fichier) ; une attestation du même loyer est en base mais l'entrée FCI de config/classement-entites.json (l.683-696) a familles [] (choix écrit) : aucun de ces fichiers n'est touché par ce lot. La base porte 12 débits de ce loyer en 2025, pas 11. Point 5 : 55 lignes dans controle_annuel.causes du jeu TVA actif (ca3-entite-7) ; 38 disent un papier absent ; 19 retrouvés (en base ou dans les mails), 15 partiels, 4 non trouvés (tableau hors dépôt : refaire-zero/fci/preparation-lot-32-7.md, partie C). Règle de l.260 (famille achats, ligne non reliée) : raison du jeu TVA = « débit non relié : <raison du classement> le <date> » dans rd, et « débit non relié : <raison du classement> » dans manque.raison, quand la raison du classement est lisible (chaîne non vide de 300 caractères au plus) et différente de RAISONS_ACHATS.aucune ; sinon RAISONS_CA3.debit, inchangé. Nombre de lignes du jeu tva-fci 2025 dont le texte change : 7, compté sur l'essai réel avant le code, liste hors dépôt (refaire-zero/fci/preparation-lot-32-7.md).",
+  "preuve_de_fin": "Sur les vraies données, après recalcul en ligne, du même passage du robot : fin:classement-fci:2025 en banque-entite-15 ET fin:tva-fci:2025 en ca3-entite-8 (une autre version de l'un des deux = preuve refusée). Ligne du point 1 : raison « achat : facture <n° lu> vue en base, lien à confirmer : numéro cité par un autre virement » dans le classement et reprise par le jeu TVA, statut à prouver. Ligne du point 2 : raison du classement (n° cité différent de la facture du montant) au lieu de « TVA non lue », statut à prouver. Les 3 encaissements : « encaissement non relié : <raison du classement> le <date> », n° de facture compris, aussi dans controle_annuel.causes.lignes. Point 4 : aucune ligne de loyer ne change (raison, statut, preuve) ; en fin, « Ouvre-le » fait hors code, « corrige » fait: false avec sa raison. Écart annuel, gauche, droite, statuts et compteurs inchangés (aucun lien nouveau) ; classement CHELSY identique hors version ; jeu journal-fci 2025 égal en montants et en statuts à celui calculé sur le main d'avant ce lot, au même passage du robot (nombres donnés dans la fin) ; journal-entite.js non modifié. Point 5 en deux : « contrôle fait » = tableau hors dépôt (refaire-zero/fci/preparation-lot-32-7.md, partie C, recherche du 29/12/2026), le rapport du dépôt ne donne que ce chemin et les compteurs 55 / 38 / 19 / 15 / 4 ; « corrigé » = fait: false pour les papiers trouvés hors base, raison « papier non rangé en base ; rangement par Franck ou le robot ». Dernier point : relecture hors ligne par un relecteur neuf (nommé, différent de l'auteur et du relecteur de cet avis) avant la remise au fil Chelsy avant 22 h, sur le critère de la ligne 214 de refaire-zero/feuille-de-route.md recopié mot pour mot : « Fini quand : les 28 cases ont une valeur et un statut, chaque trimestre « à comparer : CA3 introuvable » ; contrôle annuel calculé au centime : collectée − déductible de l'appli sur l'année − crédit reporté d'ouverture + crédit à reporter final = somme des débits DGFIP « 3310CA3 » rattachés à 2025 lus en banque ; égal = prouvé, sinon l'écart est chiffré avec sa cause ligne par ligne ou « à prouver ». » ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Débit d'un fournisseur dont la seule facture du montant est en base, mais son n° est cité par le libellé d'un autre débit du même fournisseur (point 1).",
+      "attendu": "Raison « achat : facture <n° lu> vue en base, lien à confirmer : numéro cité par un autre virement » (n° lu de la facture, jamais écrit en dur) ; statut à prouver ; aucune affectation ; la TVA de la facture n'entre pas dans la déductible. La facture est cherchée comme au point fixe « aurait pu payer » : factures ouvertes de l'exercice datées au plus tard du débit, sans l'exclusion citeesAilleurs.",
+      "piege": true
+    },
+    {
+      "cas": "Débit dont le libellé cite un n° de facture différent de la facture du montant, celle-ci lue avec sa TVA (point 2).",
+      "attendu": "Classement inchangé (« n° cité différent ») ; le jeu TVA reprend cette raison au lieu de « TVA non lue » (ca3-entite.js l.260, famille achats seulement) ; statut à prouver ; la TVA lue n'est pas comptée.",
+      "piege": true
+    },
+    {
+      "cas": "Débit d'achat « plusieurs affectations possibles » ou « aurait pu payer »",
+      "attendu": "Le jeu TVA reprend la raison du classement (« débit non relié : … »), jamais « TVA non lue » ; statut à prouver ; test aux valeurs inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Encaissements avec une facture candidate en base et un lien à confirmer (lettrage précédent non rangé, date ambiguë) (point 3).",
+      "attendu": "Le jeu TVA écrit « encaissement non relié : <raison du classement> le <date> » (n° de facture compris) dans rc/rd, et « manque.raison » sans la date ; aucun lien créé ; collectée inchangée.",
+      "piege": false
+    },
+    {
+      "cas": "Loyers mensuels du bureau : avenant signé trouvé en archives (scan manuscrit, trois actes dans un PDF, non rangé en base) et attestation en base non reliée (familles []) (point 4, hors code dans ce lot).",
+      "attendu": "Dans ce lot : aucune ligne de loyer ne change (raison, statut, preuve). Aucun fichier de lecteur ou de config touché. Point 4 en fin : ‘Ouvre-le’ fait hors code (scan vu à l'image : trois actes, le dernier est l'avenant signé en vigueur en 2025, rien recopié du manuscrit) ; ‘corrige’ fait: false, raison : scan non rangé en base, lecteur incapable de le lire, voie par l'attestation = changement d'un choix écrit de la config qui demande l'accord de Franck ; repris au lot suivant.",
+      "piege": true
+    },
+    {
+      "cas": "La demande dit 11 loyers, la base en porte 12 sur l'exercice.",
+      "attendu": "Aucun code ; écart signalé dans le rapport ; le nombre vient de la base.",
+      "piege": true
+    },
+    {
+      "cas": "Deux autres débits du fournisseur citent le n° X ; la facture X est seule au montant d'un troisième débit qui ne cite rien.",
+      "attendu": "Le troisième débit reçoit la nouvelle raison, avec le n° X écrit une seule fois ; aucun lien. Variante 1 : un débit qui cite X a le montant de X et X est datée au plus tard du troisième débit : le troisième reçoit aussi la nouvelle raison, le débit qui cite X passe « aurait pu payer » (point fixe existant, inchangé), statuts à prouver. Variante 2 : X datée après le troisième débit : X reliée au débit qui la cite, le troisième garde « aucune facture candidate » (vraie : filtre de date). Tests aux montants et n° inventés.",
+      "piege": true
+    },
+    {
+      "cas": "La facture du montant est déjà reliée à un autre débit dans la solution finale du classement.",
+      "attendu": "Sans objet en fin de jugement : le point fixe « aurait pu payer » délie tout débit relié à une facture qu'un débit à prouver du même fournisseur aurait pu payer (même filtre de date). Attendu : la raison « déjà reliée » n'est jamais écrite ; le débit à prouver porte la nouvelle raison, l'autre « aurait pu payer » ; aucune affectation nouvelle ; test qui prouve qu'aucune raison « lien à confirmer » ne cite une facture restée reliée en fin de jugement.",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs factures ou combinaisons de factures au montant une fois l'exclusion citeesAilleurs retirée, lignes données dans deux ordres différents.",
+      "attendu": "Une seule facture citée en tout : forme au singulier « achat : facture <n° lu> vue en base, lien à confirmer : numéro cité par un autre virement ». Plus d'une facture (plusieurs factures, ou une somme de plusieurs factures) : « achat : plusieurs factures ou sommes de factures au montant : <n°, …> vues en base, lien à confirmer : numéro cité par un autre virement », jamais « facture <n°> » au singulier ; chaque n° écrit une seule fois. Ordre des n° : n° lus comparés en texte par localeCompare avec { numeric: true } (« FC9 » avant « FC10 », comme on les lit), à égalité la clé de la facture ; ordre numérique dans le texte retenu parce qu'un n° de facture peut porter des lettres (une comparaison de nombres ne s'applique pas) et qu'un tri de texte simple mettrait « FC10 » avant « FC9 ». Résultat identique quel que soit l'ordre des lignes ; une facture d'un autre exercice ou datée après le débit n'est jamais citée (filtre f.date <= x.date, l.168 gardé). Test aux valeurs inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Le débit cite lui-même un n° de facture et le pool est vide (achats-entite.js l.173, branche c.size).",
+      "attendu": "Choix unique : si une facture (ou somme de factures) du montant existe hors du pool, la nouvelle raison du point 1 est écrite (n° lu, même forme singulier ou pluriel), pas RAISONS_ACHATS.cite. Raison du choix : les deux sont vraies, mais la nouvelle nomme la facture à confirmer, ce qui permet d'agir ; le n° cité par le débit reste lisible dans le libellé de la ligne. Sinon (aucune facture du montant, même hors pool) : raison actuelle gardée. Jamais RAISONS_ACHATS.aucune quand une facture du montant est en base. Statut à prouver. Test aux valeurs inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du classement sans raison (champ absent, jeu d'avant le lot) ou avec une raison illisible (pas une chaîne, vide, plus de 300 caractères).",
+      "attendu": "Le jeu TVA garde le texte générique de RAISONS_CA3 (encaissement ou débit) ; jamais « undefined », « null » ni texte tronqué ; statut inchangé.",
+      "piege": true
+    },
+    {
+      "cas": "Format et ordre des raisons dans le jeu TVA, sur plusieurs trimestres et des lignes aux préfixes « vente : » ou « achat : ».",
+      "attendu": "Format fixe « encaissement non relié : <raison du classement> le <date> » (rc/rd) et « manque.raison » sans la date ; préfixe jamais en double ; ordre des trimestres puis des lignes ; le Set de controle_annuel.raisons (l.343) ne fusionne pas deux lignes différentes.",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle annuel du jeu TVA recalculé en ca3-entite-8 sur les mêmes entrées qu'en ca3-entite-7.",
+      "attendu": "controle_annuel.causes.lignes (l.346) porte, pour les 3 encaissements, la raison qui cite leur facture ; gauche, droite, écart, statuts et compteurs (prouvee, a-prouver, a-comparer) égaux à ceux de ca3-entite-7 ; seuls les textes changent (test qui compare les deux versions).",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité : CHELSY n'a pas d'entrée tva, mais son classement est recalculé en banque-entite-15.",
+      "attendu": "Classement CHELSY identique (lignes, statuts, raisons), hors champ de version ; test de non-régression.",
+      "piege": true
+    },
+    {
+      "cas": "Journal FCI 2025 qui lit le classement (journal-entite.js pris par le fil Chelsy, non touché).",
+      "attendu": "jeu journal-fci 2025 égal en montants et en statuts à celui calculé sur le main d'avant ce lot, au même passage du robot (nombres donnés dans la fin) ; journal-entite.js non modifié.",
+      "piege": true
+    },
+    {
+      "cas": "Indemnités kilométriques et notes de frais dont le document du mois existe mais reste à prouver (lecture, total différent, mois non imprimé).",
+      "attendu": "Raisons inchangées (l.268 hors du lot) : ce ne sont pas des papiers absents ; aucune ligne ne change de statut.",
+      "piege": false
+    },
+    {
+      "cas": "Débit d'achat sans aucune facture du montant en base (aucun n° cité par un autre débit), dont la raison du classement est déjà vraie.",
+      "attendu": "Raison « aucune facture candidate » gardée (vraie) ; le jeu TVA garde « débit sans facture reliée (TVA non lue) » ; test dédié.",
+      "piege": false
+    },
+    {
+      "cas": "Débit à pool vide sans aucune facture ôtée par citeesAilleurs, et fournisseur proche de la borne de nœuds",
+      "attendu": "La recherche sans exclusion n'est lancée que si au moins une facture ouverte datée au plus tard du débit a été ôtée du pool par citeesAilleurs (sinon son résultat est celui du pool, déjà vide) ; elle compte dans la même borne ; test 51t inchangé (8 941 nœuds, « aucune ») ; nœuds du fournisseur sur l'essai réel donnés avant et après.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu de classement ou de documents illisible (JSON cassé, colonne raison absente) ou raison illisible (pas une chaîne, vide, plus de 300 caractères) : le jeu TVA garde le texte générique de RAISONS_CA3 pour la ligne, statut à prouver ; jamais de raison inventée, ni « undefined », ni lien.",
+    "service_sature": "Base saturée au recalcul : le jeu tva-fci précédent reste actif (écriture en bloc, pas de demi-jeu) ; le robot réessaie au passage suivant ; rien d'affiché en vert. Borne de nœuds dépassée pendant la recherche sans exclusion : RAISONS_ACHATS.long pour tous les débits du fournisseur, comme l.170 aujourd'hui ; jamais une raison « vue en base » partielle.",
+    "donnee_absente": "Jeu classement absent : le jeu TVA n'est pas calculé (erreur rendue), le précédent reste, rien en vert. Jeu classement d'une autre version que banque-entite-15 : la raison reprise est celle du jeu lu, et la preuve de fin le refuse. Facture ou jeu de documents absent : la raison dit ce qui manque et où le ranger (« à prouver ») ; aucun 0 créé, aucun montant déduit ; un scan non rangé n'est jamais cité comme lu."
+  },
+  "avis_avant_code": {
+    "relecteur": "expert-comptable et développeur senior (agent neuf), indépendant de l'auteur de cette fiche, de la fiche et de la préparation de FCI-32-7 et des deux avis de FCI-32-7 ; lecture seule, rien commité",
+    "verdict": "pro",
+    "avis": "Avis : pro, 0 GRAVE. Lu sur origin/main f366551826883f91a7ad06290266a84620c5d2d1 : CLAUDE.md, MODELE.json, controle-lot.mjs (seul refus : avis vide), achats-entite.js en entier, ca3-entite.js l.1-350, banque-entite.js l.25 et l.235-300, _compta_faits_tva.js, _compta_societe_base.js l.72, config des bornes et de CHELSY, tests 51t et hc-3 ; demande comparée au message d'origine (mot pour mot aux repères près) ; critère de la l.214 recopié mot pour mot. Simulé à la main : point 1 (pool vidé par citeesAilleurs, facture trouvée sans l'exclusion : raison vraie, y compris au pluriel et dans la branche du débit qui cite un n°, car toute somme trouvée contient une facture citée ailleurs) ; point fixe « aurait pu payer » : la nouvelle raison cite exactement les factures que le point fixe retire de tout lien, donc jamais une facture restée reliée ; variantes du cas « deux débits citent X » et cas « déjà reliée » vrais sur le code ; point 2 : raison « n° cité différent » vraie, seule l.260 change ; point 3 : raison de jugerVentes reprise par la colonne raison ; CHELSY sans entrée achats, classement identique hors version. Trois MOYEN corrigés dans la fiche avant commit : règle de l.260 écrite (raison du classement reprise sauf « aucune facture candidate » ou raison illisible, format « débit non relié : … le <date> », nombre de lignes changées compté sur l'essai réel, cas « plusieurs affectations » et « aurait pu payer ») ; recherche sans exclusion lancée seulement si citeesAilleurs a ôté une facture, dans la même borne de nœuds, test 51t inchangé, borne dépassée = recherche trop longue pour tout le fournisseur ; branches lot-fci-34-portefeuille-1 et lot-fci-34-attente-cg-2 sur les tests du lot, journal-fci comparé au jeu du main d'avant ce lot au lieu de nombres fixes. Pannes : jeu classement absent (TVA non calculée, précédent gardé), autre version (preuve refusée), raison illisible (texte générique, jamais undefined), base saturée (jeu précédent gardé), donnée absente (raison à prouver qui nomme la pièce, aucun 0) : justes. FAIBLE laissés au code : forme singulier ou pluriel selon la base, préfixe défini, limite de 300 caractères, Set de l.344. Point 4 hors code (scan non rangé, lecteur incapable, attestation soumise à l'accord de Franck) et point 5 sans rangement : fait: false avec raison, honnête. Aucun lien forcé, statuts et montants inchangés : conforme au CGI art. 271."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "FCI-32-6 sur main (f366551826883f91a7ad06290266a84620c5d2d1, origin/main après git fetch le 29/12/2026) ; jeux tva-fci, classement-fci, documents-fci-achats, documents-fci-loyer, documents-fci-conventions et documents-fci-frais 2025 présents en base (lus le 29/12/2026 en lecture seule)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé de nouveau le 29/12/2026 après git fetch origin (origin/main f366551826883f91a7ad06290266a84620c5d2d1), sur les 60 dernières branches claude/ (git diff merge-base..branche). Fichiers du lot : compta/faits/achats-entite.js (RAISONS_ACHATS, l.168-175), compta/faits/ca3-entite.js (l.238, l.260, VERSION_CA3 → ca3-entite-8), compta/faits/banque-entite.js (seule la ligne VERSION_BANQUE_ENTITE → banque-entite-15), tests/fci-32-8.test.js (nouveau), tests dont la version attendue change (fci-32-6, fci-32-achats-2, fci-32-hc-3, fci-32-od-3, fci32-1-ca3, fci32-4-ca3, chelsy-c2-2c7, classement-provisoire, fci-34-471-2, fci31b2-annuels, fci31c1-pret, fci31c2b1-frais, fci31d2-ventes, frais-motif), docs/PLAN-RECONSTRUCTION-AVANCEMENT.md. Seule branche avec un diff sur achats-entite.js, ca3-entite.js ou banque-entite.js : claude/lot-fci-32-5, périmée (remplacée par FCI-32-6). Aucun fichier de config, convention-loyer.js ni jugerLoyers : aucun de ces fichiers n'est touché. Pris par le fil Chelsy (message du 29/12 01:12 UTC), non touchés : journal-entite.js, journal.js, od-fin.js, pieces-entite.js, liasse-entite.js, liasse-attente.json, lecteurs.json, bloc CHELSY de journal-entites.json ; sa réponse : « achats-entite.js et ca3-entite : libres ». Tests du lot regardés aussi : lot-fci-34-portefeuille-1 (relu « pro ») et lot-fci-34-attente-cg-2 touchent classement-provisoire, fci-34-471-2, fci31b2-annuels, fci31c1-pret ; ce lot part de main après leur mise en ligne, ou fusionne main avant la relecture du code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Base en lecture par SELECT ; scan lu dans OneDrive (lecture seule, vu à l'image) ; mails lus dans Outlook (lecture seule). Le rangement de l'avenant et des papiers trouvés hors base est un geste de Franck ou du robot, pas de ce lot."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lien forcé (refusé : statuts et compteurs inchangés, test qui compare ca3-entite-7 et ca3-entite-8) ; raison vraie remplacée par une fausse (test sur chaque raison, dont « aucune facture candidate » vraie) ; raison « lien à confirmer » qui citerait une facture restée reliée en fin de jugement (impossible après le point fixe « aurait pu payer », test qui le prouve) ; ordre non fixe (test à deux ordres) ; autre entité touchée (classement CHELSY et journal-fci comparés) ; classement lu d'une ancienne version (VERSION_BANQUE_ENTITE passée à banque-entite-15, vérifiée en ligne) ; montant réel dans le dépôt (tests aux valeurs inventées, contrôle --montants avant envoi)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert (avec sa fiche), puis recalcul du robot ; les jeux ca3-entite-7 et banque-entite-14 restent en base pour comparer."
+    }
+  },
+  "limites": "Point 4 non traité dans ce lot (hors code) : l'avenant n'est pas rangé en base, le lecteur de convention ne sait pas le lire, et la voie par l'attestation change un choix écrit de la config (familles []) qui demande l'accord de Franck ; repris au lot suivant. Le point 5 ne range aucune pièce : il les liste (tableau hors dépôt), les papiers trouvés hors base restent « à prouver ». ca3-entite.js l.268 (frais) et l.278 (débits hors achats) ne changent pas dans ce lot. RAISONS_CA3.causeManque (l.110) garde le texte fixe « TVA non lue » dans causes.possibles : non adapté dans ce lot, la raison ligne par ligne est dans causes.lignes."
+}

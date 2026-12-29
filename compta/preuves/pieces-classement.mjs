@@ -169,6 +169,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     for (const a of aRanger) if (r.rangees.has(a.y.id) || !a.y.modifie) noter(a.x, 'pdf', a.l);
     await cache.vider();
   }
+  await reparerDepuisMemoire(versions.lecture, appel, log); // lot textes-complets-1 : après le dernier cache.vider
   log(`pièces lues rangées en base (lot 14) : ${rb.envoyees} envoyées, ${rb.rangees} rangées, ${rb.refusees} refusées, ${rb.textes} textes gardés, ${rb.sansDate} sans date de modification, ${rb.erreurs} envoi(s) en erreur`);
   bilan('pièces des biens', t0, { listées: cp.listes, 'déjà en base': cp.enBase, téléchargées: cp.telecharges, relues: cp.relus, OCR: cp.ocr, injoignables: cp.injoignables });
   if (attendus.size) log(`scans en doute d'une autre année par leur nom : ${autreAnnee.length} listé(s), ${autreAnneeLus.length} lu(s), ${autresInjoignables} injoignable(s)`);
@@ -329,6 +330,18 @@ export function ecartsJugePieces(ep, n) {
   const h = ep?.jp?.horsRegle;
   if (!Array.isArray(h) || h.length) e.push(`${Array.isArray(h) ? h.length : n} ligne(s) classée(s) hors règle (ni règle de lien écrite, ni raison de la liste fermée config/pieces-juge.json)`);
   return e;
+}
+
+/**
+ * Lot textes-complets-1 : textes rangés incomplets réparés par l'appli depuis les lectures complètes que ce robot a déjà gardées (même
+ * version de lecture) ; panne (402, délai, base) écrite au journal, le passage continue. Journal : nombres seulement.
+ * @param {string} version @param {(q: string, corps?: any) => Promise<any>} appel @param {(l: string) => void} log
+ */
+export async function reparerDepuisMemoire(version, appel, log) {
+  const r = await appel('op=piecesrobot', { fichiers: [], version_lecture: version }).catch(() => null), x = r && r.reparation;
+  if (!x || x.ok !== true) { log(`réparation des textes non faite (${x && typeof x.raison === 'string' ? x.raison.slice(0, 40) : 'appel en panne'}) : refaite au passage suivant`); return null; }
+  log(`textes réparés depuis la mémoire : ${x.repares} ; non réparés : ${x.non_repares} (autre version ${x.autre_version}, pages non lues ${x.pages_non_lues}, sans lecture gardée ${x.sans_lecture}) ; déjà complets : ${x.deja_complets} ; restants : ${x.restants}`);
+  return x;
 }
 
 /**

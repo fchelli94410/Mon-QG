@@ -9,7 +9,7 @@ import { comparer } from '../faits/journal-entite.js';
 import { causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
-export const VERSION_FEC_COMPTES = 'fec-comptes-6'; // lot causes-pret-expliquees-1 : liste de pièces d'une cause (tableaux des prêts)
+export const VERSION_FEC_COMPTES = 'fec-comptes-7'; // fusion : lot causes-pret-expliquees-1 (liste de pièces d'une cause, tableaux des prêts) et lot a-part-1, tous deux en 6
 export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
@@ -35,16 +35,17 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
   const vues = new Set(), solde = (/** @type {string} */ c) => (journal.balance[c] ? journal.balance[c].solde : 0);
   const remplaces = new Set(Object.values(cfg.comptes).map(String));
   if (cfg.carte && solde(cfg.carte) === 0) remplaces.add(String(cfg.carte));
+  const aPart = cfg.non_rattache ? String(cfg.non_rattache.compte) : null, au108 = (/** @type {any} */ c) => remplaces.has(String(c)) || String(c) === aPart; // lot a-part-1 : dépenses mises à part, relues au 108
   const lignes = journal.ecritures.flatMap((/** @type {any} */ e) => {
     if (!e || typeof e.source !== 'string' || !e.source || vues.has(e.source)) throw new Error('journal de l\'appli : source d\'écriture absente ou en double');
     vues.add(e.source);
     if (!dateOk(e.date) || !e.date.startsWith(`${an}-`) || !Array.isArray(e.lignes) || !e.lignes.length) throw new Error('journal de l\'appli : écriture illisible ou hors de l\'exercice');
     if (!e.lignes.every((/** @type {any} */ y) => y && /^\d{3,}$/.test(String(y.compte)) && montantsOk(y)) || total(e.lignes, net) !== 0) throw new Error('journal de l\'appli : écriture illisible ou déséquilibrée');
-    return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: remplaces.has(String(y.compte)) ? String(cfg.exploitant) : String(y.compte),
+    return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: au108(y.compte) ? String(cfg.exploitant) : String(y.compte),
       debit: y.debit, credit: y.credit, prouve: (y.statut === 'prouve' || y.statut === 'reliee') && (ouvertures || !e.source.startsWith('ouverture-')) })); // à-nouveau repris du cabinet = copie
   });
   const passage = [...remplaces].filter((c) => lignes.some((/** @type {any} */ l) => l.origine === c));
-  if (total(lignes.filter((/** @type {any} */ l) => l.compte === String(cfg.exploitant)), net) !== solde(cfg.exploitant) + passage.reduce((s, c) => s + solde(c), 0)) throw new Error('moteur faux : solde du compte de l\'exploitant changé par le remplacement');
+  if (total(lignes.filter((/** @type {any} */ l) => l.compte === String(cfg.exploitant)), net) !== solde(cfg.exploitant) + (aPart ? solde(aPart) : 0) + passage.reduce((s, c) => s + solde(c), 0)) throw new Error('moteur faux : solde du compte de l\'exploitant changé par le remplacement');
   // un 512 qui n'est pas soldé par le virement de clôture : banque non contrôlée, même si le journal ne le dit pas
   return { lignes, passage, ouverts: Object.values(cfg.comptes).filter((c) => solde(String(c)) !== 0).length };
 }

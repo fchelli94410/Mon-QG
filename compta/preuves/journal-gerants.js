@@ -16,7 +16,7 @@ import { partsAutresLots } from './journal-gerants-lots.js';
 import { RESERVE_REFACTURE, depensesReliees, refacturations } from './journal-gerants-pieces.js';
 import { doutesCharge, doutesLoyer, moisPayes } from './journal-gerants-mois.js';
 import { dernierMoisSolde, honorairesJustes, tvaJuste, virementsRelies } from './journal-gerants-solde.js';
-import { RESERVE_OUVERTURE, ouvertureGerant } from './journal-gerants-ouverture.js';
+import { RESERVE_OUVERTURE, ouvertureGerant, ouvertureRegleeAvant } from './journal-gerants-ouverture.js';
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
@@ -28,7 +28,7 @@ const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../confi
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 // lot d6-gerant-havre-1 : compte d'attente, une seule source (le réglage) ; l'appelant le passe pour l'activer
 const ATTENTE = req('../../config/journal-entites.json').lmnp.attente;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-14'; // lot intermediaires-papier-1 : fait « ouverture_reprise » ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-15'; // lot soldes-tiers-1 : fait « ouverture_reglee_avant » (15) ; lot intermediaires-papier-1 : fait « ouverture_reprise » ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -186,7 +186,7 @@ function compteCourant({ aStatuer, jeu, parMois, soldes, bq, e, id, partPrivee, 
 function famille(id, e) {
   const { an } = e, g = CFG.gerants[id], source = SOURCES.find((/** @type {any} */ s) => s.id === id), jeu = (e.jeux || {})[id];
   /** @type {any} */ const f = { famille: id, gerant: true, etat: 'complete', raisons: [], lignes: 0, net: 0, ecrites: 0, partagees: 0, compensees: 0, deja_au_467: 0, ecartees: 0, en_attente: 0, net_ecrit: 0, net_deja: 0, net_ecarte: 0, net_attente: 0,
-    lectures: 0, soldes: null, attendu: null, ouverture_reprise: false, causes: [], biens: [String((source && source.faits.bien) || id)] };
+    lectures: 0, soldes: null, attendu: null, ouverture_reprise: false, ouverture_reglee_avant: false, causes: [], biens: [String((source && source.faits.bien) || id)] };
   /** @type {any[]} */ const od = [], ecartees = [], aStatuer = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['comptes rendus du gérant non écrits'] }, od: [], ecartees: [], attente: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
@@ -343,7 +343,10 @@ function famille(id, e) {
     else if (!s.suivi) f.causes.push('soldes imprimés non suivis sur les 12 mois : solde attendu non calculé');
     else if (!solde) f.causes.push('ouverture à reprendre des à-nouveaux : solde du 1er janvier non réglé l\'année d\'avant');
     else if (repris) f.causes.push('ouverture du compte du gérant à vérifier : à-nouveaux absents, ou solde repris alors qu\'il a été réglé l\'année d\'avant');
-    else f.attendu = f.net - f.net_ecarte - f.net_deja - somme(bq.gerant, (u) => u.montant) + p.montant;
+    else {
+      f.attendu = f.net - f.net_ecarte - f.net_deja - somme(bq.gerant, (u) => u.montant) + p.montant;
+      f.ouverture_reglee_avant = ouvertureRegleeAvant({ an, debut: s.debut, virements: s.virements, payes: p.payes, banque: e.banque, classement: e.classement, motif: motifDe(id), delai: Math.max(CFG.delai_virement_jours, g.recapitulatif.delai_jours) });
+    }
     if (p && !p.complet) incomplet('virements du gérant et récapitulatifs non tous rapprochés');
   }
   else if (!s.suivi) f.causes.push('soldes imprimés non suivis sur les 12 mois : solde attendu non calculé');

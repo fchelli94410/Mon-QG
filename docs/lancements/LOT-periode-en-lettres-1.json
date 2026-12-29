@@ -1,0 +1,129 @@
+{
+  "lot": "periode-en-lettres-1",
+  "demande": [
+    "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « période non lue alors que la facture est en base = défaut de lecture = code ».",
+    "Même fil, 29/12 7 h 11 UTC : « Pour les 98 mises à part, corrige d'abord les causes de code. »"
+  ],
+  "existant": "Mesure en base (lecture seule, 29/12 ~8 h 30 UTC) : charges payées d'avance 2025, pièces mises à part ; 19 ont la raison « période absente : écrite en toutes lettres, non lue » (compta/preuves/charges-avance.js:97, motif EN_LETTRES) : periodesImprimees ne lit que « jj/mm/aaaa au jj/mm/aaaa ». Formes vues dans leurs textes : « du 1er au 30 septembre 2025 » (même mois, mois et année une fois à la fin : 13 pièces d'abonnement internet) ; « 01 novembre au 01 décembre 2025 » (année une fois à la fin, mois du début avant celui de la fin : 4 appels du syndic) ; « 1er janvier 2025 au 31 décembre 2025 » (tout écrit : 1 assurance) ; « du 16 au 31 décembre inclus » sans année (avis des impôts, phrase d'explication, pas la période de la pièce : 1). tests/compta-lotA24d.test.js:66 fige qu'une période en lettres n'est pas lue ([]) : à changer avec un commentaire. papier.js lit des mois en lettres pour une autre règle (regle.periode), non réutilisable ici (autre forme de sortie).",
+  "preuve_de_fin": "tests/periode-en-lettres-1.test.js vert (valeurs inventées) ; tests voisins (compta-lotA24d, charges-avance, fin-lmnp) verts sauf échecs d'environnement d'avant ; relecture indépendante « pro » ; mesuré en base avant le lot (29/12) : raison « écrite en toutes lettres » 19, mises à part 98, retenues 4, finies 45 ; après le calcul LMNP 2025 suivant, ces quatre nombres sont MESURÉS de nouveau et donnés (attendu, non promis : 19 → 1, mises à part 98 → 80 au moins (une pièce lue peut rester à part pour une autre raison) ; les pièces lues passent aux contrôles suivants).",
+  "cas_reels": [
+    {
+      "cas": "Période « du 1er au 30 septembre 2025 » : jour de début seul, mois et année écrits une fois à la fin",
+      "attendu": "lue du 2025-09-01 au 2025-09-30 (le même mois et la même année valent pour les deux jours : lecture de la phrase, pas une déduction)",
+      "piege": false
+    },
+    {
+      "cas": "Période « 01 novembre au 01 décembre 2025 » : année écrite une fois, mois du début avant celui de la fin",
+      "attendu": "lue du 2025-11-01 au 2025-12-01",
+      "piege": false
+    },
+    {
+      "cas": "Période « 1er janvier 2025 au 31 décembre 2025 » : tout écrit",
+      "attendu": "lue du 2025-01-01 au 2025-12-31",
+      "piege": false
+    },
+    {
+      "cas": "Phrase « du 16 au 31 décembre inclus » sans aucune année",
+      "attendu": "non lue : la pièce garde la raison « période absente : écrite en toutes lettres, non lue »",
+      "piege": true
+    },
+    {
+      "cas": "Période en lettres dont le mois du début vient après celui de la fin avec une seule année (« 1er décembre au 31 janvier 2026 »)",
+      "attendu": "non lue (l'année du début n'est pas écrite) : raison « écrite en toutes lettres » gardée",
+      "piege": true
+    },
+    {
+      "cas": "Date impossible ou période de plus de 366 jours écrite en lettres (« 31 février 2025 au 1er mars 2025 »)",
+      "attendu": "période illisible (null), comme une date en chiffres impossible",
+      "piege": true
+    },
+    {
+      "cas": "Même période écrite en chiffres et en lettres dans le texte",
+      "attendu": "une seule période (pas « plusieurs périodes »)",
+      "piege": true
+    },
+    {
+      "cas": "Deux périodes en lettres différentes dans le texte",
+      "attendu": "deux périodes lues : raison « plusieurs périodes » comme en chiffres",
+      "piege": false
+    },
+    {
+      "cas": "Mois abrégé avec point (« 1er sept. au 30 sept. 2025 »)",
+      "attendu": "lue du 2025-09-01 au 2025-09-30",
+      "piege": false
+    },
+    {
+      "cas": "Texte sans période, avec une date isolée en lettres (« le 12 mars 2025 »)",
+      "attendu": "aucune période lue (liste vide), comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Une période en lettres lue et un autre fragment en lettres non lu dans le même texte (« du 1er au 30 septembre 2025 » puis « du 16 au 31 décembre inclus »)",
+      "attendu": "raison « période absente : écrite en toutes lettres, non lue » gardée : rien ne disparaît sans bruit",
+      "piege": true
+    },
+    {
+      "cas": "Une période en chiffres et une phrase en lettres non lue dans le même texte",
+      "attendu": "comportement d'avant : raison « écrite en toutes lettres » gardée",
+      "piege": true
+    },
+    {
+      "cas": "Phrase d'explication avec une année qui n'est pas la période facturée (« prochaine échéance du 1er au 31 janvier 2026 ») à côté de la vraie période",
+      "attendu": "deux périodes lues : « plusieurs périodes », mise à part ; seule, elle serait lue comme en chiffres : risque accepté, identique aux dates en chiffres",
+      "piege": true
+    },
+    {
+      "cas": "Formes d'écriture : « 1ᵉʳ » en exposant, « 1 er », majuscules, mois sans accent (« decembre », « aout »), « jusqu'au » avec l'une ou l'autre apostrophe, « à », « a » sans accent, « - », « inclus »",
+      "attendu": "lues comme la forme ordinaire",
+      "piege": false
+    },
+    {
+      "cas": "Formes d'OCR abîmées : « ler » au lieu de « 1er », texte collé (« 30septembre2025 »), mois coupé en fin de ligne (« sep-\\ntembre »), forme mixte « 1er au 30/09/2025 », mois « jui. » ambigu",
+      "attendu": "non lues ; raison et comptes comme avant le lot",
+      "piege": true
+    },
+    {
+      "cas": "Année sur deux chiffres en lettres (« 1er sept. au 30 sept. 25 ») et jour impossible (« 1er au 31 septembre 2025 »)",
+      "attendu": "année sur deux chiffres : non lue, raison « écrite en toutes lettres » gardée ; jour impossible : période illisible (null)",
+      "piege": true
+    },
+    {
+      "cas": "Année écrite au début seulement (« 1er janvier 2025 au 31 mars »)",
+      "attendu": "non lue : la raison « période absente : écrite en toutes lettres, non lue » est gardée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte absent ou incomplet : inchangé (« texte absent », « texte incomplet »), rien n'est lu en lettres ; mois non reconnu ou année manquante : période non lue, raison « écrite en toutes lettres » gardée ; date impossible : période illisible.",
+    "service_sature": "Aucun appel extérieur dans ce lot : la lecture se fait sur les textes déjà rangés passés au module ; base saturée au calcul de la liasse = comportement d'avant (liasse non rangée, jamais un faux vert).",
+    "donnee_absente": "Aucune pièce ou aucun texte : liste vide, mêmes sorties qu'avant."
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a068185a4ac803a4d puis a2a6c83d1b4276edc (neufs, ni auteurs ni relecteurs du code)",
+    "verdict": "pro",
+    "avis": "Premier avis « non, pro une fois ajoutés » : fragment en lettres non lu à côté d'une période lue (raison gardée), même cas avec des chiffres, phrase d'explication datée = risque accepté identique aux chiffres avec test « plusieurs périodes », formes à figer (exposant, « 1 er », « ler », majuscules, sans accent, OCR collé, mois coupé, jusqu'au/à/-/inclus, forme mixte, année sur deux chiffres, « jui. », jour impossible), nombres mesurés et non promis : tout ajouté. Second avis « pro » : les cinq demandes sont portées ; corrigé « 80 au moins » (une pièce lue peut rester à part) ; ajouté le cas de l'année écrite au début seulement (non lue) et « a » sans accent. Lecture de la pièce, aucune année reconstituée, aucune règle comptable changée."
+  },
+  "refus_precedents": "Règle « date de livraison » des charges d'avance refusée le 29/12 (refaire-zero/preparation/charges-avance-sans-periode-2912.md) : ce lot ne change aucune règle comptable, il lit une période imprimée sur la pièce. Sur cette fiche : premier avis « non » (cas manquants), corrigé avant le commit ; second avis « pro ».",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "causes-pret-expliquees-1 et textes-complets-1 remis au fil d'envoi ; mesure en base faite avant la fiche."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/charges-avance.js (141 lignes) et ses tests : aucun autre fil n'y travaille (fil Recettes : plateformes, conciergeries, dettes, mises à part a-part-1 hors de ce fichier)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune écriture nouvelle : la fin d'année range comme avant base-liasse ; lecture des textes déjà passés au module."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Période lue à tort : seules deux formes sont lues (jour seul puis mois et année partagés ; jour et mois, année écrite une fois à la fin avec mois du début au plus celui de la fin, ou tout écrit) ; tout fragment en lettres restant non lu garde la raison ; année absente, sur deux chiffres ou à reconstituer = non lue ; même garde de 366 jours et de date valide qu'en chiffres ; phrase d'explication datée = risque identique aux chiffres, accepté et testé (plusieurs périodes) ; retenues avant/après données au relecteur."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; la liasse suivante revient à l'état d'avant (raison « écrite en toutes lettres »)."
+    }
+  }
+}

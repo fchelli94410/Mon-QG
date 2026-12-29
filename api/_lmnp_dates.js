@@ -527,3 +527,29 @@ export function anneesDemandees(texte, doc = {}) {
   }
   return [...ans];
 }
+
+// 05/12 (audit 12, m2/m4) : année portée par le dossier (« LMNP25 », « 2025 », « Revenus 2025 ») ; null = dossier permanent du bien
+export const anneeDuDossier = (chemin) => {
+  for (const s of String(chemin || '').split('/').reverse().map((x) => nfc(x).trim())) {
+    const m = /^LMNP\s?(\d\d)$/i.exec(s) || /^(?:(?:revenus|exercice|ann[ée]e)\s+)?(20\d\d)$/i.exec(s);
+    if (m) return m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
+  }
+  return null;
+};
+/**
+ * 29/12 (lot papier-sans-date-1) : année écrite dans un dossier que les réglages construisent avec {an} (« FRAIS {an} »), sous-dossiers compris.
+ * null : dossier fixe, inconnu, ou déjà compris par anneeDuDossier (« Revenus 2026 », lu par plusieurs groupes : règle d'avant).
+ * @param {any} soc @returns {(dossier: any) => number | null}
+ */
+export function anneeDossierDe(soc) {
+  const modeles = soc.groupes.flatMap((/** @type {any} */ gr) => [...gr.dossiers, ...gr.docs.flatMap((/** @type {any} */ d) => d.dossiers || [])]).filter((/** @type {any} */ d) => typeof d === 'function');
+  return (dossier) => {
+    const chemin = String(dossier || '').normalize('NFC');
+    if (anneeDuDossier(chemin) !== null) return null;
+    for (const a of new Set((chemin.match(/20\d\d/g) || []).map(Number))) for (const m of modeles) {
+      // l'année qui change avec la vue, jamais une année fixe du même chemin (« 2021-2026/FRAIS {an} »)
+      if ([a - 1, a, a + 1].some((v) => { const x = String(m(v)).normalize('NFC'); return x.split(String(a)).length > String(m(v + 20)).split(String(a)).length && (chemin === x || chemin.startsWith(`${x}/`)); })) return a;
+    }
+    return null;
+  };
+}

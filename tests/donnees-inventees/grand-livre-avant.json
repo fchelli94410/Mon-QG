@@ -277,7 +277,7 @@
  },
  "lmnp_csv": "﻿Grand livre de contrôle 2031, brouillon\r\nJournal calculé le;2032-01-05T10:00:00Z\r\nLimite;La référence est celle du journal : elle ne prouve pas qu’une pièce existe.\r\nLimite;Changés après la date du calcul, ceux-ci ne sont pas vus : à-nouveaux, journal de banque, tableaux de prêt, plateformes, gérants, conciergerie, autre profil, pièces, réglages de TVA et de taxe de séjour.\r\nRéserves ouvertes;validation-dans-un-autre-lot, plateformes-incompletes (2)\r\nLignes à prouver;1\r\nÉcritures refusées, absentes d’ici;0\r\n\r\nCompte;Intitulé;Date;Journal;Écriture;Origine;Référence;Libellé;Tiers;Débit;Crédit;Solde;Statut;Raison\r\n108000;COMPTE DE L'EXPLOITANT;01/01/2031;AN;AN-000001;à-nouveau;AN2031;À-nouveaux;;700,00;0,00;700,00;prouvé;\r\n108000;COMPTE DE L'EXPLOITANT;01/01/2031;AA;AA-000001;écriture de l’appli;passage;passage;;0,00;90,00;610,00;prouvé;\r\n108000;Total COMPTE DE L'EXPLOITANT;;;;;;;;700,00;90,00;610,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;01/01/2031;AN;AN-000001;à-nouveau;AN2031;À-nouveaux;;0,00;700,00;-700,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;Prêt un;60,00;0,00;-640,00;prouvé;\r\n164120;Emprunts auprès des établissements de crédit;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;Prêt deux;40,00;0,00;-600,00;prouvé;\r\n164120;Total Emprunts auprès des établissements de crédit;;;;;;;;100,00;700,00;-600,00;prouvé;\r\n471000;Comptes d'attente;02/03/2031;BQ1;BQ1-000002;ligne de relevé;r|2;\"'=SOMME(A1) ; \"\"carte\"\" suite\";;150,00;0,00;150,00;à prouver;aucune pièce reliée\r\n471000;Comptes d'attente;02/03/2031;OD;OD-000001;écriture de l’appli;partage;partage;;0,00;100,00;50,00;prouvé;\r\n471000;Comptes d'attente;31/12/2031;OD;OD-000002;écriture de l’appli;solde;solde;;0,00;50,00;0,00;prouvé;\r\n471000;Total Comptes d'attente;;;;;;;;150,00;150,00;0,00;1 à prouver;\r\n512010;Banque BRED;01/01/2031;AA;AA-000001;écriture de l’appli;passage;passage;;90,00;0,00;90,00;prouvé;\r\n512010;Banque BRED;02/03/2031;BQ1;BQ1-000001;ligne de relevé;r|1;LOYER;;400,00;0,00;490,00;prouvé;\r\n512010;Banque BRED;02/03/2031;BQ1;BQ1-000002;ligne de relevé;r|2;\"'=SOMME(A1) ; \"\"carte\"\" suite\";;0,00;150,00;340,00;prouvé;\r\n512010;Total Banque BRED;;;;;;;;490,00;150,00;340,00;prouvé;\r\n706100;LOYERS ARLES;02/03/2031;BQ1;BQ1-000001;ligne de relevé;r|1;LOYER;;0,00;400,00;-400,00;prouvé;\r\n706100;Total LOYERS ARLES;;;;;;;;0,00;400,00;-400,00;prouvé;\r\n999000;;31/12/2031;OD;OD-000002;écriture de l’appli;solde;solde;;50,00;0,00;50,00;prouvé;\r\n999000;Total 999000;;;;;;;;50,00;0,00;50,00;prouvé;\r\n",
  "journal_lmnp": {
-  "version": "journal-3",
+  "version": "journal-4",
   "an": 2031,
   "ecritures": [
    {
@@ -576,7 +576,7 @@
   }
  },
  "journal_societe": {
-  "version": "journal-3",
+  "version": "journal-4",
   "an": 2031,
   "ecritures": [
    {
@@ -918,7 +918,7 @@
  },
  "jeu_societe": {
   "regle": "journal inventé",
-  "version_code": "journal-3",
+  "version_code": "journal-4",
   "entite": "ZETA",
   "sources": {},
   "ecritures": [

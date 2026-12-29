@@ -1,0 +1,142 @@
+{
+  "lot": "FCI-32-9",
+  "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-32-9, suite de FCI-32-8)",
+  "relecteur": "agent relecteur indépendant neuf (relecture des essais rejoués sur la fusion, base..5af80934, lecture seule, 29/12/2026), autre que l'auteur, que l'auteur de la fusion, que l'auteur des essais et que les relecteurs précédents ; relecture de la fusion c9ac67fe « pro » (docs/lots/LOT-FCI-32-9-fusion-relecture.md), relecture 2 « pro » sur base..c17fe8f4 (docs/lots/LOT-FCI-32-9-relecture.md), relecture 1 « non » (docs/lots/LOT-FCI-32-9-relecture-1.md) corrigée dans e20860f5",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8de3354809badf684511429b7620573347e0295f",
+  "relu": "5af80934fd8014260d272084ed496bb0c0bf8715",
+  "rapport": "docs/lots/LOT-FCI-32-9-essais-relecture.md",
+  "rapport_sha256": "c76433b9f1a1aa46a8d5d4e4e82d674673457b09f0f7307263710532fcdc0d79",
+  "refus": [
+    {
+      "raison": "Relecture 1 du code (rapport docs/lots/LOT-FCI-32-9-relecture-1.md, sur le commit des premiers essais du lot) : « non », 1 GRAVE : le test « la clé change avec la raison » ne calculait aucune clé (tests/fci-32-9.test.js) ; plus 3 MOYEN (test CHELSY en partie tautologique, date d'effet non revérifiable, preuve en ligne à faire) et 3 FAIBLE. Corrigés dans le commit « Lot FCI-32-9, relecture 1 : … » (test de la clé sur l'entrée réelle, CHELSY comparé à la sortie de la base, source de la date d'effet, pièce lue portée par le jeu) ; relu « pro » à la relecture 2, MOYEN 2 devenu FAIBLE 3, preuve en ligne restée MOYEN 1."
+    }
+  ],
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est ajoutée, changée ni retirée (fichier non touché par base..relu) ; le lot ne change que le texte des raisons des 12 loyers FCI de 2025 (classement et jeu TVA) ; aucun lien, statut, montant, preuve ni TVA comptée ne change (les loyers restent hors champ non prouvé, CGI art. 261 D-2°)",
+  "reste": [
+    "Lot qui dépend de FCI-32-8 (sa base) : il part avec lui ou après lui, jamais avant ; remise au fil Chelsy par le chef de lot (heure à noter).",
+    "Preuves en ligne 3 et 4 de la fiche (controle_en_ligne) : à faire au passage FCI 2025 qui suit la mise en ligne, en SELECT seulement.",
+    "Point 1 : lecture « verdict de comparaison = comparaison_ca3 » laissée au relecteur neuf de mercredi ; statut des trimestres gardé a-prouver.",
+    "Lien des 12 loyers toujours à confirmer (voie 1 ou 2 de la préparation hors dépôt, accord de Franck) ; familles [] gardé.",
+    "FAIBLE 1 de la relecture 2 : le classement provisoire de l'année en cours reçoit aussi le texte (vrai, sans partie attestation tant qu'aucune attestation de l'année n'est contrôlée) ; aucun cas ni test : au prochain lot.",
+    "FAIBLE 2 de la relecture 2 : le texte « regle » du jeu de classement ne décrit pas la nouvelle raison de la famille 6.",
+    "FAIBLE 3 de la relecture 2 : l'image de la dernière page du scan n'est pas gardée ; source hors dépôt et moyen de revérifier notés en config.",
+    "FAIBLE 4 de la relecture 2 : le test TVA compare le code neuf à lui-même ; la comparaison à ca3-entite-8 faite par le relecteur n'est pas gardée dans un test."
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du fil de répartition (étape 32, TVA FCI 2025, 29/12/2026 02:23 UTC), recopiée mot pour mot ; elle ne cite ni montant, ni nom, ni fichier réel (dépôt public ; texte et table des repères hors du dépôt : refaire-zero/fci/lot-32-7-demande.md).",
+        "fait": false,
+        "raison": "Demande recopiée mot pour mot dans la fiche de lancement ; chacun de ses points est repris ci-dessous. Fait hors ligne : point 1 (aucun code), point 2 (scan rangé, raison vraie, sans lien), relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba). Pas fait : les preuves en ligne 3 et 4 de la fiche (même passage du robot en banque-entite-16 et ca3-entite-9, jeux journal-fci et journal-chelsy comparés) et la remise au fil Chelsy (preuve 6). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      },
+      {
+        "demande": "1. Trimestres : garde le statut « a-prouver », ne touche pas à la ligne 312. Je lis « chaque trimestre à comparer : CA3 introuvable » comme le verdict de comparaison, déjà écrit dans comparaison_ca3. C'est ma lecture, pas un changement de critère : le relecteur neuf de mercredi la verra écrite et tranchera.",
+        "fait": true,
+        "preuve": "Aucun code pour ce point : compta/faits/ca3-entite.js l.311-312 inchangées (le diff base..relu du fichier ne touche que l.18, 26 et 284, vérifié par la relecture 2 ; test « 32-9 ligne 312 de ca3-entite.js inchangée ») ; statut des 4 trimestres gardé « a-prouver » ; comparaison_ca3 « à comparer : CA3 introuvable » déjà écrit sur les 4 trimestres et inchangé (essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md)). La lecture « chaque trimestre à comparer : CA3 introuvable = verdict de comparaison (comparaison_ca3) » est celle du fil de répartition : laissée au relecteur neuf de mercredi, jamais écrite comme critère coché. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "demande": "2. Loyers : prends la voie minimale, sans lien ni montant changé. Range le scan par lire_piece_jointe, puis écris la raison vraie : « avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer ». La TVA de ces lignes est la même dans les deux cas. N'utilise pas l'attestation comme preuve : elle est faite après coup et contredit l'avenant.",
+        "fait": false,
+        "raison": "Fait hors ligne : scan rangé par un seul appel lire_piece_jointe (fichier OneDrive) avant le commit de config ; empreinte rendue égale à celle de la préparation, pas de empreinte_non_gardee ; SELECT après : piece_lue:<empreinte> présente (objet, 1 nom, 1 fichier avec l'id OneDrive du scan, texte false), rangée après la fiche et avant le code (relecture 2). Code : compta/faits/banque-entite.js (raison de la famille 6, banque-entite-16), compta/faits/ca3-entite.js (reprise au jeu TVA à la place de « bail en attente », ca3-entite-9), api/_compta_faits_releves.js (une seule clé lue, piece_lue:<empreinte de config>), config/classement-entites.json (empreinte et date d'effet vue à l'image, avec leur source ; familles [] gardé). Aucun lien, montant, statut ni preuve changé ; l'attestation ne choisit que la forme du texte, jamais une preuve. essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : les 12 loyers portent la raison dictée (forme « attestation 2025 en base avec une autre date d'effet »), statut a-prouver, preuve null. Tests : tests/fci-32-9.test.js, 19 tests, 0 échec. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba). Pas fait : preuve en ligne 3 de la fiche (fin:classement-fci:2025 en banque-entite-16 et fin:tva-fci:2025 en ca3-entite-9 au même passage, 12 raisons vues). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      },
+      {
+        "demande": "3. Fais ce petit lot 32-9 tout de suite sur la base de 32-8, relu, et donne-le au fil Chelsy avant 22 h avec 32-8. S'il n'est pas « pro » à temps, 32-8 part seul.",
+        "fait": false,
+        "raison": "Fait : lot fait sur la base de FCI-32-8 relu (base 8de3354809badf684511429b7620573347e0295f) ; relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba), après une relecture 1 « non » (voir refus). Pas fait par cette fiche : la remise au fil Chelsy avec FCI-32-8 (preuve 6 de la fiche) revient au chef de lot ; l'heure de remise, ou « 32-8 parti seul » avec l'heure, sera notée par lui. Ce lot dépend de FCI-32-8 (sa base) : il part avec lui ou après lui, jamais avant."
+      },
+      {
+        "demande": "Consignes du lot (ajoutées par le chef de lot, hors du message d'origine) : aucun lien, aucun montant, aucun statut changé ; la raison est reprise dans le jeu TVA comme au lot FCI-32-8 ; le scan n'est jamais relu par le code (seul un fait d'existence est lu en base) ; aucune valeur déduite ; fichiers pris par le fil Chelsy non touchés (journal-entite.js, journal.js, od-fin.js, pieces-entite.js, liasse-entite.js, liasse-attente.json, lecteurs.json, bloc CHELSY de journal-entites.json) ; tests avant le code ; relecture par un autre agent ; aucun montant, nom, nom de fichier, chemin ni identifiant OneDrive réel dans le dépôt ; dans la fiche, les tests et les docs : repères [scan d'archives], [empreinte du scan], [date d'effet de l'avenant], [loyer mensuel] ; seule exception, en config (valeurs propres, test T13) : l'empreinte du scan et la date d'effet vue à l'image, avec leur source.",
+        "fait": true,
+        "preuve": "Aucun lien, aucun montant, aucun statut changé : essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md), 31 lignes jugées des familles 6, 12 et 15, statuts et preuves identiques, seules les raisons des 12 loyers changent ; jeu TVA : contrôle annuel, compteurs, totaux, cases, statuts des trimestres, comparaison_ca3 et entrées hors champ égaux. Raison reprise dans le jeu TVA comme au lot FCI-32-8 (partieAvenant, motif ancré). Scan jamais relu par le code : seule la clé piece_lue:<empreinte> est lue, texte-piece jamais lu (test « 32-9 fait lu en base », relecture 2). Aucune valeur déduite : la date d'effet de l'avenant est lue à l'image, écrite en config avec sa source (relecture 2 : lue, pas déduite). Fichiers du fil Chelsy non touchés : diff base..relu vide pour journal-entite.js, journal.js, od-fin.js, pieces-entite.js, liasse-entite.js, liasse-attente.json, lecteurs.json, journal-entites.json (relecture 2). Tests : tests/fci-32-9.test.js commité avec le code (l'ordre test puis code n'est pas prouvé par git) ; chaque cas réel essayé avant la relecture (docs/essais/LOT-FCI-32-9.json). Relecture par un autre agent : relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba). Dépôt public : seules valeurs réelles ajoutées, l'empreinte et la date d'effet en config, avec leur source (exception écrite) ; aucun montant, nom, chemin, nom de fichier ni id OneDrive dans les lignes ajoutées (relectures 1 et 2) ; tests aux valeurs inventées."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Les 12 débits mensuels FCI du loyer du bureau en 2025 (famille 6, compte de l'entrée « loyer »), scan rangé en base et attestation de l'exercice contrôlée dont l'effet lu diffère de la date d'effet de l'avenant vue à l'image et écrite en config.",
+        "fait": false,
+        "raison": "Fait hors ligne : essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : les 12 débits de la famille 6 de 2025 passent de RAISONS[6] à « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer » suivie de la même suite qu'avant ; statut a-prouver, preuve null ; jeu TVA : 12 causes « …, bail en attente » → « …, avenant signé rangé en base (…) : lien à confirmer », même place ; entrées hc non-prouve ; TVA, cases, statuts et écart inchangés. Test tests/fci-32-9.test.js « 32-9 cas 1 ». relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba). Pas fait : preuve en ligne 3 (même passage du robot). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      },
+      {
+        "cas": "Comment le code sait que l'avenant signé est rangé en base, sans relire le scan.",
+        "fait": true,
+        "preuve": "api/_compta_faits_releves.js : une seule clé lue, piece_lue:<empreinte de config>, par faits.lire (qg_etat) ; rangé = objet avec noms tableau non vide ; texte-piece jamais lu, scan jamais relu (test « 32-9 fait lu en base » : clés lues = [piece_lue:<empreinte>]). ca3-entite.js reconnaît la partie avenant par partieAvenant exportée de banque-entite.js (motif ancré au début, trois formes, année à 4 chiffres, fin « : lien à confirmer » puis « ; » ou fin de texte), test « 32-9 motif ancré » avec et sans chaque suite. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Scan non rangé (état du 29/12 avant le rangement), ou rangement échoué (lecture OCR en erreur, empreinte non gardée).",
+        "fait": true,
+        "preuve": "Test « 32-9 scan non rangé (ou rangement échoué) » : avenants absents, rangé false ou fiche illisible = RAISONS[6] et « bail en attente », aucun « rangé en base ». En réel, avant le rangement : aucune clé pour cette empreinte (SELECT du 29/12/2026). Rangement réussi du premier coup (aucune 2e lecture). relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Scan rangé, attestation de l'exercice absente, non contrôlée (a_prouver non vide, autre version du lecteur), ou effet non lu.",
+        "fait": true,
+        "preuve": "Test « 32-9 scan rangé, attestation absente, non contrôlée ou effet non lu » : forme « … (scan manuscrit, montant non lisible par programme) : lien à confirmer » ; reprise au jeu TVA (test « 32-9 TVA : formes égale et sans attestation reprises »). relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Attestation seule en base (scan non rangé).",
+        "fait": true,
+        "preuve": "Test « 32-9 attestation seule (scan non rangé) » : RAISONS[6], preuve null, a-prouver ; familles [] gardé en config (test « 32-9 config réelle FCI »). relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Scan rangé, attestation contrôlée dont l'effet lu est égal à la date d'effet de l'avenant écrite en config.",
+        "fait": true,
+        "preuve": "Test « 32-9 dates égales » : « …, attestation <an> en base : lien à confirmer », jamais « autre date d'effet » ; aucun lien. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Date d'effet de l'avenant absente ou illisible en config (pas AAAA-MM-JJ).",
+        "fait": true,
+        "preuve": "Test « 32-9 date d'effet de l'avenant absente ou mal formée en config » : absente, vide, jj/mm/aaaa, sans zéros, nombre = forme sans attestation. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Deux scans : la 2e copie d'archives (octets différents, autre empreinte) rangée, ou config qui liste deux empreintes.",
+        "fait": true,
+        "preuve": "Test « 32-9 empreinte de config » : liste de deux empreintes, majuscules, trop courte, null ou absente = entrée ignorée, raison actuelle ; une autre copie rangée (autre empreinte) sans effet (test « 32-9 fait lu en base »). relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Ordre des raisons : une entrée de documents de famille 6 existe sur le compte (convention lue, futur lot), ou la ligne est annulée, ambiguë, déjà reliée.",
+        "fait": true,
+        "preuve": "Test « 32-9 ordre des raisons » : une entrée de documents de famille 6 sur le compte = raison de jugerLoyers ; ligne reliée, annulée ou ambiguë gardée ; le texte remplace seulement RAISONS[6] en fin de chaîne, sur le compte de l'entrée qui porte l'empreinte et l'exercice jugé. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Autre entité : CHELSY a aussi un loyer du bureau (entrée convention-loyer, familles [6]) et aucune empreinte d'avenant en config.",
+        "fait": false,
+        "raison": "Fait hors ligne : classement CHELSY égal à la sortie du code de la base (test « 32-9 CHELSY », sortie figée calculée par banque-entite-15 ; mutation vue en échec par la relecture 2) ; 0 lecture de base (test « 32-9 aucune entrée avec empreinte (CHELSY) ») ; essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : 48 lignes du jeu classement-chelsy 2025 identiques hors version ; journal-entite.js non touché. Pas fait : jeu journal-chelsy 2025 comparé en montants et statuts au même passage du robot (preuve en ligne 4). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      },
+      {
+        "cas": "Lignes de la famille 6 sur un autre compte de FCI, ou d'un autre exercice que celui du classement.",
+        "fait": true,
+        "preuve": "Test « 32-9 ordre des raisons » : ligne de famille 6 sur un autre compte = RAISONS[6] ; ligne d'un autre exercice absente du jugement, inchangée. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "La demande d'origine du lot FCI-32-7 disait 11 loyers ; la base en porte 12 sur l'exercice.",
+        "fait": true,
+        "preuve": "Aucun code pour ce nombre ; essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : 12 lignes de la famille 6 en 2025 (pas 11), toutes changées de texte seulement. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Contrôle annuel et trimestres recalculés en ca3-entite-9 sur les mêmes entrées qu'en ca3-entite-8.",
+        "fait": false,
+        "raison": "Fait hors ligne : test « 32-9 TVA : « bail en attente » remplacé à la même place… » (valeurs, statuts, hc et écart égaux ; 12 raisons « le <date> » distinctes) ; la relecture 2 a lancé ca3-entite-8 (base) et ca3-entite-9 sur les mêmes données inventées : égales hors texte d'avenant (FAIBLE 4 : le test du dépôt n'en garde pas la trace) ; essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : 55 causes, 12 textes changés ; 51 raisons de la déductible de chaque côté, 12 changées, même place ; contrôle annuel, compteurs, totaux, cases, statuts des 4 trimestres, comparaison_ca3 et 21 entrées hc égaux. Pas fait : même comparaison au même passage du robot, en ligne (preuve 4). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      },
+      {
+        "cas": "Point 1 de la demande : statut des trimestres et ligne 312 de ca3-entite.js.",
+        "fait": true,
+        "preuve": "Aucun code : ca3-entite.js l.311-312 inchangées (diff vide sur ces lignes ; test « 32-9 ligne 312 de ca3-entite.js inchangée ») ; lecture écrite dans les rapports et ici comme « laissée au relecteur de mercredi », jamais comme critère coché. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+      },
+      {
+        "cas": "Jeu journal-fci 2025 qui lit le classement (journal-entite.js pris par le fil Chelsy, non touché).",
+        "fait": false,
+        "raison": "Fait hors ligne : journal-entite.js non modifié (diff base..relu vide) ; il ne lit du classement que colonnes, lignes et compteurs (relecture 2) ; essai réel en lecture seule (jeux FCI 2025 et CHELSY 2025 copiés de la base par SELECT, recalculés en mémoire, rien écrit en base ; montants, noms et identifiants hors du dépôt : refaire-zero/fci/lot-32-9-essai-reel.md) : statuts, preuves et montants des lignes du classement identiques, seules les raisons des 12 loyers changent. Pas fait : jeu journal-fci 2025 non rejoué en mémoire (autres jeux et lignes de N+1 absents de la copie) ; montants et statuts à comparer au même passage du robot, nombres à donner (preuve en ligne 4). Preuve en ligne pas encore faite : le lot n'est pas en ligne ; elle est décrite dans controle_en_ligne (MOYEN 1 de la relecture 2)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Fiche piece_lue illisible (pas un objet, noms absent ou vide) = scan tenu pour non rangé, raison actuelle gardée (test « 32-9 scan non rangé (ou rangement échoué) ») ; date d'effet de config illisible ou effet de l'attestation non lu = forme sans attestation (tests « 32-9 date d'effet… absente ou mal formée » et « attestation absente, non contrôlée ou effet non lu ») ; raison non reconnue par le motif ancré = « bail en attente » au jeu TVA (test « 32-9 TVA : formes égale et sans attestation reprises ») ; jamais « undefined » ni texte tronqué. Lecture du scan par lire_piece_jointe en erreur : non arrivé (un seul appel réussi, empreinte rendue). relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba).",
+      "service_sature": "Base muette pendant la lecture de piece_lue : erreur rendue, jamais « non rangé » (test « 32-9 panne : base muette pendant la lecture = erreur rendue » ; relecture 2 : aucun try, stockageQgEtat.lire lève l'erreur) ; le classement n'est pas recalculé pour ce passage, le jeu précédent reste actif (écriture en bloc existante, non changée) ; non rejoué en panne réelle. OneDrive ou OCR saturé au rangement : non arrivé. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba).",
+      "donnee_absente": "Empreinte absente de la config (CHELSY) : aucune lecture de base, raison actuelle (test « 32-9 aucune entrée avec empreinte (CHELSY) »). Scan non rangé : raison actuelle (test « 32-9 scan non rangé »). Attestation absente ou d'une autre version : forme sans attestation (test dédié). Jeu classement absent : code existant non changé (TVA non calculée, précédent gardé). Aucun 0, aucun montant ni date déduit ; le scan n'est jamais cité comme lu par programme. relu « pro » (docs/lots/LOT-FCI-32-9-relecture.md, relu c17fe8f4a46812a366fdc07cbe977cff131cd3ba)."
+    },
+    "tests": "tests/fci-32-9.test.js (nouveau, 19 tests, 0 échec) et les fichiers de tests dont la version attendue change : 17 fichiers, 270 tests, 0 échec (relecture 2, sur relu). npm test complet : 12 070 tests, 0 échec, 253 sautés à la relecture 1 (code d'avant les corrections de tests de la relecture 1) ; non relancé pour cette fiche : la recette le refait et bloque la mise en ligne s'il échoue. Chaque cas réel essayé avant la relecture : docs/essais/LOT-FCI-32-9.json, tous conformes.",
+    "retour_arriere": "git revert des commits de code du lot, avec sa propre fiche (CLAUDE.md, lot 15a) : versions banque-entite-15 et ca3-entite-8 redescendues, le passage suivant du robot réécrit les jeux classement et tva ; les jeux de ces versions restent en base pour comparer ; la pièce rangée (piece_lue) reste en base, sans effet si le code est retiré ; aucune autre donnée de base modifiée par le lot.",
+    "controle_en_ligne": "Après le passage FCI 2025 du robot qui suit la mise en ligne (FCI-32-8 en ligne avant ou avec ce lot), lire en SELECT seulement, sans rien modifier ni envoyer. (1) Même passage : jeu classement-fci:2025 en version banque-entite-16 ET jeu tva-fci:2025 en version ca3-entite-9 (une autre version de l'un des deux = preuve refusée). (2) Les 12 débits FCI de la famille 6 de 2025, par leur forme, sans montant : raison du classement qui commence par « loyer du bureau : avenant signé rangé en base (scan manuscrit, montant non lisible par programme), attestation 2025 en base avec une autre date d'effet : lien à confirmer », suivie de la même suite « ; … ligne de montant opposé … » qu'en banque-entite-15 ; statut a-prouver, preuve null ; dans le jeu TVA (rd, manque, controle_annuel.causes.lignes), « hors champ ou exonéré possible, non prouvé : loyer (<texte de config>), avenant signé rangé en base (…) : lien à confirmer » à la place de « …, bail en attente », même place, « le <date> » là où ca3-entite-8 l'écrivait. (3) Inchangés par rapport aux jeux banque-entite-15 / ca3-entite-8 du passage d'avant : statuts, preuves et compteurs du classement FCI ; collectée, déductible, cases, statuts des 4 trimestres (a-prouver), comparaison_ca3, entrées hc (non-prouve), gauche, droite, écart annuel et son statut, compteurs ; 55 lignes de causes. (4) Jeux journal-fci 2025 et journal-chelsy 2025 comparés à ceux du passage d'avant : montants et statuts égaux (nombres à donner dans le compte rendu) ; seuls les textes des 12 loyers FCI peuvent changer dans journal-fci. (5) Classement CHELSY 2025 : lignes, statuts, raisons et preuves inchangés, hors champ de version.",
+    "fusion": "Fusion sur la recette 7934d88a (fusion c9ac67fe, 2 parents : 8fc7247d et 7934d88a) : égale à la fusion automatique (git merge-tree) hors les 2 conflits ; conflit d'empreintes recalculées dans tests/classement-provisoire.test.js (banque-entite-16 gardée, empreintes refaites hors du test sur données inventées) et marqueurs retirés dans docs/PLAN-RECONSTRUCTION-AVANCEMENT.md ; essais FCI et CHELSY rejoués identiques ; relue « pro », 0 GRAVE (docs/lots/LOT-FCI-32-9-fusion-relecture.md). Les relectures précédentes restent dans docs/lots (LOT-FCI-32-9-relecture.md, LOT-FCI-32-9-relecture-1.md). Essais rejoués sur la fusion (docs/essais/LOT-FCI-32-9.json, code = c9ac67fe, commit 5af80934), identiques, relus « pro » (docs/lots/LOT-FCI-32-9-essais-relecture.md, relu 5af80934fd8014260d272084ed496bb0c0bf8715)."
+  }
+}

@@ -1,0 +1,146 @@
+{
+ "lot": "valider-ecran-3",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot valider-ecran-3)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d37bb3e35d02faa1f04cd8c16608aa6e228c511d",
+ "relu": "ec92533cad435344404e8d15b5264c4493d4bed6",
+ "rapport": "docs/lots/LOT-valider-ecran-3-relecture.md",
+ "rapport_sha256": "dc5764fa17dad8cfbc14a719d654723b031e6b418df53440ea6e0c749537b4e6",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant ni compte ne change",
+ "maquettes": "public/valider-annee.html : écran 3 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 3, « Prêt, avec des papiers attendus ». Le clic « Valider » est le lot d'après.",
+    "fait": true,
+    "preuve": "Écran 3 dessiné : lignes prouvées, papiers attendus, contrôles lus, effet du bouton (VE3-E1, captures 390 et 1440 regardées)"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Un papier attendu ne bloque pas. Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+    "fait": true,
+    "preuve": "Nombre et total rendus par la route, montrés tels quels ; un papier attendu ne bloque pas (VE3-E1, VE3-E2)"
+   },
+   {
+    "demande": "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année et entité lues dans l'adresse ; aucun nom, bien ni compte dans le code"
+   },
+   {
+    "demande": "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "VE3-E1 à 390 et 1440 ; relecture par un agent qui n'est pas l'auteur"
+   },
+   {
+    "demande": "Reprises de la relecture de valider-fraicheur-1 et de valider-ecran-1 : essais manquants (annulation de la trace retentée, écriture du journal ratée, fiche de validation illisible) ; au clavier, la barre du bas ne cache plus la ligne choisie.",
+    "fait": true,
+    "preuve": "Essais manquants ajoutés (VE3-T1 à VE3-T3) ; clavier : rien sous la barre du bas (VE3-E3)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Année prête avec des papiers attendus",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1, captures 390 et 1440 regardées : pastille, « 10 lignes prouvées sur 13 », barre et trois nombres lus, bouton grisé, « Le bouton arrive. »"
+   },
+   {
+    "cas": "Légende de la maquette : « 12 sans facture, par choix écrit », « 36 papier attendu »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1 : barre = lignes du grand livre seulement ; papiers et choix écrits dits à part, avec les mots de la route"
+   },
+   {
+    "cas": "Carte « Papier attendu »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1 : nombre et montant rendus, « pas prouvées », phrase de la maquette, « montant non mesuré », « hors motifs non mesurés » ; VE3-E2 : recherche non lue « Pas mesuré » ; flèche de la maquette retirée"
+   },
+   {
+    "cas": "Aucun papier compté mais un motif non mesuré (cas courant : opérations hors comptes suivis)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E2, capture regardée : motif et « montant non mesuré », ni « 0 ligne » ni « 0,00 »"
+   },
+   {
+    "cas": "Aucun papier attendu et aucun motif non mesuré",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E2 : pas de carte, « Aucune ligne comptée en papier attendu. »"
+   },
+   {
+    "cas": "Dépenses sans facture tranchées par choix écrit",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-3 et VE3-5 : nombre lu, absent = rien d'écrit, illisible = pas prêt (VE3-4)"
+   },
+   {
+    "cas": "Contrôlé par l'appli : les quatre phrases de la maquette",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-1 et VE3-2 : chaque champ lu faux, absent ou d'un autre jour retire les quatre coches ; champs lus présents dans la liste des exigences du juge"
+   },
+   {
+    "cas": "Aucun emprunt dans l'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-2 et VE3-E2 : « Aucun emprunt dans le journal. », sans coche, trois coches à l'écran"
+   },
+   {
+    "cas": "Emprunt réglé sans compte, donc absent du journal",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-1 : phrase « de chaque emprunt du journal », vue à l'écran"
+   },
+   {
+    "cas": "Un des contrôles absent, faux ou de forme inconnue alors que le jugement ne le dit pas",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-4 : « Contrôle non lu » dans le groupe de l'appli, seule ; absente dès qu'une autre raison existe"
+   },
+   {
+    "cas": "Ce que fait « Valider »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1 : trois phrases de la maquette avec l'année affichée, bouton grisé"
+   },
+   {
+    "cas": "Bouton touché, ou Entrée au clavier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1 : bouton forcé : aucun appel de plus, tous en GET"
+   },
+   {
+    "cas": "Heure du contrôle",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VFR-E1 et capture : « Journal calculé le … » et « Contrôlé en entier le … »"
+   },
+   {
+    "cas": "Voir le grand livre depuis l'écran prêt",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1 et capture : lien du grand livre, « À relire avant de valider »"
+   },
+   {
+    "cas": "Écran 2 et année validée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VAE-1 à VAE-E5 et VFR-10 verts ; seuls les milliers séparés changent (VAE-E1)"
+   },
+   {
+    "cas": "Au clavier, raison ou lien choisi en bas de page",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E3 : 26 touches Tab sur 24 raisons, jamais sous la barre du bas"
+   },
+   {
+    "cas": "Société, quelle que soit l’année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : api/_compta_valider.js : une société n'a pas d'heure de contrôle, donc pas « prêt » (VFR-9 et essais des sociétés de valider-lecture-2 verts)"
+   },
+   {
+    "cas": "Texte long, nombre à quatre chiffres, écran de 390",
+    "fait": true,
+    "preuve": "docs/essais/LOT-valider-ecran-3.json : VE3-E1, VE3-E2 et VAE-E2 : rien ne déborde à 390 ; VE3-5 : milliers séparés"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "VE3-1 et VE3-3 : contrôle absent, faux ou de forme inconnue : jamais « prêt »",
+   "service_sature": "aucune lecture de plus ; base en panne : 503 et phrase",
+   "donnee_absente": "VE3-E2 : recherche non lue : « Pas mesuré », jamais 0"
+  },
+  "tests": "npm test du 28/12/2026 sur 3d15b7478 : 12071 tests, 11817 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : la page redit la phrase datée du lot d'avant ; rien n'est écrit en base",
+  "controle_en_ligne": "Lecture seule : page « Valider l'année » 2025 et 2026 : mêmes raisons qu'avant, bouton grisé",
+  "reste": [
+   "Majuscule des motifs"
+  ]
+ }
+}

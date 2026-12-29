@@ -140,3 +140,12 @@ test('factures-dites-1 : trop tôt, autres liens, autre banque, liens suivants a
   const o = { factures: demande(VF()) }; await essai({ ...o, maintenant: () => '2032-04-04T21:00:00.000Z' });
   assert.deepEqual((await essai({ ...o, maintenant: () => '2032-04-04T22:30:00.000Z' }))[0], ['factures-de-l-exercice-lues'], '5 avril à Paris : 95 jours passés');
 });
+
+test('lot factures-delai-1 : journal arrêté tôt (banque absente), liste encore en route : le code d\'arrêt sort, avec la réponse de la liste', async () => {
+  const b = await base(); await b.depot.etatEcrire(`base-banque:${AN}`, null);
+  /** @type {(v: any) => void} */ let finir = () => {}, rendu = false;
+  const p = lancer(b, { ...TARD, factures: () => new Promise((ok) => { finir = ok; }) }).then((r) => { rendu = true; return r; });
+  for (let i = 0; i < 200; i++) await new Promise((ok) => setImmediate(ok));
+  assert.equal(rendu, false); finir({ reponse: { ok: false, code: 'trop-long' }, valeur: null });
+  const r = await p; assert.equal(r.ok, false); assert.equal(r.code, 'banque-absente'); assert.deepEqual(r.factures, { ok: false, code: 'trop-long' });
+});
