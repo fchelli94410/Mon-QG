@@ -1,0 +1,67 @@
+{
+ "lot": "fin-de-mois-1",
+ "objet": "Deux essais faux en fin de mois ou en début d'année ne bloquent plus la mise en ligne de la nuit",
+ "auteur": "Claude Opus (fil Vercel)",
+ "relecteur": "agent indépendant a806e39c7357e3ee5 (sonnet)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "295094e3f999c33382d03fe7a83e23e57f28c52e",
+ "relu": "f6e4bd7d83f377eafda86ac2182218c20dcd0590",
+ "rapport": "docs/lots/LOT-fin-de-mois-1-relecture.md",
+ "rapport_sha256": "6c66a718cd9f0608f4263330c3c9f1faaa4d4ba61d8ba2c0dd6a84db2ea87374",
+ "fin": {
+  "points": [
+   {
+    "demande": "« pour les mise en ligne fais une part jour » : la mise en ligne de la nuit ne doit pas être bloquée par un essai faux seulement à certaines dates (fin de mois, début d'année)",
+    "fait": true,
+    "preuve": "tests/huit-jours.test.js et tests/boites-lues.test.js verts, horloge avancée à sept dates du 29/12/2026 au 15/06/2027"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "29 décembre, tâche dans trois jours (1er janvier) : 3 tâches ce mois, 4 cette semaine",
+    "fait": true,
+    "preuve": "tests/huit-jours.test.js, « C122 (R1) » vert, horloge au 29/12/2026 ; « ECR21 à dates fixes » : 2, 4, 2, 2"
+   },
+   {
+    "cas": "Milieu de mois, J+6 dans le même mois",
+    "fait": true,
+    "preuve": "« ECR21 à dates fixes » au 15/12 : 2, 4, 6, 6 ; rouge quand le calcul est changé exprès (J+7 au lieu de J+6)"
+   },
+   {
+    "cas": "Fin d'année, J+6 dans l'année suivante",
+    "fait": true,
+    "preuve": "« C122 (R1) » vert, horloge aux 30 et 31/12/2026"
+   },
+   {
+    "cas": "Début d'année : la seule case « mail » manquante n'a pas de date limite, boîte en panne depuis 400 jours",
+    "fait": true,
+    "preuve": "tests/boites-lues.test.js vert, horloge aux 01/01 et 15/01/2027"
+   },
+   {
+    "cas": "Le reste de l'année : des cases « mail » manquantes avec date limite",
+    "fait": true,
+    "preuve": "tests/boites-lues.test.js vert à la date du jour et au 15/06/2027, exigence jouée dès qu'une case datée manque"
+   },
+   {
+    "cas": "Dates fixes jouées sur le vrai calcul : 15/12/2026, 29/12/2026 et 28/02/2027 ; tâches en retard, du jour, à J+3, J+6 (comptée dans la semaine), J+7 (exclue) et J+10",
+    "fait": true,
+    "preuve": "« ECR21 à dates fixes » : trois dates, quatre nombres exacts, vert"
+   },
+   {
+    "cas": "Dernier jour du mois, échéance due le lendemain, déjà montrée dans la colonne du jour",
+    "fait": true,
+    "preuve": "« ECR21 à dates fixes » : colonne du 31/12 tirée de colonnes(), 1, 1, 0, 0, vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "« C122 (R1) » : une valeur nulle exige les quatre nulles",
+   "service_sature": "sans objet : base en mémoire, aucun service appelé",
+   "donnee_absente": "tests/boites-lues.test.js vert au 01/01/2027, sans case datée manquante"
+  },
+  "tests": "Suite complète au passage 52405829627 : 11 826 réussis, 1 échec (celui corrigé ici) ; les deux fichiers changés rejoués : 42 réussis, 0 échec ; suite complète rejouée par la recette avant toute mise en ligne",
+  "retour_arriere": "git revert du lot : essais seulement, Vercel ne construit rien pour lui",
+  "controle_en_ligne": "Les deux fichiers verts avec l'horloge avancée aux 29, 30 et 31/12/2026, 01/01, 15/01, 28/02 et 15/06/2027. En ligne : le passage de la nuit publie."
+ }
+}
