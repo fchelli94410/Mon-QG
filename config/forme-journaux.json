@@ -1675,6 +1675,7 @@
     ".ecritures[].pieceManque.cas",
     ".ecritures[].pieceManque.compte",
     ".ecritures[].pieceManque.papier",
+    ".ecritures[].pieceManque.raison_origine",
     ".ecritures[].pieceManque.recherche",
     ".ecritures[].source",
     ".regle",

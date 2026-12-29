@@ -17,8 +17,8 @@ import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { rangerOuvertureEntite } from '../api/_compta_ouverture_entite.js';
 import { rangerFormeFec } from '../api/_compta_fec_forme.js';
 import { rangerLiasseEntite } from '../api/_compta_liasse_entite.js';
-import { configReleves, rangerClassementEntite } from '../api/_compta_faits_releves.js';
-import { comptesDe } from '../api/_compta_journal.js';
+import { configReleves, rangerClassementEntite, nomJeu } from '../api/_compta_faits_releves.js';
+import { comptesDe, SUIVIS } from '../api/_compta_journal.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
@@ -139,7 +139,11 @@ test('chaque jeu lu par les vrais calculs est contrôlé au départ : liste comp
     const attendus = new Set(jeuxAttendus(E, AN).map((x) => `${x.nom} ${x.an}`)), regle = JOURNAL.pieces[E] || {};
     const produits = [`classement-${e}`, `inventaire-${e}`, `journal-${e}`, `journal-banque-${e}`, `fec-forme-${e}`, `liasse-appli-${e}`, `ouverture-${e}`]; // refaits par ce passage
     const presenceSeule = `fec-${e} ${AN}`; // l'ouverture regarde s'il est rangé, jamais son contenu
-    const libres = [...lus].filter((x) => !attendus.has(x) && x !== presenceSeule && !produits.some((p) => x.startsWith(p + ' ')) && !(/^(dat|fac|not|sci|jur|liasse)-/.test(x) && !regle[x.split('-')[0]]));
+    // lot FCI-34-471-causes-1 (G1) : jeux des relevés des entités des AUTRES comptes suivis, lus par le classement pour juger le segment des
+    // familles 6/10/11 (etatAutresComptes) ; jeu absent, incomplet ou d'une autre version = « relevés de <id> incomplets », bloquant, écrit
+    // dans le jeu (autres_releves) : jamais une garde de départ, donc hors de jeuxAttendus
+    const autresReleves = new Set(SUIVIS.comptes.filter((/** @type {any} */ c) => !comptesDe(E).some((x) => x.id === c.id)).flatMap((/** @type {any} */ c) => (c.entites || []).map((/** @type {string} */ X) => `${nomJeu(X)} ${AN}`)));
+    const libres = [...lus].filter((x) => !attendus.has(x) && !autresReleves.has(x) && x !== presenceSeule && !produits.some((p) => x.startsWith(p + ' ')) && !(/^(dat|fac|not|sci|jur|liasse)-/.test(x) && !regle[x.split('-')[0]]));
     assert.deepEqual(libres, [], `${E} : lu sans être contrôlé`);
   }
 });

@@ -28,7 +28,7 @@ const juge = (/** @type {any} */ o = {}) => jugerBanqueEntite({ an: AN, lignes: 
 const raisons = (/** @type {any} */ j) => j.lignes.map((/** @type {any} */ l) => l.raison);
 
 test('32-9 versions : banque-entite-16 et ca3-entite-9', () => {
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
   assert.equal(VERSION_CA3, 'ca3-entite-9');
 });
 

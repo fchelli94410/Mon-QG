@@ -22,7 +22,9 @@ const classe = (/** @type {string[] | undefined} */ c) => (!c || !c.length ? 'co
     lot chelsy-cc-sci-3 : moteur journal-5 → journal-6, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-5 ;
     lot chelsy-pv-sci3-4 : moteur journal-6 → journal-7, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-6 ;
     lot chelsy-qp-prouve-1 : moteur journal-7 → journal-10, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-7 ;
-    lot entite-achat-paye-1 : moteur journal-10 → journal-12, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-10 */
+    lot entite-achat-paye-1 : moteur journal-10 → journal-12, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-10 ;
+    lot FCI-34-471-causes-1 (journal-8) fusionné avec la tête du fil Chelsy : moteur journal-10 → journal-11, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-10 ;
+    fusion de entite-achat-paye-1 (journal-12) avec FCI-34-471-causes-1 (journal-11) : moteur journal-12, chaque jeu vérifié égal à l'empreinte de chaque côté avec le moteur de ce côté */
 const FIGE = {
   'deux-debits': '22e4f008fd16941eedd643d3263837446aa4d7bdbb54078e9df879d1b22e1946', 'debit-different': '7c28b8c4ea1a55e4527bf080c4f81a0c2fef096bb5d816ea0dec3e9bcf17a888',
   'autre-jour': '9bf9650f6a80b093f914104fc7f82fdc4a9edd65b85b9609d51aa848eca40c30', 'echeance-nulle': '53202645890e809ad659037e229554d3af4c6df5764a06c13c2e81e4bc8ac43a',
