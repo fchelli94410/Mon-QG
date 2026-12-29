@@ -106,8 +106,9 @@ test('78C-choix : fci-banques-512 et fci-virement-580 écrits « pro » avec leu
     const c = choix(id);
     assert.ok(c, `${id} présent`);
     assert.equal(c.verdict, 'pro', id);
-    assert.equal(c.relecteur, 'expert-comptable indépendant (avis FCI-78-choix-1 du 29/12/2026)', id);
-    assert.equal(c.rapport, 'docs/lots/LOT-FCI-78-choix-1-regle.md', id);
+    // règles réécrites par FCI-78-br-releve-1 : nouvel avis d'expert sur le texte actuel
+    assert.equal(c.relecteur, 'expert-comptable indépendant, avis règles 512 et 580 du lot FCI-78-br-releve-1 du 29/12/2026', id);
+    assert.equal(c.rapport, 'docs/lots/LOT-FCI-78-br-releve-1-regles-512-580-expert.md', id);
     assert.equal(c.date_texte, '2025-01-01', id); assert.equal(c.premiere_annee, '2025', id);
     assert.ok(sourceOfficielle(c.source), id);
     assert.ok(!/\/mnt\/|OneDrive\//.test(c.source), `${id} : aucun chemin de fichier dans la source`);
