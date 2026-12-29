@@ -80,6 +80,11 @@ test('Libellé propre et libellé du FEC N-1 pour le même numéro', () => {
   assert.equal(r.dits['libelle-propre'], 1); assert.equal(r.alertes['libelles-differents'], 1);
   const s = forme([E('OD', '512901')], { fecAvant: n1(' banque  zorglub ') });
   assert.equal(s.alertes['libelles-differents'], undefined);
+  // relecture : le CompteLib écrit dans le FEC est le libellé propre, jamais celui du cabinet
+  let texte = ''; formeFec({ an: AN, journal: { ecritures: [{ ...E('OD', '512901'), num: 'OD-000001' }] }, cfg: cfgFormeLmnp(LM, AN), communs: COMMUNS, fecAvant: n1('Autre chose'), siren: SIREN, libellesPcg: PCG, voir: (t) => { texte = t; } });
+  const lignes = texte.split(/\r?\n/).filter(Boolean), tete = lignes[0].split(/[\t|]/), i = tete.indexOf('CompteNum'), j = tete.indexOf('CompteLib');
+  const ligne = lignes.slice(1).map((l) => l.split(/[\t|]/)).find((c) => c[i] === '512901');
+  assert.ok(ligne); assert.equal(ligne[j], 'Banque Zorglub'); assert.ok(!texte.includes('Autre chose'));
 });
 
 test('Compte non_rattache (sous-compte du 108 créé par la config)', () => {

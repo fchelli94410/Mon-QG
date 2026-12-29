@@ -66,13 +66,13 @@ export function nomsDuFecAvant(faits) {
 }
 
 /**
- * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any }} e
+ * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any, voir?: (texte: string) => void }} e
  *   journal : contenu rangé (ecritures, auxiliaires) ; cfg : config du journal de la société ; fecAvant : faits du FEC de l'exercice d'avant ;
  *   cloture : MM-JJ (hypothèse des deux sociétés : 31 décembre)
  * @returns {{ statut: 'forme-brouillard' | 'forme-en-erreur', transmissible: false, ordre_validation: 'non-verifiable', ecritures: number, lignes: number,
  *   erreurs: Record<string, number>, alertes: Record<string, number>, dits: Record<string, number> }} nombres et codes seulement
  */
-export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined }) {
+export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined, voir = undefined }) {
   /** @type {Record<string, number>} */ const erreurs = {}, /** @type {Record<string, number>} */ alertes = {}, /** @type {Record<string, number>} */ dits = {};
   const plus = (/** @type {Record<string, number>} */ o, /** @type {string} */ k, n = 1) => { if (n) o[k] = (o[k] || 0) + n; };
   const ecritures = /** @type {any[]} */ (journal.ecritures), avant = nomsDuFecAvant(fecAvant);
@@ -237,6 +237,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   }
 
   const g = genererFEC(completes, { an, brouillard: true });
+  if (typeof voir === 'function') voir(g.texte); // lot fec-libelles-lmnp-1 (relecture) : tests seulement, le texte n'est jamais rendu ni rangé
   plus(erreurs, 'ecriture-refusee', g.erreurs.length);
   const c = controleConformiteFEC(g.texte, { an, siren, cloture, brouillard: true });
   if (c.lignes !== lignes) plus(erreurs, 'lignes-manquantes', Math.abs(lignes - c.lignes));
