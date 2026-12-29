@@ -46,8 +46,8 @@ const jourReel = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2
 const papierLu = (/** @type {any} */ p) => objet(p) && texte(p.cle) && Object.hasOwn(PAPIERS, p.papier) && p.cle.startsWith(`${p.papier}:`) && p.cle.length > p.papier.length + 1;
 const papiersLus = (/** @type {any} */ x) => Array.isArray(x) && x.length > 0 && x.every(papierLu);
 /** recherche finie : rangée pour ce papier, lieux de la liste fermée, résultat « introuvable », faite le jour de la dernière pièce rangée ou après
- *  (absente, mal formée ou plus ancienne = périmée) @param {any} p @param {any} recherches @param {any} jourPieces */
-const rechercheFinie = (p, recherches, jourPieces) => Array.isArray(recherches) && jourReel(jourPieces) && recherches.some((/** @type {any} */ r) => objet(r) && r.cle === p.cle && r.papier === p.papier
+ *  (absente, mal formée ou plus ancienne = périmée ; jour des pièces avant l'exercice = périmé) @param {any} p @param {any} recherches @param {any} jourPieces @param {number} an */
+const rechercheFinie = (p, recherches, jourPieces, an) => Array.isArray(recherches) && jourReel(jourPieces) && jourPieces >= `${an}-01-01` && recherches.some((/** @type {any} */ r) => objet(r) && r.cle === p.cle && r.papier === p.papier
   && Array.isArray(r.ou) && r.ou.length > 0 && r.ou.every((/** @type {any} */ o) => OU.includes(o)) && jourReel(r.le) && r.le >= jourPieces && r.resultat === 'introuvable');
 const somme = (/** @type {any[]} */ xs, /** @type {(x: any) => number} */ f) => xs.reduce((s, x) => s + f(x), 0);
 
@@ -383,7 +383,7 @@ function assembler(e) {
     if (f.etat === 'complete' && f.ecartees.length) incomplet(f, 'écritures écartées');
     // lot attente-papiers-1 : « en attente de papiers » seulement sur une famille encore complète dont chaque papier a sa recherche finie ;
     // sinon la recherche est à faire (bloque) ; une famille déjà bloquée dit aussi ses papiers
-    const papiers = (f.papiers || []).map((/** @type {any} */ p) => ({ ...p, recherche: rechercheFinie(p, e.recherchesPapiers, e.jourPieces) ? 'finie' : 'a-faire' }));
+    const papiers = (f.papiers || []).map((/** @type {any} */ p) => ({ ...p, recherche: rechercheFinie(p, e.recherchesPapiers, e.jourPieces, an) ? 'finie' : 'a-faire' }));
     const aFaire = papiers.filter((/** @type {any} */ p) => p.recherche === 'a-faire').length;
     if (papiers.length && f.etat === 'complete' && !aFaire) fermer(f, 'en-attente-papiers', [`en attente de papiers : ${papiers.length}`]);
     else if (aFaire) incompletOuDit(f, `recherche du papier à faire : ${aFaire}`);

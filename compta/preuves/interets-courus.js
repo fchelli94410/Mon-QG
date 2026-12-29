@@ -30,6 +30,8 @@ function echeanceCouvrante({ an, p, tableaux, lus, quotesParts }) {
   if (refus.length > (qp ? 1 : 0)) return { ...sans(refus.join(' ; '), inv ? inv.statut : 'a-prouver'), ...(qp ? { papiers, bloque: true } : {}) };
   const x = lecture(an, t, lus, quotesParts);
   if (!qp) return x;
+  // relecture : intérêts différés encore dus lus sur le tableau = raison de code, gardée même quand la quote-part manque
+  if (x.etat === 'lue' && x.differes_dus_pret_entier) return { ...sans(`${qp.cause} ; ${CFG.raisons['interets-differes-dus']}`), papiers, bloque: true };
   return x.etat === 'sans' ? { ...x, cause: `${qp.cause} ; ${x.cause}`, papiers, bloque: true } : { ...sans(qp.cause), papiers, bloque: false };
 }
 

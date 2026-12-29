@@ -72,7 +72,8 @@ test('cas 11 et pannes : recherche périmée, mal formée, ou jour des pièces a
   const ic = int([oi('a', 300)], [sansMontant('pq', [QP('k1')], false)]);
   for (const x of [{ recherchesPapiers: [RECH('quote-part:k1', '2032-01-05')], jourPieces: '2032-01-10' }, { recherchesPapiers: [RECH('quote-part:k1')] },
     { recherchesPapiers: [{ ...RECH('quote-part:k1'), resultat: 'trouve' }], jourPieces: '2032-01-10' }, { recherchesPapiers: [{ ...RECH('quote-part:k1'), ou: [] }], jourPieces: '2032-01-10' },
-    { recherchesPapiers: 'x', jourPieces: '2032-01-10' }, { recherchesPapiers: [RECH('quote-part:k1')], jourPieces: '2032-02-30' }]) {
+    { recherchesPapiers: 'x', jourPieces: '2032-01-10' }, { recherchesPapiers: [RECH('quote-part:k1')], jourPieces: '2032-02-30' },
+    { recherchesPapiers: [RECH('quote-part:k1', '2030-06-01')], jourPieces: '2030-05-01' } /* relecture : jour des pièces avant l'exercice */]) {
     const f = IC(F(ic, x)); assert.equal(f.etat, 'incomplete', JSON.stringify(x)); assert.ok(f.raisons.includes('recherche du papier à faire : 1'), JSON.stringify(x));
   }
 });
@@ -169,4 +170,11 @@ test('cas 2 (module) : quote-part non prouvée et tableau sans lecteur (code) : 
   assert.match(a.cause, /quote-part.*nouveau tableau sans lecteur/);
   const t = IC2([{ id: 'a', bien: 'b1' }], [TB('a', { quotePart: 'k1' })], { a: { texte: 'rien de lisible', fichier: 'fa' } }, { k1: { taux: null } }).prets[0];
   assert.equal(t.bloque, true, 'tableau illisible : code, même avec la quote-part manquante');
+});
+
+test('relecture : quote-part manquante et intérêts différés encore dus lus sur le tableau : bloque (code gardé)', () => {
+  const LD = (d, k, i, crd, dif) => `ECH ${jj(d)}   ${[k, i, 0, 0, k + i, crd, dif, crd + dif].map(nb).join('     ')}`;
+  const txt = [LD('2031-11-05', 10000, 3300, 990000, 500), LD('2031-12-05', 10000, 3200, 980000, 700), LD('2032-01-05', 10000, 3100, 970000, 900)].join('\n'); // inventé
+  const a = IC2([{ id: 'a', bien: 'b1' }], [TB('a', { quotePart: 'k1' })], { a: { texte: txt, fichier: 'fa', sha256: 's' } }, { k1: { taux: null } }).prets[0];
+  assert.deepEqual([a.montant, a.bloque, a.papiers.length], [null, true, 1]); assert.match(a.cause, /quote-part.*différés/);
 });
