@@ -65,7 +65,9 @@
   const autreCalcul = (r) => !!r && objet(r.corps) && r.corps.code === 'deja-autre-calcul';
   /** sous le bouton, avant tout clic */
   const sousBouton = (v, o) => (v.etat !== 'pret' ? 'Possible quand les deux premiers groupes sont vides. Un papier attendu ne bloque pas.' : demande(v, o) ? 'L’appli demande une confirmation. C’est définitif.' : o.entite === G.LMNP ? 'Journal non identifié : validation impossible.' : 'Valider une société n’est pas encore possible.');
+  /** heure du dernier calcul complet ; société : la nuit, relevés et papiers ne sont pas relus, la phrase le dit (lot valider-societe-1) */
+  const controle = (v, { entite }) => (entite === G.LMNP ? `Contrôlé en entier le ${G.quand(v.controle_le)}` : `Recalculé le ${G.quand(v.controle_le)}, avec les papiers déjà lus`);
   const choix = (v) => (v.choix > 0 ? `${nombre(v.choix)} dépense${v.choix > 1 ? 's' : ''} sans facture tranchée${v.choix > 1 ? 's' : ''} par choix écrit, comptée${v.choix > 1 ? 's' : ''} ou non.` : '');
-  const api = { DOUTE, demande, apresClic, autreCalcul, sousBouton, lire, effet, choix, nombre, perime, parts, points, papiers, lienGrandLivre, adresse, route, jour: F.dateFr, quand: G.quand, entites: G.entites, initiales: G.initiales, LMNP: G.LMNP };
+  const api = { DOUTE, demande, apresClic, autreCalcul, sousBouton, lire, effet, controle, choix, nombre, perime, parts, points, papiers, lienGrandLivre, adresse, route, jour: F.dateFr, quand: G.quand, entites: G.entites, initiales: G.initiales, LMNP: G.LMNP };
   racine.ValiderAnnee = api;
 })(typeof window === 'undefined' ? globalThis : window);
