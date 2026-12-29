@@ -103,6 +103,6 @@ test('codes et versions : nouveau code non bloquant pour la forme, ancien bloqua
   assert.equal(c.valeurs[NOUVEAU], 'N'); assert.equal(c.valeurs[ANCIEN], 'B');
   assert.ok(c.permanent.includes(ANCIEN) && !c.permanent.includes(NOUVEAU));
   assert.ok(RAISONS.includes(NOUVEAU) && RAISONS.includes(ANCIEN));
-  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-33'); // lot achats-decembre-carte-1 : 23 → 24 ; fusion virements-2026-1 : 24 → 25 ; fusion causes-rangees-2 : 25 → 26 ; lot dette-reglee-2 : 26 → 27
+  assert.equal(VERSION_JOURNAL_LMNP, 'journal-lmnp-34'); // lot achats-decembre-carte-1 : 23 → 24 ; fusion virements-2026-1 : 24 → 25 ; fusion causes-rangees-2 : 25 → 26 ; lot dette-reglee-2 : 26 → 27
   assert.ok(LISTE.journaux.lmnp);
 });

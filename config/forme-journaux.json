@@ -71,6 +71,7 @@
       "tva-commissions-refusees": "B",
       "tva-commissions-incompletes": "B",
       "fec-absent": "N",
+      "fin-annee-en-attente-papiers": "N",
       "plateformes-solde-different": "B",
       "amortissements-superieurs": "B"
      }
@@ -123,6 +124,7 @@
       "lignes-illisibles": "B",
       "moteur-faux": "B",
       "non-rattache-illisible": "B",
+      "papiers-lus-illisible": "B",
       "operations-hors-comptes-suivis-non-lues": "B",
       "operations-hors-comptes-suivis-a-prouver": "N",
       "releve-manquant-ou-en-double": "B",
@@ -325,6 +327,7 @@
     ".fin_annee.familles[].etat": {
      "valeurs": {
       "complete": "N",
+      "en-attente-papiers": "N",
       "incomplete": "B",
       "refusee": "B",
       "absente": "B"
@@ -332,7 +335,7 @@
      "permanent": [
       "incomplete"
      ],
-     "pourquoi": "rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve ; produits constatés d'avance et versements en transit des plateformes : toujours incomplets, les exports que les séjours ne citent pas n'étant pas lus ; les autres peuvent l'être pour une pièce qui manque, et se corrigent"
+     "pourquoi": "lot attente-papiers-1 : « en-attente-papiers » = seules raisons des papiers nommés, recherche finie, jamais validable ; rubrique sans écriture ni « néant » prouvé (C. com. L123-13, L123-14) ; dettes et charges d'avance : toujours incomplètes tant qu'aucun code ne reçoit la preuve ; produits constatés d'avance et versements en transit des plateformes : toujours incomplets, les exports que les séjours ne citent pas n'étant pas lus ; les autres peuvent l'être pour une pièce qui manque, et se corrigent"
     },
     ".fin_annee.non_calculees": {
      "vide": true,
@@ -697,6 +700,11 @@
     ".fin_annee.familles[].non_comptes[].incomplet",
     ".fin_annee.familles[].non_comptes[].montant",
     ".fin_annee.familles[].non_comptes[].raison",
+    ".fin_annee.familles[].papiers",
+    ".fin_annee.familles[].papiers[]",
+    ".fin_annee.familles[].papiers[].cle",
+    ".fin_annee.familles[].papiers[].papier",
+    ".fin_annee.familles[].papiers[].recherche",
     ".fin_annee.familles[].raisons",
     ".fin_annee.familles[].raisons[]",
     ".fin_annee.familles[].total",
@@ -976,6 +984,7 @@
     ".journal.sans_justificatif.examinees[].a_part",
     ".journal.sans_justificatif.examinees[].code",
     ".journal.sans_justificatif.examinees[].ligne",
+    ".journal.sans_justificatif.examinees[].papier_lu",
     ".journal.sans_justificatif.examinees[].plafond",
     ".journal.sans_justificatif.examinees[].refus_compter",
     ".journal.sans_justificatif.examinees[].tranchee",
@@ -990,10 +999,20 @@
     ".journal.sans_justificatif.a_part.refusees[].code",
     ".journal.sans_justificatif.a_part.refusees[].ligne",
     ".journal.sans_justificatif.a_part.total",
+    ".journal.sans_justificatif.papiers_lus",
+    ".journal.sans_justificatif.papiers_lus.credit",
+    ".journal.sans_justificatif.papiers_lus.debit",
+    ".journal.sans_justificatif.papiers_lus.lu_le",
+    ".journal.sans_justificatif.papiers_lus.nombre",
+    ".journal.sans_justificatif.papiers_lus.refusees",
+    ".journal.sans_justificatif.papiers_lus.refusees[]",
+    ".journal.sans_justificatif.papiers_lus.refusees[].code",
+    ".journal.sans_justificatif.papiers_lus.refusees[].ligne",
     ".journal.sans_justificatif.non_comptees",
     ".journal.sans_justificatif.non_comptees[]",
     ".journal.sans_justificatif.non_comptees[].a_part",
     ".journal.sans_justificatif.non_comptees[].montant",
+    ".journal.sans_justificatif.non_comptees[].papier_lu",
     ".journal.sans_justificatif.non_comptees[].source",
     ".journal.sans_justificatif.refusees[]",
     ".journal.sans_justificatif.refusees[].code",

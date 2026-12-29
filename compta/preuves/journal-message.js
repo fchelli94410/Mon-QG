@@ -9,7 +9,7 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
   // lot journal-fige-lmnp-1 : année validée (compta/preuves/journal-fige-lmnp.js)
   'journal-fige-refuse', 'journal-valide-remis', 'journal-valide-illisible']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
-export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
+export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fin-annee-en-attente-papiers', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/affectation.js (lot A77t)
   'affectation-a-prouver', 'affectation-sans-destination', 'affectation-sans-a-nouveaux',
   // compta/preuves/journal-plateformes.js
@@ -24,7 +24,7 @@ export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-a
   'tva-commissions-en-erreur', 'tva-commissions-refusees', 'tva-commissions-incompletes', 'tva-inattendue', 'amortissements-superieurs',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
-  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'non-rattache-illisible', 'attente-incoherente', 'charges-incoherentes', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
+  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'non-rattache-illisible', 'papiers-lus-illisible', 'attente-incoherente', 'charges-incoherentes', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
   'a-nouveaux-non-fournis', 'dettes-ou-creances-ouvertes', 'ecritures-de-fin-d-annee-non-fournies', 'achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-non-lues', 'operations-hors-comptes-suivis-a-prouver', 'achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus', 'factures-de-decembre-non-payees-non-lues', 'factures-de-l-exercice-a-ecrire', 'factures-de-l-exercice-a-prouver', 'factures-de-l-exercice-lues', 'validation-dans-un-autre-lot',
   // compta/preuves/fec-comptes.js
   'journal-brouillon', 'raisons-du-journal', 'ecarts-sans-cause', 'ecarts-a-prouver', 'causes-refusees', 'causes-non-calculees', 'annulations-refusees', 'lignes-retirees-a-prouver', 'dates-eloignees']);

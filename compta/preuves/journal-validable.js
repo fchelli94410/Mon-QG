@@ -41,8 +41,19 @@ const LIB_ECART = /** @type {Record<string, string>} */ ({ 'nuits-avant': 'part 
 const DU = (/** @type {string} */ c) => `somme due par la plateforme, papier manquant : ${LIB_DU[c]}`, ECART = (/** @type {string} */ c) => `écart du compte de la plateforme, expliqué, à prouver : ${LIB_ECART[c]}`;
 const CONCIERGERIE = 'compte de la conciergerie refait depuis ses factures : relevé ou confirmation à fournir', ANNUELLE = 'compte de la conciergerie, facture annuelle seule : relevé des loyers encaissés et du net reversé à fournir';
 const REGLE_AVANT = 'compte du gérant égal au calcul, solde du 1er janvier réglé l\'année d\'avant selon son compte rendu : relevé de banque de ce virement à fournir';
-const NON_MESURES = [...CODES_PAPIER.map(DU), ...CAUSES_ECART.map(ECART), CONCIERGERIE, ANNUELLE, REGLE_AVANT, HORS, FACTURES, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
+// lot attente-papiers-1 : familles de fin d'année qui n'attendent que des papiers nommés, recherche finie : en attente, montant non mesuré
+const FIN_PAPIERS = 'fin d\'année : en attente de papiers';
+const NON_MESURES = [...CODES_PAPIER.map(DU), ...CAUSES_ECART.map(ECART), CONCIERGERIE, ANNUELLE, REGLE_AVANT, HORS, FACTURES, FIN_PAPIERS, ...MOTIFS_ACHATS.map((k) => `${ACHATS} : ${LIB_MOTIFS[k]}`)];
 const CODES_ACHATS = ['achats-de-decembre-non-lus', 'achats-de-decembre-a-prouver', 'achats-de-decembre-a-ecrire', 'achats-de-decembre-carte-lus'];
+/** lot attente-papiers-1 : familles « en-attente-papiers » de la fin d'année = un seul code « fin-annee-en-attente-papiers » au même nombre ;
+ *  sinon (code absent, en double, autre nombre, code sans famille) le signal est incohérent : bloque @param {any} v @param {Function} non @param {Function} ajouter */
+function finAnneePapiers(v, non, ajouter) {
+  const n = liste(champDe(champDe(v, 'fin_annee'), 'familles')).filter((x) => champDe(x, 'etat') === 'en-attente-papiers').length;
+  const codes = liste(champDe(v, 'raisons')).filter((x) => champDe(x, 'code') === 'fin-annee-en-attente-papiers');
+  if (!n && !codes.length) return;
+  if (n > 0 && codes.length === 1 && champDe(codes[0], 'nombre') === n) ajouter(FIN_PAPIERS, 0, n);
+  else non('.raisons[].code', 'familles en attente de papiers dites une fois, au même nombre', 'nombre de familles en attente de papiers différent du code', 1);
+}
 /** état des factures de l'exercice : un seul, cohérent, nombres égaux à la liste rangée ; un journal d'avant (ancien code des achats) bloque déjà */
 function limitesFactures(/** @type {any} */ j, /** @type {(vu: string, n: number) => void} */ ajouterN, /** @type {(champ: string, exige: string, vu: string, n: number) => void} */ non) {
   const rs = liste(champDe(j, 'raisons')), C = '.journal.raisons[].code', vus = rs.filter((x) => [NON_LUES, A_ECRIRE, A_PROUVER, LUES].includes(champDe(x, 'code'))), k = vus.map((x) => champDe(x, 'code'));
@@ -445,6 +456,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
       if (!lmnp) leverPapiersSociete(v, cfg, (champ, vu, n) => { const k = cle('journal', champ, vu), x = m.get(k); if (x && n >= x.nombre) m.delete(k); else if (x) x.nombre -= n; },
         (vu, montant, n) => { const k = cle(vu, montant === null ? 1 : 0), x = nommes.get(k) || { vu, nombre: 0, montant: 0, ...(montant === null ? { mesure: /** @type {false} */ (false) } : {}) }; x.nombre += n; x.montant += montant || 0; nommes.set(k, x); });
       if (lmnp) locationMeublee(v, cfg, R, an, comptes, non, ajouter);
+      if (lmnp) finAnneePapiers(v, non, ajouter);
       // lot hors-suivis-a-prouver-1 : la limite est en attente (jamais prouvée) ; ni elle ni l'ancien code : signal absent = bloque
       if (lmnp) { const rs = liste(champDe(j, 'raisons')).map((x) => champDe(x, 'code')); if (rs.includes(HORS_CODES.nouveau)) ajouter(HORS, 0); else if (!rs.includes(HORS_CODES.ancien)) non('.journal.raisons[].code', 'opérations hors comptes suivis dites (à prouver)', 'opérations hors comptes suivis non dites', 1); limitesAchats(j, (vu, n) => ajouter(vu, 0, n), non); leverPapiers(j, cfg, rech, enFace, (vu) => { const k = cle('journal', '.journal.raisons[].code', vu), x = m.get(k); if (x && x.nombre === 1) m.delete(k); }, ajouter); }
     }
