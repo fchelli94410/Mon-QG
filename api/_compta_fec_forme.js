@@ -20,7 +20,7 @@ import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
 import { lireGroupe } from './_compta_base.js';
 import { CLES as CLES_JOURNAL_LMNP } from './_compta_journal_lmnp.js';
 import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
-import { MOT_FEC_LIBELLES, libellesLisibles } from '../compta/faits/fec.js';
+import { MOT_FEC_LIBELLES, libellesLisibles, sirenDesFec } from '../compta/faits/fec.js';
 import { cfgSelonJournal } from '../compta/faits/compte-sci.js'; // lot chelsy-sci-compte-2 : comptes courants des SCI décidés au journal
 
 const req = createRequire(import.meta.url);
@@ -135,6 +135,13 @@ const objet = (/** @type {any} */ x) => !!x && typeof x === 'object';
 /** journal rangé lisible : des écritures, chacune avec des lignes @param {any} v */
 const lisible = (v) => objet(v) && Array.isArray(v.ecritures) && v.ecritures.length > 0 && v.ecritures.every((/** @type {any} */ x) => objet(x) && Array.isArray(x.lignes) && x.lignes.every(objet));
 
+/** lot siren-fec-1 : SIREN de la location meublée, lu dans le nom des FEC du cabinet de N-1 (jeu déjà lu), N-2 et N-3 @param {any} faits @param {number} an @param {{ jeu: any, perdu: boolean }} f */
+async function sirenLu(faits, an, f) {
+  const jeux = [f, ...await Promise.all([an - 2, an - 3].map((y) => jeuDe(faits, 'fec', y)))].map((x, i) => ({ an: an - 1 - i, perdu: x.perdu, doc: x.jeu ? String((x.jeu.valeur || {}).doc) : '' })).filter((x) => x.perdu || x.doc);
+  const cles = jeux.filter((x) => x.doc).map((x) => x.doc), fiches = cles.length ? await faits.lire(cles) : new Map();
+  return sirenDesFec(jeux.map((x) => ({ ...x, nom: (fiches.get(x.doc) || {}).nom })), PLAN_LMNP.siren);
+}
+
 /** location meublée @param {number} an @param {any} d */
 async function rangerLmnp(an, d) {
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat()), cle = CLE_FORME('LMNP', an), cles = CLES_JOURNAL_LMNP(an);
@@ -152,8 +159,8 @@ async function rangerLmnp(an, d) {
   }
   const v = complet ? j.journal : null;
   const erreur = vals.every((x) => !x) ? 'journal-illisible' : !complet ? 'journal-incomplet' : !lisible(v) ? 'journal-illisible' : f.perdu || !avant ? 'fec-avant-illisible' : null;
-  const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp(LMNP, an);
-  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP, fec_libelles: /** @type {string | null} */ (null) };
+  const lu = d.siren !== undefined ? { siren: d.siren, docs: [], dits: [] } : await sirenLu(faits, an, f), siren = lu.siren, cfg = cfgFormeLmnp(LMNP, an);
+  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren, PCG]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP, fec_libelles: /** @type {string | null} */ (null), siren_de: lu.docs };
   // lot fec-libelles-lmnp-4 : libellés du FEC N-1 pris seulement s'ils viennent du même contenu (même doc) que le jeu fec N-1 lu
   const lv = fl.jeu && fl.jeu.valeur, libs = lv ? libellesLisibles(lv) : null;
   const libellesAvant = libs && fv && lv.doc === fv.doc ? libs : undefined;
@@ -163,6 +170,7 @@ async function rangerLmnp(an, d) {
     const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren, libellesPcg: PCG, libellesAvant });
     if ((fl.jeu && !libs) || fl.perdu) forme.dits['libelles-illisibles'] = 1;
     else if (fl.jeu && !libellesAvant) forme.dits['libelles-autre-fichier'] = 1;
+    for (const x of lu.dits) forme.dits[x] = 1;
     // FEC N-1 lu maintenant différent de celui des à-nouveaux du journal : dit, les libellés ne viennent pas du même FEC
     if (((j.sources && j.sources.fec_precedent) ?? null) !== (f.jeu ? f.jeu.cle : null)) forme.dits['fec-avant-change'] = 1;
     contenu = { sources, forme };

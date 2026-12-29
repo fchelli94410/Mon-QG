@@ -131,3 +131,27 @@ export function libellesLisibles(v) {
   if (!l || typeof l !== 'object' || Array.isArray(l)) return null;
   return Object.entries(l).every(([k, x]) => /^\d{3,}$/.test(k) && (x === null || (typeof x === 'string' && x.trim() !== ''))) ? /** @type {Record<string, string | null>} */ (l) : null;
 }
+
+const NOM_FEC = /(?<!\d)(\d{9})FEC(\d{8})(?!\d)/gi;
+/** clé de contrôle d'un SIREN (Luhn) ; neuf zéros refusés */
+const sirenJuste = (/** @type {string} */ s) => !/^0+$/.test(s) && [...s].reduce((t, c, i) => { const x = Number(c) * (i % 2 ? 2 : 1); return t + (x > 9 ? x - 9 : x); }, 0) % 10 === 0;
+/**
+ * Lot siren-fec-1 : SIREN imprimé dans le nom des FEC rangés, « <SIREN>FEC<clôture AAAAMMJJ> » (LPF, art. A. 47 A-1 ; exercice civil). Tous les
+ * noms lus, et la config si elle le donne, doivent être d'accord ; sinon aucun. Rien n'est ignoré sans le dire (`dits` : codes seulement).
+ * @param {{ an: number, doc?: string, nom?: any, perdu?: boolean }[]} fecs @param {string | null | undefined} config
+ * @returns {{ siren: string | null, docs: string[], dits: string[] }} docs : fiches qui portent le numéro
+ */
+export function sirenDesFec(fecs, config) {
+  const dits = new Set(), lus = /** @type {{ siren: string, doc: string }[]} */ ([]);
+  for (const f of fecs) {
+    if (f.perdu) { dits.add('siren-fec-perdu'); continue; }
+    if (typeof f.nom !== 'string' || !f.nom) { dits.add('siren-fiche-absente'); continue; }
+    const m = [...f.nom.matchAll(NOM_FEC)];
+    if (m.length === 1 && m[0][2] === `${f.an}1231` && sirenJuste(m[0][1])) lus.push({ siren: m[0][1], doc: String(f.doc) });
+    else if (/\dFEC\d/i.test(f.nom)) dits.add('siren-nom-illisible');
+  }
+  const tous = new Set([...lus.map((x) => x.siren), ...(config ? [String(config)] : [])]);
+  if (tous.size > 1) return { siren: null, docs: [], dits: [...dits, 'siren-discordant'] };
+  if (lus.length === 1 && !config) dits.add('siren-un-seul-nom');
+  return { siren: [...tous][0] ?? null, docs: lus.map((x) => x.doc), dits: [...dits] };
+}
