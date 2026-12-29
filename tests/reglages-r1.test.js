@@ -88,6 +88,7 @@ test('REG5 : Collecte = sites, boîtes, dépôt, OneDrive, relevés ; « qui fai
   assert.equal(q('boite:b1').qui, 'appli');
   assert.deepEqual(q('boite:b1').suivi, { robot: 'Tri' });
   assert.equal(q('boite:b2').suivi, null, 'pas de ligne de fraîcheur pour cette lecture : rien inventé');
+  assert.equal(q('boite:b2').comment, 'lue en lecture seule plusieurs fois par jour');
   assert.equal(q('boite:b3').qui, 'jamais');
   assert.equal(q('depot').qui, 'transfert');
   assert.equal(c.lignes.filter((l) => l.type === 'OneDrive').length, 3);

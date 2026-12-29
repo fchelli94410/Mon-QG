@@ -94,8 +94,14 @@ export function blocsFonctions(sql) {
   for (const m of String(sql).matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?\$function\$[\s\S]*?\$function\$;?/g)) out[m[1]] = normal(m[0]);
   return out;
 }
+/** Procédures (29/12, lot boite-lue-1) : à part, le schéma ne décrit que les fonctions ; qg_definitions rend les deux ensemble. @param {string} sql */
+export function blocsProcedures(sql) {
+  /** @type {Record<string, string>} */ const out = {};
+  for (const m of String(sql).matchAll(/CREATE OR REPLACE PROCEDURE public\.(\w+)\([\s\S]*?\$procedure\$[\s\S]*?\$procedure\$;?/g)) out[m[1]] = normal(m[0]);
+  return out;
+}
 export function ecartsFonctions(vu, sql) {
-  const a = blocsFonctions(sql), e = [];
+  const a = { ...blocsFonctions(sql), ...blocsProcedures(sql) }, e = [];
   for (const f of new Set([...Object.keys(a), ...Object.keys(vu || {})])) {
     if (!(vu || {})[f]) e.push(`fonction ${f} absente de la base`);
     else if (!a[f]) e.push(`fonction ${f} : texte pas recopié dans docs/fonctions-memoire.sql`);

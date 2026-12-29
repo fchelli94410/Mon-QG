@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { TABLES, GARDEES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, ecartsFonctions } from '../api/_schema.js';
+import { TABLES, GARDEES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, blocsProcedures, ecartsFonctions } from '../api/_schema.js';
 
 function tablesDesFichiersSql() {
   const out = {};
@@ -71,9 +71,19 @@ test('texte complet des fonctions de recherche (docs/fonctions-memoire.sql) : m�
   assert.deepEqual(Object.keys(blocsFonctions(sql)).sort(), Object.keys(FONCTIONS).sort(), 'toutes les fonctions de la base écrites en entier');
 });
 
+test('procédures : à part des fonctions, comparées comme elles ; aucune n’efface une ligne', () => {
+  const sql = readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8'), p = blocsProcedures(sql), tout = { ...blocsFonctions(sql), ...p };
+  assert.deepEqual(Object.keys(p), ['qg_serrer']); assert.ok(!Object.hasOwn(blocsFonctions(sql), 'qg_serrer'));
+  assert.doesNotMatch(p.qg_serrer, /\b(delete|drop|truncate)\b/i);
+  assert.match(sql, /revoke all on procedure public\.qg_serrer\([^)]*\) from public, anon, authenticated;/);
+  assert.deepEqual(ecartsFonctions(tout, sql), []);
+  assert.match(ecartsFonctions({ ...tout, qg_serrer: tout.qg_serrer + ' x' }, sql).join(), /qg_serrer : texte différent/);
+  assert.match(ecartsFonctions({ ...tout, qg_autre: 'CREATE OR REPLACE PROCEDURE' }, sql).join(), /qg_autre : texte pas recopié/);
+});
+
 test('texte des fonctions : identique malgré espaces de fin et « ; », écart signalé dans les deux sens', () => {
   const sql = readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8');
-  const b = blocsFonctions(sql);
+  const b = { ...blocsFonctions(sql), ...blocsProcedures(sql) };
   const vu = Object.fromEntries(Object.entries(b).map(([f, t]) => [f, t.replace(/\n/g, '  \n') + '\n']));
   assert.deepEqual(ecartsFonctions(vu, sql), []);
   const e = ecartsFonctions({ ...vu, qg_sujet: vu.qg_sujet.replace('limit 8', 'limit 9'), qg_nouvelle: 'x' }, sql).join(' | ');

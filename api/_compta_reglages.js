@@ -91,7 +91,7 @@ export function collecte({ sites, boites, regles, comptes }) {
   for (const b of B.boites || []) {
     const qui = b.lecture === 'jamais' ? 'jamais' : 'appli';
     const robot = suivi[`boite:${b.lecture}`] || null;
-    lignes.push({ id: `boite:${b.id}`, nom: b.adresse, type: 'mail', qui, comment: b.lecture === 'tri' ? 'lue par le tri des mails' : b.lecture === 'imap' ? 'lue en lecture seule chaque nuit' : (b.consigne || 'jamais lue par l’appli'), suivi: robot ? { robot } : null });
+    lignes.push({ id: `boite:${b.id}`, nom: b.adresse, type: 'mail', qui, comment: b.lecture === 'tri' ? 'lue par le tri des mails' : b.lecture === 'imap' ? 'lue en lecture seule plusieurs fois par jour' : (b.consigne || 'jamais lue par l’appli'), suivi: robot ? { robot } : null });
   }
   const rg = B.rangement || {};
   if (rg.adresse) lignes.push({ id: 'depot', nom: rg.adresse, type: 'dépôt', qui: 'transfert', comment: 'un mail transféré ici est rangé tout seul', suivi: null });

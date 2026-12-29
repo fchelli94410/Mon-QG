@@ -42,6 +42,7 @@ const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
 /**
  * Lignes ouvertes des robots (tâches « garde » et journal technique) → { titre, date, mineure } pour jugerNuit. La date est la PREMIÈRE
  * connue : certaines lignes sont redatées à chaque passage. Aucune date lisible = ancienne (dans le doute, elle compte).
+ * `arrete` (29/12, lot boite-lue-1) : posé par marquerArretes, l'arrêt lui-même reste compté, une fois, par robotsArretes.
  * @param {any[]} lignes @param {number} maintenant
  */
 export function trierAlertes(lignes, maintenant) {
@@ -54,6 +55,7 @@ export function trierAlertes(lignes, maintenant) {
     else if (id === 'signal:longues-chaines') r.mineure = true;
     // secret : la sauvegarde le redit chaque nuit ; plus redit depuis plus de 26 h = retiré (sauvegarde muette = déjà bloquante)
     else if (id === 'signal:secret-sauvegarde' && vue && maintenant - vue > 26 * H) { r.mineure = true; r.titre += ` (plus revu depuis le ${fr(jourParis(vue))})`; }
+    else if (l.arrete === true) { r.mineure = true; r.titre += ' (arrêté exprès)'; }
     return r;
   });
 }
@@ -66,16 +68,25 @@ async function lignesRobots(base) {
   if (!Array.isArray(taches) || (v && !Array.isArray(v.lignes))) throw new Error('journal des pannes abîmé');
   return [...taches.filter((/** @type {any} */ t) => t.source === 'garde'), ...((v && v.lignes) || []).filter((/** @type {any} */ l) => l && l.statut === 'ouverte')];
 }
-/** Robots arrêtés exprès (config/organisation.json) et pas encore repassés : une nuit sans eux ne prouve rien.
- * @param {(k: string) => Promise<any>} lit @param {import('./_departs_robots.js').Suspension} s @param {number} maintenant */
+/** Robots arrêtés exprès (config/organisation.json) et pas encore repassés : une nuit sans eux ne prouve rien. Reprise illisible = `arretes`
+ * vide (aucune alerte n'est mise de côté) et une ligne bloquante.
+ * @param {(k: string) => Promise<any>} lit @param {import('./_departs_robots.js').Suspension} s @param {number} maintenant
+ * @returns {Promise<{ arretes: string[], lignes: { decl: string, message: string, bloquant: boolean }[] }>} */
 async function robotsArretes(lit, s, maintenant) {
-  const arretes = (s.robots || []).filter((f) => f !== 'bilan-nuit.yml' && suspendu(f, null, maintenant, s)); // le bilan tourne, puisqu'il juge
-  if (!arretes.length) return [];
+  const liste = (s.robots || []).filter((f) => f !== 'bilan-nuit.yml' && suspendu(f, null, maintenant, s)); // le bilan tourne, puisqu'il juge
+  if (!liste.length) return { arretes: [], lignes: [] };
   let repris;
   try { repris = robotsRepris((valeurEtat(await lit('robots:etat')) || {}).repris, [], s).robots; }
-  catch (e) { return [{ decl: 'robots', message: `robots arrêtés exprès, reprise non lue : ${/** @type {any} */ (e).message}`, bloquant: true }]; }
-  const n = arretes.filter((f) => !repris.includes(f)).length, x = n > 1 ? 's' : '';
-  return n ? [{ decl: 'robots', message: `${n} robot${x} arrêté${x} exprès : nuit sans preuve`, bloquant: true }] : [];
+  catch (e) { return { arretes: [], lignes: [{ decl: 'robots', message: `robots arrêtés exprès, reprise non lue : ${/** @type {any} */ (e).message}`, bloquant: true }] }; }
+  const arretes = liste.filter((f) => !repris.includes(f)), n = arretes.length, x = n > 1 ? 's' : '';
+  return { arretes, lignes: n ? [{ decl: 'robots', message: `${n} robot${x} arrêté${x} exprès : nuit sans preuve`, bloquant: true }] : [] };
+}
+/** 29/12 (lot boite-lue-1) : l'alerte d'un robot compté dans `arretes`, raté avant l'arrêt, est la même cause : marquée, jamais retirée. Seules
+ * les lignes du journal technique (source « robot ») peuvent l'être. @param {any[]} lignes @param {string[]} arretes @param {import('./_departs_robots.js').Suspension} s @param {number} maintenant */
+async function marquerArretes(lignes, arretes, s, maintenant) {
+  if (!arretes.length) return lignes;
+  const { fichierArrete } = await import('./_coeur/technique.js');
+  return Promise.all(lignes.map(async (l) => (l.source === 'robot' && arretes.includes(String(await fichierArrete(l, maintenant, s))) ? { ...l, arrete: true } : l)));
 }
 
 /**
@@ -144,11 +155,12 @@ export async function bilanNuit({ lire, ecrire, base, suspendus = SUSPENDUS, rob
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
   const sauvegarde = await lit('sauvegarde').catch(() => null);
   /** @type {{ decl: string, message: string, bloquant: boolean }[]} */ const lectures = [];
+  const arret = await robotsArretes(lit, suspendus, maintenant);
   const robots = robotsEnPanne ? await robotsEnPanne() : await (async () => {
     const b = base !== undefined ? base : (await import('./_coeur/robots.js')).coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'bilan-nuit' }).base : null;
-    return trierAlertes(await lignesRobots(b), maintenant);
+    return trierAlertes(await marquerArretes(await lignesRobots(b), arret.arretes, suspendus, maintenant), maintenant);
   })().catch((e) => { lectures.push({ decl: 'robots', message: `alertes des robots non lues : ${e.message}`, bloquant: true }); return []; });
-  lectures.push(...await robotsArretes(lit, suspendus, maintenant));
+  lectures.push(...arret.lignes);
   const ech = echeancesDuJour ? await echeancesDuJour() : await (async () => {
     const { CALENDRIER } = await import('./_config.js'); const { echeances } = await import('./_calendrier.js');
     return echeances(CALENDRIER, date).echeances.filter((e) => /déclaration|liasse|2031|2033|2065|2042|solde/i.test(e.quoi));
