@@ -1,0 +1,7 @@
+Verdict : pro
+
+Lot fec-libelles-lmnp-1 (étape 71, partie 2025). Base b8db44b9f446f1a0bbfe15f94686d0a64c13d0ed, relu 0cef8a298007433968c78aee167eafa58f2551fc.
+
+Relecture 1 (agent a7b8a3052aea85dd8, indépendant) sur 032834b7..e8a5682b : pro, 0 GRAVE. Libellés propres lus seulement en config (journal de la banque, journal des intermédiaires suivi de la clé, journal carte), nettoyés, vide refusé, deux libellés pour un numéro = aucun ; lus avant autreNumero ; rangerLmnp passe libelles_pcg et config_sha inclut PCG ; noms des tests = cas de la fiche ; aucune donnée réelle. MOYEN : aucun test ne vérifiait le CompteLib écrit (formeFec ne rend que des comptes ; mutation non détectée). Corrigé dans 1c3e9f1c : option voir de formeFec (texte reçu par les tests seulement, jamais rendu ni rangé) et test qui lit CompteLib dans le texte du FEC.
+
+Relecture 2 (agent a4182cdadb97a6857, indépendant) sur 032834b7..0cef8a298007433968c78aee167eafa58f2551fc : pro, 0 GRAVE, 0 MOYEN ; correction vérifiée par quatre mutations (libellé du cabinet pris, libellé propre lu après la reprise, numéro à deux libellés gardé, PCG non passé) : chacune fait échouer un test ; voir n'est passé par aucun appel de l'appli ; 70 tests verts. FAIBLE restants : config_sha élargi sans test ; test de version assoupli par expression régulière (version exacte fixée dans le test du lot) ; cas des sociétés contrôlé par la config brute ; clé d'intermédiaire brute peu lisible ; libellé N-1 ambigu sans alerte.
