@@ -29,14 +29,14 @@ const IC = (r) => fam(r, 'interets-courus');
 
 test('liste fermée des papiers : la quote-part seule dans ce lot', () => { assert.deepEqual(Object.keys(PAPIERS), ['quote-part']); });
 
-test('cas 1 et 9 : seule raison un papier nommé avec recherche finie : en attente de papiers, non bloquant, jamais complète', () => {
+test('cas 1 : seule raison un papier nommé avec recherche finie : en attente de papiers, non bloquant, jamais complète', () => {
   const ic = int([oi('a', 300)], [sansMontant('pq', [QP('k1')], false)]);
   const r = F(ic, { recherchesPapiers: [RECH('quote-part:k1')], jourPieces: '2032-01-10' }), f = IC(r);
   assert.equal(f.etat, 'en-attente-papiers'); assert.ok(f.raisons.includes('en attente de papiers : 1'), f.raisons.join(' | '));
   assert.deepEqual(f.papiers, [{ cle: 'quote-part:k1', papier: 'quote-part', recherche: 'finie' }]);
 });
 
-test('cas 9 et 3 : sans recherche (calcul en ligne de ce lot) : recherche du papier à faire, bloque', () => {
+test('cas 3 : sans recherche (calcul en ligne de ce lot) : recherche du papier à faire, bloque', () => {
   const f = IC(F(int([oi('a', 300)], [sansMontant('pq', [QP('k1')], false)])));
   assert.equal(f.etat, 'incomplete'); assert.ok(f.raisons.includes('recherche du papier à faire : 1'), f.raisons.join(' | '));
   assert.deepEqual(f.papiers, [{ cle: 'quote-part:k1', papier: 'quote-part', recherche: 'a-faire' }]);
@@ -85,7 +85,7 @@ test('cas 14 et 5 : famille écartée, fermée ou toujours incomplète par règl
   for (const f of ['produits-constates-avance', 'dettes-fournisseurs']) assert.notEqual(fam(F(int([oi('a', 300)]), R), f).etat, 'en-attente-papiers');
 });
 
-test('cas 15 : sans papier et sans raison : complete comme avant ; charges d\'avance inchangées', () => {
+test('cas 9 et 15 : sans papier et sans raison : complete comme avant ; charges d\'avance inchangées', () => {
   const r = F(int([oi('a', 300)]));
   assert.equal(IC(r).etat, 'complete'); assert.deepEqual(IC(r).papiers, []);
   const f = fam(F(int([oi('a', 300)]), { chargesAvance: av({ periode_absente: { nb: 3, total: 9 } }) }), 'charges-d-avance');
@@ -125,13 +125,13 @@ const FP = 'fin d\'année : en attente de papiers';
 const lePapier = (r) => r.en_attente.par_raison.filter((x) => x.vu === FP);
 const sesRaisons = (r) => r.raisons.filter((x) => /fin_annee|fin-annee|en-attente-papiers|en attente de papiers/.test(`${x.champ} ${x.vu} ${x.exige}`));
 
-test('cas 12 : journal avec une famille en attente et le code au bon nombre : en attente (non mesuré), validable faux', () => {
+test('cas 1 et 13 : journal avec une famille en attente et le code au bon nombre : en attente (non mesuré), validable faux', () => {
   const r = M(meuble([{ code: 'fin-annee-en-attente-papiers', nombre: 1 }], { 'interets-courus': 'en-attente-papiers' }));
   assert.deepEqual(lePapier(r).map((x) => [x.nombre, x.montant, x.mesure]), [[1, 0, false]]);
   assert.deepEqual(sesRaisons(r), []); assert.equal(r.validable, false);
 });
 
-test('cas 8 et 13 : famille en attente sans le code, ou code au mauvais nombre, ou code sans famille : bloque', () => {
+test('cas 7 et 12 : famille en attente sans le code, ou code au mauvais nombre, ou code sans famille : bloque', () => {
   for (const [codes, etats] of [[[], { 'interets-courus': 'en-attente-papiers' }], [[{ code: 'fin-annee-en-attente-papiers', nombre: 2 }], { 'interets-courus': 'en-attente-papiers' }],
     [[{ code: 'fin-annee-en-attente-papiers', nombre: 1 }], {}]]) {
     const r = M(meuble(codes, etats));
