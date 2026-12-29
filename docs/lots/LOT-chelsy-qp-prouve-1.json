@@ -30,13 +30,7 @@
    "raison": "Versions journal-10, liasse-entite-44, liasse-attente-9 ; champ montant ajouté au résultat de rapprocherCc (cc-6, cc-7) ; P-QP-PAIEMENT, C-QP-RELEVE-CC et « releve-cc-sci » retirés (code mort, fiche point 3) ; cc-12 réécrit sur la liste version 9."
   }
  ],
- "tests_retires": [
-  {
-   "fichier": "tests/chelsy-cc-sci.test.js",
-   "test": "cc-11",
-   "raison": "Contrôlait la raison « paiement ou décision » de la jambe d'une quote-part lue au relevé, que le code ne produit plus (la jambe est prouvée, règle chelsy-qp-sci-cc-releve) ; ses cas « sinon raison d'avant » (autre date, relevé absent, identité refusée, ambigu, compte non décidé) sont repris par tests/chelsy-qp-prouve.test.js qpp-3, qpp-5 et qpp-6."
-  }
- ],
+ "tests_retires": "tests/chelsy-cc-sci.test.js : test cc-11 retiré. Contrôlait la raison « paiement ou décision » de la jambe d'une quote-part lue au relevé, que le code ne produit plus (la jambe est prouvée, règle chelsy-qp-sci-cc-releve) ; ses cas « sinon raison d'avant » (autre date, relevé absent, identité refusée, ambigu, compte non décidé) sont repris par tests/chelsy-qp-prouve.test.js qpp-3, qpp-5 et qpp-6.",
  "limites": [
   "MOYEN M1 de la relecture : ligne du lot à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md absente (fiche, preuve de fin point 7) : à ajouter par l'auteur avant l'envoi en recette (document .md).",
   "MOYEN M2 : le compte courant décidé de sci-1 est un compte 468 (décision « compte SCI »), que l'expert dit exclu pour une créance ; la jambe y passe « prouve » (preuve de l'inscription, pas du classement) : contradiction entre règles à soumettre à l'utilisateur dans un lot à part.",
