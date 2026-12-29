@@ -1,7 +1,7 @@
 Verdict : pro
 
 Base : f366551826883f91a7ad06290266a84620c5d2d1
-Relu : 9a08e4857d38ab71eaf781c43ca13518ec43e150
+Relu : cf59b95e6d924dc560c372a7814f67c781d575f8
 
 Relecture indépendante, en lecture seule, du lot causes-pret-expliquees-1 (agent ac6d7d8604d875beb), `git diff base..relu` : api/_compta_journal_lmnp.js, compta/preuves/fec-causes.js, compta/preuves/fec-comptes.js, config/forme-journaux.json, 4 fichiers de tests, fiche de lancement, essais. Rien n'a été modifié ni poussé dans le dépôt.
 
@@ -31,3 +31,5 @@ Essais lancés :
 3. Essais pour casser le code, hors dépôt : tableauxDesPrets avec un identifiant « __proto__ », « toString », ids non chaîne ou null ou en double, lus en tableau ou null, tableaux null, tableau enchaîné non lu, `le` non chaîne, document à la fois propre et enchaîné : aucune exception, aucun faux « explique ». comparerFec avec pieces [null, {}, {id}] et tableauxPrets « __proto__ » venu de JSON : « a-prouver ». Partage différent 661/616 : « montants différents », « a-prouver ». Deux prêts sur des comptes différents : 108000 reste compté dans a_prouver.
 
 Complément du 29/12 (agent a11fd31537b22ae2b, indépendant) : la recette a refusé tsc (type JSDoc de causesCalculees sans tableauxPrets). Correctif 82be1b372bec97ea78a85ccf881989851028704c : type seulement, aucun comportement changé ; essais au nouveau SHA de code ; relu f1cc6e920c71f81dcb72d42dcd9dd14198b800bb..9a08e4857d38ab71eaf781c43ca13518ec43e150 : « pro » ; tsc 0 erreur, tests 13/13, eslint sans erreur.
+
+Complément du 29/12, fusion de l'envoi du soir (agent a428c5c08fb55a549, indépendant) : fusion a8da5af991ab88bb11d334ad5a408ef03fed8aa3 de 81ce805e703ef847bbc6c11c95f3963bc55dda14 (avec a-part-1) ; écart à la fusion automatique limité aux fichiers en conflit, réglés comme dit (fec-comptes-7 nécessaire : deux changements sous la même version 6 ; imports des deux côtés ; empreinte forme-journaux 32da578d5a7abac5 = union des données) ; rien de a-part-1 perdu ; tsc 0 ; 59/59 tests ; compta-lot51e mêmes 2 échecs d'environnement qu'à 81ce805e ; relu jusqu'à cf59b95e6d924dc560c372a7814f67c781d575f8 : « pro ».

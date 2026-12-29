@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "f366551826883f91a7ad06290266a84620c5d2d1",
-  "relu": "9a08e4857d38ab71eaf781c43ca13518ec43e150",
+  "relu": "cf59b95e6d924dc560c372a7814f67c781d575f8",
   "rapport": "docs/lots/LOT-causes-pret-expliquees-1-relecture.md",
-  "rapport_sha256": "adb1e0b7b3d4e17b55d0b4fcc18f83fc0118b10bce7c9b2789a0a97d01367cc9",
+  "rapport_sha256": "25c4cff9bb8bb25d47cb606f31fde936f0831dbf2a9700a94839bc24f627b960",
   "refus": [],
   "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; la preuve d'une cause de la comparaison au FEC garde sa règle (pièces toutes fournies, lignes prouvées ou reliées), étendue à une liste de pièces.",
   "regles_en_attente": [],
@@ -105,7 +105,7 @@
       "donnee_absente": "Pièces ou tableaux non fournis (appel d'avant), prêt sans tableau : « a-prouver » comme avant (essais cas 4 et 13)."
     },
     "reste": "MOYEN : test du cas 12 à renforcer (108000 avec une cause expliquée et une à prouver, a_prouver attendu). FAIBLE : Object.create(null) pour tableauxPrets ; ids non chaîne ; date de lecture et non du document ; liste de pièces limitée au type prêt. Les pièces viennent du même instantané que les tableaux (garde-fou = tableau lu, texte non vide, empreinte valide), pas d'une seconde source.",
-    "tests": "tests/causes-pret-expliquees-1.test.js 13/13 ; compta-lotA63*, forme-journaux, journal-validable : 159/159 (relecteur) ; voisins (72 fichiers qui touchent la comparaison) : mêmes échecs qu'avant le lot (réglages privés absents en local) ; compta-lot51e : mêmes 2 échecs d'environnement. Après le refus tsc de la recette : type JSDoc corrigé, tsc 0 erreur (relu).",
+    "tests": "tests/causes-pret-expliquees-1.test.js 13/13 ; compta-lotA63*, forme-journaux, journal-validable : 159/159 (relecteur) ; voisins (72 fichiers qui touchent la comparaison) : mêmes échecs qu'avant le lot (réglages privés absents en local) ; compta-lot51e : mêmes 2 échecs d'environnement. Après le refus tsc de la recette : type JSDoc corrigé, tsc 0 erreur (relu). Fusion de l'envoi du soir (81ce805e) : fec-comptes-7, empreinte de forme-journaux des deux lots, relue « pro ».",
     "retour_arriere": "git revert des commits du lot : fec-comptes-5 revient, causes de prêt sans pièce, toutes « a-prouver ».",
     "controle_en_ligne": "Après le prochain passage LMNP 2025 : base-fec-comptes:2025 › comparaison.version fec-comptes-6 ; causes_calculees calcul|pret|164120 et 164121 avec pieces (empreintes des tableaux courbevoie-ca-1 et -2) au statut « explique » ; compteurs.a_prouver lu avant (19) et après (17 attendu) ; 164100 et 108000 toujours à prouver."
   }
