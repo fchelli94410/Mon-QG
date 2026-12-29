@@ -22,7 +22,7 @@ import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement,
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js'; import { ansReportLmnp, valeurFiscale } from './_fiscalite.js';
 import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
-import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
+import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide, anneeDuDossier } from './_lmnp_dates.js';
 import { poidsReportsDecides, sourcePoidsDecides, centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
@@ -398,14 +398,6 @@ const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
 // dossiers où les inconnus ne sont pas signalés (banques et fiscal LMNP, groupes « sansClasser » ou « tout fichier » des sociétés :
 // opts.reconnusSeulement) et même sans aucune date dans le nom (il est dans les dossiers lus pour l'année). opts.periode(nom, d, doc, f) :
 // période propre à l'appelant (revenus « apres » des sociétés : dossier « Revenus AAAA »), sinon periodeDuDocument.
-// 05/12 (audit 12, m2/m4) : année portée par le dossier (« LMNP25 », « 2025 », « Revenus 2025 ») ; null = dossier permanent du bien
-export const anneeDuDossier = (chemin) => {
-  for (const s of String(chemin || '').split('/').reverse().map((x) => nfc(x).trim())) {
-    const m = /^LMNP\s?(\d\d)$/i.exec(s) || /^(?:(?:revenus|exercice|ann[ée]e)\s+)?(20\d\d)$/i.exec(s);
-    if (m) return m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
-  }
-  return null;
-};
 const HORS_SUIVI = /(?:^|\/)[^/]*\b(?:locataires?|litiges?)\b[^/]*(?:\/|$)/i;
 export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
@@ -427,7 +419,8 @@ export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
     // 05/12 (audit 13, m1) : année de modification close (anneesCloses : fermerAnnee vide « à classer ») → première année ouverte après
     let anF = d ? d.an : (anneeDuDossier(f.dossier) || (dateModif(f.modifie) || {}).an || Number(aujourdhuiParis().slice(0, 4)));
     if (!d && !anneeDuDossier(f.dossier)) while (closes[anF]) anF++;
-    if (sansPeriode) return anF === an;
+    // 29/12 (lot papier-sans-date-1) : dossier d'une année que l'appelant connaît (opts.anneeDossier) : lu par la seule vue de cette année, il gagne sur le nom et la modification
+    if (sansPeriode) return ((opts.anneeDossier && opts.anneeDossier(f.dossier)) || anF) === an;
     if (opts.reconnusSeulement || anF !== an || (!d && !anneeDuDossier(f.dossier))) return false;
     return !lus.length && !HORS_SUIVI.test(f.dossier || ''); // 05/12 (Franck) : dossiers locataires et litiges = pièces hors compta, jamais « à classer »
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier, ...(f.modifie ? { modifie: f.modifie } : {}) })); // 05/12 (COL4) : âge dans la boîte
