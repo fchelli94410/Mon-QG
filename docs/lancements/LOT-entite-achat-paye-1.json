@@ -1,0 +1,113 @@
+{
+  "lot": "entite-achat-paye-1",
+  "demande": [
+    "Signalement du fil Planifier (29/12/2026) : dans compta/faits/journal-entite.js, fonction « suite » (vers la ligne 311), une facture d'achat reçoit le statut « prouve » sans qu'on regarde si elle est payée. Règle 2 de Franck (CLAUDE.md, 28/12/2026) : un chiffre est prouvé par un document ET par le paiement en banque, au centime.",
+    "Une écriture AC est prouvée seulement si son paiement est relié en banque au centime. Sinon elle reste « à prouver », avec une raison faite de faits lus seulement : « facture lue, paiement non relié en banque dans l'exercice », complétée de « ; solde fournisseur créditeur au 31/12 » quand le solde lu de l'auxiliaire du fournisseur est créditeur, et l'écriture nomme le papier à fournir (relevé du paiement, ou preuve du paiement par un tiers).",
+    "L'écriture et les montants ne changent pas. Seuls les statuts et les raisons changent.",
+    "Le lot est générique, pour toutes les entités (tout journal construit par journalEntite, quel que soit le chemin qui a écrit l'AC).",
+    "Version du journal : journal-12 (journal-11 est pris par le lot FCI-34-471-causes-1, fusionné hors de la base 65c677cf)."
+  ],
+  "existant": "Lu le 29/12/2026 dans le worktree du lot (base 65c677cf, VERSION_JOURNAL journal-10). (1) Chemins qui posent « prouve » sur une écriture AC : journal-entite.js › suite (l. 306, facture de l'exercice lue par programme, jeu fac-<e>, jambe au crédit du compte fournisseur de config (cfg.od.fnp.fournisseur), lettrage = numéro, pieceDate = date lue de la facture) ; od-fin.js › regles408 (l. 154-155 : AC « Factures soldant le 408 » ou « Charge non provisionnée en N-1 », source 408-<cle>, et son statut « 408 <cle> » cas 2 ou 2-sans-408) : ces AC sont poussées dans od (journal-entite.js l. 390), donc sont dans j.ecritures, origine od, avant relierReglements ; à venir : compta/faits/achats-journal.js du lot FCI-78-achats-1 (branche non fusionnée, journal-9), jambes fournisseur et TVA « prouve » quand sa règle est « pro ». Toujours « a-prouver » : fnp-tva.js (AC fnp-tva-*), rattacher-408 (AC 408-<cle>-<id>), fiches remplies par IA (FICHE_IA). (2) Paiement : journal-entite.js › relierReglements (l. 1366, appelée l. 560 SEULEMENT si cfg.reglements existe) relie UNE ligne de banque « a-prouver » qui débite un compte de reglements.comptes à UN crédit déjà « prouve » (origine od ou ouverture) du même compte, même auxiliaire et même montant, daté au plus tard du paiement (c.x.date <= x.date : un paiement antérieur à la facture n'est jamais relié) ; elle pose statut « reliee », preuve = `${num} ${piece}` de l'écriture créditée, et lettrage ; jamais d'addition. Comme elle exige un crédit déjà « prouve », la décision « payée ou non » vient APRÈS elle, puis recompter(j). (3) Les comptes et cases suivent déjà : recompter, statuts « a-prouver » → balance l. 567, liasse-entite.js lit les statuts de balance ; soldes des auxiliaires : journal.js › cumuler, j.auxiliaires[compte][aux].solde = débit − crédit (négatif = créditeur). (4) Mesure sur les vraies données (fichier du projet refaire-zero/chelsy/mesure-achat-paye-2912.md) : Chelsy 2025 (jeu actif journal-3) a une seule AC, chemin regles408 cas 2, déjà reliée à sa ligne de banque ; FCI 2025 n'a aucune AC. Donc 0 AC prouvée sans paiement aujourd'hui ; le défaut est dans le code, pas encore dans les chiffres. (5) Tests existants à lire avant : tests/chelsy-regl.test.js, tests/chelsy-c1-journal.test.js, tests/chelsy-c1-fin.test.js, tests/detail-408-ouverture.test.js, tests/fci-32-achats-2.test.js, tests/chelsy-don-fait.test.js (relierReglements et don).",
+  "preuve_de_fin": "1) Nouveau tests/entite-achat-paye.test.js écrit AVANT le code et vu rouge (fournisseurs, pièces et montants inventés) : chaque cas et piège ci-dessous, sur journalEntite et sur la fonction nouvelle. 2) UNE fonction pure exportée de journal-entite.js (nom proposé achatsPayes, seule décision), appelée SANS CONDITION juste après la ligne de relierReglements (l. 560), même sans option reglements (relierReglements, lui, reste appelé seulement si cfg.reglements existe). Pour chaque écriture du journal AC ayant une jambe « prouve » : si elle a une jambe au crédit du compte fournisseur de config (cfg.od.fnp.fournisseur), elle est payée seulement s'il existe une ligne de banque au statut « reliee » dont la preuve vaut exactement `${num} ${piece}` de cette écriture (comparaison === , comme relierReglements la pose) et dont le débit sur ce compte est égal au centime à ce crédit ; payée : rien ne change. Sinon (et toujours pour un avoir, sans jambe au crédit du compte fournisseur, car aucun code ne relie un remboursement ni une imputation) : toutes les jambes « prouve » de l'écriture et l'écriture passent « a-prouver », raison RAISON_AC_NON_RELIEE (« facture lue, paiement non relié en banque dans l'exercice »), complétée de RAISON_SOLDE_CREDITEUR (« ; solde fournisseur créditeur au 31/12 ») seulement si j.auxiliaires[compte][aux].solde, lu tel quel et jamais recalculé, est négatif ; auxiliaire absent : raison de base seule. L'écriture reçoit pieceManque { cas: « paiement-non-relie », papier : « relevé de banque du paiement de la facture <pièce>, ou preuve du paiement par un tiers » } (avoir : « relevé du remboursement de l'avoir <pièce>, ou pièce de son imputation ») ; pieceDate, date lue de la facture, est gardée. Statut lié « 408 <cle> » (source 408-<cle> de regles408) mis « a-prouver » avec la même raison ; puis recompter(j). Raisons = constantes exportées, jamais recopiées. 3) Montants, dates, comptes, nombre d'écritures, balance (débit, crédit, solde) et soldes des auxiliaires identiques avant et après : test d'égalité sur un journal complet. 4) VERSION_JOURNAL = journal-12 avec son texte ; tests de version touchés mis à jour. 5) Test bloquant (règle 8 de Franck) : sur un journal construit, aucune écriture AC « prouve » sans sa ligne de banque « reliee » de preuve exacte et de montant égal au centime ; rouge si la fonction est retirée ou contournée. 6) Essais sur les vraies entrées Chelsy 2025 et FCI 2025 en lecture seule : 0 changement de statut attendu (mesure du 29/12/2026) ; tout changement est listé et expliqué. 7) Ligne à la fin de docs/PLAN-RECONSTRUCTION-AVANCEMENT.md.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel Chelsy 2025 : AC « Factures soldant le 408 » (chemin regles408 cas 2), payée en une fois dans l'exercice, ligne de banque déjà reliée par relierReglements (même lettrage, même montant).",
+      "attendu": "Rien ne change : écriture, jambes et statut « 408 » restent « prouve » ; ligne de banque « reliee » ; jeu identique au précédent hors version.",
+      "piege": false
+    },
+    {
+      "cas": "Facture de l'exercice lue par programme (chemin suite), payée en une fois par virement dans l'exercice, au centime, même fournisseur.",
+      "attendu": "Ligne de banque reliée par relierReglements, AC « prouve » inchangée.",
+      "piege": false
+    },
+    {
+      "cas": "Piège : facture payée en plusieurs fois (deux virements dont la somme égale le TTC).",
+      "attendu": "relierReglements ne relie rien (jamais d'addition) : AC « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice » (complétée du solde créditeur si le solde lu de l'auxiliaire l'est) ; papier nommé : relevé de banque du paiement de la facture ; les deux lignes de banque restent « a-prouver » avec leur raison ; aucune somme faite pour combler.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : facture de l'exercice payée l'année suivante (aucune ligne de banque de l'exercice reliée, solde lu de l'auxiliaire du fournisseur créditeur au 31/12).",
+      "attendu": "AC « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice ; solde fournisseur créditeur au 31/12 » ; papier nommé : relevé de banque du paiement de la facture ; aucune ligne de N+1 lue ni utilisée ; montant au compte fournisseur inchangé.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : facture payée par un tiers (associé, autre société) ou depuis un compte non suivi : aucune ligne de banque de l'entité.",
+      "attendu": "AC « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice », complétée de « ; solde fournisseur créditeur au 31/12 » seulement si le solde lu de l'auxiliaire est créditeur ; papier nommé : relevé du paiement ou preuve du paiement par un tiers ; jamais « prouve » (règle 5 du plan : écriture 108 avec preuve de paiement, hors lot).",
+      "piege": true
+    },
+    {
+      "cas": "Piège : facture payée avant sa date (acompte ou prélèvement antérieur à la date de la facture).",
+      "attendu": "relierReglements ne relie rien (crédit daté après le débit) : AC « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice » (complétée du solde créditeur s'il est lu) ; papier nommé : relevé de banque du paiement de la facture ; la ligne de banque reste « a-prouver » avec sa raison.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : facture payée par chèque, débit du chèque au même montant dans l'exercice.",
+      "attendu": "Prouvée seulement si relierReglements a relié ce débit (auxiliaire posé par le classement, preuve exacte « num pièce ») ; sinon raison « facture lue, paiement non relié en banque dans l'exercice » et papier nommé : relevé de banque du paiement de la facture.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : avoir du fournisseur (écriture AC au sens inversé, compte fournisseur au débit).",
+      "attendu": "Toujours « a-prouver » dans ce lot s'il était « prouve » (aucun code ne relie un remboursement ni une imputation) : raison « facture lue, paiement non relié en banque dans l'exercice » ; papier nommé : relevé du remboursement ou pièce de l'imputation ; aucune compensation avec une autre facture.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : 408, facture de N soldant le 408 de N-1 (AC regles408) payée dans l'exercice puis le même montant payé deux fois (deux débits égaux).",
+      "attendu": "relierReglements dit « plusieurs crédits ou débits du même montant » et ne relie rien : AC et statut « 408 <cle> » « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice » ; papier nommé : relevé de banque du paiement de la facture.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : OD « Facture non parvenue » au 31/12 (408, journal OD) et AC fnp-tva ou 408 de rattacher-408 déjà « a-prouver ».",
+      "attendu": "Hors du journal AC ou déjà « a-prouver » : rien ne change ; leur raison d'origine n'est jamais écrasée.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : à-nouveau du compte fournisseur payé dans l'exercice (ligne de banque reliée à l'à-nouveau).",
+      "attendu": "Pas une écriture AC : rien ne change ; la ligne de banque reste « reliee » à l'à-nouveau.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : une ligne de banque « reliee » dont la preuve ressemble à l'AC (autre num, pièce voisine) ou de montant différent.",
+      "attendu": "Non retenue (preuve comparée exactement à `${num} ${piece}`, débit égal au centime) : AC « a-prouver » avec sa raison et son papier.",
+      "piege": true
+    },
+    {
+      "cas": "Piège : journal sans option reglements dans la config (relierReglements non appelé, aucune ligne reliée possible).",
+      "attendu": "La décision est appelée quand même : toute AC « prouve » passe « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice » et papier nommé ; journal construit sans erreur.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Facture illisible ou partielle : déjà refusée en amont (lecteur fac, statut « a-prouver ») ; la fonction ne lit aucun document, seulement le journal construit. Jambe sans preuve ou preuve différente de `${num} ${piece}` : traitée comme « paiement non relié », jamais comme payée.",
+    "service_sature": "Base saturée ou muette au chargement des lignes de banque ou des factures : le robot journal échoue avec l'erreur (sans chiffre) et relance au passage suivant ; aucun jeu écrit à moitié, l'ancien jeu reste actif.",
+    "donnee_absente": "Lignes de banque absentes, option reglements absente, auxiliaire absent ou solde de l'auxiliaire absent de j.auxiliaires : AC « a-prouver », raison « facture lue, paiement non relié en banque dans l'exercice » sans complément, papier nommé ; jamais « prouve » par défaut, jamais un solde recalculé ni une valeur déduite pour combler."
+  },
+  "avis_avant_code": {
+    "relecteur": "second relecteur de fiche achat, 29/12/2026",
+    "verdict": "pro",
+    "avis": "Le premier relecteur avait dit « non » (raison « non payée au 31/12, dette au 401 » déduite, compte fournisseur non pris de la config, appel soumis à l’option reglements, papier non nommé, acompte antérieur absent, base et comparaison de preuve floues) : chaque point est réglé. Relu sur la base 65c677cf : la raison ne cite que des faits lus (paiement non relié ; solde créditeur seulement s’il est lu tel quel dans j.auxiliaires, jamais recalculé) ; compte fournisseur = cfg.od.fnp.fournisseur, le même que regles408 reçoit (l. 374) ; décision appelée sans condition juste après relierReglements, donc aucun paiement relié perdu (relierReglements exige un crédit déjà prouvé) et le statut « 408 <cle> » est changé avant le calcul des comptes à prouver ; preuve comparée par === à « num pièce », débit égal au centime, jamais d’addition ; papier nommé, pieceDate gardée ; avoir toujours « a-prouver » ; acompte antérieur, paiement en deux fois, en N+1, par un tiers, chèque, double débit, preuve voisine et config sans reglements couverts ; montants, balance et auxiliaires testés identiques ; journal-12 et fusion de journal-11 notées. Pannes : illisible, saturée, absente traitées sans valeur par défaut. 0 GRAVE. MOYEN à couvrir par les tests : config sans od.fnp (toute AC « prouve » passe « a-prouver », à tester) ; écriture AC à deux jambes au crédit du compte fournisseur (chaque jambe doit avoir sa ligne reliée, sinon « a-prouver ») ; pour un avoir, la raison dit « facture lue », à garder telle que la fiche la fixe."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "relierReglements (lot chelsy-regl) et regles408 sont dans la base 65c677cf ; règle 2 de Franck dite oui le 28/12/2026 (CLAUDE.md) ; mesure des vraies données faite le 29/12/2026 avant la fiche."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le 29/12/2026 à 10 h 58 UTC, le fil FCI a écrit : « Oui, prends journal-entite.js maintenant. achats-2 partira après ton lot et reprendra ta condition « payée en banque » pour les jambes 401. » Ce lot touche journal-entite.js (fonction nouvelle et un appel après relierReglements), journal.js (ligne VERSION_JOURNAL seule) et des tests ; pas od-fin.js. 471-causes-1 (journal-11) est fusionné hors de la base 65c677cf : à sa réception par fusion, le conflit portera sur la seule ligne VERSION_JOURNAL, résolu en journal-12 avec le texte du 11 gardé dessous. Aucun autre fil n'écrit journal-entite.js pendant ce lot ; journal-12 n'est cité par aucun fichier de la base (grep du 29/12/2026). Main est reçu par fusion, jamais par rebase. Les AC de regles408 (od-fin.js) sont couvertes sans toucher od-fin.js : poussées dans od (journal-entite.js l. 390), elles sont dans j.ecritures, journal AC, avant l'appel de la décision placé après relierReglements (l. 560)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux journal-chelsy:2025 et journal-fci:2025 actifs lus le 29/12/2026 (SELECT par préfixe fin: puis par clé exacte, une requête à la fois) ; essais réels en lecture seule par script hors dépôt ; tests sur valeurs inventées seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque 1 : plus aucun paiement relié (relierReglements exige un crédit prouvé) : évité, décision après relierReglements, test. Risque 2 : montant changé : test d'égalité des montants et de la balance. Risque 3 : raison d'origine écrasée sur une écriture déjà « a-prouver » : la fonction ne touche que les jambes « prouve ». Risque 4 : statut du 408 resté « prouve » alors que l'AC passe « a-prouver » : test. Risque 5 : lot FCI-78-achats-1 fusionné après : ses AC passent par la même fonction (générique, test avec une AC sans lettrage, preuve par num et pièce). Risque 6 : écart de version au moment de la fusion (journal-9, 10, 11, 12) : journal-11 (471-causes-1) sera reçu par fusion ; conflit sur la seule ligne VERSION_JOURNAL, résolu en journal-12, texte du 11 gardé dessous. Risque 7 : raison déduite : la raison ne cite que des faits lus (paiement non relié, solde lu de l'auxiliaire), test. Effet liasse et étape 79 (jugement-79-hors-ligne-2912-v2.md) : sur Chelsy 2025 aucune AC ne change, donc compte fournisseur, cases de dettes et de charges, compteur de l'étape 38 et verdict de 79 inchangés ; sur un exercice où une AC passe « a-prouver », le compte fournisseur, sa case de bilan et les cases qui dépendent du résultat passent « à prouver » (critère d′ de l'action 79), sans montant changé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fonction et appel) et de la version : le robot réécrit un jeu journal-10 au passage suivant ; les jeux sont en ajout seul, l'ancien reste en base et la dernière fin désigne le jeu actif ; aucune donnée modifiée en base par ce lot."
+    }
+  },
+  "hors_lot": "OD « Facture non parvenue » au 31/12 (408, statut « prouve » par la facture de N+1, paiement de N+1 non regardé) : autre règle, à proposer ; paiement par un tiers ou un compte non suivi (écriture 108 avec preuve de paiement, étape 5 du plan) ; paiement partiel relié par somme de lignes (relierReglements n'additionne jamais : autre lot) ; utilisation des lignes de N+1 pour dire « payée après la clôture » ; dons (journal OD). Relier un avoir à son remboursement ou à son imputation (autre lot).",
+  "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié."
+}

@@ -43,5 +43,5 @@ test('biens illisibles : les intérêts courus du même passage restent écrits,
   const od = [{ journal: 'OD', date: `${AN}-12-31`, piece: 'p', lib: 'Intérêts', source: 'regul-1648-p', lignes: [J('164800', 0, 500), J('661100', 500, 0)] }]; // inventé
   const r = F([O('H1', 240, 60)], null, { biensConnus: null, interetsCourus: { an: AN, complet: true, statut: 'prouve', total_lu: 500, od } });
   assert.deepEqual(jambes(r.od.find((o) => o.source === 'regul-1648-p')), [['164800', 0, 500], ['661100', 500, 0]]); assert.equal(r.od.length, 2); // inventé
-  assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-9');
+  assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-10'); // lot attente-papiers-1 : 9 → 10
 });

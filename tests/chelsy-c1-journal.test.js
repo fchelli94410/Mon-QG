@@ -54,7 +54,7 @@ test('C1-FEC-3 : choix du FEC d\'une entité = sous-dossier d\'archive le plus r
 });
 
 // ---- journal d'une entité (compta/faits/journal-entite.js) et ops du serveur (données inventées) ----
-import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalEntite, RAISON_AC_NON_RELIEE } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
@@ -202,7 +202,8 @@ test('37b-6 : facture de N pour N-1 avec une ligne sans clôture : 408 soldé pa
   assert.equal(credit401, 1200 + 120, '401 crédité du T.T.C. imprimé de chaque facture de N');
   const s408 = od.find((e) => String(e.source).startsWith('408-'));
   assert.deepEqual(s408.lignes.map((y) => [y.compte, y.debit, y.credit]), [['408100', 800, 0], ['622600', 40, 0], ['401000', 0, 840]]);
-  assert.ok(od.every((e) => e.lignes.every((y) => y.statut === 'prouve')));
+  // lot entite-achat-paye-1 : aucune ligne de banque ne paie ces factures : « à prouver » par la seule règle du paiement
+  assert.ok(od.every((e) => e.lignes.every((y) => y.statut === 'a-prouver' && y.raison.startsWith(RAISON_AC_NON_RELIEE))));
   // clôture d'un autre exercice : facture écartée avec trace « à prouver »
   const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { factures: [{ ...FAC.factures[0], lignes: [{ libelle: 'Bilan', ht: 1000, cloture: '2026-12-31' }] }], a_prouver: [] } });
   assert.ok(r2.statuts.some((x) => x.quoi === 'facture 00000010' && x.statut === 'a-prouver'));
@@ -316,7 +317,7 @@ test('71j-6 : fiches IA (don, fnp, 408) : pieceManque lecture-ia, papier sans id
   const FAC = { factures: [{ numero: '00000011', date: '2029-06-01', taux: '20,00', ht: 100, ttc: 120, lignes: [{ libelle: 'Forfait', ht: 100, cloture: null }] }], a_prouver: [] }; // inventé
   const a = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
   const fac = a.journal.ecritures.find((e) => e.source === 'fac-00000011');
-  assert.equal(fac.pieceDate, '2029-06-01'); assert.ok(!fac.pieceManque);
+  assert.equal(fac.pieceDate, '2029-06-01'); assert.equal(fac.pieceManque.cas, 'paiement-non-relie', 'lot entite-achat-paye-1 : pièce lue par programme, seul le paiement manque');
   const b = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { ...FAC, factures: [FAC.factures[0], { ...FAC.factures[0], date: '2029-07-01' }] } });
   assert.ok(b.journal.ecritures.filter((e) => e.source === 'fac-00000011').every((e) => !e.pieceDate));
 });

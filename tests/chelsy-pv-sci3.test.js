@@ -182,8 +182,8 @@ test('pv-sci3-9 : journal : statut « quote-part SCI » a-prouver avec perte_lue
   assert.equal(sans.comparaison.lignes.some((/** @type {any} */ l) => 'motif' in l), false);
 });
 
-test('pv-sci3-10 : version journal-7 ; config Chelsy : sci-3 porte statuts { lus: false, recherche } et plus le commentaire « aucun PV listé »', () => {
-  assert.equal(VERSION_JOURNAL, 'journal-7');
+test('pv-sci3-10 : version journal-12 ; config Chelsy : sci-3 porte statuts { lus: false, recherche } et plus le commentaire « aucun PV listé »', () => {
+  assert.equal(VERSION_JOURNAL, 'journal-12');
   const s = journalDe('CHELSY').od.sci;
   const s3 = s.liste.find((/** @type {any} */ x) => x.id === 'sci-3');
   assert.equal(s3.statuts.lus, false); assert.ok(typeof s3.statuts.recherche === 'string' && s3.statuts.recherche.length > 20);

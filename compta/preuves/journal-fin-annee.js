@@ -16,7 +16,7 @@ import { CAUSES_418 } from './sejours-a-recevoir.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-9'; // lot causes-rangees-2 : causes des dotations à prouver (9) ; lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-10'; // lot attente-papiers-1 : famille « en attente de papiers » (10) ; lot causes-rangees-2 : causes des dotations à prouver (9) ; lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 // lot listes-fixes-1 : plus aucun sujet non dit. Ceux de l'ancienne liste sont dits par leur famille ou une raison qui bloque (part-privee,
 // gérants 411/487, dettes-ou-creances-ouvertes, echeances-de-pret-incompletes, produits-constates-avance) ou sont de l'exercice suivant ;
@@ -25,6 +25,9 @@ const NON_CALCULEES = /** @type {string[]} */ ([]);
 /** famille → raison toujours posée, jamais levée par ce code : avances des locations directes (déclaration des séjours de l'année suivante
  *  payés avant la clôture, ou attestation de néant) ; factures non parvenues (date d'arrêté à choisir) */
 const TOUJOURS = Object.freeze({ 'produits-constates-avance': 'avances-locations-directes-non-controlees', 'dettes-fournisseurs': 'factures-non-parvenues-408-non-calculees' });
+/** lot attente-papiers-1 : liste fermée des papiers attendus (clé « <papier>:<clé de config> ») ; tout autre papier = raison de code */
+export const PAPIERS = Object.freeze({ 'quote-part': 'pièce de la quote-part louée du bien (bail, surfaces, état descriptif de division)' });
+const OU = ['onedrive', 'mails', 'base'], PAPIER_ILLISIBLE = 'papier attendu illisible';
 const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 const SANS_COMPTE = 'compte de loyer du logement non trouvé : compte général gardé';
 const TOTAL = 'total différent', DOUBLE = 'source en double';
@@ -39,16 +42,25 @@ const centimes = (/** @type {any} */ x) => Number.isSafeInteger(x) && x >= 0;
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const enClair = (/** @type {any} */ codes, /** @type {any} */ mots) => (Array.isArray(codes) ? codes : []).map((c) => (Object.hasOwn(mots, String(c)) ? mots[c] : String(c)));
+const jourReel = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+const papierLu = (/** @type {any} */ p) => objet(p) && texte(p.cle) && Object.hasOwn(PAPIERS, p.papier) && p.cle.startsWith(`${p.papier}:`) && p.cle.length > p.papier.length + 1;
+const papiersLus = (/** @type {any} */ x) => Array.isArray(x) && x.length > 0 && x.every(papierLu);
+/** recherche finie : rangée pour ce papier, lieux de la liste fermée, résultat « introuvable », faite le jour de la dernière pièce rangée ou après
+ *  (absente, mal formée ou plus ancienne = périmée ; jour des pièces avant l'exercice = périmé) @param {any} p @param {any} recherches @param {any} jourPieces @param {number} an */
+const rechercheFinie = (p, recherches, jourPieces, an) => Array.isArray(recherches) && jourReel(jourPieces) && jourPieces >= `${an}-01-01` && recherches.some((/** @type {any} */ r) => objet(r) && r.cle === p.cle && r.papier === p.papier
+  && Array.isArray(r.ou) && r.ou.length > 0 && r.ou.every((/** @type {any} */ o) => OU.includes(o)) && jourReel(r.le) && r.le >= jourPieces && r.resultat === 'introuvable');
 const somme = (/** @type {any[]} */ xs, /** @type {(x: any) => number} */ f) => xs.reduce((s, x) => s + f(x), 0);
 
 /**
  * famille à remplir : proposees = écritures valables, avant contrôle des sources en double ; recues = toutes les sources vues
  * @param {string} famille @returns {any}
  */
-const nouvelle = (famille) => ({ famille, etat: 'complete', raisons: [], total: null, zeros: 0, proposees: [], ecartees: [], recues: [], non_comptes: [] });
+const nouvelle = (famille) => ({ famille, etat: 'complete', raisons: [], total: null, zeros: 0, proposees: [], ecartees: [], recues: [], non_comptes: [], papiers: [] });
 /** @param {any} f @param {string} etat @param {string[]} raisons */
 const fermer = (f, etat, raisons) => { f.etat = etat; f.raisons.push(...raisons); return f; };
 const incomplet = (/** @type {any} */ f, /** @type {string} */ raison) => { f.etat = 'incomplete'; if (!f.raisons.includes(raison)) f.raisons.push(raison); };
+/** raison ajoutée ; famille encore complète = incomplète, fermée (absente, refusée) = état gardé @param {any} f @param {string} raison */
+const incompletOuDit = (f, raison) => { if (f.etat === 'complete' || f.etat === 'incomplete') incomplet(f, raison); else if (!f.raisons.includes(raison)) f.raisons.push(raison); };
 const ecarter = (/** @type {any} */ f, /** @type {any} */ source, /** @type {any} */ montant, /** @type {string} */ raison) => { f.ecartees.push({ famille: f.famille, source: texte(source) ? source : '?', montant: centimes(montant) ? montant : null, raison }); };
 
 /** résultat inutilisable : absent, en erreur, d'un autre exercice ; rend vrai si la famille est fermée @param {any} f @param {any} r @param {number} an */
@@ -160,7 +172,8 @@ function oublis(r) {
   const nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?', prets = l(r.prets), connus = new Set(prets.map((x) => x.pret));
   const cle = (/** @type {any} */ x) => JSON.stringify([x.cle, x.raison, x.montant]);
   return [
-    ...prets.filter((x) => x.montant === null).map((x) => ({ cle: String(x.pret), montant: null, raison: texte(x.cause) ? x.cause : 'montant non calculé', incomplet: true })),
+    // lot attente-papiers-1 : un prêt qui n'attend qu'un papier nommé (bloque: false) ne bloque pas par lui-même
+    ...prets.filter((x) => x.montant === null).map((x) => ({ cle: String(x.pret), montant: null, raison: texte(x.cause) ? x.cause : 'montant non calculé', incomplet: !(x.bloque === false && papiersLus(x.papiers)) })),
     ...prets.filter((x) => x.differes_dus_pret_entier).map((x) => ({ cle: String(x.pret), montant: entier(x.differes_dus_pret_entier), raison: 'intérêts différés encore dus (prêt entier), à ajouter à la dette', incomplet: true })),
     ...(Array.isArray(r.manquants) ? r.manquants : []).filter((/** @type {any} */ m) => !connus.has(m)).map((/** @type {any} */ m) => ({ cle: String(m), montant: null, raison: 'montant non calculé', incomplet: true })),
     ...(Array.isArray(r.sejours) ? l(r.causes) : []).map((x) => ({ cle: nom(x), montant: entier(x.montant), raison: texte(x.cause) ? x.cause : 'cause non dite', incomplet: x.incomplet !== false }))]
@@ -191,8 +204,15 @@ function reprises(nom, c, r, an, biensConnus) {
     return fermer(f, 'refusee', [TOTAL]);
   }
   f.total = r.total_lu;
+  // lot attente-papiers-1 : papiers attendus des prêts, un par clé ; une entrée mal formée = raison de code
+  for (const x of (Array.isArray(r.prets) ? r.prets.filter(objet) : [])) {
+    if (x.papiers === undefined) continue;
+    if (!papiersLus(x.papiers)) { incomplet(f, PAPIER_ILLISIBLE); continue; }
+    for (const p of x.papiers) if (!f.papiers.some((/** @type {any} */ y) => y.cle === p.cle)) f.papiers.push({ cle: p.cle, papier: p.papier });
+  }
   const entier = r.complet === true && r.total_lu !== null;
-  if (!entier) incomplet(f, 'total incomplet selon le module d\'origine');
+  // total complet sauf les montants qui attendent un papier : jamais « prouvé » (entier reste faux), la famille dit ses papiers ensuite
+  if (!entier && !(r.complet_hors_papiers === true && r.total_lu !== null && f.papiers.length > 0)) incomplet(f, 'total incomplet selon le module d\'origine');
   // ce que le module d'origine n'a pas pu compter : nommé ici, jamais dans « ecarte » (ce n'est pas dans le total)
   f.non_comptes.push(...oublis(r));
   if (f.non_comptes.some((/** @type {any} */ x) => x.incomplet)) incomplet(f, 'éléments non comptés par le module d\'origine');
@@ -361,7 +381,14 @@ function assembler(e) {
       else { od.push(o); ecrit += montant; if (regul && REG.comptes[regul].extourne === true) extournes.push(extourne(o, an)); }
     }
     if (f.etat === 'complete' && f.ecartees.length) incomplet(f, 'écritures écartées');
-    return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros, non_comptes: f.non_comptes };
+    // lot attente-papiers-1 : « en attente de papiers » seulement sur une famille encore complète dont chaque papier a sa recherche finie ;
+    // sinon la recherche est à faire (bloque) ; une famille déjà bloquée dit aussi ses papiers
+    const papiers = (f.papiers || []).map((/** @type {any} */ p) => ({ ...p, recherche: rechercheFinie(p, e.recherchesPapiers, e.jourPieces, an) ? 'finie' : 'a-faire' }));
+    const aFaire = papiers.filter((/** @type {any} */ p) => p.recherche === 'a-faire').length;
+    if (papiers.length && f.etat === 'complete' && !aFaire) fermer(f, 'en-attente-papiers', [`en attente de papiers : ${papiers.length}`]);
+    else if (aFaire) incompletOuDit(f, `recherche du papier à faire : ${aFaire}`);
+    else if (papiers.length) f.raisons.push(`en attente de papiers : ${papiers.length}`);
+    return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros, non_comptes: f.non_comptes, papiers };
   });
   const cle = (/** @type {any} */ x) => JSON.stringify([x.famille, x.source, x.raison, x.montant]);
   return { version: VERSION_FIN_ANNEE, an, od: od.sort((a, b) => parTexte(a.source, b.source)), extournes: extournes.sort((a, b) => parTexte(a.source, b.source)), familles, ecartees: fs.flatMap((f) => f.ecartees).sort((a, b) => parTexte(cle(a), cle(b))), non_calculees: [...NON_CALCULEES] };
@@ -370,7 +397,9 @@ function assembler(e) {
 /**
  * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
  * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean,
- *   dettes?: any, sorties?: any, cessions?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null, immobilisations?: any }} e
+ *   dettes?: any, sorties?: any, cessions?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null, immobilisations?: any,
+ *   recherchesPapiers?: any[] | null, jourPieces?: string | null }} e
+ *   recherchesPapiers, jourPieces (lot attente-papiers-1) : recherches rangées des papiers attendus { cle, papier, ou, le, resultat } et jour de la dernière pièce rangée de l'exercice ; absents = recherche à faire
  *   immobilisations (lot A77-b11) : { achatsEcrits: Map cle d'achat → null (écrit au journal) ou raison, ouvertures: Set des comptes 21 débiteurs à l'à-nouveau, ouverturesLues } ;
  *   absent = chaque dotation écartée (jamais un 28 sans son 21)
  *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›

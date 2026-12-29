@@ -20,7 +20,7 @@ const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @typ
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-8'; // lot restes-plateformes-1 : facture annuelle et autres mouvements dits (8) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-9'; // lot soldes-tiers-1 : bien d'une facture annuelle prouvé par le total perçu (9) ; lot restes-plateformes-1 : facture annuelle et autres mouvements dits (8) ; lot dette-reglee-2 : paiement d'une dette de l'exercice précédent jamais rapproché (7) ; lot conciergerie-annuelle-1 : facture annuelle (6) ; lot A77lc : factures réglées et leur ligne de banque
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
@@ -31,6 +31,8 @@ const PAIEMENT = 'facture de la conciergerie, paiement à prouver', ACHAT = 'ach
 // facture annuelle (lot conciergerie-annuelle-1) : la conciergerie encaisse les loyers et se paie dessus ; rien de cela n'est prouvé par la banque
 const RETENUE = 'honoraires retenus sur les loyers : compensation non prouvée', FLUX = 'loyers encaissés par la conciergerie et net reversé à l\'exploitant : à prouver';
 const COMMISSIONS = 'commissions des plateformes peut-être comprises dans la facture : double compte possible avec les commissions déjà au 622', ANNEE = 'année imprimée sur la facture : prestations du détail non datées';
+/** réserve de la règle lmnp-facture-conciergerie-annuelle (lot soldes-tiers-1) ; même texte dans causes.js */
+const BIEN_DEDUIT = 'bien non imprimé sur la facture : prouvé par le total perçu, égal aux versements des plateformes pour ce bien';
 const DEJA = 'déjà au 401 : dette de clôture', NON_LU = 'contenu de la facture non lu : avoir, caution, ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir';
 /** réserves levées par la lecture du détail (lignes-conciergerie.js) ; l'avoir d'après la clôture devient une limite écrite @param {any} b */
 const leveesPar = (b) => [NON_LU, ...b.couples.filter((/** @type {any} */ x) => net(x.nature) === 'conciergerie').map((/** @type {any} */ x) => x.reserve), 'période non lue : charge d\'un autre exercice possible', 'devise non lue', 'avoir ou remboursement après la clôture non vérifié'];
@@ -38,7 +40,7 @@ const leveesPar = (b) => [NON_LU, ...b.couples.filter((/** @type {any} */ x) => 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
-const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const mots = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
 /** mots d'un texte, sans accents ni ponctuation */
 const motsDe = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 /** motif d'une source : facture annuelle = premier mot distinctif du nom de l'intermédiaire (6 lettres au moins), reconnu comme un mot entier du
@@ -110,7 +112,7 @@ function famille(source, e) {
 
   /** débits qui peuvent régler une dette de l'exercice précédent : jamais rapprochés d'une facture de l'exercice, listés */
   const douteux = new Set(e.dettesAvant ? [...e.dettesAvant.attente.keys(), ...e.dettesAvant.doutes.keys()] : []);
-  const quotes = partsDe(e.biensQuotePart), honoraires = String(honorairesDe(e.comptesPieces)), bq = banqueDe(id, e, motif), ctx = contextePieces({ an, cfg: e.comptesPieces, pieces: e.pieces, biensConnus: biens, quotes, credits: [] });
+  const quotes = partsDe(e.biensQuotePart), honoraires = String(honorairesDe(e.comptesPieces)), bq = banqueDe(id, e, motif), contexte = (/** @type {any[]} */ pieces) => contextePieces({ an, cfg: e.comptesPieces, pieces, biensConnus: biens, quotes, credits: [] }), ctx = contexte(e.pieces);
   const au401 = new Set(e.od.map((/** @type {any} */ o) => String(o && o.source)).filter((/** @type {string} */ s) => s.startsWith(`dette-${an}-`)).map((/** @type {string} */ s) => s.slice(`dette-${an}-`.length))), reliees = new Set(e.piecesReliees.map(String));
   const docs = v.docs.map((/** @type {any} */ d) => ({ id: String(d.id), doc: d.doc, sha: empreinteDe(d.doc) }));
   const estDuDoc = (/** @type {any} */ p, /** @type {any[]} */ ds) => ds.some((d) => d.id === fichierDe(p.cle) || (!!d.sha && d.sha === p.empreinte_fichier));
@@ -122,6 +124,14 @@ function famille(source, e) {
   for (const l of v.lignes) { parMois.set(l.periode, (parMois.get(l.periode) || 0) + 1); parDoc.set(l.doc, (parDoc.get(l.doc) || 0) + 1); }
   for (const a of v.a_prouver) if (a && a.doc && a.periode) parMois.set(a.periode, (parMois.get(a.periode) || 0) + 1); // la 2e facture d'un mois n'est que là
 
+  const autresBiens = biens.filter((/** @type {any} */ b) => b && !memeBien(b.id, idBien)).flatMap((/** @type {any} */ b) => [b.id, b.nom, b.nomCourt]).filter(Boolean);
+  /** facture annuelle : total perçu positif, contrôlé sur ce jeu pour ce bien, et texte gardé qui ne nomme aucun autre bien (lot soldes-tiers-1) @param {any} l @param {any[]} ds */
+  const bienProuve = (l, ds) => {
+    const t = (e.textes || {})[String(ds[0].sha)], dit = ` ${mots(t && t.texte)} `;
+    return an1 && entier(l.montants.percu) && l.montants.percu > 0 && Array.isArray(e.biensPercu) && e.biensPercu.some((/** @type {any} */ x) => objet(x) && x.jeu === id && !!x.cle && x.cle === jeu.cle && memeBien(x.bien, idBien))
+      && !!t && typeof t.texte === 'string' && !!t.texte.trim() && t.complet === true && t.tronque !== true && t.origine === 'texte'
+      && !autresBiens.some((/** @type {any} */ b) => dit.includes(` ${mots(b)} `));
+  };
   /** raison de ne pas écrire, ou réserves @param {any} l @returns {{ non: string } | { non?: undefined, reserves: string[], lue: boolean }} */
   const juger = (l) => {
     // facture annuelle : période = l'année de l'exercice, du 1er janvier au 31 décembre (jamais un mois)
@@ -141,19 +151,20 @@ function famille(source, e) {
     if (!siennes.length) return { reserves: [NON_LU, !quotes ? 'biens à quote-part non fournis' : biens.some((/** @type {any} */ b) => b && memeBien(b.id, idBien) && [b.id, b.nom, b.nomCourt].some((n) => n && quotes.has(net(n)))) ? 'part privée à retirer au 31/12' : ''], lue: false };
     if (new Set(siennes.map((/** @type {any} */ p) => fichierDe(p.cle))).size !== siennes.length) return { non: 'plusieurs pièces notées pour le document : à trancher' };
     if (new Set(siennes.map(notes)).size > 1) return { non: 'copies du même document notées différemment : à trancher' };
-    const p = siennes[0], j = compteDette(p.cle, ttc, ctx);
+    // lot soldes-tiers-1 : bien non imprimé, prouvé par le total perçu de cette facture ; une copie de la pièce est jugée en entier avec ce bien
+    const deduit = !siennes[0].bien && bienProuve(l, ds), p = deduit ? { ...siennes[0], bien: idBien } : siennes[0];
+    const j = compteDette(p.cle, ttc, deduit ? contexte(e.pieces.map((/** @type {any} */ q) => (q === siennes[0] ? p : q))) : ctx);
     if (j.raison !== undefined) return { non: j.raison };
     if (j.compte !== honoraires) return { non: 'compte jugé sur la pièce autre que les honoraires' };
     if (!memeBien(p.bien, idBien)) return { non: 'bien de la pièce différent de celui de la facture' };
     if (dateOk(p.periode_du) && dateOk(p.periode_au) && (p.periode_du > dernier || p.periode_au < debut)) return { non: 'période de la pièce hors du mois lu dans le nom du fichier' };
-    return { reserves: [.../** @type {string[]} */ (j.reserves), p.date !== l.date ? 'date de la pièce différente de celle de la facture' : ''], lue: true };
+    return { reserves: [.../** @type {string[]} */ (j.reserves), p.date !== l.date ? 'date de la pièce différente de celle de la facture' : '', deduit ? BIEN_DEDUIT : ''], lue: true };
   };
 
   const payables = v.lignes.filter((/** @type {any} */ l) => dateOk(l.date) && entier(l.montants.ttc) && l.montants.ttc > 0).map((/** @type {any} */ l) => ({ doc: l.doc, date: l.date, ttc: l.montants.ttc }));
   const paye = rapprocher(payables, bq.paiements.filter((/** @type {any} */ u) => !douteux.has(String(u.id))), source.banque.apresJours), /** @type {Set<any>} */ regles = new Set();
   // détail imprimé de chaque facture (lot A26j-5) : lu dans le texte gardé, jamais dans le PDF
   const lus = new Map(v.docs.map((/** @type {any} */ d) => [d.doc, lireLignes(source.faits.lecteur, (e.textes || {})[String(empreinteDe(d.doc))])])), titres = new Set([...lus.values()].map((x) => x.titre).filter((x) => x !== null)), levees = leveesPar(e.comptesPieces);
-  const autresBiens = biens.filter((/** @type {any} */ b) => b && !memeBien(b.id, idBien)).flatMap((/** @type {any} */ b) => [b.id, b.nom, b.nomCourt]).filter(Boolean);
   for (const l of v.lignes) {
     const ttc = entier(l.montants.ttc) ? l.montants.ttc : null, r = juger(l);
     f.lignes += 1; f.ttc += ttc || 0;
@@ -202,9 +213,10 @@ function famille(source, e) {
 /**
  * Écritures des factures mensuelles de conciergerie ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, comptesPieces: any, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null,
- *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null, textes?: Record<string, any> | null, dettesAvant?: any }} e
+ *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null, textes?: Record<string, any> | null, dettesAvant?: any, biensPercu?: any[] | null }} e
  *   comptes, comptesPieces : config/journal-entites.json › lmnp ; od : écritures de fin d'année gardées (null = liasse périmée ou absente) ; pieces : pièces des documents du jeu, au nom de la conciergerie, reliées ou en dette, avec
  *   leur empreinte ; piecesReliees : clés reliées par le classement ou un verdict tranché (null = non lues), jamais base-liens ;
+ *   biensPercu : biens prouvés par le total perçu d'une facture annuelle (journal-autre-profil.js › biensDuPercu)
  *   textes : texte gardé de chaque facture, par empreinte du PDF (null ou absent = détail non lu)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */

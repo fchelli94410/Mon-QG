@@ -214,5 +214,6 @@ test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, 
   }
   // relecture F2 : la source de la règle CACI ne contredit pas sa raison (aucune lettre ne nomme le prêt)
   assert.doesNotMatch(cl.regles.find((/** @type {any} */ x) => x.id === 'assur-pret-caci').source, /lettre annuelle dit le prêt/);
-  for (const id of ['assur-pret-caci', 'assur-pret-caae']) assert.match(cl.regles.find((/** @type {any} */ x) => x.id === id).categorie.raison, /à prouver/);
+  assert.match(cl.regles.find((/** @type {any} */ x) => x.id === 'assur-pret-caae').categorie.raison, /en partie facultative.*rien déduit/);
+  for (const id of ['assur-pret-caci']) assert.match(cl.regles.find((/** @type {any} */ x) => x.id === id).categorie.raison, /à prouver/);
 });

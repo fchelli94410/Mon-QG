@@ -1,0 +1,121 @@
+{
+  "lot": "attente-papiers-1",
+  "demande": [
+    "Fil « Planifier la livraison », 29/12 : accord pour le lot « en attente » ; intérêts courus : la pièce de la quote-part de Saint-Maurice introuvable = papier manquant (règle 2), ranger la recherche en base (où, quand, résultat) ; BRED : l'expert dit si le contrat ou l'offre impose des intérêts pendant la franchise, une clause à lire, pas une déduction.",
+    "Même fil : charges d'avance : une facture sans date de livraison attend un papier précis, « bon de livraison ou date d'intervention » ; le nommer, ranger la recherche, mettre la pièce en attente.",
+    "Même fil : la famille affiche « en attente de papiers : N », jamais « complète » ; un blocage de code ou de choix continue de bloquer.",
+    "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. 2. les 98 pièces. 3. ce lot. »"
+  ],
+  "existant": "Mesure en base (29/12, lecture seule) : familles de fin d'année LMNP 2025 toutes « incomplete », chacune avec au moins une raison de code ; intérêts courus : un seul prêt sans montant (bien à quote-part) avec deux causes, quote-part non prouvée (papier, introuvable après recherche manuelle le 29/12) ET tableau remplacé par la banque dont le nouveau tableau n'a pas de lecteur (code) ; charges d'avance : « compte de charge des pièces non lu : aucune écriture » (code) et « pièces sans période lue : 92 » (comptées sans leurs clés, charges-avance.js). Aucune recherche rangée par pièce pour un bon de livraison ou une quote-part (recherche-papier:<an> est par ligne de banque). Avis d'expert neuf (a609eeebb181690c9, « pro à conditions ») : plus petit lot utile = état de famille + papier nommé ; la recherche par pièce (dossiers, mails du vendeur, fenêtre close, réutiliser recherche-papier) et toute écriture manuelle de recherche vont au lot suivant ; aucune famille ne passe en attente en 2025 avec ce lot. Lot fait à partir du commit 103b53213 (fil Chelsy, avec a-part-1 du fil Recettes, d'accord pour journal-validable.js). HORS LOT, dit en clair (avis du 2e expert a49dc31c258b7295e) : (a) « ranger la recherche (où, quand, résultat) » de la quote-part et des pièces de charges d'avance : lot suivant recherche-papiers-fin-1 (source : recherche-papier réutilisée, mails du vendeur, fenêtre close ; aucune écriture manuelle) ; dans ce lot, la seule entrée de recherche est le paramètre recherchesPapiers de ecrituresFinAnnee, que le calcul en ligne ne fournit pas encore : tout papier y est « recherche à faire ». (b) Charges d'avance : les 92 pièces sans période n'ont pas leurs clés (charges-avance.js, dans l'envoi de ce soir par PR 283) : elles restent une raison de code dans ce lot, papier nommé au lot suivant. (c) BRED : le nouveau tableau n'a pas de lecteur (code) ; la clause de différé ou de franchise (offre de prêt et avis de déblocage) est à lire par l'expert : hors lot, le prêt reste bloqué par le code. Lecteurs de « etat » : api/_compta_journal_lmnp.js:221 (compte fin-annee-incomplete, changé), :357 codesDe (familles des plateformes, gérants, conciergerie : jamais « en-attente-papiers », inchangé), :406 part privée (famille d'un autre module, jamais en attente, inchangé) ; journal-fin-annee.js:59 fermee, :329 b9, :353 TOUJOURS, :363 écartées : l'état « en-attente-papiers » est posé APRÈS eux, seulement sur une famille encore « complete » ; écran et message : journal-message.js (RAISONS) et config/forme-journaux.json connaissent le nouvel état et le nouveau code. Lots suivants nommés : recherche-papiers-fin-1 (ranger la recherche, fournir recherchesPapiers et jourPieces au calcul en ligne), avance-livraison-1 (clés des pièces sans période et papier nommé « bon de livraison, date d'intervention ou période de service », après PR 283), tableau-bred-1 (lecteur du nouveau tableau du prêt en franchise ; clause lue par l'expert). Entrée de recherche de ce lot : recherchesPapiers = liste de { cle (clé du papier : « quote-part:<clé quotesParts> »), papier (liste fermée), ou (liste fermée : onedrive, mails, base), le (AAAA-MM-JJ), resultat (« introuvable ») } ; jourPieces = date (AAAA-MM-JJ) de la dernière pièce rangée de l'exercice, lue par l'appelant dans la base des pièces (champ lu_le), jamais déduite ; recherche périmée si le < jourPieces ; jourPieces absent = périmée.",
+  "preuve_de_fin": "tests/attente-papiers-1.test.js vert (valeurs inventées) ; tests voisins (journal-fin-annee, journal-validable, forme-journaux, interets-courus, compta-lot51e) mêmes échecs d'environnement qu'à la base ; relecture indépendante « pro » ; après le calcul LMNP 2025 suivant, en base : famille intérêts courus toujours « incomplete » avec « papier attendu : pièce de la quote-part » nommé ; charges d'avance inchangée ; raison fin-annee-incomplete inchangée (9) : MESURÉ et dit, aucune raison ne tombe en 2025.",
+  "cas_reels": [
+    {
+      "cas": "Famille dont la seule raison est un papier nommé de la liste fermée, avec sa clé et une recherche finie fournie",
+      "attendu": "état « en-attente-papiers », raison « en attente de papiers : N », code fin-annee-en-attente-papiers (N) non bloquant ; journal « prêt » avec N en attente, jamais validable, aucun montant ajouté à un total prouvé",
+      "piege": false
+    },
+    {
+      "cas": "Intérêts courus 2025 : prêt du bien à quote-part, quote-part non prouvée (papier) et nouveau tableau de la banque sans lecteur (code)",
+      "attendu": "famille « incomplete », bloque ; le papier « pièce de la quote-part louée » est nommé à part ; le tableau reste une raison de code",
+      "piege": true
+    },
+    {
+      "cas": "Papier nommé sans recherche finie (aucune recherche rangée par pièce aujourd'hui)",
+      "attendu": "famille « incomplete », raison « recherche du papier à faire : N », bloque",
+      "piege": true
+    },
+    {
+      "cas": "Papier hors de la liste fermée ou entrée de papier mal formée (clé absente)",
+      "attendu": "famille « incomplete » (raison de code), jamais en attente",
+      "piege": true
+    },
+    {
+      "cas": "Famille toujours incomplète par règle (produits constatés d'avance, dettes fournisseurs)",
+      "attendu": "jamais « en-attente-papiers », même avec seulement des papiers",
+      "piege": true
+    },
+    {
+      "cas": "Même papier (même clé de config quotesParts) attendu par deux prêts ; et deux prêts du même bien avec deux clés quotesParts différentes",
+      "attendu": "même clé : compté une fois ; clés différentes : deux papiers ; la clé est celle de quotesParts, jamais déduite du bien",
+      "piege": true
+    },
+    {
+      "cas": "Journal dont une famille est « en-attente-papiers » mais sans le code fin-annee-en-attente-papiers",
+      "attendu": "bloque (signal absent ou incohérent)",
+      "piege": true
+    },
+    {
+      "cas": "Prêt dont la seule cause est la quote-part non prouvée (inventé)",
+      "attendu": "élément non compté non bloquant par lui-même ; famille en attente seulement si la recherche est finie, sinon « recherche du papier à faire : 1 »",
+      "piege": false
+    },
+    {
+      "cas": "Famille sans papier et sans raison",
+      "attendu": "« complete » comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Famille en attente de papiers : écritures et totaux",
+      "attendu": "aucune écriture ajoutée à od pour les éléments en attente ; total et total_lu sans leur montant ; jamais un montant en attente dans un total prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Recherche fournie mais périmée (datée avant la dernière pièce rangée de l'exercice) ou mal formée",
+      "attendu": "« recherche du papier à faire », famille « incomplete », bloque",
+      "piege": true
+    },
+    {
+      "cas": "Nombre du code fin-annee-en-attente-papiers différent du nombre de familles « en-attente-papiers »",
+      "attendu": "bloque (signal incohérent)",
+      "piege": true
+    },
+    {
+      "cas": "Journal « prêt » avec des familles en attente de papiers",
+      "attendu": "validable reste faux ; en_attente dit « fin d'année : en attente de papiers » avec N, montant non mesuré",
+      "piege": false
+    },
+    {
+      "cas": "Famille toujours incomplète par règle, écartée ou fermée (TOUJOURS, écritures écartées, résultat absent) avec seulement des papiers",
+      "attendu": "reste « incomplete », « refusee » ou « absente » : l'état en attente n'est posé que sur une famille encore « complete »",
+      "piege": true
+    },
+    {
+      "cas": "Charges d'avance 2025 : pièces datées dans l'exercice sans période ni date de livraison lue",
+      "attendu": "inchangé dans ce lot : raison « pièces sans période lue : N » (clés absentes), famille « incomplete » ; papier nommé au lot suivant",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste de papiers, clé ou recherche mal formée : raison de code, famille « incomplete », jamais en attente ; code de fin d'année incohérent : bloque.",
+    "service_sature": "Aucun appel extérieur ; base saturée au calcul : comme avant (liasse-perimee ou rien rangé), jamais un faux vert.",
+    "donnee_absente": "Recherches absentes (cas du calcul en ligne dans ce lot) ou périmées : « recherche du papier à faire », bloque ; aucun papier : comportement d'avant."
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a49dc31c258b7295e puis af2a434d2606bc1d9 (neufs, ni auteurs ni relecteurs du code)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : recherche et BRED à dire hors lot ; charges d'avance incohérentes (clés absentes) ; lecteurs de l'état à lister ; cas des écritures et totaux ; recherche périmée ; code incohérent ; clé de quote-part : tout ajouté. Second avis « pro » : les sept demandes portées, demande du chef de projet honnêtement couverte ou dite non faite, aucune famille en attente en 2025 dit ; conditions reprises avant le commit : lots suivants nommés (recherche-papiers-fin-1, avance-livraison-1, tableau-bred-1), champs de la recherche (clé, papier, où, quand, résultat) et date de péremption lue par l'appelant (lu_le des pièces), jamais déduite."
+  },
+  "refus_precedents": "Aucun refus sur ce lot. Règle « date de livraison » des charges d'avance refusée le 29/12 (refaire-zero/preparation/charges-avance-sans-periode-2912.md) : ce lot ne la reprend pas, il nomme seulement le papier attendu. Sur cette fiche : premier avis « non » (a49dc31c258b7295e : recherche et BRED à dire hors lot, charges d'avance incohérentes, lecteurs de l'état, cas des totaux, recherche périmée, code incohérent, clé de quote-part), corrigé avant le commit.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Ordre suivi : causes de prêt (PR 280), 98 pièces (PR 282, 283), puis ce lot ; mesure en base et avis d'expert avant la fiche."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-fin-annee.js, interets-courus.js, journal-validable.js (hors plateformes et conciergeries), journal-message.js, finAnnee de api/_compta_journal_lmnp.js, config/forme-journaux.json : accord du fil Recettes (29/12 8 h 11 et 9 h 14 UTC), son lot suivant ne touche aucun de ces fichiers ; départ de sa tête fusionnée 103b53213. charges-avance.js n'est PAS touché (dans l'envoi de ce soir)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune écriture nouvelle en base : la fin d'année et la liasse sont rangées comme avant ; aucune recherche écrite à la main."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Passage du bloquant au non bloquant : seulement si toutes les raisons sont des papiers de la liste fermée, avec clé et recherche finie ; aucun cas réel en 2025 ; jamais un montant en attente dans un total prouvé ; signal absent ou incohérent = bloque."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; le calcul suivant revient aux raisons d'avant."
+    }
+  }
+}

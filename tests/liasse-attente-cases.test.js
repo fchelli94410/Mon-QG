@@ -18,7 +18,7 @@ const raison397 = (/** @type {any} */ e) => { const r = raisonsCredits(e).filter
 test('la-0 : la vraie liste se charge (motifs compatibles avec le drapeau u), version 4 (lot liasse-attente-cases-2), papiers ajoutés sans changer les anciens', () => {
   const brut = req('../config/liasse-attente.json');
   assert.doesNotThrow(() => verifierAttente(brut));
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
   for (const id of [...new Set(Object.values(PAPIER)), 'P-SOUSCRIPTION']) assert.ok(LIASSE_ATTENTE.papiers.some((p) => p.id === id), id);
 });
 test('la-1 : chaque raison du réglage : deux segments, le second « à lire : » ; seule à prouver = en attente de son papier', () => {
