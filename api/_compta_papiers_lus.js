@@ -25,7 +25,7 @@ async function fichesLues(cles, lire, delaiMs) {
 export async function lirePapiers(papiers, depot, { delaiMs = DELAI_FICHES_MS, nonLus }) {
   const ids = [...new Set(papiers.flatMap((p) => p.ids || []).filter(idPieceOk))];
   const fiches = await fichesLues(ids, (l) => depot.lire(l), delaiMs);
-  const un = (/** @type {string} */ id) => { const f = fiches.get(id); return !f ? { dit: PAPIER.fiche } : pieceProtegee(f) ? { dit: PAPIER.protege } : { id, nom: f.nom || null }; };
+  const un = (/** @type {string} */ id) => { const f = fiches && fiches.get(id); return !f ? { dit: PAPIER.fiche } : pieceProtegee(f) ? { dit: PAPIER.protege } : { id, nom: f.nom || null }; };
   return { lus: papiers.map((p) => (!p.ids ? [{ dit: p.dit }] : fiches ? uneFois(p.ids.map(un)) : [{ dit: nonLus }])), non_lus: !fiches };
 }
 
