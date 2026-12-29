@@ -9,7 +9,7 @@
  "rapport": "docs/lots/LOT-valider-societe-3-relecture.md",
  "rapport_sha256": "5de69d26d425861f0ea6c5b69b47cb9d8a65ffa555406e4cfa41e0b198d3de41",
  "refus": [],
- "regles_comptables": "aucune nouvelle : écritures validées non modifiables, docs/REFERENCE.md règle 15 (PCG art. 921-3 et 921-4)",
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change ; écritures validées non modifiables, docs/REFERENCE.md règle 15 (PCG art. 921-3 et 921-4)",
  "fin": {
   "points": [
    {
