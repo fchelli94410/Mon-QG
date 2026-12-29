@@ -10,9 +10,7 @@
  "rapport": "docs/lots/LOT-factures-delai-1-relecture.md",
  "rapport_sha256": "406b7bd5815faa673054e37b8924f7acc04b4caf1ca70efdaeb9ec0177499069",
  "refus": [],
- "regles_comptables": [
-  "aucune : délai technique, aucun calcul changé"
- ],
+ "regles_comptables": "aucune : délai technique, aucun calcul ni règle comptable changé",
  "regles_en_attente": [],
  "sans_test": "",
  "tests_retires": "aucun",
