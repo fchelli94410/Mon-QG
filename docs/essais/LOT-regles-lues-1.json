@@ -1,0 +1,91 @@
+{
+ "lot": "regles-lues-1",
+ "code": "192110c2444016999d07d626d54142a33b82ae11",
+ "cas": [
+  {
+   "cas": "Prélèvement mensuel de l'assurance de deux prêts, imposée en partie seulement par l'offre",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative », vert"
+  },
+  {
+   "cas": "Assurance non imposée par l'offre de prêt",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative », vert"
+  },
+  {
+   "cas": "Assurance d'un autre prêt, règle encore en attente de son certificat",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « assurance d'un autre prêt encore sans certificat », vert"
+  },
+  {
+   "cas": "Même assureur, autre prêt futur, libellé identique",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « assurance de prêts en partie facultative, autre prêt du même assureur », vert"
+  },
+  {
+   "cas": "Mensualité d'eau prélevée, reliée ou non à l'échéance imprimée au calendrier",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau mensualisée », vert"
+  },
+  {
+   "cas": "Remboursement du trop-payé d'eau, au crédit du compte",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau mensualisée », vert"
+  },
+  {
+   "cas": "Facture d'eau semestrielle sans débit à son montant, ou soldée en janvier",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « facture d'eau semestrielle soldée en janvier », vert"
+  },
+  {
+   "cas": "Mensualité de décembre à valoir sur la facture de l'année suivante",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau mensualisée, ligne de décembre », vert"
+  },
+  {
+   "cas": "Eau de l'année d'avant déjà en dette ou en facture à recevoir dans les à-nouveaux",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau de l'année d'avant », vert"
+  },
+  {
+   "cas": "Eau du même fournisseur payée d'une autre banque que celle de la règle",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau mensualisée, autre banque », vert"
+  },
+  {
+   "cas": "Prélèvement du syndic pour quatre lots, dont un seul loué en meublé au réel",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « syndic payé pour plusieurs lots », vert"
+  },
+  {
+   "cas": "Prélèvement du syndic au montant exact d'un appel des quatre lots, relié à cet appel",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « syndic payé pour plusieurs lots », vert"
+  },
+  {
+   "cas": "Appels du syndic payés par le gérant et passés sur son compte rendu",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77j.test.js : syndic en banque non déduit, appel du gérant compté une fois, réserve tombée, vert"
+  },
+  {
+   "cas": "Dépense privée ordinaire, sans réserve écrite",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « dépense privée ordinaire », vert"
+  },
+  {
+   "cas": "Second contrat d'eau du même fournisseur, même banque, autre logement",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « eau mensualisée, réserve « contrat non contrôlé » », vert"
+  },
+  {
+   "cas": "Crédit du syndic ou remboursement de prime d'assurance",
+   "conforme": true,
+   "resultat": "tests/regles-lues-1.test.js : « remboursement de prime, crédit du syndic », vert"
+  },
+  {
+   "cas": "Autres écrans pour une ligne non déduite « à prouver »",
+   "conforme": true,
+   "resultat": "Limite écrite dans docs/lots/LOT-regles-lues-1-regle.md ; « à prouver » et raison au journal vérifiés par tests/regles-lues-1.test.js"
+  }
+ ]
+}
