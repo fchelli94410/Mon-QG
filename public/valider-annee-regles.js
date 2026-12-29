@@ -14,10 +14,13 @@
     if (!objet(p) || !plein(p.phrase) || !Array.isArray(p.motifs) || !p.motifs.every((m) => objet(m) && plein(m.vu) && nb(m.nombre) && entier(m.montant)) || !Array.isArray(p.non_mesures) || !p.non_mesures.every((m) => objet(m) && plein(m.vu))) return false;
     return p.mesure === 'non-mesure' ? p.nombre === null && p.montant === null : (p.mesure === 'mesure' || p.mesure === 'au-moins') && nb(p.nombre) && entier(p.montant);
   }
-  /** réponse utilisable de la route, ou null : jamais montrée en partie ; état « prêt » : pas encore connu ici @param {any} j @param {{ entite: string, an: number }} o */
+  const heureOk = (x) => texte(x) && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString() === x;
+  /** réponse utilisable de la route, ou null : jamais montrée en partie ; « pret » : seulement avec l'heure du contrôle, aucun point et des lignes comptées @param {any} j @param {{ entite: string, an: number }} o */
   function lire(j, { entite, an }) {
     if (!objet(j) || j.an !== an || !texte(j.entite) || j.entite.toLowerCase() !== entite.toLowerCase() || !texte(j.maj) || Number.isNaN(Date.parse(j.maj)) || !lignesOk(j.lignes) || !Array.isArray(j.groupes)) return null;
     if (j.etat === 'valide') return jourOk(j.valide_le) && j.groupes.length === 0 && j.papiers === null ? j : null;
+    if (j.controle_le !== undefined && j.controle_le !== null && !heureOk(j.controle_le)) return null;
+    if (j.etat === 'pret') return j.controle_le && j.valide_le === null && j.lignes !== null && j.groupes.length === 2 && groupeOk(j.groupes[0], 'reponse') && groupeOk(j.groupes[1], 'appli') && !(j.groupes[0].points + j.groupes[1].points) && papiersOk(j.papiers) ? j : null;
     if (j.etat !== 'bloque' || j.valide_le !== null || j.groupes.length !== 2 || !groupeOk(j.groupes[0], 'reponse') || !groupeOk(j.groupes[1], 'appli') || !(j.groupes[0].points + j.groupes[1].points)) return null;
     return j.papiers === null ? (j.lignes === null ? j : null) : papiersOk(j.papiers) ? j : null;
   }
@@ -45,6 +48,8 @@
 
   const adresse = (recherche, aujourdhui) => { const a = G.adresse(recherche, aujourdhui); return { ...a, refus: a.refus && !a.refus.startsWith('Année') ? 'Pas d’année à valider pour cette entité.' : a.refus }; };
   const route = ({ entite, an }) => `/api/home?op=valider-annee&e=${encodeURIComponent(entite)}&an=${an}`;
-  const api = { lire, perime, parts, points, papiers, lienGrandLivre, adresse, route, jour: F.dateFr, quand: G.quand, entites: G.entites, initiales: G.initiales, LMNP: G.LMNP };
+  /** écran « prêt » : lot à part ; d'ici là, le fait et son heure */
+  const pret = (v) => `Au contrôle du ${G.quand(v.controle_le)}, plus rien ne bloquait. L’écran pour valider arrive.`;
+  const api = { lire, pret, perime, parts, points, papiers, lienGrandLivre, adresse, route, jour: F.dateFr, quand: G.quand, entites: G.entites, initiales: G.initiales, LMNP: G.LMNP };
   racine.ValiderAnnee = api;
 })(typeof window === 'undefined' ? globalThis : window);

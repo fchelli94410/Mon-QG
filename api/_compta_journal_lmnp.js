@@ -65,6 +65,7 @@ import { CONFIG_PART_PRIVEE, controlePartPrivee, VERSION_PART_PRIVEE_CONTROLE } 
 import { clesDeLAnnee, VERSION_CLE_EN_ATTENTE } from '../compta/preuves/cle-en-attente.js';
 import { CONFIG_DETTES_REGLEES, VERSION_DETTES_REGLEES, dettesEcrites as dettesDuJournal, dettesReglees, listeDAvant } from '../compta/preuves/dettes-reglees.js';
 import { piecesDAvant } from '../compta/preuves/pieces-reportees.js';
+import { CLE_CONTROLE, traceDe } from '../compta/preuves/controle-complet.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
@@ -189,10 +190,10 @@ async function lirePlateformes(faits, an) {
 async function lireBookingSuivant(faits, an, nuits) {
   try {
     const j = await faits.jeuActif('nuits', an + 1), v = j && j.valeur;
-    if (!v) return { cle: j ? j.cle : null, sans: false };
+    if (!v) return { cle: j ? j.cle : null, sans: false, lu: true };
     const releves = await Promise.all(((v.entrees && v.entrees.releves_mois) || []).map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(TYPE_BOOKING_MOIS, p.doc, { max: 5000 }) : [] })));
-    return { cle: j.cle, sans: aucunSejourACheval({ an, nuits: nuits && nuits.valeur, suivant: v, releves: releves.map((p) => ({ ...p, illisible: p.illisible || (p.doc ? null : 'document absent') })) }) };
-  } catch { return { cle: null, sans: false }; }
+    return { cle: j.cle, lu: true, sans: aucunSejourACheval({ an, nuits: nuits && nuits.valeur, suivant: v, releves: releves.map((p) => ({ ...p, illisible: p.illisible || (p.doc ? null : 'document absent') })) }) };
+  } catch { return { cle: null, sans: false, lu: false }; }
 }
 
 /** jeu « taxe-tva », jeux qu'il a lus, faits des pièces des biens d'un autre profil (lot arles-brut-1) et des récapitulatifs Booking de tous les biens ; une lecture ratée lève
@@ -247,9 +248,16 @@ export async function rangerJournalLmnp(an, d = undefined, factures = undefined)
 /** @param {number} an @param {any} d */
 async function calculer(an, d) {
   // lot factures-dites-1 : liste des factures demandée en même temps ; sa réponse (codes et nombres) accompagne toujours celle du journal
+  // lot valider-fraicheur-1 : passage complet (factures demandées) = trace du contrôle, à l'heure du début ; annulée avant le calcul, bonne seulement si tout a été lu et rangé
+  const horloge = () => (d.maintenant || (() => new Date().toISOString()))(), passage = d.factures ? { le: horloge(), ecrite: false, factures: false, suite: false, calcul: /** @type {string | null} */ (null), tracer: /** @type {any} */ (null) } : null;
   const factures = d.factures ? Promise.resolve().then(() => d.factures(an)).catch(() => ({ reponse: { ok: false, code: 'lecture-ratee' }, valeur: null })) : null;
   /** @type {any} */ let r;
-  try { r = await ranger(an, { ...d, facturesLues: factures }); } catch { r = { ok: false, code: 'lecture-ratee' }; }
+  try { r = await ranger(an, { ...d, facturesLues: factures, passage }); } catch { r = { ok: false, code: 'lecture-ratee' }; }
+  if (passage && r.fige !== true) {
+    const bon = r.ok === true && passage.factures && passage.suite ? passage.calcul : null;
+    if (passage.tracer && (bon || !passage.ecrite)) await passage.tracer(bon);
+    r = { ...r, verifie: !!bon && passage.ecrite };
+  }
   return factures ? { ...r, factures: (await factures).reponse } : r;
 }
 
@@ -263,6 +271,10 @@ async function ranger(an, d) {
   const gel0 = await etatGelLmnp(faits, an);
   if (gel0.etat === 'erreur') return illisible;
   if (gel0.etat === 'ok') { const code = await remettre(gel0); if (code) return { ok: false, code, fige: true }; }
+  if (d.passage && gel0.etat !== 'ok') {
+    d.passage.tracer = async (/** @type {string | null} */ calcul) => { try { await (d.porte || porteEcriture)(); await depot.etatEcrire(CLE_CONTROLE(an), traceDe(an, calcul, d.passage.le)); d.passage.ecrite = true; } catch { d.passage.ecrite = false; } };
+    await d.passage.tracer(null);
+  }
   // par clé : la base rend les lignes sans ordre ; libellés lus avec la date de la même banque
   const lireTete = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`, CLE_DECISIONS(an)], m = await lireGroupe(depot, ks), [b, l, choix] = ks.map((k) => m.get(k) ?? null); return { banqueMaj: b ? b.maj ?? null : null, liensMaj: l ? l.maj ?? null : null, choix, liens: l && Array.isArray(l.liens) && l.gerants ? { gerants: l.gerants, liens: l.liens } : null, lignes: b && Array.isArray(b.lignes) ? b.lignes : [] }; };
   const tete0 = await lireTete(), { banqueMaj, liensMaj } = tete0; // lue en premier, relue avant l'écriture
@@ -314,6 +326,7 @@ async function ranger(an, d) {
   // séjours d'un bien à facture annuelle de conciergerie (lot arles-brut-1), avant les plateformes : ses séjours ne leur manquent plus
   const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: pf.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
   const bkSuivant = await lireBookingSuivant(faits, an, pf.jeux.nuits);
+  if (d.passage) d.passage.suite = bkSuivant.lu;
   const plat = M.ecrituresPlateformes({ an, sansBookingACheval: bkSuivant.sans, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
     airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
@@ -362,6 +375,7 @@ async function ranger(an, d) {
   // lot factures-dites-1 : état des factures, de ce passage seulement ; son contenu (sans sa date) et le délai entrent dans les sources
   const factures = d.facturesLues ? facturesDuJournal(await d.facturesLues, { an, liensMaj, banqueMaj, maintenant: d.maintenant ? new Date(d.maintenant()) : new Date() }) : null;
   if (factures) Object.assign(sources, { factures_sha: sha(factures) });
+  if (d.passage) d.passage.factures = !!factures && factures.raison === null;
 
   // lot A77t (étape 77, a11) : affectation du résultat de N-1 en OD du 1er janvier ; à-nouveaux écartés par le journal = calcul refait sans elle
   const journal = (/** @type {any[]} */ od, /** @type {string[]} */ lettres = [], /** @type {any[]} */ duGerant = ger.od) => journalAvecAffectation({ an, affectation: M.odAffectation({ an, ouvertures: ouv.ouvertures, exploitant: cfg.exploitant }),
@@ -444,6 +458,7 @@ async function ranger(an, d) {
       dotations: { case: CASE_DOTATIONS, ecartees: a.fin_annee && Array.isArray(a.fin_annee.ecartees) ? a.fin_annee.ecartees.filter((/** @type {any} */ x) => x && x.famille === 'dotations') : null, controles: a.controles_immobilisations,
         famille: a.fin_annee && Array.isArray(a.fin_annee.familles) ? a.fin_annee.familles.find((/** @type {any} */ x) => x && x.famille === 'dotations') ?? null : null } }) }, liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
     const cles = CLES(an), calcul = sha([sources, a, b, c]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
+    if (d.passage) d.passage.calcul = calcul;
     const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources }, cases = { ...tete, liasse_maj, ...c };
     const avant = await lireGroupe(depot, cles), deja = pareils(avant);
     if (deja && avant.get(cles[2]).liasse_maj === liasse_maj) return { ...reponse, deja: true };

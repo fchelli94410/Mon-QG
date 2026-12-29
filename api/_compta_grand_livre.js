@@ -2,6 +2,7 @@
 // (compta/faits/grand-livre.js) sur le journal rangé, jamais écrit en base. Lecture seule. Journal en cours de réécriture, ou une de ses sources
 // changée depuis son calcul (classement, verdicts, libellés, relevés, liasse, choix, réglages, code) : « a-recalculer », aucun montant. Le reste
 // n'est pas comparé : la date du calcul et cette limite sont toujours rendues. Journal du serveur : année, code et nombres seulement.
+// Lot grand-livre-papiers-1 : en JSON, « papiers » par numéro d'écriture (location meublée), même règle que l'ouverture d'une case ; jamais au csv.
 import { depotSupabase } from './_pieces.js';
 import { CLES, CLE_DECISIONS, empreinte, libellesDe, sourcesComparees } from './_compta_journal_lmnp.js';
 import { lireGroupe } from './_compta_base.js';
@@ -10,6 +11,8 @@ import { etatGel } from '../compta/preuves/journal-fige.js';
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { PAPIER, papiersDuLivre } from '../compta/preuves/ouverture-cases-lmnp.js';
+import { lirePapiers } from './_compta_papiers_lus.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 
 const req = createRequire(import.meta.url);
@@ -34,8 +37,16 @@ export async function lireLmnp(an, o, plus = {}) {
   return { .../** @type {any} */ (Object.fromEntries(Object.entries(cles).map(([k, c]) => [k, m.get(c) ?? null]))), cl, releves };
 }
 
+/** papiers de chaque écriture d'un journal à jour @param {any} lus lireLmnp @param {any} g son grand livre @param {any} o */
+async function papiersDe(lus, g, o) {
+  const verdicts = /** @type {any} */ (verdictsDuJeu(lus.bruts, lus.banque ? lus.banque.maj ?? null : null, lus.liens ? lus.liens.maj ?? null : null)); // lisibles et à jour : exigé par recalculer
+  const parNum = papiersDuLivre({ g, journal: lus.journal.journal, parLigne: verdicts.parLigne, carte: JOURNAL.journal_carte.code }), nums = Object.keys(parNum);
+  const { lus: vus, non_lus } = await lirePapiers(nums.map((n) => parNum[n]), o.depot || depotSupabase(), { delaiMs: o.delaiFichesMs, nonLus: PAPIER.nonLusPage });
+  return { papiers: Object.fromEntries(nums.map((n, i) => [n, vus[i]])), papiers_non_lus: non_lus };
+}
+
 /** @param {any} requete @param {any} res
- * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, depot?: any, faits?: any }} d depot, faits : remplacés par les tests */
+ * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, depot?: any, faits?: any, delaiFichesMs?: number }} d depot, faits, delaiFichesMs : remplacés par les tests */
 export async function opGrandLivre(requete, res, { send, guard, ...o }) {
   if (!guard(requete, res)) return undefined;
   if (requete.method !== 'GET') return send(res, 405, { error: 'methode', message: 'GET seulement' });
@@ -48,7 +59,7 @@ export async function opGrandLivre(requete, res, { send, guard, ...o }) {
   const v = lus.journal, g = v && !v.erreur && recalculer(lus) ? { code: 'a-recalculer' } : grandLivre(v, an);
   console.log('grand-livre-lmnp', an, g.code || 'rendu', g.lignes ?? '-');
   if (g.code) return send(res, 409, { code: g.code, message: MESSAGES[g.code] });
-  if (formats[0] !== 'csv') return send(res, 200, g);
+  if (formats[0] !== 'csv') return send(res, 200, { ...g, ...await papiersDe(lus, g, o) });
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="grand-livre-location-meublee-${an}-${g.statut === 'brouillon' ? 'brouillon' : 'controle'}.csv"`);

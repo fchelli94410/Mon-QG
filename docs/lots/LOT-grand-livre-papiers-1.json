@@ -1,0 +1,132 @@
+{
+ "lot": "grand-livre-papiers-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 28/12/2026, lot grand-livre-papiers-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ebd6483369849369fac4a82f1ce9d6850604efed",
+ "relu": "23eb0f6da69668f5b3c4d2ca755886b422447c47",
+ "rapport": "docs/lots/LOT-grand-livre-papiers-1-relecture.md",
+ "rapport_sha256": "f2a88b18f3ac04bddb301be9807f8ebdfa21b086faa4de73b7aacd60e7a96e62",
+ "refus": [
+  {
+   "raison": "Relecture 2, sur 9364c2e2 : « non » : le prélèvement de la carte avait perdu la phrase « ni charge ni produit » ; corrigé en lisant les comptes dans les réglages, puis relu"
+  }
+ ],
+ "regles_comptables": "aucune : lecture seule, aucun montant ni compte ne change",
+ "maquettes": "public/grand-livre.html, papier de chaque ligne : écran 4 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »)",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 4, « Le grand livre », montre le papier de chaque ligne ouverte (« Papier : Facture de janvier », en lien), à la place de « pas encore montré ici ». Location meublée seulement ; les sociétés suivent dans un lot à part.",
+    "fait": true,
+    "preuve": "Location meublée : chaque ligne ouverte montre son papier, en lien, ou la phrase qui dit pourquoi il n'y en a pas (GPA-1 à GPA-3, GPA-E1, captures regardées) ; sociétés : « pas encore montré ici », lot à part"
+   },
+   {
+    "demande": "Planifier la livraison, 28/12 : « Ordre : 1) accueil des cases ; 2) grand livre ; 3) valider l'année. Petits lots. » « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+    "fait": true,
+    "preuve": "Année et entité lues dans l'adresse, comptes lus dans les réglages ; aucun nom, bien ni compte dans le code"
+   },
+   {
+    "demande": "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+    "fait": true,
+    "preuve": "GPA-E1 à 390 et 1440 : page, ligne et papier ouverts chacun sous 5 s, aucun appel au clic ; relecture par un agent qui n'est pas l'auteur"
+   },
+   {
+    "demande": "Reprise de la relecture du lot ouverture-locations-1 : commentaire périmé « une case ne s'ouvre pas encore » dans public/compta-accueil.js.",
+    "fait": true,
+    "preuve": "Commentaire périmé de public/compta-accueil.js corrigé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne d'une écriture dont le verdict est « reliee » et le fichier suivi",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 et GPA-E1 : deux fichiers montrés, même papier sous la charge et sous la banque, page ouverte dans un autre onglet"
+   },
+   {
+    "cas": "Même écriture vue dans le grand livre et dans la case de la liasse",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-3 : les deux routes sur le même journal, réponses égales pour chaque écriture des cases"
+   },
+   {
+    "cas": "Verdict « a-prouver », « perso » ou « annule » avec pièces candidates, sur un relevé ou un achat par carte ; verdict inconnu ou en double",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 : aucun papier relié pour les trois premiers, « à revoir » pour inconnu et double ; aucun nom ni identifiant de candidat dans « papiers »"
+   },
+   {
+    "cas": "Papier de locataire ou en quarantaine",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 : deux papiers protégés, dit une fois ; ni nom ni identifiant dans « papiers »"
+   },
+   {
+    "cas": "Pièce reliée sans fiche suivie, ou clé d'un contrat (« doc:… »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 : « relié, pas ouvrable ici » pour la fiche absente et pour le contrat"
+   },
+   {
+    "cas": "Écriture sans verdict : achat par carte, gérant, conciergerie, plateforme, prêt, fin d'année, solde repris au 1er janvier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-2 : relevé et carte « aucun papier relié » ; référence de la liste fermée montrée ; plateforme, intérêts et solde repris « non contrôlé ici »"
+   },
+   {
+    "cas": "Écriture de relevé ou de carte sans papier et sans aucun compte de charge ni de produit : prélèvement de la carte (ses achats ont leurs papiers ailleurs), virement interne, échéance de prêt",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-2 : prélèvement de la carte, virement interne et capital de prêt dits « ne touche ni charge ni produit » ; attente, meuble payé et autre tiers : « aucun papier relié »"
+   },
+   {
+    "cas": "Fichier disparu de OneDrive alors que sa fiche existe",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : Lien montré dès que la fiche existe (GPA-1) ; la route d'ouverture n'est pas touchée, son refus reste celui d'aujourd'hui"
+   },
+   {
+    "cas": "Papier relié sur une ligne « sans preuve »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 : fichier montré et raison gardée sur la même écriture ; GPA-4 : réponse égale au grand livre d'avant, hors « papiers »"
+   },
+   {
+    "cas": "Fichier csv « Télécharger »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-4 : csv égal au caractère près, aucune fiche lue"
+   },
+   {
+    "cas": "Société, dont le grand livre vient d’une autre route",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-6 et GLP-E3 : société sans « papiers » : « pas encore montré ici » ; sa route n'est pas touchée"
+   },
+   {
+    "cas": "Nombre de lectures",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 et GPA-E1 : un appel des fiches, une seule réponse du grand livre par visite, aucun appel au clic ; lots de 80 fichiers dans api/_pieces.js, nombre de requêtes à compter en ligne"
+   },
+   {
+    "cas": "Nom de papier contenant du code de page, vide, ou très long",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-E1 390 et 1440 : code de page échappé, nom très long sans déborder, liens d'au moins 44 px ; GPA-6 : nom vide = « ouvrir le document »"
+   },
+   {
+    "cas": "Identifiant ou clé dans le champ « papiers »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : GPA-1 et GPA-6 : ni clé ni empreinte dans « papiers » ; identifiant de forme refusée = réponse illisible"
+   },
+   {
+    "cas": "Règles sorties de la route des cases pour servir aux deux écrans",
+    "fait": true,
+    "preuve": "docs/essais/LOT-grand-livre-papiers-1.json : Tests cases-locations-1 et ouverture-locations-1 verts, attentes inchangées (données inventées sorties dans un fichier commun)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "GPA-6 : « papiers » absent, incomplet ou de forme inconnue : réponse illisible, aucun montant",
+   "service_sature": "GPA-5 : fiches en panne ou muettes : grand livre montré, seuls les papiers reliés « non lus » ; base en panne : 503",
+   "donnee_absente": "GPA-1 et GPA-2 : sans verdict, sans fiche ou protégé : dit, aucun lien"
+  },
+  "tests": "npm test du 28/12/2026 sur 8b85af396 : 12036 tests, 11782 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette)",
+  "retour_arriere": "git revert : le grand livre redit « pas encore montré ici » ; rien n'est écrit en base",
+  "controle_en_ligne": "Lecture seule : grand livre 2025 et 2026 de la location meublée : nombre de papiers montrés égal aux verdicts reliés de la base ; mêmes comptes et mêmes soldes qu'avant ; durée d'ouverture",
+  "reste": [
+   "Sociétés : papiers à montrer, lot à part",
+   "Grand livre qui lit la validation de la location meublée",
+   "Nombre de lectures réelles à compter en ligne"
+  ]
+ }
+}
