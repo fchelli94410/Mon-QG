@@ -22,6 +22,8 @@ import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
 import { RAISONS_FACTURES } from './facture-emise.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 import { factures408 } from './fnp-tva.js';
+import { ecrituresAchats } from './achats-journal.js'; // lot FCI-78-achats-1
+import { achatRefus } from './ca3-entite.js'; // lot FCI-78-achats-1 : règle de déduction de la case de TVA (seul calcul)
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
 import { QUOI_CCA, reprisesCca, RAISON_CCA, RAISON_CCA_FEC } from './cca-ouverture.js';
 import { jugerRepriseN1, REPRIS } from '../preuves/reprise-n1.js'; // lot reprise-n1-2
@@ -65,6 +67,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   inventaire?: { version_code: string, pieces: any[] } | null,
  *   ouverture?: { lignes: any[] } | null,
  *   repriseN1?: { liasse: any, plaquette: any, libelles: any },
+ *   achatsJournal?: any,
  *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul ;
  *   repriseN1 (lot reprise-n1-2) : jeu et texte de la plaquette N-1, libellés du FEC N-1, toujours donnés par le serveur quand l'ouverture vient du FEC
  */
@@ -136,7 +139,9 @@ function journalCalcule(e) {
   // lot chelsy-regl : raison du classement de chaque ligne, avant toute raison posée par le journal (seules ces lignes sont candidates)
   const raisonsClassement = new Map(lignes.map((l) => [String(l.id), l.raison || null]));
   // lot FCI-32-achats-2 : garde à la source (avant toute autre option) : débit d'une famille d'achats « reliee » → « a-prouver »
-  for (const l of lignes) if (l.statut === 'reliee' && FAMILLES_ACHATS.has(Number(l.famille))) { l.statut = 'a-prouver'; l.raison = RAISON_ACHAT_SANS_AC; }
+  // lot FCI-78-achats-1 (M1) : statut et raison du classement de chaque ligne gardée, repris seulement si le journal des achats la lève
+  /** @type {Map<string, { statut: string, raison: string | null }>} */ const gardees = new Map();
+  for (const l of lignes) if (l.statut === 'reliee' && FAMILLES_ACHATS.has(Number(l.famille))) { gardees.set(String(l.id), { statut: l.statut, raison: l.raison ?? null }); l.statut = 'a-prouver'; l.raison = RAISON_ACHAT_SANS_AC; }
   if (!e.classement) statuts.push({ quoi: 'lignes de banque', statut: 'a-prouver', raison: 'jeu de classement de l\'exercice absent' });
   // lot FCI-B3-78a-1a (option annulation) : virement rejeté et son annulation (statut « annulee ») → compte de config, prouvé ;
   // aucune autre option (compte par nom, auxiliaire, plan de comptes) ne s'applique à ces lignes
@@ -394,6 +399,12 @@ function journalCalcule(e) {
     const r = factures408({ an, R: cfg.fnp_tva, reprise, ouverture: ouv, gl: e.glOuverture, achats: e.achats || null });
     od.push(...r.od); statuts.push(...r.statuts); horsJournal.push(...r.horsJournal); attendues.push(...r.attendues);
   }
+  // lot FCI-78-achats-1 : journal des achats depuis les factures lues (réglage « achats »), après fnp-tva ; lignes gardées levées ensuite (M1)
+  const ac = cfg.achats ? ecrituresAchats({ an, A: cfg.achats, alias: (cfg.aux_libelle || {}).alias || {}, achats: e.achatsJournal || null, lignes: libres, gardees, od, aDeduire: achatRefus, choix: e.choix, raisonGarde: RAISON_ACHAT_SANS_AC, contre: contreDe }) : null;
+  if (ac) {
+    od.push(...ac.od); statuts.push(...ac.statuts);
+    for (const l of libres) { const g = gardees.get(String(l.id)); if (g && ac.levees.has(String(l.id))) { l.statut = g.statut; l.raison = g.raison; } }
+  }
   // don : fiche du reçu lu ; paiement de banque (même montant) en N ou N+1. Lot chelsy-don-fait : un fait lu par deux agents (e.dons) remplace
   // la fiche ; jugé juste avant la construction du journal (toutes les autres dettes connues), une seule entrée « don » à sa place
   /** @type {any} */ const donStatut = C.don && e.dons && Array.isArray(e.dons.faits) && (e.dons.faits.length || e.dons.plafond) ? { quoi: 'don', statut: 'a-prouver', raison: null } : null;
@@ -524,6 +535,7 @@ function journalCalcule(e) {
     if (donFait.payeEnN) for (const l of libres) if (String(l.id) === donFait.payeEnN.id && !l.aux) { l.aux = C.don.aux; /** @type {any} */ (donFait).auxPose = true; }
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  if (ac) j.controles.achats = ac.controle; // lot FCI-78-achats-1 : compte rendu du journal des achats (nombres seulement)
   if (releveCc) j.controles.releve_cc = releveCc; // lot chelsy-cc-sci-3 : état du relevé du compte courant chez chaque SCI (lu, absent, refusé et pourquoi)
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
   // lot chelsy-c1 (79 b′) : Σ7 − Σ6 du FEC de N-1 hors écriture de détermination = 12x lu ; lecture seule, jamais bloquant (controles.ok inchangé)

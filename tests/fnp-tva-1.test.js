@@ -176,7 +176,8 @@ test('en base, vrai réglage : 408 sans 486 à l\'ouverture, grand livre lu ; fo
   assert.ok(!a.j.ecritures.some((x) => String(x.source).startsWith('fnp-tva-'))); assert.ok(a.j.statuts.some((s) => /pas trouvée dans les achats/.test(s.raison))); assert.equal((await serveur()).cle, a.cle); assert.equal(a.deux, a.cle, 'deuxième passage, même base');
   const s = await serveur({ achats: false }); assert.ok(s.j.statuts.some((x) => /pas encore lues/.test(x.raison))); assert.equal('achats' in s.j.sources, false);
   const p = await serveur({ panne: true }); assert.equal(p.r.ok, false); assert.equal(p.j, null);
-  const n = await serveur({ l: [] }); assert.ok(!n.lus.includes('gl') && !n.lus.includes('facture-recue')); assert.ok(!('gl_ouverture' in n.j.sources) && !('achats' in n.j.sources));
+  const n = await serveur({ l: [] }); assert.ok(!n.lus.includes('gl')); assert.ok(!('gl_ouverture' in n.j.sources) && !('achats' in n.j.sources)); // lot FCI-78-achats-1 : les factures reçues sont lues par le journal des achats (source achats_journal), plus par le chemin fnp-tva
+  assert.equal(n.j.sources.achats_journal, n.k);
 });
 
 test('en base, réglage à l\'empreinte du fournisseur inventé : écriture rangée', async () => {

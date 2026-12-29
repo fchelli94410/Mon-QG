@@ -93,7 +93,8 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   // lot FCI-34-attente-cg-1, relecture 1 (G1) : donnée .ecritures[].pieceManque.compte (compte d'attente visé par la pièce) ajoutée
   // lot FCI-34-attente-cg-2 (d) : données .statuts[].recherche et .ecritures[].pieceManque.recherche (texte de la recherche notée) ajoutées
   // lot FCI-34-471-causes-1 (FAIBLE F4) : donnée .ecritures[].pieceManque.raison_origine (raison générique admise, gardée en texte) ajoutée
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), 'ee846f78c127e66b', /* lot FCI-34-attente-cg-2 : statuts et pièces de la banque reprise et du compte d'attente, relus ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  // lot FCI-78-achats-1 : données .controles.achats (lu, factures, exercice, ecrites, a_prouver, reglees, tva_viree, dettes) ajoutées
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '42a37a45f3491a72', /* lot FCI-34-attente-cg-2 : statuts et pièces de la banque reprise et du compte d'attente, relus ; lot dette-reglee-2 : dettes de l'exercice précédent, relues ; lots hors-suivis-a-prouver-1 et achats-decembre-carte-1 : codes et liste des achats de décembre, relus */ 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {

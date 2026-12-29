@@ -36,7 +36,8 @@ const jeu = (/** @type {any[]} */ factures, o = {}) => ({ lu: true, complet: tru
 const ligne = (/** @type {string} */ id, /** @type {any[]} */ fs, o = {}) => ({ id, compte: 'k0', date: `${AN}-04-15`, montant: -fs.reduce((s, f) => s + f.ttc, 0), libelle: 'VIR ALPHA', regle: 'r-fourn', famille: 15, // inventé
   statut: 'a-prouver', raison: JE.RAISON_ACHAT_SANS_AC, preuve: fs.map((f) => f.cle).join(' '), aux: 'FALPHA', ...o });
 const garde = (/** @type {any[]} */ ls) => new Map(ls.filter((l) => l.raison === JE.RAISON_ACHAT_SANS_AC).map((l) => [String(l.id), { statut: 'reliee', raison: 'raison du classement inventée' }])); // inventé
-const run = (/** @type {any} */ o) => fn(M, 'ecrituresAchats')({ an: AN, A, alias: ALIAS, choix: PRO, od: [], aDeduire: CA3.achatRefus, gardees: garde(o.lignes || []), lignes: [], ...o });
+const run = (/** @type {any} */ o) => fn(M, 'ecrituresAchats')({ an: AN, A, alias: ALIAS, choix: PRO, od: [], aDeduire: CA3.achatRefus, gardees: garde(o.lignes || []), lignes: [], raisonGarde: JE.RAISON_ACHAT_SANS_AC,
+  contre: (/** @type {any} */ l) => (l.regle === 'r-fourn' ? '401000' : '471000'), ...o });
 const ac = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'AC');
 const tv = (/** @type {any} */ r) => r.od.filter((/** @type {any} */ x) => x.journal === 'OD');
 const eq = (/** @type {any} */ x) => { const d = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.debit || 0), 0), c = x.lignes.reduce((s, /** @type {any} */ y) => s + (y.credit || 0), 0); return d === c; };
@@ -52,6 +53,7 @@ test('78A-1 facture de services payée plus tard par un seul virement du même m
   const [x] = ac(r);
   assert.equal(ac(r).length, 1);
   assert.equal(x.date, f.date); assert.equal(x.pieceDate, f.date); assert.equal(x.piece, f.numero); assert.ok(eq(x));
+  assert.deepEqual(x.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.aux || null]), [['622600', 10000, 0, null], ['445880', 2000, 0, null], ['401000', 0, 12000, 'FALPHA']]);
   const charge = x.lignes.find((/** @type {any} */ y) => y.compte === '622600'), tva = x.lignes.find((/** @type {any} */ y) => y.compte === '445880'), four = x.lignes.find((/** @type {any} */ y) => y.compte === '401000');
   assert.deepEqual([charge.debit, tva.debit, four.credit, four.aux], [10000, 2000, 12000, 'FALPHA']);
   assert.equal(charge.statut, 'a-prouver'); assert.equal(charge.raison, M.RAISONS_AC.charge);

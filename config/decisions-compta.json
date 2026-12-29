@@ -1068,6 +1068,19 @@
       "relecteur": "",
       "rapport": "",
       "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-34-portefeuille-1)"
+    },
+    {
+      "id": "fci-achats-engagement",
+      "date": "2026-12-29",
+      "choix": "Achats de la société à la date de la facture (engagement) : une écriture au journal des achats par facture reçue de l'exercice, lue en base et saine (n°, date, HT, TVA, TTC et lignes lus ; lignes = HT ; HT + TVA = TTC ; ni avoir, ni copie, ni n° en double, ni autre exercice) : au débit, une jambe de charge par ligne imprimée, au compte choisi par une table fermée du fournisseur (motif du libellé → compte, comptes du plan de comptes de la société ; choix de classement « à prouver » tant qu'il n'est pas jugé) ; au débit, la TVA imprimée au compte de TVA déductible en attente, subdivision de 4458 ouverte par la société (art. 1131-1), distincte du compte des factures non parvenues et du compte d'attente des ventes ; au crédit, le 401 pour le TTC, au compte auxiliaire du fournisseur (même table que la ligne de banque, règle chelsy-fournisseur-auxiliaire). Le paiement est la ligne de banque déjà reliée à la facture par le classement (401 au débit) ; à sa date, la TVA est virée du compte d'attente au 44566 si la règle de déduction de la case de TVA l'accepte (mention « encaissements » lue, prestation de services prouvée) ; pour une prestation de services sans option du prestataire pour les débits, le droit à déduction naît au paiement (CGI art. 269-2-c et 271-I-2, à recopier : tant qu'ils ne le sont pas, le virement reste « à prouver »). Facture non payée au 31/12 : 401 créditeur, TVA laissée en attente (le cabinet la déduit à la facture : écart à comparer) ; dette « à prouver » si un débit du même fournisseur reste à prouver. Facture déjà écrite par le chemin des factures à recevoir (societe-facture-soldant-408-tva) : jamais écrite deux fois. Pour l'exercice 2026, deux conventions coexisteront pour la TVA d'une facture reçue non payée (44586 par le chemin du 408, nouvelle subdivision ici) : à aligner par un lot suivant.",
+      "source": "PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2025, copie du recueil de l'ANC rangée dans OneDrive, sha256 89b2f8c3f507619c2b29da9e33f02f5c566586358d095fca3f302a569ffa923b, relue le 29/12/2026) : plan de comptes de l'art. 1121-1 (compte 4458 et ses subdivisions, pages 135 et 136 sur 178), art. 1131-1 (subdivisions, passage déjà recopié par chelsy-fournisseur-auxiliaire) ; PCG art. 112-3 (passage recopié par societe-facture-soldant-408-tva) ; CGI art. 269-2-c, 271-I-2 et 289 : à recopier, non lus ; articles de fonctionnement des comptes 401 et 4456 / 4458 : à recopier ; avis avant code du 29/12/2026 (lot FCI-78-achats-1, choix (b) du compte d'attente)",
+      "passage": "Plan de comptes (art. 1121-1) : « 4458 Taxes sur le chiffre d'affaires à régulariser ou en attente » ; subdivisions imprimées : « 44581 Acomptes - Régime simplifié d'imposition », « 44583 Remboursement de taxes sur le chiffre d'affaires demandé », « 44584 TVA récupérée d’avance », « 44586 Taxes sur le chiffre d’affaires sur factures non parvenues », « 44587 Taxes sur le chiffre d’affaires sur factures à établir ». Lorsque les comptes prévus par les normes comptables ne suffisent pas à l'entité pour enregistrer distinctement toutes ses opérations, elle peut ouvrir toute subdivision nécessaire. Chaque compte à deux chiffres et plus peut être subdivisé en tant que de besoin. Le numéro de chaque compte divisionnaire commence toujours par le numéro du compte ou sous-compte dont il constitue une subdivision. (art. 1131-1)",
+      "date_texte": "2025-01-01",
+      "premiere_annee": "2025",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l’appli compta de zéro » (lot FCI-78-achats-1)"
     }
   ]
 }

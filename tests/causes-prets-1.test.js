@@ -22,13 +22,14 @@ const classe = (/** @type {string[] | undefined} */ c) => (!c || !c.length ? 'co
     lot chelsy-cc-sci-3 : moteur journal-5 → journal-6, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-5 ;
     lot chelsy-pv-sci3-4 : moteur journal-6 → journal-7, chaque jeu vérifié égal à l'empreinte précédente avec moteur journal-6 */
 // lot FCI-34-471-causes-1 : empreintes recalculées pour journal-8 (vérifiées égales aux anciennes avec la version journal-7, seul changement)
+// lot FCI-78-achats-1 : empreintes recalculées pour journal-9 (vérifiées égales aux anciennes avec la version journal-8, seul changement)
 const FIGE = {
-  'deux-debits': '9e81d41b4c3f8bb4619aa6d94e9e7add6ec8439e7a61c222bfb574ce6bf34e28', 'debit-different': '997569081086252728d8fabfe3e5432393ec0e9fd79ade37e1e93e11faf05f94',
-  'autre-jour': '5aadd9f375bcca3ac2ef7ea698fce5bddaf4ab91f603cb65e8d6788370741a20', 'echeance-nulle': '193f5f84fa0d5681affd6a8cccdfe82b47268eb40282d5d827251ce52c2c47e7',
-  'pas-ecrit': '7599b1650adae383f481479fb7a3b89c312b31a648247bc267413b005b394d47', 'rendu': 'a2c587c2387c9aa142e18f2c214e669989f685a22593279993852d445bfef15a',
-  'fenetre-somme': '2de80d083d3a6cbb4f32d65ec570a591637d6411a2a05a38785df4378f18b187', 'credit-refuse': '23c4aea01b92f6573c9fb2136fed59acb92821bcfed2eb1a48222b7e16beffa8',
-  'fenetre-pas-ecrit': 'd47b29bffe9b6a8f89fe4e3d0df35ac2f35c78f5268e022eb7e506d44139a4f8', 'fin-exercice': '04c1b8a9376842a24d090986d31c19e54e091b50d2016f68747413a4564d5c2e',
-  'refuse': '6a92fd8383fec9a6ba695f8a542154f14dbb88905295131eb0bb4476b3904d26', 'partage': 'b1e9582f74eb293f52ffb0ffb6d98d339fa2834a15c25894d5d4c594abebe95d'
+  'deux-debits': 'af89479decd2c3999b7f25ac26f88ee0a5f3c000d99174b09673435710b389e5', 'debit-different': '45273994a0ba66b6ef9eea95ec6088fa93d394e310bc9851c1b623e214caf05d',
+  'autre-jour': '8a436a78f321f5cb702d7b5e12d763bc7d6209685eb7e6b0c6fde711f91e7e31', 'echeance-nulle': 'd513be64f0a339923214e96de6636918b3d2e499bfd979e679773af740e52ea5',
+  'pas-ecrit': 'cd0f1c6f629cdc19368e08af883fa797b62d507aaecf904714bf7326bb228305', 'rendu': '6002b5f0dbb826ca95c56e94edad4813f23e1f196b774ff69c42f1c7f42880c7',
+  'fenetre-somme': '8a339fa78fd26c13d1769a919d7a927910087fb51711e91e7993bd0b72801f70', 'credit-refuse': 'd8b4fb64f651b26441e46ff0b7bdfc53811d8f2223319e76691325a8fdc95edf',
+  'fenetre-pas-ecrit': '6794513691830d7810de689b531e5ee9a6bfea1a0b754bf9d9432263cf28d3fa', 'fin-exercice': '677bd8b0bdcc9e1b0f39f7c7e60729e54175c936432a1b7d87ffeebd473ac8d9',
+  'refuse': '222c71882c2038d6dcebc32a694192f9dad9c1a7c62f130c4b71ff230792e09c', 'partage': '4279b420db105d6037664180ac28a7e1e7eb79f3791c11e25daf832d824bbcb1'
 };
 /** codes des lignes à prouver avant le lot (base d68f3ed6) : la cause d'origine seule */
 const AVANT = { 'deux-debits': [S, S], 'debit-different': [S], 'autre-jour': [S], 'echeance-nulle': [S], 'pas-ecrit': [['controle-non-fait']], 'rendu': [S, ['controle-non-fait']], 'fenetre-somme': [S, S, S], 'credit-refuse': [S, S, S, S, S], 'fenetre-pas-ecrit': [S, S, ['controle-non-fait']], 'fin-exercice': [S, S], 'refuse': [S, S], 'partage': [] };
