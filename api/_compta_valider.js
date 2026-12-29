@@ -54,7 +54,9 @@ function conclureMeuble(an, lus, gel, maintenant, reglages) {
 /** société : même découpe ; dernières clés de classement et de relevés sans leur contenu @param {string} E @param {number} an @param {any} o @param {Date} maintenant */
 async function societe(E, an, o, maintenant) {
   const faits = o.faits || creerFaits(stockageQgEtat()), e = E.toLowerCase(), k = CLE_CONTROLE_SOCIETE(E, an);
-  const [actif, gel, classement, releves, trace] = await Promise.all([faits.jeuActifDate(`journal-${e}`, an), etatGel(faits, E, an), faits.cleActive(`classement-${e}`, an), faits.cleActive(`releves-${e}`, an), faits.lire([k])]);
+  const plus = Promise.all([faits.cleActive(`classement-${e}`, an), faits.cleActive(`releves-${e}`, an), faits.lire([k])]).then((l) => ({ l, x: null }), (x) => ({ l: /** @type {any[]} */ ([null, null, new Map()]), x }));
+  const [actif, gel] = await Promise.all([faits.jeuActifDate(`journal-${e}`, an), etatGel(faits, E, an)]), { l: [classement, releves, trace], x } = await plus;
+  if (x && gel.etat === 'absente') throw x; // année validée : ces lectures ne servent pas, leur panne non plus
   return () => conclureSociete(E, an, actif, gel, maintenant, { classement, releves }, trace.get(k), o.reglages || empreinteReglagesSociete);
 }
 /** lot valider-societe-1 : « perime » = une source comparée ou la version du journal a changé ; sans source ni jeu actif, rien à comparer : « muet », la trace ne vaut pas @param {any} v @param {Record<string, string | null>} actives */

@@ -9,7 +9,7 @@ import { opValider } from '../api/_compta_valider.js';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
 import { VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
-import { CLE_CONTROLE, CLE_CONTROLE_SOCIETE, traceDe } from '../compta/preuves/controle-complet.js';
+import { CLE_CONTROLE, CLE_CONTROLE_SOCIETE, controleLe, traceDe } from '../compta/preuves/controle-complet.js';
 import { VERSION_GEL, cleValidation, empreinteEcritures } from '../compta/preuves/journal-fige.js';
 import { calculsEntite } from '../compta/preuves/pieces-entite.mjs';
 import { FICHIERS, empreinteReglagesSociete } from '../compta/preuves/reglages-societe.js';
@@ -21,11 +21,11 @@ const FRAIS = 'Fraîcheur du journal pas entièrement contrôlée', DEBUT = new 
 
 /** passage du robot sur une base en mémoire ; vus : chaque écriture de trace, dans l'ordre */
 function passage() {
-  const faits = creerFaits(stockageMemoire()), vus = /** @type {any[]} */ ([]), porte = { fermee: 0 }, stock = /** @type {any} */ (faits);
+  const faits = creerFaits(stockageMemoire()), vus = /** @type {any[]} */ ([]), porte = { fermee: 0 }, heures = { n: 0 };
   let n = 1;
-  const d = (/** @type {any} */ o = {}) => ({ faits, base: async () => [], premiereAnnee: 2090, jour: '2090-01-01', annees: { jugees: [AN], limite: '04-30' }, maintenant: new Date(Date.UTC(2026, 0, 1, 0, n++)), horloge: () => DEBUT, reglages: () => 'r1',
+  const d = (/** @type {any} */ o = {}) => ({ faits, base: async () => [], premiereAnnee: 2090, jour: '2090-01-01', annees: { jugees: [AN], limite: '04-30' }, maintenant: new Date(Date.UTC(2026, 0, 1, 0, n++)), horloge: () => new Date(DEBUT.getTime() + 1000 * heures.n++), reglages: () => 'r1',
     porte: async () => { if (porte.fermee > 0) { porte.fermee--; throw new Error('fermée'); } }, depot: { etatEcrire: async (/** @type {string} */ k, /** @type {any} */ v) => { vus.push([k, v]); } }, ...o });
-  return { faits, stock, vus, porte, lancer: (/** @type {any} */ o) => demanderJournal(AN, E, d(o)), d, actif: () => faits.cleActive(`journal-${E.toLowerCase()}`, AN) };
+  return { faits, heures, vus, porte, lancer: (/** @type {any} */ o) => demanderJournal(AN, E, d(o)), d, actif: () => faits.cleActive(`journal-${E.toLowerCase()}`, AN) };
 }
 const sans = (/** @type {any} */ r) => { const { ms, verifie, ...x } = r; return x; };
 const calcul = (/** @type {(r: any) => void} */ muter) => (/** @type {any} */ x) => { const r = journalEntite(x); muter(r); return r; };
@@ -35,7 +35,7 @@ test('VS-1 passage neuf puis identique : trace annulée avant, bonne après, cl�
   assert.deepEqual([r.ok, r.deja, r.verifie], [true, false, true]);
   assert.deepEqual(p.vus, [[K, { an: AN, calcul: null, le: DEBUT.toISOString(), reglages: 'r1' }], [K, { an: AN, calcul: cle, le: DEBUT.toISOString(), reglages: 'r1' }]]);
   assert.match(String(cle), new RegExp(`^jeu:journal-chelsy:${AN}:[0-9a-f]{64}$`));
-  const r2 = await p.lancer(); assert.deepEqual([r2.deja, r2.ecrites, r2.verifie, await p.actif(), p.vus.length, p.vus[3][1].calcul], [true, 0, true, cle, 4, cle]);
+  p.heures.n = 0; const r2 = await p.lancer(); assert.deepEqual([r2.deja, r2.ecrites, r2.verifie, await p.actif(), p.vus.length, p.vus[3][1].calcul], [true, 0, true, cle, 4, cle]);
   assert.equal(r.controlesOk, false, 'journal vide : contrôles faux, et pourtant refait en entier : la trace ne dit jamais « juste »');
 });
 
@@ -131,7 +131,7 @@ test('VS-9 réglages : un changement, ou un nom de donateur cité, change l\'emp
   while (pile.length) { const f = /** @type {string} */ (pile.pop()); if (vus.has(f) || !existsSync(f) || relative('.', f).startsWith('api')) continue; vus.add(f); noter(f); for (const m of code(f).matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) pile.push(resolve(dirname(f), m[1])); }
   assert.ok(vus.size > 20); for (const f of ['api/_compta_journal_entite.js', 'api/_compta_journal.js', 'compta/preuves/ouverture-lue.js', 'compta/preuves/releves.js']) noter(f);
   lus.delete('annees-jugees.json'); // décide seulement si l'on calcule
-  lus.delete('${m[1]}'); // refConfig : valeurs citées par od.don.donateurs, dans l'empreinte
+  lus.delete('${m[1]}'); // refConfig : toute « ref » des réglages de la société est résolue dans l'empreinte (VS-12)
   assert.deepEqual([...lus].sort(), Object.keys(FICHIERS).sort());
 });
 
@@ -143,4 +143,33 @@ test('VS-10 phrase : société « Recalculé le …, avec les papiers déjà lus
 test('VS-11 autre société, autre année : même comportement, trace à son nom', async () => {
   const p = passage(), an = AN + 1, r = await demanderJournal(an, 'fci', p.d({ annees: { jugees: [an], limite: '04-30' } }));
   assert.deepEqual([r.ok, r.verifie, p.vus.map((x) => x[0])], [true, true, [`base-journal-controle:fci:${an}`, `base-journal-controle:fci:${an}`]]); assert.equal(p.vus[1][1].calcul, await p.faits.cleActive('journal-fci', an));
+});
+
+test('VS-12 chaque référence des réglages compte (donateurs, titulaire, associés), où qu\'elle soit', () => {
+  const refs = (/** @type {any} */ x) => /** @type {any[]} */ (!x || typeof x !== 'object' ? [] : Object.entries(x).flatMap(([k, v]) => (k === 'ref' ? [v] : refs(v)))); let n = 0;
+  for (const S of ['CHELSY', 'FCI']) for (const ref of new Set(refs(FICHIERS['journal-entites.json'].entites[S]))) { n++; assert.notEqual(empreinteReglagesSociete(S, FICHIERS, (r) => (r === ref ? 'b' : 'a')), empreinteReglagesSociete(S, FICHIERS, () => 'a'), `${S} ${ref}`); }
+  assert.ok(n >= 2); const src = JSON.stringify(FICHIERS['journal-entites.json'].entites.FCI.od.inventaire.titres.cloture.titulaire); assert.match(src, /"ref"/);
+});
+
+test('VS-13 fiche de validation apparue après le rangement du nouveau jeu : trace jamais bonne', async () => {
+  const st = stockageMemoire(), f0 = creerFaits(st), p = passage(); await demanderJournal(AN, E, p.d({ faits: f0 })); p.vus.length = 0;
+  const cle = await f0.cleActive('journal-chelsy', AN), v = (await f0.lire([cle])).get(cle), fiche = { version: VERSION_GEL, entite: E, an: AN, jour: '2032-01-07', le: '2032-01-07T10:00:00.123Z', auteur: 'utilisateur', cle, empreinte: empreinteEcritures(AN, v.ecritures), ecritures: v.ecritures.length };
+  let une = true; const faits = { ...f0, ajouter: async (/** @type {any} */ x) => { const r = await f0.ajouter(x); if (une) { une = false; await st.inserer([[cleValidation(E, AN), fiche]]); } return r; } };
+  const r = await demanderJournal(AN, E, p.d({ faits, calcul: calcul((y) => { y.statuts = [...y.statuts, { quoi: 'inventé', statut: 'a-prouver', raison: 'x', comptes: [] }]; }) }));
+  assert.deepEqual([une, r.fige, 'verifie' in r, p.vus.map((x) => x[1].calcul), await f0.cleActive('journal-chelsy', AN)], [false, true, false, [null], cle]);
+});
+
+test('VS-14 deux passages en même temps : la trace gardée ne vaut que pour le jeu actif', async () => {
+  const p = passage(); /** @type {(x?: any) => void} */ let ouvrir = () => {}; const attente = new Promise((ok) => { ouvrir = ok; });
+  let bloque = true; const lent = p.lancer({ base: async () => { if (bloque) await attente; return []; } }); // parti le premier, fini le dernier
+  await new Promise((ok) => setTimeout(ok, 20)); const vite = await p.lancer({ calcul: calcul((y) => { y.statuts = [...y.statuts, { quoi: 'inventé', statut: 'a-prouver', raison: 'x', comptes: [] }]; }) }); assert.equal(vite.verifie, true);
+  const deVite = p.vus.at(-1)[1]; assert.equal(deVite.calcul, await p.actif()); bloque = false; ouvrir(); assert.equal((await lent).verifie, true);
+  const derniere = p.vus.at(-1)[1]; assert.notEqual(derniere.calcul, deVite.calcul); assert.ok(derniere.le < deVite.le, 'heure du début du passage qui a écrit');
+  assert.equal(controleLe(deVite, { an: AN, calcul: derniere.calcul, maintenant: new Date('2032-02-05T09:00:00Z'), jourDe: (d) => d.toISOString().slice(0, 10) }), null);
+});
+
+test('VS-15 année validée : une panne des lectures de fraîcheur ne la cache pas', async () => {
+  const st = stockageMemoire(), f0 = creerFaits(st), v = jeuSociete(E), k = cleJeu('journal-chelsy', AN, v); await f0.ajouter([[k, v], [cleFin('journal-chelsy', AN, new Date('2026-01-05T10:00:00Z')), { jeu: k }]]);
+  await st.inserer([[cleValidation(E, AN), { version: VERSION_GEL, entite: E, an: AN, jour: '2032-01-07', le: '2032-01-07T10:00:00.123Z', auteur: 'utilisateur', cle: k, empreinte: empreinteEcritures(AN, v.ecritures), ecritures: v.ecritures.length }]]);
+  const r = await ecran((x) => { x.faits = { ...f0, cleActive: async () => { throw new Error('panne'); } }; }); assert.deepEqual([r.s, r.c.etat], [200, 'valide']);
 });

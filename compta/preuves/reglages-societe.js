@@ -11,8 +11,10 @@ export const FICHIERS = Object.freeze(/** @type {Record<string, any>} */ ({
   'decisions-compta.json': req('../../config/decisions-compta.json'), 'lecteurs.json': req('../../config/lecteurs.json'), 'comptes-suivis.json': req('../../config/comptes-suivis.json'), 'liasses-deposees.json': req('../../config/liasses-deposees.json'),
   'ouverture-entites.json': req('../../config/ouverture-entites.json'), 'ouverture-lue.json': req('../../config/ouverture-lue.json'), 'formats-releves.json': req('../../config/formats-releves.json') }));
 
+/** toute référence « ref » écrite dans les réglages de la société (donateurs, titulaire des titres, associés…), où qu'elle soit, dans l'ordre @param {any} x @returns {any[]} */
+const refsDe = (x) => (!x || typeof x !== 'object' ? [] : Object.entries(x).flatMap(([k, v]) => (k === 'ref' ? [v] : refsDe(v))));
+
 /** @param {string} E société, en majuscules @param {Record<string, any>} [fichiers] @param {(ref: any) => string | null} [resoudre] remplacés par les tests */
 export function empreinteReglagesSociete(E, fichiers = FICHIERS, resoudre = refConfig) {
-  const cfg = fichiers['journal-entites.json'].entites[E], don = cfg && cfg.od && cfg.od.don, donateurs = don && Array.isArray(don.donateurs) ? don.donateurs : [];
-  return createHash('sha256').update(JSON.stringify([E, fichiers, donateurs.map((/** @type {any} */ x) => resoudre(x && x.ref))])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([E, fichiers, refsDe(fichiers['journal-entites.json'].entites[E]).map((r) => [r, resoudre(r)])])).digest('hex');
 }
