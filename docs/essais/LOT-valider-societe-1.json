@@ -1,6 +1,6 @@
 {
  "lot": "valider-societe-1",
- "code": "d871a7a91d22f930d5fefd96933103676dcd56ba",
+ "code": "1a974cb526adbec54ce4679eabd9b6c83a6bbdde",
  "cas": [
   {
    "cas": "Passage qui refait un journal identique (« deja »)",
@@ -10,7 +10,7 @@
   {
    "cas": "Passage qui range un nouveau journal",
    "conforme": true,
-   "resultat": "VS-1 : trace bonne écrite avec la clé du nouveau jeu ; VS-4 : après la relecture de la fiche de validation."
+   "resultat": "VS-1 : trace bonne écrite avec la clé du nouveau jeu ; VS-13 : fiche de validation apparue juste après le rangement, aucune bonne trace."
   },
   {
    "cas": "Passage qui s'arrête avant la fin : ouverture illisible, base coupée, calcul en erreur",
@@ -35,7 +35,7 @@
   {
    "cas": "Année validée, journal figé, ou fiche de validation illisible",
    "conforme": true,
-   "resultat": "VS-4 : année validée et fiche illisible : aucune trace, réponse sans « verifie » ; écran « validée » : essai d'avant, valider-lecture-2."
+   "resultat": "VS-4 : année validée et fiche illisible : aucune trace, réponse sans « verifie » ; VS-15 : écran « validée » même si les lectures de fraîcheur tombent en panne."
   },
   {
    "cas": "Fiche de validation apparue pendant le calcul",
@@ -50,12 +50,12 @@
   {
    "cas": "Réglages de la société changés depuis le passage (compte, règle, PV listé, choix comptable, nom du donateur cité), sans nouvelle version du journal",
    "conforme": true,
-   "resultat": "VS-6 : réglages différents ou absents = fraîcheur ; VS-9 : chaque fichier et le donateur cité changent l'empreinte, liste comparée aux imports du calcul."
+   "resultat": "VS-6 : réglages différents ou absents = fraîcheur ; VS-9 et VS-12 : chaque fichier et chaque référence citée (donateurs, titulaire, associés) changent l'empreinte, liste comparée aux imports du calcul."
   },
   {
    "cas": "Deux passages en même temps (le robot redemande après une réponse perdue)",
    "conforme": true,
-   "resultat": "VS-6 : trace d'un autre jeu ou annulée = pas fraîche ; VS-1 : la trace porte la clé rendue par le passage."
+   "resultat": "VS-6 : trace d'un autre jeu ou annulée = pas fraîche ; VS-14 : deux passages croisés joués, la trace vaut pour le seul jeu actif."
   },
   {
    "cas": "Journal pas demandé la nuit (préparation refusée, classement en échec), ou source non comparée à l'ouverture changée après le passage (inventaire, grand livre, FEC, ouverture, pièces)",
