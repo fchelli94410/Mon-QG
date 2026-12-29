@@ -553,6 +553,7 @@
   "compta/faits/is-bornes.js": "moteur",
   "compta/faits/don-fait.js": "moteur",
   "compta/faits/compte-sci.js": "moteur",
+  "compta/faits/cc-sci.js": "moteur",
   "compta/faits/notaire-tiers.js": "moteur",
   "compta/faits/grand-livre.js": "moteur",
   "compta/preuves/valider-annee.js": "moteur",

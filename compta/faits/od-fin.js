@@ -4,6 +4,7 @@
 // Sortie : écritures au format de construireJournal (compta/faits/journal.js, entrée « od ») + statuts. Fonctions pures.
 
 import { faitEnregistre } from './fait-enregistre.js';
+import { rapprocherCc, segmentReleveCc, lireSegmentReleveCc, PLUSIEURS_CC } from './cc-sci.js';
 
 /** lot chelsy-notaire-ordre-2 : papier attendu pour la contrepartie d'une quote-part au compte courant décidé (segment propre de la raison,
  * papier P-QP-CONTREPARTIE de config/liasse-attente.json, règle 2 des 8 règles) ; statut inchangé */
@@ -11,6 +12,17 @@ export const PAPIER_QP_CONTREPARTIE = 'à fournir : relevé du compte courant de
 /** lot grand-livre-entite-1 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé : ce qui manque d'abord ;
  * lot chelsy-notaire-ordre-2 : puis le papier attendu (segments : contrepartie ; papier ; règle ; produit seul prouvé) */
 export const RAISON_QP_CONTREPARTIE = `à prouver : contrepartie du produit au compte courant, sans paiement en banque ; ${PAPIER_QP_CONTREPARTIE} ; l'écriture reste « à prouver » tant que sa contrepartie l'est (règle chelsy-qp-sci-decision-ag) ; produit seul prouvé`;
+
+/** lot chelsy-cc-sci-3 (avis M1) : papier attendu quand le relevé du compte courant chez la SCI montre l'inscription de la quote-part :
+ * le document est lu, il manque le paiement (règle 2 des 8 règles : document ET banque), qui peut ne jamais exister, ou une décision ;
+ * papier P-QP-PAIEMENT de config/liasse-attente.json ; statut inchangé */
+export const PAPIER_QP_PAIEMENT = 'à fournir : paiement en banque de la quote-part (il peut ne jamais exister pour une quote-part laissée en compte courant), ou décision de l\'utilisateur sur la règle soumise « inscription lue au compte courant chez la SCI vaut paiement » (une décision, pas un papier)';
+/** lot chelsy-cc-sci-3 : raison de la ligne de compte courant (et de l'écriture) d'une quote-part au compte courant décidé dont l'inscription est
+ * lue au relevé : mêmes segments que RAISON_QP_CONTREPARTIE, le papier remplacé par le segment du relevé lu puis PAPIER_QP_PAIEMENT
+ * @param {string} date @param {string} piece */
+export function raisonQpReleve(date, piece) {
+  return RAISON_QP_CONTREPARTIE.replace(PAPIER_QP_CONTREPARTIE, `${segmentReleveCc(date, piece)} ; ${PAPIER_QP_PAIEMENT}`);
+}
 
 /** lot chelsy-qp-preuve-pv-1 : segment « preuve du PV » de la raison d'une quote-part prouvée par le PV de l'AG de la SCI ; SEULE
  * construction de ce texte (preuvePvSci l'utilise, lirePreuvePv le reconnaît en le reconstruisant). @param {string} date @param {string} signature
@@ -224,10 +236,12 @@ export function quotePartSci(x, champ) {
  * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any, decide?: boolean, compte_cabinet?: string, alternatives_cabinet?: string[] }[],
  *   jeu: { sci: any[], a_prouver: string[] } | null, rattachement?: string | null, pvSci?: { cle: string, valeur: any }[], entite?: string,
  *   fecN1?: { compte_fec: string, champs: { debit: number, credit: number } }[] | null, alternatives?: Record<string, string[]>,
- *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1)
+ *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null, cc?: { releves: any, reglage: any } | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1) ;
+ *   cc (lot chelsy-cc-sci-3) : jeu « cc-<e> » et réglage od.sci.cc : raison de la jambe de compte courant d'une quote-part au compte courant décidé dont l'inscription est lue au relevé
  */
-export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date(), fecEcarte = null }) {
+export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date(), fecEcarte = null, cc = null }) {
   const od = [], statuts = [];
+  /** @type {{ s: any, o: any, qp: number, preuve: string }[]} */ const auCc = []; // lot chelsy-cc-sci-3 : quotes-parts au compte courant décidé, cherchées au relevé
   for (const s of sci) {
     const tous = [s.compte_courant, comptes.produit, comptes.charge];
     const pas = (/** @type {string} */ raison) => statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: tous });
@@ -252,6 +266,7 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
         od.push({ journal: 'OD', date: p.date, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (PV de l\'AG lu)', source: `qp-${s.id}`, statut: 'a-prouver', raison: rr,
           // l'écriture reste « à prouver » tant que sa contrepartie l'est (aucun flux de banque) ; seule la ligne de produit est prouvée
           lignes: [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null, statut: 'a-prouver', raison: rr }, { compte: comptes.produit, debit: 0, credit: qp, statut: 'prouve', raison: p.raison }] });
+        if (s.decide) auCc.push({ s, o: od[od.length - 1], qp, preuve: p.raison });
         statuts.push({ sci: s.id, statut: 'prouve', raison: p.raison, comptes: [comptes.produit] });
         continue;
       }
@@ -259,7 +274,20 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
     }
     statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`, comptes: sens });
   }
-  return { od, statuts };
+  if (!cc) return { od, statuts };
+  // lot chelsy-cc-sci-3 : inscription de la quote-part lue au relevé du compte courant chez la SCI (même date que l'AG, même montant, sens
+  // opposé) : RAISON seule changée (statuts et montants inchangés) ; ambigu : raison actuelle + « plusieurs » ; sinon raison actuelle
+  /** @type {string[]} */ const prises = [];
+  const m = auCc.length ? rapprocherCc({ an, releves: cc.releves || null, sci, pvSci, entite, maintenant, reglage: cc.reglage || null, exclues: [],
+    candidats: auCc.map((y) => ({ cle: `qp-${y.s.id}`, sorte: /** @type {'qp'} */ ('qp'), compte: String(y.s.compte_courant), date: y.o.date, debit: y.qp, credit: 0 })) }) : null;
+  for (const y of auCc) {
+    const z = m ? m.resultats[`qp-${y.s.id}`] : null;
+    let rc = null;
+    if (z && z.etat === 'lu' && z.piece && lireSegmentReleveCc(segmentReleveCc(z.date, z.piece))) { rc = raisonQpReleve(z.date, z.piece); prises.push(z.ecriture); }
+    else if (z && z.etat === 'ambigu') rc = `${RAISON_QP_CONTREPARTIE} ; ${PLUSIEURS_CC}`;
+    if (rc) { const rr = `${rc} ; ${y.preuve}`; y.o.raison = rr; y.o.lignes[0].raison = rr; }
+  }
+  return { od, statuts, cc: { prises, releves: m ? m.releves : {} } };
 }
 
 /** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config et rangé lu à deux, statuts lus,

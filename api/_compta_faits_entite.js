@@ -1,6 +1,6 @@
 // Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : pièces d'une entité (grand livre
 // du cabinet, relevé annuel de DAT) rangées en faits (compta/faits/pieces-entite.js), sur demande du robot « Journal de banque »
-// (POST /api/compta?op=piecesentite&entite=E&an=AAAA&sorte=gl|dat|fac|not|liasse|sci, compta/preuves/pieces-entite.mjs). Même échange en deux temps
+// (POST /api/compta?op=piecesentite&entite=E&an=AAAA&sorte=gl|dat|fac|not|liasse|sci|jur|cc, compta/preuves/pieces-entite.mjs). Même échange en deux temps
 // que les avis (api/_compta_faits_avis.js) : le serveur choisit les fichiers (config/journal-entites.json › pieces.<E>.<sorte>),
 // renvoie les PDF non encore rangés ; le robot renvoie leur texte ; le serveur re-télécharge, refait l'empreinte, range.
 // Lu une fois : un PDF déjà rangé (même empreinte, même version du lecteur) n'est ni relu ni réécrit.
@@ -25,7 +25,15 @@ export const MAX_PDF = 3_000_000;
 /** dossier et motif d'une sorte de pièce d'une entité pour l'exercice (null si absents) */
 export function reglagesPiece(/** @type {string} */ entite, /** @type {number} */ an, /** @type {string} */ sorte, cfg = JOURNAL, cle = sorte) {
   // lot FCI-32ter-1 : plaquette de l'exercice précédent (sorte « liasse », réglage pieces.<E>.liasse_precedente) ; même lecteur, même jeu
-  const e = cfg.pieces && cfg.pieces[entite], p = e && e[cle];
+  const e0 = cfg.pieces && cfg.pieces[entite];
+  // lot chelsy-cc-sci-3 : relevé du compte courant chez une SCI = réglage pieces.<E>.sci.liste[i].cc ({ racine, dossier, motif, compte }) des SCI qui en ont un
+  if (sorte === 'cc') {
+    const liste = ((e0 && e0.sci && Array.isArray(e0.sci.liste)) ? e0.sci.liste : []).filter((/** @type {any} */ x) => x && x.cc && typeof x.cc === 'object');
+    if (!liste.length) return null;
+    const subc = (/** @type {string} */ s) => String(s).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
+    return { dossier: null, motif: null, liste: liste.map((/** @type {any} */ x) => ({ sci: String(x.id), siren_sci: String(x.siren || ''), compte: String(x.cc.compte || ''), dossier: `${x.cc.racine}/${subc(x.cc.dossier)}`, motif: new RegExp(subc(x.cc.motif)) })) };
+  }
+  const e = e0, p = e && e[cle];
   if (!e || !p || !Object.hasOwn(VERSIONS, sorte)) return null;
   const sub = (/** @type {string} */ s) => String(s).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
   // lot C2-SCI-A : comptes annuels des SCI = un dossier par SCI, chemin complet depuis la racine du OneDrive (hors racine de l'entité)
@@ -44,7 +52,7 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
 /**
  * @param {string} at @param {number} an @param {string} entite @param {string} sorte
  * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, precedente?: boolean, depot?: any, textePDF?: (b: Buffer) => Promise<string[] | null>, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, precedente?: boolean, depot?: any, textePDF?: (b: Buffer) => Promise<string[] | null>, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp, compte?: string }[], jur?: any } | null }} [d]
  */
 export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -56,11 +64,13 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   if (!r) return { ok: false, erreur: 'réglages de la pièce absents (config/journal-entites.json › pieces)' };
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
+  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur' | 'cc'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
   const lister = d.lister || enfants;
-  /** @type {{ id: string, nom: string, modifie?: string | null, sci?: { sci: string, siren_sci: string } }[]} */ const trouves = r.liste
-    ? (await Promise.all(r.liste.map(async (z) => (await lister(at, z.dossier)).filter((x) => z.motif.test(x.nom)).map((x) => ({ ...x, sci: { sci: z.sci, siren_sci: z.siren_sci } }))))).flat()
+  /** @type {{ id: string, nom: string, modifie?: string | null, sci?: { sci: string, siren_sci: string, compte?: string } }[]} */ const trouves = r.liste
+    ? (await Promise.all(r.liste.map(async (z) => (await lister(at, z.dossier)).filter((x) => z.motif.test(x.nom)).map((x) => ({ ...x, sci: { sci: z.sci, siren_sci: z.siren_sci, ...(z.compte !== undefined ? { compte: z.compte } : {}) } }))))).flat()
     : (await lister(at, /** @type {string} */ (r.dossier))).filter((x) => /** @type {RegExp} */ (r.motif).test(x.nom)).sort((a, b) => a.nom.localeCompare(b.nom));
+  // lot chelsy-cc-sci-3 : relevé du compte courant chez une SCI : un seul fichier au motif par SCI (deux copies dans le dossier = rien rangé)
+  if (sorte === 'cc' && r.liste && r.liste.some((z) => trouves.filter((x) => x.sci && x.sci.sci === z.sci).length > 1)) return { ok: false, erreur: 'plusieurs pièces au motif du relevé du compte courant chez une SCI : rien écrit' };
   const envoyes = Array.isArray(corps.pieces) ? corps.pieces : [];
   for (const e of envoyes) if (!e || !trouves.some((x) => x.id === e.id) || !SHA.test(String(e.empreinte)) || typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'pièce illisible dans l\'envoi (id hors du dossier, empreinte ou texte) : rien écrit' };
   const tele = d.telecharger || telechargerItem;
@@ -75,8 +85,8 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     const e = envoyes.find((y) => y.id === x.id);
     if (!e) continue;
     if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte',
-      ...(x.sci ? { sci: { id: x.sci.sci, an, siren_entite: String(r.siren_entite), siren_sci: x.sci.siren_sci } } : {}) }));
+    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur' | 'cc'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte',
+      ...(x.sci ? (sorte === 'cc' ? { cc: { id: x.sci.sci, an, compte: String(x.sci.compte || '') } } : { sci: { id: x.sci.sci, an, siren_entite: String(r.siren_entite), siren_sci: x.sci.siren_sci } }) : {}) }));
   }
   const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
   if (reste.length) {
@@ -96,7 +106,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     const siens = actif && actif.valeur && actif.valeur.refus_par_doc ? actif.valeur.refus_par_doc[cle(x.empreinte)] : null;
     lus.push({ nom: x.nom, doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (siens || actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
   }
-  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : [], r.jur || null);
+  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur' | 'cc'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : [], r.jur || null);
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(deja ? [] : actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
   const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;

@@ -273,6 +273,8 @@
           "banques_fec": ["512000", "512100", "512200", "503000"],
           "contreparties_admises": ["761000", "768000"],
           "associes_non_sci": [{ "ref": "fci.json:identite.nom", "forme": "SARL à associé unique" }],
+          "_cc": "Lot chelsy-cc-sci-3 (29/12/2026, fiche docs/lancements/LOT-chelsy-cc-sci-3.json, avis avant code « pro ») : relevé du compte courant de l'entité chez une SCI (extrait du grand livre de la SCI, réglage pieces.<E>.sci.liste[i].cc : racine, dossier, motif ANCRÉ d'un seul fichier, compte de la SCI imprimé) rapproché au centime (compta/faits/cc-sci.js › rapprocherCc) ; raisons seules, aucun statut changé. ecart_jours = écart en jours calendaires au plus entre la date de banque et la date de l'écriture de la SCI (lignes de banque famille 10 ; la quote-part exige la même date que l'AG) ; journaux_a_nouveau = liste FERMÉE des journaux imprimés d'à-nouveau, jamais rapprochables.",
+          "cc": { "ecart_jours": 3, "journaux_a_nouveau": ["AN"], "formes_tete": ["SCI"], "formes_associe": ["Société"], "_source_formes": "Lot chelsy-cc-sci-3, élargissement du 29/12/2026 après essai réel : listes FERMÉES des formes sociales retirées en tête de la dénomination (tête du relevé et PV) et de l'associé du PV avant le contrôle « contient » ; rien d'autre retiré." },
           "_source_rattachement": "Lot chelsy-qp-ag (23/12/2026) : quote-part N-1 = produit de l'exercice où l'AG de la SCI l'attribue, à la date de l'AG, montant du PV (choix chelsy-qp-sci-decision-ag ; sans PV prouvé, aucune écriture : chelsy-qp-sci-sans-pv, Cass. com. 13/09/2017 n° 16-13.674, PCG 621-3/621-4 par analogie) ; pv = PV par exercice approuvé (empreinte, page et source de la signature vue à l'image, réserve) ; statuts = statuts lus sans clause d'attribution à la clôture (source, date). Freeriders : statuts introuvables, aucun PV listé.",
           "liste": [
             {
@@ -510,7 +512,8 @@
       "sci": {
         "siren_entite": "535049019",
         "liste": [
-          { "id": "sci-1", "siren": "533577706", "chemin": "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif", "motif": "^{an} - Bilan - Les3M\\.pdf$" },
+          { "id": "sci-1", "siren": "533577706", "chemin": "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif", "motif": "^{an} - Bilan - Les3M\\.pdf$",
+            "cc": { "racine": "02 - Activités Professionnelles/22.Chelsy Invest", "dossier": "223 - Bilans et impôts", "motif": "^{an} - Compte courant dans Les3M - .+\\.pdf$", "compte": "455003" } },
           { "id": "sci-2", "siren": "504931528", "chemin": "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif", "motif": "^{an} - Plaquette Fideliance - LeTrident\\.pdf$" },
           { "id": "sci-3", "siren": "532430808", "chemin": "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif", "motif": "^{an} - Bilan - Freeriders\\.pdf$" }
         ]

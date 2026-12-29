@@ -172,9 +172,9 @@ test('cg-5 (piège) : cause globale mêlée à une cause de code : contrôle fau
 });
 
 test('cg-6 (piège) : ancienne liste, ancien réglage : versions montées ; texte unique du compte d\'attente refusé ; statut de banque sans leve : bloquante', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-40');
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-7');
-  assert.equal(VERSION_JOURNAL, 'journal-5');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-42');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-8');
+  assert.equal(VERSION_JOURNAL, 'journal-6');
   const r = journal(LIGNES, { ...CFG, leve_attente: { [ATT]: 'appel de cotisation … et pour toute autre ligne la pièce nommée dans sa raison' } });
   assert.equal(ecr(r, 'v').pieceManque, undefined);
   const L = liasse(jeu(r, [statutBanque()]), { ...CFGL, leve_attente: { [ATT]: 'texte unique (inventé)' } });
@@ -241,7 +241,7 @@ test('cg-10 (piège) : jeu sans banque reprise ni réglage du compte d\'attente 
   const L = liasse(jeu(r), { ...CFGL, leve_attente: undefined });
   assert.deepEqual(L.causes_globales, [`compte d'attente ${ATT} : nature inconnue ; pièce qui la lève : non nommée en config`]);
   assert.equal(e38(L).justes, 0); assert.equal(e38(L).en_attente, 14); assert.equal(e38(L).bloquantes, 346);
-  assert.equal(e38(L).liste, 'liasse-attente-7');
+  assert.equal(e38(L).liste, 'liasse-attente-8');
 });
 
 test('cg-11 (piège) : segment fixe de la banque reprise sans sa pièce sur la même raison : contexte lié seul, bloquant', () => {

@@ -14,6 +14,8 @@ import { createRequire } from 'node:module';
 import { construireJournal, aNouveauxDuFec, controleResultatN1 } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
+import { rapprocherCc, raisonFamille10Lue, PLUSIEURS_CC } from './cc-sci.js'; // lot chelsy-cc-sci-3
+import { RAISONS as RAISONS_BANQUE } from './banque-entite.js';
 import { affectationN1 } from './affectation.js';
 import { VERSION_ASSUREUR } from './releve-assureur.js';
 import { versionPossible } from './ventes-entite.js'; // lot FCI-72a
@@ -143,6 +145,8 @@ function journalCalcule(e) {
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
   // nom entier : bord du texte ou caractère ni lettre ni chiffre avant et après (lot FCI-B3-78a-1b : même règle pour verifier_gl)
   const motEntier = (/** @type {string} */ x) => new RegExp(`(^|[^\\p{L}\\p{N}])${x}($|[^\\p{L}\\p{N}])`, 'u');
+  // contrepartie d'une ligne de banque dans le journal (contre, sinon compte de la règle, sinon attente) ; lot chelsy-cc-sci-3 : une seule écriture, don et relevé du compte courant
+  const contreDe = (/** @type {any} */ l) => (l.contre !== undefined && l.contre !== null ? String(l.contre) : l.regle && (cfg.contreparties || {})[l.regle] ? String(cfg.contreparties[l.regle]) : String(cfg.attente));
   const aProuverLigne = (/** @type {any} */ l, /** @type {string} */ raison) => { l.statut = 'a-prouver'; l.raison = l.raison && l.raison !== raison ? `${l.raison} ; ${raison}` : raison; };
   // compte auxiliaire d'une ligne de banque : nom de tiers imprimé dans le libellé (table d'alias fermée en config), règles listées ;
   // option obligatoire (lot FCI-B3-78a-1a) : règle listée sans alias lu = ligne « à prouver »
@@ -410,10 +414,28 @@ function journalCalcule(e) {
     if (!recus.length) statuts.push(entreeSansFait({ C: C.don, raison: 'aucun reçu de l\'exercice lu', cas: 'aucun-recu', choix: e.choix }));
   }
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
+  /** @type {any} */ let releveCc = null; // lot chelsy-cc-sci-3 : état du relevé du compte courant chez chaque SCI (contrôle releve_cc)
   if (C.sci) {
     // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
-    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv, ...(s.decide ? { decide: true, compte_cabinet: s.compte_cabinet, alternatives_cabinet: s.alternatives_cabinet || [] } : {}) })), jeu: e.sci || null,
-      rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: fecSur ? e.fec : null, ...(fecSur || !e.fec.length ? {} : { fecEcarte: 'FEC N-1 différent de l\'ouverture rangée : doublon non exclu' }), alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date() });
+    // lot chelsy-cc-sci-3 : relevé du compte courant chez la SCI (jeu « cc-<e> », réglage od.sci.cc) passé seulement s'il est rangé et réglé
+    const ccLu = e.cc && C.sci.cc ? { releves: e.cc, reglage: C.sci.cc } : null;
+    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv, ...(s.sous_comptes ? { sous_comptes: s.sous_comptes } : {}), ...(s.decide ? { decide: true, compte_cabinet: s.compte_cabinet, alternatives_cabinet: s.alternatives_cabinet || [] } : {}) })), jeu: e.sci || null,
+      rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: fecSur ? e.fec : null, ...(fecSur || !e.fec.length ? {} : { fecEcarte: 'FEC N-1 différent de l\'ouverture rangée : doublon non exclu' }), alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date(), ...(ccLu ? { cc: ccLu } : {}) });
+    // lot chelsy-cc-sci-3 : ligne de banque famille 10 (raison du classement intacte) dont la contrepartie est le compte courant d'une SCI ou un
+    // de ses sous-comptes : même montant en sens opposé au relevé, à N jours au plus ; RAISON seule changée, statut inchangé ; une écriture du
+    // relevé déjà prise par une quote-part n'est jamais reprise
+    if (ccLu) {
+      const R10 = RAISONS_BANQUE[10];
+      const cands = libres.filter((l) => Number(l.famille) === 10 && l.statut === 'a-prouver' && typeof l.raison === 'string' && l.raison.startsWith(R10) && raisonsClassement.get(String(l.id)) === l.raison && Number.isInteger(l.montant) && l.montant !== 0);
+      const m = rapprocherCc({ an, releves: ccLu.releves, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, pv: s.pv, sous_comptes: s.sous_comptes || {} })), pvSci: e.pvSci || [], entite: String(e.entite || ''), maintenant: e.maintenant || new Date(), reglage: ccLu.reglage, exclues: r.cc ? r.cc.prises : [],
+        candidats: cands.map((l) => ({ cle: `bq-${l.id}`, sorte: /** @type {'banque'} */ ('banque'), compte: contreDe(l), date: String(l.date), debit: l.montant < 0 ? -l.montant : 0, credit: l.montant > 0 ? l.montant : 0 })) });
+      for (const l of cands) {
+        const z = m.resultats[`bq-${l.id}`];
+        if (z && z.etat === 'lu' && z.piece) l.raison = raisonFamille10Lue(z.date, z.piece);
+        else if (z && z.etat === 'ambigu') l.raison = `${l.raison} ; ${PLUSIEURS_CC}`;
+      }
+      releveCc = Object.fromEntries(Object.entries(m.releves).map(([k, v]) => [k, { etat: v.etat, raison: v.raison, ...(m.notes.length ? { notes: m.notes } : {}) }]));
+    }
     // lot FCI-71i : date de pièce = date de décision du PV de l'AG (lu à deux, citation contrôlée sur le texte du PDF), date de l'écriture
     od.push(...r.od.map((x) => (/^qp-/.test(String(x.source)) && vraieDate(x.date) ? { ...x, pieceDate: x.date } : x)));
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
@@ -488,13 +510,14 @@ function journalCalcule(e) {
   // du don n'est posé sur la ligne de banque de N qu'avec toutes les conditions de « prouve » (raison du classement inchangée)
   const donFait = donStatut ? donParFait({ an, C: C.don, entite: String(e.entite || ''), dons: /** @type {any} */ (e.dons), fiches: e.fiches, lignes: libres, suivants: e.suivants || [], choix: e.choix, maintenant: e.maintenant, comptes: Object.keys(cfg.comptes || {}),
     autres: [...ouv.filter((o) => o.credit > 0).map((o) => ({ compte: String(o.compte), montant: o.credit })), ...od.flatMap((x) => (x.lignes || []).filter((/** @type {any} */ y) => y.credit > 0).map((/** @type {any} */ y) => ({ compte: String(y.compte), montant: y.credit }))), ...horsJournal, ...attendues],
-    contre: (l) => (l.contre !== undefined && l.contre !== null ? String(l.contre) : l.regle && (cfg.contreparties || {})[l.regle] ? String(cfg.contreparties[l.regle]) : String(cfg.attente)) }) : null;
+    contre: contreDe }) : null;
   if (donFait) {
     od.push(...donFait.od); Object.assign(/** @type {any} */ (donStatut), donFait.statut);
     // auxiliaire posé ici seulement (retiré par finirDon si la ligne n'est pas reliée)
     if (donFait.payeEnN) for (const l of libres) if (String(l.id) === donFait.payeEnN.id && !l.aux) { l.aux = C.don.aux; /** @type {any} */ (donFait).auxPose = true; }
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  if (releveCc) j.controles.releve_cc = releveCc; // lot chelsy-cc-sci-3 : état du relevé du compte courant chez chaque SCI (lu, absent, refusé et pourquoi)
   if (juge) { j.controles.repris = 0; recompter(j); } // lot reprise-n1-2 : troisième statut, compté à part (journal.js inchangé)
   // lot chelsy-c1 (79 b′) : Σ7 − Σ6 du FEC de N-1 hors écriture de détermination = 12x lu ; lecture seule, jamais bloquant (controles.ok inchangé)
   const resN1 = ouv.find((o) => o.resultat_n1 && o.statut === 'a-prouver');
