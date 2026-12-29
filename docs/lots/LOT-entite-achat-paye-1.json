@@ -32,9 +32,9 @@
   "Hors lot (fiche) : OD Facture non parvenue, paiement par un tiers, paiement en plusieurs fois, lignes de N+1, avoir relié."
  ],
  "base": "65c677cf7bca908f4b1181ca32d2af2e9b202c3e",
- "relu": "fac7a7673bff2ef534e3f7ec76a78ffb92c828b8",
+ "relu": "e602b314fb39ce0f399089176240dd23b10591a3",
  "rapport": "docs/lots/LOT-entite-achat-paye-1-relecture.md",
- "rapport_sha256": "4f93601d9d7915ae24638718170b5a19960c35e9545ad477f93cb9daf1b7532b",
+ "rapport_sha256": "cf6cd2a03fd5ecadfab103f3a592cb1c6de2661044c6e564e3e036af91d7f8e9",
  "fin": {
   "points": [
    {
@@ -139,5 +139,22 @@
   "retour_arriere": "git revert du commit de code (fonction et appel) et de la version : le robot réécrit un jeu journal-10 au passage suivant ; les jeux sont en ajout seul, l'ancien reste en base et la dernière fin désigne le jeu actif ; aucune donnée modifiée en base par ce lot.",
   "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié."
  },
- "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié."
+ "controle_en_ligne": "Le jour de la mise en ligne, passage du robot journal (journal-12) pour Chelsy 2025 et FCI 2025, puis de la liasse. Après, lecture seule par clé exacte : jeu le plus récent en journal-12 ; Chelsy : l'AC de 2025 et le statut « 408 » toujours « prouve », sa ligne de banque « reliee » ; FCI : aucune AC (ou, si FCI-78-achats-1 est en ligne, chaque AC « prouve » a sa ligne de banque reliée) ; toutes les autres écritures, montants, balance et compteurs de comparaison identiques au jeu précédent ; compteur de la liasse inchangé ou expliqué ligne par ligne. Journaux du robot lus, rien modifié.",
+ "relectures": [
+  {
+   "relu": "fac7a7673bff2ef534e3f7ec76a78ffb92c828b8",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 3,
+   "suite": "MOYEN M1 à M3 gardés en limites ; rapport principal."
+  },
+  {
+   "relu": "e602b314fb39ce0f399089176240dd23b10591a3",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 0,
+   "objet": "relecture de la fusion à conflit 7d52d7ab195ce3288705f5083069d7db614351e0 (parents 315498ec4d4fcb46a3e8990fc21371887d60f861 et 3e177926183bf4bc0a976ae96e78ef80322b3a4e, lot FCI-34-471-causes-1, journal-11) et des essais e602b314fb39ce0f399089176240dd23b10591a3",
+   "suite": "seuls écarts avec la fusion automatique : douze conflits résolus (VERSION_JOURNAL journal-12, textes réunis ; tests de version) et tests/fci-34-471-causes.test.js en journal-12 ; empreintes FIGE vérifiées hors dépôt des deux côtés (12/12) ; aucun code perdu, aucun contrôle retiré ; rapport en annexe du rapport du lot."
+  }
+ ]
 }
