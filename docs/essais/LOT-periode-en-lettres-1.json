@@ -1,6 +1,6 @@
 {
   "lot": "periode-en-lettres-1",
-  "code": "966589e542fca584ba74c345d0996f4e0bfab6d7",
+  "code": "274ee59fab17a57283194798aff2428d12089ef1",
   "cas": [
     {
       "cas": "Période « du 1er au 30 septembre 2025 » : jour de début seul, mois et année écrits une fois à la fin",
@@ -20,7 +20,7 @@
     {
       "cas": "Phrase « du 16 au 31 décembre inclus » sans aucune année",
       "conforme": true,
-      "resultat": "même test cas 4 et 5 : [] et raison « écrite en toutes lettres »"
+      "resultat": "même test cas 4 et 5 : [] et raison « écrite en toutes lettres » ; test « relecture » : mêmes phrases avec « à » ou « 1 er », raison gardée"
     },
     {
       "cas": "Période en lettres dont le mois du début vient après celui de la fin avec une seule année (« 1er décembre au 31 janvier 2026 »)",
