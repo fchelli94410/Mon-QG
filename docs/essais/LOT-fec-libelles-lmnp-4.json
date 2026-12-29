@@ -1,6 +1,6 @@
 {
  "lot": "fec-libelles-lmnp-4",
- "code": "d9f7f6b1f8e816bb091274086b48da89f84f8e18",
+ "code": "15ecf0ef40989600be83a7481ab874f5489755c9",
  "cas": [
   {
    "cas": "FEC LMNP N-1 déjà rangé en fec-v1, aucun jeu fec-libelles : passage op=fecfaits",
@@ -15,7 +15,7 @@
   {
    "cas": "Fichier re-déposé (autre date de modification) ou autre version du lecteur",
    "conforme": true,
-   "resultat": "Un seul téléchargement, jeux fec et fec-libelles actifs portent la nouvelle date du fichier (test 7)"
+   "resultat": "Un seul téléchargement, jeux fec et fec-libelles actifs portent la nouvelle date du fichier (test 7) ; autre version du lecteur du jeu fec : un téléchargement, jeux refaits (test 22)"
   },
   {
    "cas": "Même compte avec deux CompteLib différents dans le FEC",
