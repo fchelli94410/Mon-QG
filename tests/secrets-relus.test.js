@@ -11,7 +11,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { ouvertesTechniques } from '../api/_coeur/technique.js';
 import { secretsProbables, masquerTexte, masquerObjet } from '../api/_secret.js';
-import { motifsCase, preparerListe, lireRelus, listeDe, reglageRelus, LONGUEUR_MIN } from '../api/_secret_relu.js';
+import { aucune, motifsCase, preparerListe, lireRelus, listeDe, reglageRelus, LONGUEUR_MIN } from '../api/_secret_relu.js';
 import { empreinteRegles } from '../scripts/copie-nouveau.mjs';
 import { repondre } from '../scripts/lire-base.mjs';
 
@@ -28,7 +28,7 @@ const SECRETS = ['mot de passe : soleil94', 'mdp Hunter2xyz', 'Le mot de passe F
   JSON.stringify({ api_key: 'abc123def456' }), 'https://x.fr/?access_token=Hunter2xyz', 'mot de passe correct horse battery staple', 'code wifi maison tigre rouge'];
 
 test('la ligne relue et les textes d’essai sont bien comptés sans la liste (sinon l’essai ne prouve rien)', () => {
-  for (const t of [RELUE, AUTRE]) { assert.ok(t.length >= LONGUEUR_MIN); assert.ok(secretsProbables(t).length, t); assert.equal(comptees(t, new Set()).length, 1); }
+  for (const t of [RELUE, AUTRE]) { assert.ok(t.length >= LONGUEUR_MIN); assert.ok(secretsProbables(t).length, t); assert.equal(comptees(t, aucune()).length, 1); }
 });
 test('ligne relue identique : marquée « relue », pas comptée, ailleurs aussi ; un signe changé ou un mot de passe au bout : comptée', () => {
   const R = de(RELUE);
@@ -64,16 +64,29 @@ test('ligne trop courte : refusée à la préparation, sans effet même si elle 
 test('fichier compressé en un seul bloc : hasard pas compté ; jeton compté ; bloc faux, coupé, collé, ou coupé par un signe : comme avant', () => {
   const bloc = /** @type {string} */ ((() => { for (let i = 0; i < 4000; i++) { const b = gzipSync(Buffer.from(Array.from({ length: 700 }, (_, k) => sha(`${i}-${k}`)).join(''), 'hex')).toString('base64'); if (secretsProbables(b).length) return b; } })());
   assert.ok(bloc, 'un bloc où un mot-clé tombe par hasard');
-  const R = new Set(); assert.deepEqual(motifsCase(bloc, R), { comptes: [], relus: [] });
+  const R = aucune(); assert.deepEqual(motifsCase(bloc, R), { comptes: [], relus: [] });
   for (const reste of [Buffer.from('mdp/Soleil94/inv'), Buffer.alloc(9)]) { const t = Buffer.concat([Buffer.from(bloc, 'base64'), reste]).toString('base64'); assert.deepEqual(motifsCase(t, R).comptes, secretsProbables(t), 'octets de trop après le fichier'); }
   for (const t of [bloc.slice(0, -40), bloc.replace(/=*$/, '') + '/mdp/Soleil94', bloc.replace(/^H4sI/, 'H4sJ'), `${bloc} `, bloc.slice(0, 600) + ':' + bloc.slice(600), bloc.slice(0, 600) + '\n' + bloc.slice(600), `"${bloc}"`, `mdp ${bloc}`])
     assert.deepEqual(motifsCase(t, R).comptes, secretsProbables(t), t.slice(0, 12));
 });
+test('jeton ou clé dans un vrai fichier compressé : compté, seul le mot-clé tombé par hasard ne l’est pas', () => {
+  const cle = '//' + 'AIza' + 'Inventee0123456789abcdefghijklmnopqr//', brut = Buffer.concat([Buffer.alloc(1200, 7), Buffer.from(cle + '+mdp/Soleil94+++', 'base64')]); let vus = 0;
+  for (let k = 0; k < 3; k++) { // fin choisie pour un bloc sans « = » au bout
+    const s = gzipSync(Buffer.concat([brut, Buffer.alloc(30 + k, 7)]), { level: 0 }).toString('base64'); if (s.endsWith('=')) continue;
+    vus++; assert.ok(s.includes(cle)); assert.equal(secretsProbables(s).length, 2, 'le mot-clé et la clé'); assert.deepEqual(motifsCase(s, aucune()), { comptes: ['clé Google'], relus: [] });
+  }
+  assert.equal(vus, 1);
+});
+test('très gros textes : jugés vite, sans erreur, comptés', () => {
+  const t = 'Zz' + 'a1B2_c3-'.repeat(8), R = de(RELUE), debut = Date.now();
+  for (const g of [`${'<a href="x"> '.repeat(80_000)}https://x.fr/?token=${t}`, Array.from({ length: 4000 }, (_, i) => `https://x.fr/${i}?token=${t}`).join(' '), 'mdp Hunter2xyz ; '.repeat(200)]) assert.ok(motifsCase(g, R).comptes.length);
+  assert.ok(Date.now() - debut < 8000, `${Date.now() - debut} ms`);
+});
 test('repère de suivi des dossiers : pas compté ; toute autre adresse : comptée', () => {
-  const t = 'Zz' + 'a1B2_c3-'.repeat(8), bon = `https://graph.microsoft.com/v1.0/me/drive/root/delta?token=${t}`, R = new Set();
+  const t = 'Zz' + 'a1B2_c3-'.repeat(8), bon = `https://graph.microsoft.com/v1.0/me/drive/root/delta?token=${t}`, R = aucune();
   assert.ok(secretsProbables(bon).length); assert.equal(comptees({ suite: bon }, R).length, 0);
   for (const u of [`https://graph.microsoft.com.x.fr/v1.0/me/drive/root/delta?token=${t}`, `https://graph.microsoft.com@x.fr/root/delta?token=${t}`, `https://qui@graph.microsoft.com/root/delta?token=${t}`, `https://graph.microsoft.com:8443/root/delta?token=${t}`,
-    `http://graph.microsoft.com/root/delta?token=${t}`, `https://graph.microsoft.com/root/liste?token=${t}`, `https://graph.microsoft.com/x?a=/delta&token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/root/delta?token=${t}`, `${bon}&token=${t}`,
+    `http://graph.microsoft.com/root/delta?token=${t}`, `https://graph.microsoft.com/root/liste?token=${t}`, `https://graph.microsoft.com/x?a=/delta&token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/root/delta?token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/${'a'.repeat(200 - 'https://graph.microsoft.com//delta?token='.length)}/delta?token=${t}`, `${bon}&token=${t}`,
     `${bon}&access_token=${t}`, 'https://graph.microsoft.com/root/delta?token=Hunter2xyz', `https://graph.microsoft.com\\root/delta?token=${t}`, `${bon}&sig=abc`, `https://graph.microsoft.com/root/delta?token=${JWT}`]) assert.equal(comptees({ u }, R).length, 1, u);
 });
 test('noms de champs, réglages et tables copiées telles quelles : comme avant', async () => {

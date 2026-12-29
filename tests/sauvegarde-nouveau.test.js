@@ -83,7 +83,7 @@ async function deux(jour, env, m = monde()) {
 test('nuit ordinaire : lignes ajoutées, changées, effacées ; seules la liste et les différences sont lues, trois nuits de suite', async () => {
   const x = await deux((m) => { m.ecrire('fait:00007', { n: 'neuf' }); m.ecrire('jeu:a', [1]); m.ecrire('jeu:a', [2]); m.effacer('fait:00008'); });
   assert.deepEqual(x.vus, ['cles', 'cles', 'cles', 'depuis']); assert.match(x.dit, /^qg_etat : 2 lignes nouvelles ou changées relues, 2298 reprises/);
-  assert.deepEqual([x.r.lues, x.r.total], [2300, 2300]); assert.ok(!texte(x.r).includes('fait:00008'));
+  assert.deepEqual([x.r.compte.lues, x.r.compte.total], [2300, 2300]); assert.ok(!texte(x.r).includes('fait:00008'));
   x.m.t += J; x.m.ecrire('fait:00009', { n: 'encore' });
   const y = await nuit(x.m, x.piece); assert.equal(y.tout, false); assert.equal(texte(y.r), (await entiere(x.m)).texte);
 });
@@ -135,7 +135,7 @@ test('liste des clés tronquée : jamais une copie courte ; lignes effacées pen
   const z = await nuit(m, un.piece); assert.ok(z.tout); assert.match(z.dit, /liste des clés incomplète/); assert.equal(texte(z.r), (await entiere(m)).texte);
   un.piece = z.piece; m.t += J;
   m.dem = vrai; m.avant = (q, p) => { if (p === 2) m.effacer('fait:02000'); };
-  const y = await nuit(m, un.piece); m.avant = () => {}; assert.equal(y.tout, false); assert.deepEqual([y.r.lues, y.r.total], [2299, 2300]); assert.equal(texte(y.r), (await entiere(m)).texte);
+  const y = await nuit(m, un.piece); m.avant = () => {}; assert.equal(y.tout, false); assert.deepEqual([y.r.compte.lues, y.r.compte.total], [2299, 2300]); assert.equal(texte(y.r), (await entiere(m)).texte);
 });
 test('base vide ou total à zéro : jamais une copie vide ou courte acceptée', async () => {
   const m = monde(20), un = await nuit(m, null), vrai = m.dem; m.t += J;
@@ -183,11 +183,11 @@ test('ligne relue (lot secrets-justes-1) : marquée la nuit complète, marque ga
   const m = monde(30), vue = 'Reçu : question sur les mots de passe du site : facture de la box du mois'; // inventé
   const l = preparerListe([{ sha: createHash('sha256').update(vue).digest('hex'), longueur: vue.length }]);
   m.liste = l.empreinte; m.ecrire(l.cle, { texte: l.texte }); m.ecrire('note:1', { t: vue }); m.ecrire('note:2', { t: 'Le mot de passe Free est Hunter2xyz' });
-  const un = await nuit(m, null); assert.ok(un.tout); assert.deepEqual([un.r.masquees, un.r.relues], [1, 1]); assert.equal(un.vus.filter((v) => v === 'relus').length, 1);
+  const un = await nuit(m, null); assert.ok(un.tout); assert.deepEqual([un.r.compte.masquees, un.r.relues], [1, 1]); assert.equal(un.vus.filter((v) => v === 'relus').length, 1);
   m.t += J; m.ecrire('fait:00003', 2);
-  const deuxieme = await nuit(m, un.piece); assert.equal(deuxieme.tout, false); assert.deepEqual([deuxieme.r.masquees, deuxieme.r.relues], [1, 1]);
+  const deuxieme = await nuit(m, un.piece); assert.equal(deuxieme.tout, false); assert.deepEqual([deuxieme.r.compte.masquees, deuxieme.r.relues], [1, 1]);
   assert.deepEqual(deuxieme.r.cases.filter((c) => c.relue).map((c) => c.id), ['note:1']); assert.ok(!texte(deuxieme.r).includes('facture de la box'), 'toujours masquée');
-  m.liste = 'a'.repeat(64); const sans = await nuit(m, null); assert.deepEqual([sans.r.masquees, sans.r.relues], [2, 0]); assert.match(sans.dit, /liste des textes relus illisible/);
+  m.liste = 'a'.repeat(64); const sans = await nuit(m, null); assert.deepEqual([sans.r.compte.masquees, sans.r.relues], [2, 0]); assert.match(sans.dit, /liste des textes relus illisible/);
 });
 test('dimanche, export : lecture entière comparée, sans avertissement ; ancien relais : lecture entière, pas d’état', async () => {
   const x = await deux((m) => m.ecrire('fait:00001', 1), { COMPLET: 'true' }); assert.ok(x.tout); assert.ok(!x.dit.includes('::warning::')); assert.match(x.dit, /2299 lignes de même date .* toutes égales/);
@@ -219,14 +219,15 @@ test('pièce jointe : la plus récente de main de ce dépôt ; copie du dépôt,
 });
 test('robot : le programme lancé en vrai écrit la copie, les cases et l’état ; panne = code 1 sans détail ; étape et envoi en place', async () => {
   const m = monde(4), d = mkdtempSync(tmpdir() + '/en-'); m.t = Date.now(); m.ecrire('note:1', { t: 'Le mot de passe Free est Hunter2xyz' });
-  let casse = false;
+  let casse = false, listes = 0;
   const s = createServer(async (q, r) => { const u = new URL(String(q.url), 'http://x'); if (u.pathname === '/jeton') return r.end('{"value":"j"}'); if (u.pathname !== '/r') return r.end('{"artifacts":[]}');
+    if (u.searchParams.get('apres') === 'zz:textes-relus') { listes++; r.writeHead(503); return r.end('PRIVE'); } // liste muette : un seul essai
     try { if (casse) throw new Error(); r.end(JSON.stringify(await m.dem(Object.fromEntries(u.searchParams)))); } catch { r.writeHead(400); r.end('PRIVE'); } });
   await new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(null)));
   const u = `http://127.0.0.1:${/** @type {any} */ (s.address()).port}`, env = { PATH: process.env.PATH, QG_RELAIS: u + '/r', ACTIONS_ID_TOKEN_REQUEST_URL: u + '/jeton?v=1', GITHUB_API_URL: u, GITHUB_REPOSITORY: 'x/y', GH_TOKEN: 't', LIRE_PAUSE: '0', CASES: d + '/cases.jsonl', ETAT: d + '/etat', OCTETS: d + '/octets' };
   const lancer = () => new Promise((ok) => execFile(process.execPath, ['scripts/copie-nouveau.mjs', d + '/q.jsonl'], { env }, (e, a, b) => ok({ code: e ? e.code : 0, a, b })));
   try {
-    const r = /** @type {any} */ (await lancer()); assert.equal(r.code, 0, r.b); assert.deepEqual(JSON.parse(r.a), { lues: 5, total: 5, masquees: 1 });
+    const r = /** @type {any} */ (await lancer()); assert.equal(r.code, 0, r.b); assert.deepEqual(JSON.parse(r.a), { lues: 5, total: 5, masquees: 1 }); assert.equal(listes, 1); assert.match(r.b, /liste des textes relus illisible/);
     assert.equal(readFileSync(d + '/q.jsonl', 'utf8'), (await entiere(m)).texte + '\n'); assert.equal(JSON.parse(readFileSync(d + '/cases.jsonl', 'utf8')).table, 'qg_etat');
     assert.equal(dechiffrer(readFileSync(d + '/etat/etat.bin'), (await m.dem({ quoi: 'cle-etat' })).cle).lignes.size, 5); assert.match(readFileSync(d + '/octets', 'utf8'), /^cles qg_etat \d+$/m);
     casse = true; const k = /** @type {any} */ (await lancer()); assert.equal(k.code, 1); assert.equal(k.a, ''); assert.ok(!k.b.includes('PRIVE') && !k.b.includes('fait:'));
