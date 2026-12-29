@@ -1,0 +1,148 @@
+{
+ "lot": "valider-clic-2",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : le bouton « Valider <année> » de l'écran 3 enregistre la validation (location meublée).",
+  "Planifier la livraison, 28/12 : « Le clic « Valider » est réservé à Franck : essais sur données inventées seulement, aucune vraie année validée. »",
+  "« Le nombre et le total sont lus en base, jamais recalculés dans l'écran. » « Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+  "Reprises de la relecture de valider-clic-1 : corps que la plateforme n'arrive pas à lire = 400 et non une panne ; 1 Ko au plus aussi sans longueur annoncée ; un essai par api/home.js avec les branchements de production et une base imitée ; le vrai rangement de nuit après validation prouvé par son refus propre.",
+  "Reprise de la relecture de valider-ecran-3 : la phrase « Pas dans une déclaration tant que le papier manque » n'est pas vraie pour toutes les lignes (les cases rendent un total avec elles, et à part leur reste à prouver) : remplacée par « Reste à prouver tant que la preuve manque. »"
+ ],
+ "existant": "POST op=valider-annee relu « pro » (api/_compta_valider_ecrire.js) : session, même site, calcul affiché, une seule fiche, relecture entière, codes et phrases. Page /valider-annee : règles pures (public/valider-annee-regles.js), écran 3 avec bouton grisé. GET rend « calcul » quand l'état est « pret ». La fiche garde « papiers » du jour de la validation, le GET d'une année validée rend encore papiers null.",
+ "maquette": "Écran 3 de /mnt/project-files/etape-48/groupee/maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h : même bouton, même place ; sous le bouton prêt, mot pour mot : « L'appli demande une confirmation. C'est définitif. » Confirmation par la fenêtre du navigateur, comme public/feuille.js. Aucun autre écran. Un seul texte de l'image change : la phrase des papiers attendus, parce qu'elle serait fausse ; à dire à Franck. Après le clic : l'état « Validée » déjà en ligne, avec le même bloc « Papier attendu ». Une phrase d'attente ou de refus sous le bouton.",
+ "preuve_de_fin": "Tests écrits avant le code : page dans Chromium à 390 et 1440 reliée à la vraie route sur une base en mémoire (vrai clic, confirmation, puis relecture), un essai par cas et par panne ; un essai par api/home.js sans rien injecter d'autre qu'une base imitée derrière fetch. De la confirmation acceptée à « Validée » : moins de 5 secondes, durée dite. Essais existants adaptés, aucun supprimé : tests/valider-ecran-3.test.js et tests/valider-ecran.test.js (« Le bouton arrive », bouton grisé, aucun appel). npm test à 0 échec, relecture « pro » par un autre agent. En ligne : aucun clic par Claude ; page regardée en lecture, bouton grisé sur les années qui bloquent.",
+ "cas_reels": [
+  {
+   "cas": "Année prête, un clic sur « Valider »",
+   "attendu": "un clic ouvre la confirmation, aucun POST avant ; « OK » : un seul POST { e, an, calcul } avec le calcul reçu à l'affichage ; bouton grisé et « Validation en cours… » pendant l'envoi ; puis la page relit le GET, et c'est lui seul qui fait dire « Validée »",
+   "piege": false
+  },
+  {
+   "cas": "Confirmation annulée",
+   "attendu": "aucun POST, page inchangée, bouton encore possible, focus sur le bouton ; un nouveau clic redemande",
+   "piege": true
+  },
+  {
+   "cas": "Papiers de la fiche de forme inconnue",
+   "attendu": "année montrée « Validée » sans aucun nombre de papiers, avec « Papiers attendus de la validation : illisibles. »",
+   "piege": true
+  },
+  {
+   "cas": "Page nouvelle, réponse d'avant (papiers null sur une année validée)",
+   "attendu": "année « Validée », bloc des papiers absent",
+   "piege": true
+  },
+  {
+   "cas": "Papiers attendus au jour de la validation",
+   "attendu": "l'année validée montre les papiers gardés dans la fiche (GET : papiers = ceux de la fiche, tels quels), titre « Papier attendu au jour de la validation » ; fiche sans papiers (ancienne) = null, rien n'est montré ; jamais un second compte",
+   "piege": true
+  },
+  {
+   "cas": "Double toucher, Entrée tenue, clic pendant l'envoi",
+   "attendu": "une seule confirmation, un seul POST : garde posée avant l'envoi, pas seulement le bouton grisé",
+   "piege": true
+  },
+  {
+   "cas": "Le journal a changé, ou un point bloque depuis l'affichage (409)",
+   "attendu": "la page relit le GET et montre l'état d'aujourd'hui, avec la phrase du serveur ; le nouveau calcul n'est jamais renvoyé sans un nouveau clic",
+   "piege": true
+  },
+  {
+   "cas": "Réponse du POST perdue, trop lente ou 503 « à vérifier »",
+   "attendu": "la page relit le GET : « Validée » s'il le dit ; sinon « On ne sait pas encore si la validation est enregistrée. » et le bouton reste possible (un second clic ne valide jamais deux fois)",
+   "piege": true
+  },
+  {
+   "cas": "POST répondu 200 mais le GET dit encore « prêt »",
+   "attendu": "jamais « Validée » : « On ne sait pas encore si la validation est enregistrée. »",
+   "piege": true
+  },
+  {
+   "cas": "Après le POST, le GET rend 409 (journal validé illisible ou différent)",
+   "attendu": "phrase du serveur, jamais « Validée », aucun POST possible",
+   "piege": true
+  },
+  {
+   "cas": "POST réussi mais relecture GET ratée",
+   "attendu": "jamais « Validée » : phrase, et « Réessayer » relit la page sans renvoyer de POST",
+   "piege": true
+  },
+  {
+   "cas": "Validée ailleurs entre l'affichage et le clic (autre onglet)",
+   "attendu": "« Validée » avec la date de la première fois ; autre calcul : phrase du serveur et état relu",
+   "piege": true
+  },
+  {
+   "cas": "Session finie, sauvegarde trop vieille, demande refusée (401, 423, 403)",
+   "attendu": "phrase du serveur pour 403 et 423 ; 401 : la phrase de la page, avec son lien pour se reconnecter, et elle seule ; rien n'est dit validé",
+   "piege": true
+  },
+  {
+   "cas": "Année qui bloque, année validée, société, ou réponse « prêt » sans calcul lisible",
+   "attendu": "aucun POST possible : bouton grisé avec sa raison ; une société : « Valider une société n'est pas encore possible. » ; calcul de forme inconnue = réponse illisible",
+   "piege": true
+  },
+  {
+   "cas": "Lecteur d'écran et clavier pendant l'envoi",
+   "attendu": "la phrase est annoncée (role status ou alert), le focus reste dans la page après la relecture",
+   "piege": true
+  },
+  {
+   "cas": "Corps que la plateforme n'arrive pas à lire (accesseur qui lève)",
+   "attendu": "400 « Demande illisible », rien d'écrit, aucune exception ne sort",
+   "piege": true
+  },
+  {
+   "cas": "Corps de plus de 1 Ko déjà lu en objet, sans longueur annoncée",
+   "attendu": "400, rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Branchements de production, par api/home.js, base imitée derrière fetch",
+   "attendu": "GET prêt, POST 200, GET « valide » ; copie et fiche envoyées sans écrasement ; sans session : 401 et aucun appel d'écriture ; retirer un branchement par défaut fait échouer l'essai",
+   "piege": true
+  },
+  {
+   "cas": "Rangement de nuit après la validation",
+   "attendu": "il refuse pour cause d'année validée (code propre, pas une panne) ; témoin : la même demande sur l'année non validée ne rend pas ce code",
+   "piege": true
+  },
+  {
+   "cas": "Phrase des papiers attendus de l'écran 3",
+   "attendu": "« Reste à prouver tant que la preuve manque. » : vrai pour chaque motif de journal-validable.js, essai avec un motif sans papier manquant ; plus aucune phrase sur les déclarations",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse du POST illisible ou de forme inconnue : traitée comme une réponse perdue, le GET décide. GET illisible : phrase, aucun nombre, « Réessayer ».",
+  "service_sature": "POST borné à 60 s côté page, puis relecture ; le serveur peut encore écrire après (300 s au plus) : la relecture peut dire « pas validée » puis changer, donc jamais « rien n'est enregistré » après un délai dépassé ; 503 : phrase et relecture. Aucun nouvel essai automatique du POST.",
+  "donnee_absente": "« calcul » absent ou de forme inconnue sur une année prête : bouton jamais actif."
+ },
+ "avis_avant_code": {
+  "relecteur": "un agent indépendant neuf (28/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : confirmation écrite sur la maquette oubliée, phrase de remplacement fausse pour certains motifs ; il devient « pro » une fois les deux repris tels quels, ce qui est fait. Ajouts repris : délai réel du serveur, papiers de forme inconnue, 409 après le clic, 200 suivi d'un état encore « prêt », une seule phrase de session, essais existants à adapter."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots valider-ecran-3 et valider-clic-1 relus « pro », même branche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : public/valider-annee.* (versions relevées), compta/preuves/valider-annee.js, api/_compta_valider.js, api/_compta_valider_ecrire.js, tests ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle : calcul et papiers sont déjà rendus ou rangés par le lot valider-clic-1. Aucune année réelle n'est prête aujourd'hui."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Valider sans le vouloir : bouton actif seulement sur une année prête, effet écrit juste au-dessus, confirmation obligatoire ; la validation est définitive, sans retour par l'appli. Dire validé à tort : seul le GET le fait dire. Libellés que la sauvegarde masquerait : le serveur refuse avec sa phrase ; à compter sur les vrais journaux avant la première validation."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : bouton de nouveau grisé ; une fiche déjà posée reste lue."
+  }
+ }
+}

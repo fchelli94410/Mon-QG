@@ -109,7 +109,7 @@ const LIBELLES = [
   ['CHEQUE 12', 'debit', 'SG', 'cheque-sg'], ['CHEQUE 12', 'debit', 'LCL', null], ['N26', 'debit', 'N26', 'n26-frais'], ['Virement 12', 'debit', 'CA', 'carte-a-piece'], ['Magasin inconnu', 'debit', 'CA', null],
   // impôts, assurances, énergie, plateformes, sociétés : l'effet compte dans le résultat
   ['Impôt Cfe', 'debit', 'CA', 'cfe'], ['Impot Tf', 'debit', 'CA', 'tf'], ['Impôt Th', 'debit', 'CA', 'th'], ['Impôt Theatre', 'debit', 'CA', null], ['IMPOT PAS', 'debit', 'CA', 'ir'], ['Prlv AXA', 'debit', 'CA', 'axa-autres'], ['Prlv AXA', 'debit', 'SG', null],
-  ['Electricité De France', 'debit', 'CA', 'edf-ca'], ['edf clients particuliers', 'debit', 'BRED', 'edf-bred'], ['edf clients particuliers', 'debit', 'CA', null], ['Prlv Orange SA | Votre abonnement internet', 'debit', 'CA', 'orange'], ['Prlv Orange SA', 'debit', 'CA', null],
+  ['Electricité De France', 'debit', 'CA', 'edf-ca'], ['edf clients particuliers', 'debit', 'BRED', 'edf-bred'], ['DE: ACCM EAU', 'debit', 'SG', 'eau-arles'], ['DE: ACCM EAU', 'credit', 'SG', 'eau-arles'], ['DE: ACCM EAU', 'debit', 'CA', null], ['PRLV SEPA Matera', 'debit', 'LCL', 'copro-mtv'], ['Règlement Assu. Caae Prêt', 'debit', 'CA', 'assur-pret-caae'], ['edf clients particuliers', 'debit', 'CA', null], ['Prlv Orange SA | Votre abonnement internet', 'debit', 'CA', 'orange'], ['Prlv Orange SA', 'debit', 'CA', null],
   ['02.01 Intérêts Dat Prog', 'credit', 'CA', 'interets-placement'], ['02.01 Intérêts Dat Prog', 'debit', 'CA', 'epargne'], ['VIR RECU 1S | DE: SPS BETTING FRANCE | REF: 1', 'credit', 'SG', 'operateur-agree-recu'], ['VIR RECU 1S | DE: M DUPONT PAUL | MOTIF: DE: SPS BETTING FRANCE', 'credit', 'SG', 'epargne'],
   ['VIR RECU 1S | DE: S.A.S. CLEERZ | MOTIF: mars', 'credit', 'SG', 'cleerz-recu'], ['VIR RECU 1S | DE: M DUPONT PAUL | MOTIF: cleerz', 'credit', 'SG', 'proches'], ['VIR RECU 1S | DE: S.A.S. CLEERZ | MOTIF: mars', 'debit', 'SG', 'cleerz'],
   ['BOOKING.COM B.V.', 'credit', 'CA', 'booking'], ['BOOKING.COM B.V.', 'debit', 'CA', null], ['Airbnb Payments', 'credit', 'CA', 'airbnb'], ['VRBO', 'credit', 'CA', 'abritel'], ['TENUE DE COMPTE', 'debit', 'CA', 'frais-banque'],
@@ -139,7 +139,7 @@ test('A51a : libellés écrits à la main (presque pareils, crédits, deux règl
 
 test('A51a : quote-part sans taux prouvé : pièce attendue, jamais 100 % en location meublée ; seulement les règles nommées', () => {
   const qp = CFG.regles.filter((/** @type {any} */ r) => r.categorie.quotePart);
-  assert.deepEqual(qp.map((/** @type {any} */ r) => r.id).sort(), ['copro-mtv', 'copro-stm', 'edf-bred']);
+  assert.deepEqual(qp.map((/** @type {any} */ r) => r.id).sort(), ['copro-stm', 'edf-bred']);
   for (const r of qp) {
     const banque = (r.comptes || BANQUES)[0], part = r.categorie.quotePart;
     const avec = (/** @type {any} */ q) => { const c = copie(CFG); c.quotesParts[part] = q; return rendue(ex(r.id), 'debit', banque, c); };

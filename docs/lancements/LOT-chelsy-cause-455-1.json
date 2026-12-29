@@ -1,0 +1,156 @@
+{
+  "lot": "chelsy-cause-455-1",
+  "demande": [
+    "Contrôle en ligne Chelsy 2025 du 29/12/2026 (passage de nuit, rapport refaire-zero/chelsy/controle-en-ligne-2912-nuit.md) : depuis que la jambe 4551 du notaire est « prouve » (lot chelsy-notaire-ordre-2), les cases 2033-A 173 (comptes courants d'associés) et 2033-A 199 (dont comptes courants d'associés débiteurs) sont en écart « écart sans cause écrite » (sans_cause = 2, attendu 0) ; avant, elles étaient « à prouver ».",
+    "Écrire la cause des écarts 173 et 199 sans second calcul (réutiliser causeEcartCase et les fonctions source), lue (comptes du cabinet listés contre comptes de l'appli, au centime), jamais « juste » si la règle du document ne s'applique pas.",
+    "Si la cause est un choix de classement différent du cabinet, la case reste « ecart » avec la cause « classement-different » (jamais juste) et l'écart va dans la liste « à dire à Franck » (règle 2).",
+    "Si 199 = 0 révèle un défaut de calcul, le dire et l'inclure. Effet attendu : sans_cause 2 → 0 ; aucun montant ni total changé (deepEqual).",
+    "Version : liasse-entite-40 (FCI-34-attente-cg-2 et portefeuille-1) et liasse-entite-42 (chelsy-cc-sci-3) sont en place sur origin/recette ; le 41 réservé par la version précédente de cette fiche n'a jamais été pris et ne l'est plus : ce lot prend liasse-entite-43 (relu le 29/12/2026 : main en 39, recette et toutes les branches distantes en 42 au plus, aucune en 43).",
+    "Avis MOYEN 1 appliqué : pour une case « dont » (2033-A 199), la branche lit caseG = cG.dontA[k], caseA = c.dontA[k] et la part des comptes dans details.dont[k], sorties du MÊME centimesIS que valeur() (liasse-entite.js l.440), jamais une somme refaite des lignes ; une case de bilan (173) garde cG.A[k], c.A[k] et details.bilan[k] ; test qui le prouve (case « dont » d'essai dont details.bilan seul donnerait null).",
+    "Avis MOYEN 2 appliqué, choix fait avant le code : aucune « mère » lue dans un libellé ni ajoutée en config. Condition écrite sans mère : côté grand livre, les cases du compte du cabinet (ouG) sont exactement {case cible} pour une case de bilan, et pour une case « dont » {case cible} plus au plus UNE case du groupe bilan (A|…, jamais une autre case « dont » ni une case de résultat) ; côté appli, le compte choisi est classé, jamais dans la case cible.",
+    "Avis MOYEN 3 appliqué : test du côté affichage (api/_compta_liasse_entite.js, outil chiffres_compta, l.133 recopie « avertissement ») dans le nouveau fichier de test : la ligne d'une case « classement-different » est lue statut « ecart », cause « classement-different », avertissement recopié, jamais « juste » ; api/_compta_liasse_entite.js n'est pas modifié."
+  ],
+  "existant": "Lu d'abord sur main (f366…, liasse-entite-39), RELU le 29/12/2026 sur origin/recette 7934d88a (liasse-entite-42, avec FCI-34-attente-cg-2, portefeuille-1, chelsy-cc-sci-3 et chelsy-pv-sci3-4) : causeEcartCase, justeParDocument, la boucle des causes et le compteur sont identiques au texte près (git diff f366…7934d88a ne touche que la version, les causes globales de banque et le compte d'attente) ; seuls les numéros de ligne ont glissé de 34, corrigés ci-dessous. compta/faits/liasse-entite.js : boucle des causes l.568-576 (un seul appel de causeEcartCase par case en écart, hors TOTAUX, corrections, résultat fiscal, déficits ; retour gardé dans causesGardees) ; causeEcartCase l.810-895 (cause « ecarts-des-comptes » : grand livre reconstruit des lignes de comparaison par centimesIS, case du grand livre arrondie = imprimé, lignes de la case par la carte ou() des comptes classés, chaque compte classé dans cette SEULE case des deux côtés, lignes « prouve » ou « repris-n-1 », écart de case = somme des écarts de lignes expliqués par la cause rangée et revérifiée) ; elle rend null d'entrée pour une case « dont » (l.816) et dès qu'un compte de l'appli ou du grand livre est classé dans une autre case (l.847-848) : c'est ce qui laisse 173 et 199 sans cause. Causes déjà écrites : 2033-B 242, 244, 300 et 280 (ecarts-des-comptes), 2033-E 125 (causeEcart125, même cause que 242), 2033-E 146 (causeEcart146, « loyer-hors-plaquette », jamais juste) ; justeParDocument l.902 ne rend juste QUE « ecarts-des-comptes » à lignes toutes « prouve » ; compteur.avertissements et RAISON_A_PRESENTER (liasse-ecarts-2) = liste des cases à présenter à l'utilisateur. Aucune cause « classement-different » n'existe dans compta/ (grep). compta/faits/compte-sci.js (lot chelsy-sci-compte-2) : deriverCfg pose, pour chaque décision « prouve » d'une SCI, cfg.correspondance[compte choisi] = compte du cabinet et cfg.causes[compte du cabinet] « explique, présentation seulement » ; cfgSelonJournal (appelé l.232 de liasse-entite.js) relit les décisions rangées dans journal.statuts (quoi « compte SCI <id> », QUOI_SCI) : jamais recalculées. Règles : config/liasse_is.json bilan 173 = préfixe 455 créditeur, 175 = 41/45/46/47/48/50 créditeurs ; dont 199 = préfixe 455 débiteur (« dans 072 ») ; config/liasse-cases.json : 199 est un renvoi « dont », pas un total (le rapport du 29/12 dit « total » à tort) ; 173 est composante du total 176 (config/liasse-dependances.json). Décision chelsy-sci-compte-2 (config/decisions-compta.json, verdict pro, PCG art. 1214-45 et 1214-46 dernier alinéa) et note refaire-zero/chelsy/choix-compte-sci-dat-2712.md : 455 exclu pour une SCI dont l'entité est associée ; « le 455 du cabinet est un écart de présentation à signaler ». Base, lecture seule, SELECT par clé exacte, une requête à la fois, le 29/12/2026 : fin:journal-chelsy:2025 du 29/12 00:36 UTC → jeu journal-3 ; comparaison.lignes : compte du cabinet 4550xx de sci-1 (solde créditeur, égal au centime à l'appli) → appli 468 de sci-1 ; 4550xx de sci-2 (débiteur, égal) → 467 de sci-2 ; 4550xx de sci-3 (débiteur, montant différent, « a-prouver », quote-part de perte de l'année absente de l'appli) → 467 de sci-3 ; compte 4551 du notaire : grand livre 0, appli créditeur, cause « explique » (od notaire-correction, prouve_comptes), statut « prouve ». journal.statuts : les trois décisions « compte SCI sci-1/2/3 » au statut « prouve » (cas R-468, R-467, R-467). fin:liasse-appli-chelsy:2025 du 29/12 00:36 UTC → jeu …8c4aeecf (liasse-entite-39) : 173 ecart, comptes = [4551 du notaire] ; 199 ecart, appli 0 ; 175 a-prouver, comptes = 467 notaire + 468 de sci-1 ; 072 a-prouver, comptes = 444 + 467 de sci-2 et sci-3. Tests en place : tests/chelsy-cause-case.test.js, tests/liasse-ecarts-2.test.js (causeEcartCase). Relu sur 7934d88a : compte-sci.js, api/_liasse_is.js, api/_compta_liasse_entite.js (l.133), config/liasse_is.json, liasse-cases.json et liasse-dependances.json inchangés depuis f366… ; le compteur est l.653 (sans_cause), valeur() l.440.",
+  "cause_trouvee": "VÉRIFIÉE au centime sur les jeux du 29/12 (aucun montant recopié ici). (1) 2033-A 173 : le cabinet y met son compte 455 de sci-1 (solde créditeur) ; l'appli met ce même solde, au centime, en 468 de sci-1 (décision chelsy-sci-compte-2 « prouve », cas R-468), donc en 2033-A 175 ; l'appli n'a en 173 que le 4551 du notaire, absent du grand livre du cabinet (cause « explique » déjà écrite, lot chelsy-notaire-tiers-2). Imprimé 173 = grand livre recalculé (455 créditeurs) arrondi à l'euro ; écart de case = − solde du 455 de sci-1 (classement) + crédit du 4551 du notaire (cause explique), au centime (comparaison.ecart lu en base égal à cette somme arrondie à l'euro). (2) 2033-A 199 : le cabinet y met ses 455 débiteurs de sci-2 et sci-3 (dont de 072) ; l'appli les met en 467 de sci-2 et sci-3 (décisions « prouve », cas R-467), en 072 sans « dont » 455 : imprimé 199 = somme des deux soldes débiteurs du grand livre arrondie ; écart = − cette somme, entièrement de classement. (3) 199 = 0 n'est PAS un défaut de calcul : aucune balance de l'appli n'a de compte 455 débiteur après les décisions des SCI, aucune cause globale, journal présent ; la valeur null d'avant venait de la raison « compte 4551 à prouver » posée sur tout le préfixe 455 (créditeur et débiteur), levée quand la jambe du notaire est devenue « prouve ». Même total 176 et 180 des deux côtés pour 173 (déplacement 173 → 175 dans le même total). RELU sur 7934d88a (lecture du code, aucune lecture nouvelle en base) : la cause reste la même. chelsy-cc-sci-3 ne change que des raisons (lignes de banque famille 10, segment « relevé lu » de l'étape 38) : aucun statut, aucune décision « compte SCI », aucune correspondance (compte-sci.js inchangé ; ses tests vérifient « aucun statut ne change » par deepEqual) ; il ajoute en config le relevé du compte courant chez sci-1 sans toucher au classement 468. chelsy-pv-sci3-4 ajoute seulement un champ « motif » (quote-part de perte lue au PV) sur une ligne de comparaison déjà « a-prouver » (ligne de sci-3) : statut, cause et montants de la ligne inchangés. 173 et 199 restent donc « écart sans cause écrite » sur 42 pour la même raison (retour null de causeEcartCase l.816 et l.847-848).",
+  "preuve_de_fin": "1) Nouveau fichier tests/chelsy-cause-455.test.js écrit AVANT le code et vu rouge d'abord (comptes et montants inventés, aucun nom) : chaque cas ci-dessous ; tests/chelsy-cause-case.test.js et tests/liasse-ecarts-2.test.js verts SANS changement d'attendu (les causes « ecarts-des-comptes » rendues par causeEcartCase sont deepEqual à avant). 2) Un seul appel de causeEcartCase par case (pas de seconde fonction qui recalcule le grand livre de la case) : la branche « classement-different » est dans causeEcartCase, sur les mêmes cG, ouA, ouG, lignes et montant() ; test : liasse complète d'essai deepEqual sur tout sauf cause, raison, avertissement des cases 173 et 199 et compteur.sans_cause / compteur.classements. 3) VERSION_LIASSE_ENTITE = liasse-entite-43, phrase du lot dans le commentaire ; base origin/recette 7934d88a (40 et 42 déjà dedans) ; numéro relu par git ls-remote origin puis lecture ciblée de chaque branche distante au moment du code (aucune en 43). 3 bis) Tests des avis MOYEN : case « dont » lue par cG.dontA / c.dontA / details.dont (MOYEN 1) ; condition sans mère, deux cases bilan côté grand livre refusées (MOYEN 2) ; ligne chiffres_compta statut « ecart », cause « classement-different » (MOYEN 3). 4) npm test à 0 échec ; node scripts/controle-lot.mjs sans erreur ; essais docs/essais/LOT-chelsy-cause-455-1.json sur chaque cas. 5) En ligne (controle_en_ligne), version liasse-entite-43 : 173 et 199 « ecart », cause « classement-different », compteur.sans_cause 0, compteur.classements = [173, 199], montants identiques.",
+  "regle_de_la_cause": "Ligne de classement (toutes conditions lues, sinon la ligne n'est pas acceptée et la case garde « écart sans cause écrite ») : (a) compte du grand livre l.gl = compte_cabinet d'une décision journal.statuts « compte SCI <id> » au statut « prouve » (lue par QUOI_SCI, jamais recalculée), l.appli = [compte choisi de cette décision] exactement, cfg.correspondance[compte choisi] = l.gl ; (b) côté grand livre (ouG) les cases du compte sont exactement {cible} pour une case de bilan ; pour une case « dont », {cible} plus au plus UNE case du groupe bilan (A|…), jamais une autre case « dont » ni une case de résultat, sans lire aucun libellé ni « mère » (avis MOYEN 2) ; côté appli (ouA) le compte choisi est classé, jamais dans la case cible ; (c) part de la ligne dans la case = − montant(cG, l.gl) (non nulle), montant() lu dans details.dont[k] pour une case « dont » et details.bilan[k] pour une case de bilan (avis MOYEN 1) ; (d) statut de la ligne et différence appli_solde − gl_solde lus et cités dans la raison (« montant du compte à prouver, compté hors de cette case »), jamais dits prouvés ; le champ « motif » de la ligne (lot chelsy-pv-sci3-4), s'il est présent, est recopié tel quel, jamais recalculé ni pris pour une preuve. Les autres lignes de la case suivent les conditions actuelles de causeEcartCase, inchangées. Case : caseG et caseA lus dans cG.A / c.A (bilan) ou cG.dontA / c.dontA (« dont »), sorties du même centimesIS (avis MOYEN 1) ; arrondi du grand livre de la case = imprimé ; somme des parts des lignes (classement + expliquées) = caseA − caseG au centime ; au moins une ligne de classement ⇒ cause « classement-different » ; statut « ecart » gardé ; justeParDocument rend false (cause différente) ; case ajoutée à compteur.classements (liste « à dire à Franck ») avec un champ avertissement : « classement du cabinet différent du choix <id de la règle> : comptes du cabinet … en <case>, comptes de l'appli … en <cases> ; présentation seulement, aucun effet sur le résultat ni l'impôt ; à dire à Franck (règle 2) ». Aucune ligne de classement ⇒ comportement actuel strictement inchangé. Affichage : api/_compta_liasse_entite.js (l.133) recopie « avertissement » ; la ligne reste lue statut « ecart », cause « classement-different » (test, avis MOYEN 3) ; fichier non modifié.",
+  "cas_reels": [
+    {
+      "cas": "Cas réel Chelsy 2025, case 2033-A 173 : cabinet = son 455 de la SCI sci-1 (créditeur) ; appli = 4551 du notaire seul (prouvé, absent du grand livre du cabinet) ; le 455 de sci-1 est en 468 de sci-1 dans l'appli (décision « prouve », R-468), classé en 175.",
+      "attendu": "statut « ecart », cause « classement-different », raison qui liste au centime : ligne de classement (compte du cabinet → compte de l'appli, case 173 → 175, règle chelsy-sci-compte-2) et ligne du 4551 expliquée (cause explique, écritures notaire-correction prouvées) ; somme des parts = écart de case ; case dans compteur.classements ; appli et imprimé inchangés.",
+      "piege": false
+    },
+    {
+      "cas": "Cas réel Chelsy 2025, case 2033-A 199 (renvoi « dont comptes courants d'associés débiteurs », dans 072) : cabinet = ses 455 débiteurs de sci-2 et sci-3 ; appli 0 (aucun 455 débiteur) ; comptes de l'appli 467 de sci-2 et sci-3 classés en 072.",
+      "attendu": "statut « ecart », cause « classement-different » ; écart de case = − somme des deux soldes du grand livre, au centime ; raison qui cite que la ligne de sci-3 est « a-prouver » et que son montant diffère dans l'appli (compté en 072, hors de cette case), avec son « motif » lu au PV (lot chelsy-pv-sci3-4) recopié s'il est présent ; caseG lu dans cG.dontA, caseA dans c.dontA (0), parts dans details.dont ; appli reste 0 (pas un défaut : aucun 455 débiteur) ; case dans compteur.classements.",
+      "piege": false
+    },
+    {
+      "cas": "Décision d'une SCI au statut « a-prouver » (R-HISTO, R-MIXTE, R-PASSAGES) : l'appli garde le compte du cabinet en 455.",
+      "attendu": "Pas une ligne de classement : comportement actuel (case à prouver par le compte du cabinet, ou cause null) ; jamais « classement-different ».",
+      "piege": true
+    },
+    {
+      "cas": "Ligne dont l'appli porte plusieurs comptes, ou un compte autre que le compte choisi de la décision, ou correspondance absente en config.",
+      "attendu": "Pas une ligne de classement : cause null, raison « écart sans cause écrite » gardée.",
+      "piege": true
+    },
+    {
+      "cas": "Compte choisi de l'appli classé AUSSI dans la case cible (même case des deux côtés) ou non classé du tout.",
+      "attendu": "Pas une ligne de classement (même case = écart de montant, pas de classement) ; cause null sauf si la voie « ecarts-des-comptes » actuelle s'applique.",
+      "piege": true
+    },
+    {
+      "cas": "Écart de case différent, au centime, de la somme des parts (une ligne non expliquée de plus dans la case, ou arrondi du grand livre ≠ imprimé).",
+      "attendu": "cause null ; jamais une cause partielle.",
+      "piege": true
+    },
+    {
+      "cas": "Case mêlée : une ligne de classement et une ligne à écart non expliquée (cause « a-prouver » ou non revérifiée sur les écritures).",
+      "attendu": "cause null (la ligne non expliquée bloque toute la case), comme causeEcartCase aujourd'hui.",
+      "piege": true
+    },
+    {
+      "cas": "Case où toutes les lignes sont « prouve » et expliquées sans classement (2033-B 242, 244, 300, 280, 2033-E 125).",
+      "attendu": "Inchangé : « ecarts-des-comptes », juste avec avertissement si justeParDocument ; retour de causeEcartCase deepEqual à avant.",
+      "piege": true
+    },
+    {
+      "cas": "Case avec une ligne de classement dont toutes les lignes sont « prouve » (ex. 199 si sci-3 devenait prouvée).",
+      "attendu": "Reste « ecart » cause « classement-different », jamais « juste » : justeParDocument n'accepte que « ecarts-des-comptes ».",
+      "piege": true
+    },
+    {
+      "cas": "Case « dont » sans aucune ligne de classement (ex. 2033-A 169 TVA en écart).",
+      "attendu": "Inchangé : causeEcartCase rend null pour un « dont » sans ligne de classement (même retour qu'avant, deepEqual).",
+      "piege": true
+    },
+    {
+      "cas": "Totaux 176 et 180 : le solde de sci-1 passe de 173 à 175 dans le même total.",
+      "attendu": "Aucun montant de total changé (deepEqual) ; les totaux restent « à prouver » pour leurs raisons actuelles.",
+      "piege": false
+    },
+    {
+      "cas": "Autre entité (FCI) et année close : aucune décision de SCI rangée dans son journal.",
+      "attendu": "Aucune ligne de classement possible : liasse deepEqual à avant (sauf version) ; test sur un journal d'essai d'année close.",
+      "piege": true
+    },
+    {
+      "cas": "Étape 38 et compteur : raison de 173 et 199 changée.",
+      "attendu": "Statuts inchangés ; nombre de justes, en attente et bloquantes lu en essai et noté (attendu inchangé : un écart reste bloquant) ; par_statut inchangé.",
+      "piege": false
+    },
+    {
+      "cas": "Case « dont » dont le compte du cabinet est classé côté grand livre dans la cible et dans DEUX cases du groupe bilan, ou dans une autre case « dont » ou une case de résultat (avis MOYEN 2).",
+      "attendu": "Pas une ligne de classement : cause null, « écart sans cause écrite » gardé ; aucun libellé de config lu.",
+      "piege": true
+    },
+    {
+      "cas": "Case « dont » d'essai où details.bilan seul rendrait la case du grand livre nulle (comme 199 avant ce lot) (avis MOYEN 1).",
+      "attendu": "caseG lue dans cG.dontA, égale à l'imprimé arrondi ; jamais une somme refaite des lignes ; sans cG.dontA lisible : null.",
+      "piege": true
+    },
+    {
+      "cas": "Outil chiffres_compta (api/_compta_liasse_entite.js) sur un jeu d'essai où 173 porte cause « classement-different » et un avertissement (avis MOYEN 3).",
+      "attendu": "Ligne lue statut « ecart », cause « classement-different », avertissement recopié ; jamais « juste » ; fichier api non modifié.",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de sci-3 avec le champ « motif » posé par chelsy-pv-sci3-4 (quote-part de perte lue au PV), statut « a-prouver ».",
+      "attendu": "Toujours une ligne de classement (statut cité, jamais dit prouvé) ; motif recopié tel quel dans la raison ; aucun montant calculé.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne de comparaison sans montants entiers, statuts du journal sans compte ou compte_cabinet, correspondance non chaîne : la ligne n'est pas de classement, causeEcartCase rend null (try/catch actuel), « écart sans cause écrite » gardé ; jamais une cause sur une donnée partielle.",
+    "service_sature": "Sans objet : fonction pure sur les jeux journal et plaquette déjà lus par le robot ; aucune lecture nouvelle en base ni appel réseau.",
+    "donnee_absente": "Journal absent, comparaison absente (cmp.absent), aucune décision de SCI rangée (ancien journal), plaquette non lue : null comme aujourd'hui, case « à prouver » ou « illisible » selon les règles actuelles."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur indépendant, second avis avant code cause-455 29/12/2026 (chef de projet, expert-comptable)",
+    "verdict": "pro",
+    "avis": "Relu sur 7934d88a (liasse-entite.js causeEcartCase l.810-895, boucle 568-576, passage à juste 586-592, justeParDocument 902, compteur 653, valeur() 440 ; compte-sci.js deriverCfg/cfgSelonJournal ; api/_liasse_is.js centimesIS l.128-152 ; api/_compta_liasse_entite.js l.133 ; liasse-etape38.js l.182 ; config/liasse_is.json). Cause lue : décision « compte SCI » prouve (QUOI_SCI, journal.statuts) + cfg.correspondance[choisi] = compte du cabinet (posée par deriverCfg seulement pour une décision prouve, choisi ≠ cabinet, cas non nul). Aucun second calcul : cG, ouA, ouG, montant() de causeEcartCase réutilisés ; dont lu dans cG.dontA / c.dontA / details.dont du même centimesIS que valeur(). Somme des parts = caseA − caseG au centime sinon null. Jamais juste : justeParDocument et la boucle 586-592 n'acceptent que « ecarts-des-comptes » ; étape 38 : tout statut ≠ a-prouver est bloquant (l.182). Liste à dire : compteur.classements + avertissement recopié l.133 (test MOYEN 3). Condition MOYEN 2 sûre : règles lues, 455 créditeur → {173} seul ; 455 débiteur → {072, 199} ; appli 468 → 175, 467 → 072 ; un compte du cabinet dans deux cases bilan ou dans un autre dont : refus (null). Pièges, pannes, retour arrière, controle_en_ligne complets ; aucun montant, nom ni numéro à 6 chiffres. MOYEN 1 : l.815 rend déjà null pour un dont (199 absent de regles.bilan), avant l.816 : lever les deux pour un dont avec ligne de classement seulement ; dont sans classement deepEqual. MOYEN 2 : ou() écrit « A| » pour bilan ET dont : « case du groupe bilan » contre « autre dont » se lit par l'appartenance de la case à regles.bilan / regles.dont (ou un ou() qui garde le groupe), jamais par le préfixe ; le piège « autre dont » doit échouer avec un code qui ne regarde que le préfixe. FAIBLE : la ligne de sci-1 a appli_solde = gl_solde et deriverCfg pose causes[cabinet] « explique » sans od : tester la ligne de classement AVANT la voie « solde égal » (sinon e ≠ 0 → null) et ne jamais la valider par causes[cabinet]."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots chelsy-notaire-ordre-2, chelsy-sci-compte-2, liasse-ecarts-2 et chelsy-qp-preuve-pv-1 en ligne sur main (liasse-entite-39) ; FCI-34-attente-cg-2 et portefeuille-1 (40), chelsy-cc-sci-3 (42, liasse-attente-8, journal-6) et chelsy-pv-sci3-4 (journal-7) déjà dans origin/recette 7934d88a, base de ce lot : plus rien à fusionner avant le code. Jeux du 29/12 lus en base (version 39) ; aucun jeu relu depuis (lecture du code seulement pour 42)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Relu le 29/12/2026 : git ls-remote origin (toutes les branches) puis lecture ciblée de VERSION_LIASSE_ENTITE sur chacune, sans checkout ni fetch (deux branches absentes en local lues par l'API GitHub) : main et secours en 39, lot-fci-34-attente-cg-1/-2, portefeuille-1 et lot-fci-78-choix-1 en 40, recette, ce fil, lot-fci-32-9 et lot-fci-34-471-causes-1 en 42 ; aucune en 43. Les branches FCI actives du jour (lot-fci-32-9, lot-fci-34-471-causes-1 : journal-entite.js pour journal-8/9, banque-entite.js, journal.js, configs et leurs tests) ne touchent ni liasse-entite.js, ni tests/chelsy-cause-case.test.js, ni tests/liasse-ecarts-2.test.js (comparaison recette…branche). Ce lot ne touche QUE compta/faits/liasse-entite.js (causeEcartCase, boucle des causes, compteur, version) et un test nouveau tests/chelsy-cause-455.test.js ; jamais journal-entite.js, compte-sci.js, liasse-etape38.js, cc-sci.js, api/_compta_liasse_entite.js ni config. Jamais deux agents en même temps sur liasse-entite.js ; à refaire après git fetch avant le premier commit de code."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture seule Supabase (qg_etat, SELECT par clé exacte, champs jsonb ciblés, une requête à la fois, 29/12/2026) : fin et jeu journal-chelsy:2025 (journal-3, comparaison.lignes et statuts « compte SCI »), fin et jeu liasse-appli-chelsy:2025 (cases 173, 199, 072, 175). Tests sur comptes et montants inventés seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque 1 : une cause qui rendrait juste un écart : évité, « classement-different » n'est jamais acceptée par justeParDocument, test dédié. Risque 2 : second calcul de la case du grand livre : évité, branche dans causeEcartCase sur ses propres cG/ouA/ouG, un seul appel par case. Risque 3 : changer une cause existante : tests chelsy-cause-case et liasse-ecarts-2 inchangés, deepEqual. Risque 4 : accepter un compte qui n'est pas un choix prouvé : décision lue dans journal.statuts au statut « prouve » ET correspondance de config. Risque 5 : conflit de version avec FCI : 43 après 40 et 42, relu sur toutes les branches distantes. Risque 6 : « dont » lu par un second calcul ou par le libellé de la mère : évité, cG.dontA / c.dontA / details.dont du même centimesIS, condition sans mère (avis MOYEN 1 et 2). Risque 7 : un avertissement lu comme « juste » à l'affichage : test chiffres_compta (avis MOYEN 3). Dépôt public : aucun montant, nom ni numéro de compte réel."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (fiche gardée) : 173 et 199 redeviennent « écart sans cause écrite », compteur.classements disparaît ; version montée au numéro suivant pour que le robot réécrive le jeu liasse. Aucune donnée en base modifiée à la main : le passage suivant réécrit liasse-appli-chelsy:2025."
+    }
+  },
+  "hors_lot": "Présentation du cabinet elle-même (455 contre 467/468) : déjà tranchée par chelsy-sci-compte-2, à dire à Franck, pas à corriger ici. Montant du compte de sci-3 (quote-part de perte absente de l'appli, « a-prouver ») et cases 072, 175, 176, 180 « à prouver » : lots QP et P-QP-CONTREPARTIE. Correction du mot « total » pour 199 dans le rapport du 29/12 : note seulement. Affichage de compteur.classements dans un écran : lot suivant avec maquette.",
+  "controle_en_ligne": "Au passage Chelsy 2025 suivant la mise en ligne (robot de nuit) : fin:liasse-appli-chelsy:2025 la plus récente puis son jeu, lus par clé exacte : version liasse-entite-43 ; 2033-A 173 et 199 statut « ecart », cause « classement-different », raison qui liste les comptes du cabinet et de l'appli et leurs cases ; compteur.sans_cause 0 ; compteur.classements contient 173 et 199 ; par_statut identique au dernier jeu liasse-entite-42 lu juste avant la mise en ligne (au 29/12 00:36 UTC, en 39 : ecart 4, juste 228, a-prouver 109, illisible 4, repris-n-1 15) ; appli et imprimé de toutes les cases et resultat_avant_is identiques ; 2033-B 242, 244, 300, 280 et 2033-E 125, 146 inchangés ; étape 38 notée. Journaux de la recette lus, rien modifié.",
+  "base": "origin/recette 7934d88a (liasse-entite-42), branche claude/project-thread-azga5x",
+  "version": "liasse-entite-43",
+  "mise_a_jour": {
+    "date": "2026-12-29",
+    "par": "agent de mise à jour, sans code, lecture seule du dépôt",
+    "avis_avant_code": "gardé tel quel (donné sur la version précédente, base f366…)",
+    "changements": [
+      "Version : liasse-entite-41 → liasse-entite-43 (demande, preuve_de_fin 3, risques, controle_en_ligne, champ version) ; 40 et 42 en place sur recette, aucune branche distante en 43.",
+      "Base : main f366… (39) → origin/recette 7934d88a (42), champ base ajouté ; etapes_avant réécrit (plus aucune fusion à faire avant le code).",
+      "Numéros de ligne corrigés sur 7934d88a (+34) : boucle 568-576, causeEcartCase 810-895, « dont » 816, contrôle des cases des comptes 847-848 (et non 809-810, début de boucle), justeParDocument 902, cfgSelonJournal 232, valeur() 440, compteur 653 ; texte de ces fonctions inchangé.",
+      "fichiers_libres réécrit : FCI prend journal-entite.js (lot-fci-34-471-causes-1, lot-fci-32-9) ; ce lot ne touche que liasse-entite.js et tests/chelsy-cause-455.test.js.",
+      "cause_trouvee : relue sur 42 ; même cause ; cc-sci-3 ne change aucun statut, décision ni correspondance de sci-1 ; pv-sci3-4 ajoute seulement « motif » à la ligne de sci-3.",
+      "demande : 3 points ajoutés, un par avis MOYEN (lecture dontA/details.dont ; condition sans mère, choix fait ; test chiffres_compta statut ecart, cause classement-different).",
+      "regle_de_la_cause : (b) sans mère, (c) et case lues par dontA/details.dont, (d) motif recopié, ligne sur l'affichage.",
+      "cas_reels : cas 2 (199) et cas 10 précisés ; 4 pièges ajoutés (deux cases bilan côté grand livre, dontA, chiffres_compta, motif de sci-3).",
+      "preuve_de_fin : point 3 (version 43, base) et 3 bis (tests des 3 MOYEN) ; risques 6 et 7 ajoutés ; controle_en_ligne : par_statut comparé au dernier jeu 42."
+    ]
+  }
+}

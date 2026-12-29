@@ -1,0 +1,26 @@
+{
+ "lot": "factures-delai-1",
+ "code": "38a10b356b5e7e91696116e1b56e22acab15ff33",
+ "cas": [
+  {
+   "cas": "Serveur lent : la liste demande 16 à 45 s",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « lot factures-delai-1 : une liste de 45 secondes entre au journal », rouge avec 10 s, vert avec 60 s"
+  },
+  {
+   "cas": "Lecture de la base qui ne répond jamais",
+   "conforme": true,
+   "resultat": "Même essai : rien n'est rendu à 59,999 s, code trop-long à 60 s, vert ; tests/compta-lotA77n-branchement.test.js : trop-long garde la raison « non lues », vert"
+  },
+  {
+   "cas": "Serveur rapide : liste faite en moins d'une seconde",
+   "conforme": true,
+   "resultat": "tests/factures-etat-1.test.js : « rangement : la facture de décembre rangée en janvier est dans la liste », vert, sans attente"
+  },
+  {
+   "cas": "Journal arrêté tôt (banque ou classement absent) pendant que la liste n'est pas finie",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77n-branchement.test.js : « lot factures-delai-1 : journal arrêté tôt », vert"
+  }
+ ]
+}

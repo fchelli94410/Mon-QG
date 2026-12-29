@@ -3,6 +3,7 @@
 // changée depuis son calcul (classement, verdicts, libellés, relevés, liasse, choix, réglages, code) : « a-recalculer », aucun montant. Le reste
 // n'est pas comparé : la date du calcul et cette limite sont toujours rendues. Journal du serveur : année, code et nombres seulement.
 // Lot grand-livre-papiers-1 : en JSON, « papiers » par numéro d'écriture (location meublée), même règle que l'ouverture d'une case ; jamais au csv.
+// Lot grand-livre-papiers-2 : de même pour une société, papiers cités par les preuves de son journal (compta/preuves/papiers-entite.js).
 import { depotSupabase } from './_pieces.js';
 import { CLES, CLE_DECISIONS, empreinte, libellesDe, sourcesComparees } from './_compta_journal_lmnp.js';
 import { lireGroupe } from './_compta_base.js';
@@ -12,7 +13,8 @@ import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
 import { PAPIER, papiersDuLivre } from '../compta/preuves/ouverture-cases-lmnp.js';
-import { lirePapiers } from './_compta_papiers_lus.js';
+import { lirePapiers, lirePapiersEntite } from './_compta_papiers_lus.js';
+import { papiersEntite } from '../compta/preuves/papiers-entite.js';
 import { BIENS_LMNP } from '../compta/preuves/config-lmnp.js';
 
 const req = createRequire(import.meta.url);
@@ -72,7 +74,7 @@ export async function opGrandLivre(requete, res, { send, guard, ...o }) {
  * « journal-<e> » actif (une lecture du jeu, une de la fiche de gel), calculé à la lecture, jamais écrit en base. Aucun contrôle « à
  * recalculer » : la date du calcul et cette limite sont rendues. Journal du serveur : entité, année, code et nombres seulement.
  * @param {any} requete @param {any} res
- * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, faits?: any }} d faits : remplacé par les tests
+ * @param {{ send: (res: any, statut: number, corps: any) => any, guard: (req: any, res: any) => boolean, faits?: any, stockage?: any, delaiFichesMs?: number }} d faits, stockage, delaiFichesMs : remplacés par les tests
  */
 export async function opGrandLivreEntite(requete, res, { send, guard, ...o }) {
   if (!guard(requete, res)) return undefined;
@@ -91,7 +93,7 @@ export async function opGrandLivreEntite(requete, res, { send, guard, ...o }) {
   const g = grandLivreEntite(actif, an, E, { cfg: ENTITES[E], gel });
   console.log('grand-livre-entite', E, an, g.code || 'rendu', g.lignes ?? '-');
   if (g.code) return send(res, 409, { code: g.code, message: MESSAGES[g.code] });
-  if (formats[0] !== 'csv') return send(res, 200, g);
+  if (formats[0] !== 'csv') return send(res, 200, { ...g, ...await lirePapiersEntite(papiersEntite(actif.valeur, ENTITES[E]), (c) => (o.stockage || stockageQgEtat()).lire(c), { delaiMs: o.delaiFichesMs }) });
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="grand-livre-${E.toLowerCase()}-${an}-${g.statut === 'brouillon' ? 'brouillon' : 'controle'}.csv"`);

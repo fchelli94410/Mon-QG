@@ -85,7 +85,8 @@ export function jugerReecriture(an, gel, cleNouveau, nouveau) {
 /**
  * Fiche de validation d'un journal juste (aucune écriture ici : la route la rangera par ajout seul).
  * @param {{ entite: string, an: number, jeu: { cle: string, valeur: any } | null, cleVerifiee: string, jugement: { validable: boolean, raisons: any[] } | null,
- *   auteur: string, maintenant: Date, ficheLue: { presente: boolean, valeur?: any } }} e
+ *   auteur: string, maintenant: Date, jour?: string, papiers?: any, ficheLue: { presente: boolean, valeur?: any } }} e
+ *   jour : celui de Paris, donné par la route ; papiers : ce que la page dit encore attendu, gardé tel quel dans la fiche (lot valider-societe-3)
  */
 export function validerJournal(e) {
   const E = String(e.entite || '').toUpperCase();
@@ -102,5 +103,5 @@ export function validerJournal(e) {
   if (cle !== e.jeu.cle) return { ok: false, erreur: 'journal validé modifié' };
   if (e.cleVerifiee !== e.jeu.cle) return { ok: false, erreur: 'journal vérifié différent du journal lu' };
   const le = e.maintenant.toISOString();
-  return { ok: true, cle: cleValidation(E, e.an), fiche: { version: VERSION_GEL, entite: E, an: e.an, jour: le.slice(0, 10), le, auteur: 'utilisateur', cle, empreinte: empreinteEcritures(e.an, e.jeu.valeur.ecritures), ecritures: e.jeu.valeur.ecritures.length } };
+  return { ok: true, cle: cleValidation(E, e.an), fiche: { version: VERSION_GEL, entite: E, an: e.an, jour: e.jour || le.slice(0, 10), le, auteur: 'utilisateur', cle, empreinte: empreinteEcritures(e.an, e.jeu.valeur.ecritures), ecritures: e.jeu.valeur.ecritures.length, ...(e.papiers ? { papiers: e.papiers } : {}) } };
 }

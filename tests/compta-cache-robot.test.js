@@ -162,7 +162,8 @@ test('2e passage sans changement : 0 fichier téléchargé ni relu, 0 fouille, 0
   assert.equal(p1.appels.mailpj, 2, 'une pièce jointe vue par deux lignes est lue une fois');
   assert.ok(p1.appels.mailspieces > 0);
   const p2 = await passage(w, depot);
-  assert.deepEqual([p2.appels.piecebien, p2.appels.mailspieces, p2.appels.mailpj, p2.appels.piecesrobot], [0, 0, 0, 0], 'rien retéléchargé, rien refouillé, rien re-rangé');
+  // lot textes-complets-1 : un seul appel piecesrobot reste, la réparation des textes depuis la mémoire (aucun fichier envoyé)
+  assert.deepEqual([p2.appels.piecebien, p2.appels.mailspieces, p2.appels.mailpj, p2.appels.piecesrobot], [0, 0, 0, 1], 'rien retéléchargé, rien refouillé, rien re-rangé');
   assert.deepEqual(p2.lectures, { pdf: 0, pj: 0 }, 'rien relu');
   assert.equal(p2.resultat, p1.resultat, 'même résultat');
   assert.ok(p2.journal.some((l) => /^bilan pièces des biens : \d+ s, listées 5, déjà en base 5, téléchargées 0, relues 0/.test(l)), p2.journal.join('\n'));

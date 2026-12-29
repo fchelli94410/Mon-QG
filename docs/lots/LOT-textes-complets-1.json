@@ -1,0 +1,117 @@
+{
+ "lot": "textes-complets-1",
+ "objet": "Texte de pièce rangé incomplet remplacé par la lecture complète du robot Classement (à l'arrivée, ou depuis sa lecture gardée du même fichier, même version de lecture) ; aucune règle comptable changée.",
+ "auteur": "fil « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+ "relecteur": "agent af007b84b1a79c081 (indépendant)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f366551826883f91a7ad06290266a84620c5d2d1",
+ "relu": "d2a4e864ff927165ab89f528c4d55fbb4bf522a5",
+ "rapport": "docs/lots/LOT-textes-complets-1-relecture.md",
+ "rapport_sha256": "bf32a55c4a13a365cefbfa54f62efe8973f41598d09642afdcb1da4900a9f4c8",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json créée ni changée ; seul le rangement d'un texte déjà lu change.",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun retiré ni sauté. Recalé : tests/compta-cache-robot.test.js (2e passage sans changement : un appel piecesrobot, la réparation sans fichier envoyé, au lieu de zéro).",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « période non lue alors que la facture est en base = défaut de lecture = code ».",
+    "fait": true,
+    "preuve": "Défaut de lecture trouvé : texte rangé incomplet jamais remplacé par la lecture complète déjà faite par le robot (21 pièces des charges d'avance 2025, 63 textes en base) ; corrigé (cas 1 à 14)."
+   },
+   {
+    "demande": "Même fil, 29/12 7 h 11 UTC : « Pour les 98 mises à part, corrige d'abord les causes de code. »",
+    "fait": false,
+    "raison": "Fait pour la cause de code « texte rangé incomplet malgré une lecture complète » (21 des 98). Restent mesurées, hors lot : 13 pièces à page vraiment non lue par l'OCR, 27 pièces d'un fichier lu par un autre chemin (extrait seul), 19 « période écrite en toutes lettres » (lecteur à étendre), et les causes papier ou choix (paiement non relié, part à prouver, double possible)."
+   },
+   {
+    "demande": "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. 2. les 98 pièces. 3. ce lot. »",
+    "fait": true,
+    "preuve": "Ordre suivi : causes de prêt (lot causes-pret-expliquees-1, PR 280), puis ce lot sur les 98 pièces ; lot « en attente » ensuite."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Texte rangé incomplet et lecture du robot complète envoyée de nouveau après un nouveau téléchargement (même empreinte)",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 1 » vert : texte rangé incomplet remplacé par la lecture complète renvoyée, complet, secret masqué, origine ocr."
+   },
+   {
+    "cas": "Texte rangé complet et nouvelle lecture du robot (complète ou non)",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 2 et 3 » vert : texte complet jamais réécrit."
+   },
+   {
+    "cas": "Texte rangé incomplet et nouvelle lecture encore incomplète",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 2 et 3 » vert : texte incomplet gardé quand la nouvelle lecture est encore incomplète."
+   },
+   {
+    "cas": "Réparation : texte rangé incomplet, lecture gardée par le robot (clé pdf:<même empreinte>) complète à la version de lecture envoyée par le robot",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 4 » vert : réparé depuis cache-robot:lecture:pdf:<même empreinte> (texte, longueur, nom gardé, date du passage) ; second passage : 0."
+   },
+   {
+    "cas": "Réparation d'une lecture OCR : origine jamais « texte »",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 5 » vert : relues ou vierges > 0 = origine ocr ; aucune page relue = texte."
+   },
+   {
+    "cas": "Réparation : lecture gardée d'une autre version, avec une page non lue, sans texte ou illisible",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 6 » vert : autre version, page non lue, texte vide ou absent, nonLues ou version absents, valeur illisible : 0 réparé, 8 non réparés (autre version 1, pages non lues 1)."
+   },
+   {
+    "cas": "Réparation : version de lecture absente ou illisible dans la demande",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 7 » vert : version absente, vide, avec espace, non chaîne ou trop longue : raison version-illisible ; rangement des lectures envoyées inchangé (1 rangée)."
+   },
+   {
+    "cas": "Réparation : lecture gardée de pièce jointe de mail ou d'export (clé pj: ou export:)",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 8 » vert : lectures export: et pj: jamais utilisées (sans lecture gardée 1)."
+   },
+   {
+    "cas": "Réparation : lecture gardée chiffrée (secret imprimé ou texte très long)",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 9 » vert : lecture chiffrée déchiffrée puis masquée (secret absent du texte rangé) ; clé changée, chiffre abîmé ou clé absente : non réparé."
+   },
+   {
+    "cas": "Réparation : un texte complet est rangé par un autre chemin (lire_piece_jointe) pendant la réparation",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 10 » vert : texte complet écrit entre la lecture et l'écriture : écriture conditionnelle refusée, compté déjà complet, texte de l'autre chemin gardé."
+   },
+   {
+    "cas": "Réparation : plus de textes à réparer que la limite d'un appel",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 11 » vert : limite MAX_REPARES réparée, 3 restants dits, réparés au passage suivant."
+   },
+   {
+    "cas": "Coût : textes qui restent incomplets (page vraiment non lue, autre version, autre chemin)",
+    "fait": false,
+    "raison": "Vrai pour les lectures gardées en clair (test cas 12). Une lecture gardée chiffrée non réparable est relue en entier à chaque passage (relecture, MOYEN 1) : à corriger au lot suivant (lectures en clair d'abord, lecture chiffrée jugée notée par version)."
+   },
+   {
+    "cas": "Page jugée vierge par le robot (vierges > 0, aucune page non lue)",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 13 » vert : page vierge sans page non lue : réparé, complet."
+   },
+   {
+    "cas": "Effet 2025 : 21 pièces des charges d'avance mises à part pour « texte incomplet » avec lecture complète gardée",
+    "fait": true,
+    "preuve": "tests/textes-complets-1.test.js « cas 14 » vert : texteDe (charges-avance.js) rend « texte incomplet » avant, aucune raison après. Mesure en base 29/12 : 21 pièces des charges d'avance 2025 dans ce cas (lecture gardée complète à la version actuelle) ; effet réel à lire après le passage du robot Classement."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Lecture gardée illisible (texte, version ou nonLues absents, valeur non objet, chiffre abîmé) : non réparé, compté (cas 6, 9).",
+   "service_sature": "Base en panne : raison base-indisponible ; porte d'écriture fermée : ecriture-fermee, rien écrit ; appel en panne ou 402 côté robot : journal « réparation des textes non faite », passage continue (test pannes).",
+   "donnee_absente": "Aucune lecture gardée (ou seulement pj:/export:) : sans lecture gardée, rien écrit (cas 8) ; aucun texte incomplet : zéro."
+  },
+  "reste": "MOYEN 1 : lectures gardées chiffrées non réparables relues à chaque passage et, au-delà de 100, pouvant bloquer la limite (lectures en clair d'abord au lot suivant). FAIBLE : remplacement à l'arrivée sans condition (complet contre complet) ; ok false avec réparations partielles ; compteur « déjà complet » pour une valeur non objet ; lots de 100 clés.",
+  "tests": "tests/textes-complets-1.test.js 14/14 ; compta-cache-robot*, memoire-classement, constat-pages-1 : 70/70 ; compta-base, compta-faits-factures, fait-lu verts (relecteur) ; voisins (99 fichiers) : mêmes échecs qu'avant le lot (environnement local) sauf compta-cache-robot recalé ; compta-lot51e : mêmes 2 échecs d'environnement ; eslint et tsc sans erreur.",
+  "retour_arriere": "git revert des commits du lot : les textes déjà réparés restent (lecture du robot, juste) ; plus aucune réparation ensuite.",
+  "controle_en_ligne": "Après le passage suivant du robot Classement : journal « textes réparés depuis la mémoire : N » (54 attendu au plus, limite 100) ; en base, textes-piece incomplets dont la lecture gardée pdf: est complète à la version actuelle : 0 ; charges payées d'avance 2025 (base-liasse:2025 › fin_lmnp.charges_avance.a_part) : raison « texte incomplet » 61 → 40, et nombre de ces 21 pièces retenues ensuite (donné au relecteur)."
+ }
+}

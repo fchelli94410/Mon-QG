@@ -26,9 +26,14 @@ const jambes = (/** @type {any} */ v) => v.ecritures.reduce((/** @type {number} 
 
 test('gle-solde : une seule fonction de solde ; balance et auxiliaires du moteur identiques à avant le lot', () => {
   assert.deepEqual(cumuler({ debit: 1, credit: 0, solde: 1 }, { debit: 0, credit: 3 }), { debit: 1, credit: 3, solde: -2 });
-  assert.deepEqual(copie(construireJournal(entreeLmnp())), AVANT.journal_lmnp);
-  assert.deepEqual(copie(construireJournal(entreeSociete())), AVANT.journal_societe);
-  assert.deepEqual(copie(jeuSociete()), AVANT.jeu_societe);
+  // lot FCI-34-portefeuille-1 : version du journal montée (journal-5, contrôle de clôture des titres) ; écritures et lignes identiques à l'octet
+  const jl = copie(construireJournal(entreeLmnp())), js = copie(construireJournal(entreeSociete()));
+  assert.deepEqual([jl.version, js.version], ['journal-12', 'journal-12']);
+  assert.deepEqual({ ...jl, version: AVANT.journal_lmnp.version }, AVANT.journal_lmnp);
+  assert.deepEqual({ ...js, version: AVANT.journal_societe.version }, AVANT.journal_societe);
+  const jj = copie(jeuSociete());
+  assert.equal(jj.version_code, 'journal-12');
+  assert.deepEqual({ ...jj, version_code: AVANT.jeu_societe.version_code }, AVANT.jeu_societe);
   const src = readFileSync(new URL('../compta/faits/grand-livre.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\.solde\s*=(?!=)|\+=\s*l\.(?:debit|credit)|solde:\s*l\.debit/, 'aucun second calcul de solde dans le grand livre');
 });
@@ -181,7 +186,8 @@ async function appel(/** @type {string} */ q, /** @type {any} */ faits, x = {}) 
 test('gle-op : jeu actif rendu en JSON et en CSV, jamais le provisoire ; clé du jeu rendue ; rien d\'écrit ; journal du serveur sans montant', async () => {
   const { faits, v } = await monde(), r = await appel(`&s=chelsy&an=${AN}`, faits);
   const attendu = copie(grandLivreEntite({ cle: cleJeu('journal-chelsy', AN, v), valeur: v, le: '2026-01-05T10:00:00.000Z' }, AN, 'CHELSY', { cfg: journalDe('CHELSY'), gel: { etat: 'absente' } })); // inventé
-  assert.deepEqual([r.s, r.c], [200, attendu]);
+  const { papiers, papiers_non_lus, ...reste } = r.c; // lot grand-livre-papiers-2 : papiers essayés dans tests/grand-livre-papiers-2.test.js
+  assert.deepEqual([r.s, reste], [200, attendu]); assert.ok(papiers && papiers_non_lus === false);
   assert.equal(r.c.jeu, cleJeu('journal-chelsy', AN, v));
   const c = await appel(`&s=CHELSY&an=${AN}&format=csv`, faits);
   assert.deepEqual([c.s, c.texte, c.entetes['Cache-Control']], [200, csvGrandLivre(r.c), 'no-store']);

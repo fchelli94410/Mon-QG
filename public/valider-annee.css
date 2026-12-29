@@ -27,3 +27,19 @@
 .bas{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E3E5EA;padding:14px 18px calc(18px + env(safe-area-inset-bottom))}
 .bas button{display:block;width:100%;max-width:824px;margin:0 auto;min-height:52px;border-radius:16px;font-weight:700;text-align:center;background:#E3E5EA;color:#5F6673;cursor:default}
 .bas p{text-align:center;margin:9px auto 0;max-width:824px;color:#4B5160;font-size:15px}
+/* lot valider-ecran-3 : écran 3 « prêt », et marge au clavier au-dessus de la barre du bas */
+html{scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+.attendu{border:2px solid #E5A23C}
+.carte.attendu,.carte.controles,.carte.effet{padding-bottom:16px}
+.carte.effet{padding-top:16px}
+.attendu .gris{display:block}
+.attendu p{margin-top:10px}
+.controles{list-style:none}
+.controles li{display:flex;gap:12px;align-items:flex-start;padding:6px 0}
+.controles i{flex:none;width:24px;height:24px;border-radius:50%;background:#1E8A52;color:#fff;display:grid;place-items:center;font-size:14px;font-style:normal;font-weight:700}
+.controles .so{color:#4B5160;padding-left:36px}
+.effet p+p{margin-top:8px}
+/* lot valider-clic-2 : bouton actif (écran 3 de la maquette) */
+.bas button:not([disabled]){background:#1A1C21;color:#fff;cursor:pointer}
+.resume:focus,.bas p:focus,.attente:focus{outline:none}
+.resume+.alerte{margin-top:14px}

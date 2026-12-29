@@ -1,0 +1,110 @@
+{
+ "lot": "causes-pret-expliquees-1",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 7 h 05 UTC : « Fais de même ensuite pour les écarts « à prouver » de la comparaison, quand leur seule cause est un papier nommé. »",
+  "Même fil, 29/12 7 h 07 UTC : « Même méthode pour les 19 écarts « à prouver » de la comparaison : ce sont des calculs, donc des causes à prouver par nos propres tableaux de prêt et d'amortissement. »",
+  "Même fil, 29/12 7 h 11 UTC : « Ordre : 1. mesure des causes de prêt (7 comptes), et corrige-les si c'est du code. »"
+ ],
+ "existant": "Mesure en base (lecture seule, 29/12 ~7 h 30 UTC, passage LMNP 2025 de 6 h 48 UTC, fec-comptes-5) : 19 comptes en écarts à prouver ; 7 portent une cause calculée « pret » (108000, 164100, 164120, 164121, 164800, 658000, 661100). compta/preuves/fec-comptes.js:165 ne rend une cause « explique » que si sa pièce (k.piece) est dans les pièces fournies ; une cause calculée n'en porte jamais et api/_compta_journal_lmnp.js:406 n'en fournit aucune : toute cause calculée reste « a-prouver ». Lignes de l'appli citées : calcul|pret|164120 35/35 reliées, calcul|pret|164121 32/32, calcul|pret|164100 42/43 (1re échéance au 661100 à prouver) ; 164120 et 164121 sont « mêmes montants, écrits autrement » (écart de solde nul, effet nul sur 108000). Les tableaux lus portent leur empreinte (base-juge-prets:<an> › docs[].sha256, même instantané que prets.lus). CE LOT : (1) l'appel fournit à comparerFec les empreintes des tableaux lus (pièces) et, par prêt, la liste de ses tableaux d'échéances (hors attestations) ; (2) fec-causes.js donne à la cause calculée « pret » du cas « mêmes montants » la liste des empreintes de tous les tableaux de tous les prêts du compte, seulement si chacun a au moins un tableau lu avec empreinte ; (3) fec-comptes.js accepte une liste de pièces (k.pieces) : « explique » si toutes sont fournies et toutes les lignes citées prouvées ou reliées (test existant) ; piece et pieces ensemble = refusée. Rien d'autre ne change (montants, lignes citées, autres types). VERSION_FEC_COMPTES monte (fec-comptes-6) ; config/forme-journaux.json liste les champs .comparaison.causes_calculees[].pieces. Fichiers : compta/preuves/fec-causes.js, compta/preuves/fec-comptes.js, api/_compta_journal_lmnp.js, config/forme-journaux.json, tests (2 tests qui fixent fec-comptes-5 : version seulement), docs/PLAN-RECONSTRUCTION-AVANCEMENT.md. Avis d'expert avant fiche (agent a8b044c736b6b9eaa, « pro » avec conditions) repris : « montants différents » jamais « explique » ici ; tous les tableaux cités ; même instantané ; doublon = absent ; piece+pieces refusé. Limite : la raison ecarts-a-prouver reste posée tant qu'un compte est à prouver (17 en 2025).",
+ "preuve_de_fin": "tests/causes-pret-expliquees-1.test.js vert (cas ci-dessous, valeurs inventées) ; tests voisins de la comparaison au FEC (compta-lotA63*, fec-causes, journal-validable) verts sauf échecs d'environnement d'avant ; relecture indépendante « pro » ; après le passage suivant en ligne : base-fec-comptes:2025 › comparaison.compteurs.a_prouver lu avant (19) et après, causes calcul|pret|164120 et 164121 au statut « explique » avec leurs pièces.",
+ "cas_reels": [
+  {
+   "cas": "Prêt dont les échéances de l'appli (toutes reliées à la banque) et celles du cabinet donnent les mêmes soldes, écrites autrement (cause « mêmes montants, écrits autrement »), tableaux du prêt rangés et lus",
+   "attendu": "la cause calculée cite les empreintes de tous les tableaux du prêt et passe « explique » ; le compte sort des écarts à prouver si aucune autre cause à prouver ne le touche",
+   "piege": false
+  },
+  {
+   "cas": "Même prêt, mais une ligne de l'appli citée encore « à prouver » (1re échéance de l'exercice à cheval sur deux années)",
+   "attendu": "la cause reste « a-prouver » (toutes les lignes citées doivent être prouvées ou reliées)",
+   "piege": true
+  },
+  {
+   "cas": "Cause « montants différents » (soldes différents d'un côté à l'autre)",
+   "attendu": "jamais « explique » dans ce lot : aucune pièce citée, reste « a-prouver » (donner tort au cabinet demande une 2e source et l'avertissement de Franck, hors lot)",
+   "piege": true
+  },
+  {
+   "cas": "Compte qui porte deux prêts",
+   "attendu": "les empreintes des tableaux des deux prêts sont citées ; un seul prêt sans tableau lu = aucune pièce, « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Prêt à deux tableaux enchaînés (tableau remplacé dans l'année)",
+   "attendu": "les deux empreintes sont citées ; une seule absente des pièces fournies = « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Tableau d'attestation (lecteur d'attestation) rattaché au prêt",
+   "attendu": "jamais cité comme tableau d'échéances",
+   "piege": true
+  },
+  {
+   "cas": "Empreinte du tableau absente (document non lu, texte vide) ou non hexadécimale",
+   "attendu": "aucune pièce, cause « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Même empreinte fournie deux fois dans les pièces",
+   "attendu": "pièce traitée comme non fournie (règle actuelle), cause « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Cause qui porte à la fois une pièce unique et une liste de pièces",
+   "attendu": "refusée (forme illisible), jamais « explique »",
+   "piege": true
+  },
+  {
+   "cas": "Causes reçues d'ailleurs (non calculées) et autres types calculés (amortissement, intérêts courus, brut ou net, regroupement)",
+   "attendu": "inchangés : aucun ne reçoit de liste de pièces ; leurs statuts restent ceux d'avant",
+   "piege": false
+  },
+  {
+   "cas": "Prêt refusé en amont (incomplet, attestation contraire, restant dû différent)",
+   "attendu": "aucune cause de prêt calculée, comme avant (pretNonCitable)",
+   "piege": true
+  },
+  {
+   "cas": "Compte 108 et 661 touchés par une cause « mêmes montants » expliquée et par une autre cause à prouver",
+   "attendu": "le compte reste en écart à prouver : un compte n'est jamais dit expliqué par une seule de ses causes",
+   "piege": true
+  },
+  {
+   "cas": "Effet en 2025 (mesure en base du 29/12 : causes calcul|pret|164120 et 164121 en « mêmes montants », 35/35 et 32/32 lignes de l'appli reliées)",
+   "attendu": "comptes 164120 et 164121 hors des écarts à prouver (compteur a_prouver 19 → 17, mesuré après le passage) ; 108000, 164100, 658000, 661100 restent",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Tableau illisible ou empreinte absente : aucune pièce citée, la cause reste « a-prouver » (comme avant).",
+  "service_sature": "Base saturée, tableaux non lus (lus vide) : aucune pièce, tout reste « a-prouver » ; aucune lecture ni écriture ajoutée.",
+  "donnee_absente": "Pièces non fournies à comparerFec, prêt sans tableau, exception dans le calcul des causes (causes-non-calculees) : statut « a-prouver », raison dite, jamais « explique »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a8b044c736b6b9eaa (neuf, ni auteur ni relecteur de ce lot)",
+  "verdict": "pro",
+  "avis": "Pro avec conditions, reprises : pièces non fournies aujourd'hui (api:406) à faire passer ; « mêmes montants » = présentation, prouvée par tableau et banque ; « montants différents » jamais « explique » sans 2e source et avertissement (hors lot) ; tous les tableaux de tous les prêts du compte cités (liste), même instantané, doublon = absent, piece+pieces refusé ; quote-part : sans effet dans le cas « mêmes montants » (soldes égaux) ; assurance (616 à prouver) et 1re échéance à cheval restent à prouver ; test : prêt incomplet, restant dû différent ou attestation contraire ne donne jamais « explique »."
+ },
+ "refus_precedents": "Aucun refus sur ce sujet. Idée voisine refusée le 29/12 (« cause constatée » des comptes sans cause, refaire-zero/preparation/causes-constatees-avis-non-2912.md) : ce lot ne crée aucune cause, il donne une pièce à une cause calculée déjà admise.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "causes-prets-1 et acquisitions-banque-prise-1 en ligne ou en envoi ; mesure en base faite avant la fiche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fec-comptes.js, fec-causes.js : aucun autre fil n'y travaille ; api/_compta_journal_lmnp.js : une ligne (appel comparerFec), hors des fonctions du fil Recettes."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Fonctions pures ; essais sur valeurs inventées ; mesure en lecture seule."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Faux « expliqué » : seulement « mêmes montants », toutes lignes prouvées ou reliées, tous les tableaux fournis ; tout le reste « a-prouver » comme avant."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le recalcul suivant refait la comparaison d'avant."
+  }
+ }
+}

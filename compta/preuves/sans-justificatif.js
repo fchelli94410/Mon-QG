@@ -7,8 +7,13 @@
 // Lot SJ-4 (24/12/2026) : « compter » refusé aussi si le bénéficiaire n'est pas connu (virement, chèque, service de paiement, relevé sans
 // mode de paiement), si le marchand a remboursé ensuite, ou si l'adresse de livraison n'est pas lue. Aucun montant n'est marié à un autre.
 // Pas vus : remboursement sur un autre compte, sous un autre nom, en bon d'achat, après le délai. Cas : docs/lancements/LOT-SJ-4.json.
+// Lot a-part-1 (29/12/2026) : dépenses que l'utilisateur accepte en une fois de mettre à part (règle lmnp-non-rattache, clé
+// non-rattache:<an>) : mêmes contrôles que « ne pas compter », écrites au compte réglé non_rattache. Cas : docs/lancements/LOT-a-part-1.json.
+
+import { jugerPapiersLus } from './papiers-lus.js';
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
+export const VERSION_MISES_A_PART = 'non-rattache-1';
 export const CHOIX = ['compter', 'ne-pas-compter'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -48,19 +53,42 @@ export function lireDecisions(v) {
   return { ok: true, decisions: v.decisions };
 }
 
+/** compte des dépenses mises à part : subdivision du 108, distincte du compte de l'exploitant ; absent = aucune mise à part @param {any} c @returns {string[]} */
+export function erreursNonRattache(c) {
+  const n = c.non_rattache;
+  if (n === undefined) return [];
+  return objet(n) && /^108\d{3}$/.test(String(n.compte)) && n.compte !== c.exploitant && typeof n.lib === 'string' && n.lib.trim() !== '' ? [] : ['non_rattache : compte 108xxx distinct du compte de l\'exploitant, avec lib, attendu'];
+}
+
+/** liste acceptée des dépenses mises à part : absente = null ; toute autre forme, ligne en double, nombre ou total différent de l'accord =
+ * illisible en entier, jamais une liste partielle @param {any} v @param {number} an
+ * @returns {null | { ok: false } | { ok: true, accord: { le: string, nombre: number, total: number }, lignes: Map<string, any> }} */
+export function lireMisesAPart(v, an) {
+  if (v === null || v === undefined) return null;
+  const a = objet(v) ? v.accord : null, ls = objet(v) && Array.isArray(v.lignes) ? v.lignes : [], texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
+  if (!objet(v) || v.version !== VERSION_MISES_A_PART || !objet(a) || !texte(a.le) || Number.isNaN(Date.parse(a.le)) || !texte(a.question) || !texte(a.reponse) || !ls.length) return { ok: false };
+  if (!ls.every((/** @type {any} */ l) => objet(l) && typeof l.ligne === 'string' && /#\d+$/.test(l.ligne) && texte(l.compte) && dateOk(l.date) && l.date.startsWith(`${an}-`) && (l.date_achat === null || dateOk(l.date_achat)) && Number.isSafeInteger(l.montant) && l.montant < 0 && typeof l.libelle === 'string')) return { ok: false };
+  const lignes = new Map(ls.map((/** @type {any} */ l) => [l.ligne, l]));
+  if (lignes.size !== ls.length || a.nombre !== ls.length || a.total !== ls.reduce((/** @type {number} */ s, /** @type {any} */ l) => s - l.montant, 0)) return { ok: false };
+  return { ok: true, accord: { le: a.le, nombre: a.nombre, total: a.total }, lignes };
+}
+
 /**
  * Juge les décisions pendant la construction du journal.
  * @param {{ an: number, cfg: any, decisions: any, libelles: any, verdicts: any, biens: Map<string, string> | null, quotes: Set<string> | null,
- *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any> }} e
+ *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any>, aPart?: ReturnType<typeof lireMisesAPart>, papiersLus?: any, unites?: Map<string, any>, creditsSuivants?: any[] }} e
  *   cfg : configuration du journal ; libelles : id d'unité → libellé de base-banque ; biens : nom net → identifiant ; quotes : noms nets des
  *   biens à quote-part non prouvée ; deja : montants des charges et dettes écrites ailleurs ; verifiable : ces écritures sont fournies ;
- *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant
+ *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant ;
+ *   aPart : lireMisesAPart (dépenses mises à part d'un seul accord) ; papiersLus : lirePapiersLus (papiers-lus.js), jugée contre unites, les unités écrites, et creditsSuivants, crédits de la banque datés de l'exercice suivant
  */
 export function jugeDecisions(e) {
   const { an, cfg, verdicts, credits } = e, decisions = new Map(Object.entries(objet(e.decisions) ? e.decisions : {})), libelles = objet(e.libelles) ? e.libelles : {};
   const b = cfg.sans_justificatif, delai = cfg.comptes_pieces.delai_remboursement_jours, plafond = cfg.comptes_pieces.plafond_consommable;
   const vides = new Set(b ? b.remboursement_marchand.mots_vides.map((/** @type {string} */ m) => net(m)) : []);
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
+  const parts = e.aPart && e.aPart.ok ? e.aPart.lignes : new Map(), partsVues = new Set(), /** @type {{ ligne: string, code: string }[]} */ partsRefusees = [];
+  const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.creditsSuivants || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), reglees: e.reglees || null });
   const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
   const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
 
@@ -140,13 +168,34 @@ export function jugeDecisions(e) {
     return { nature };
   };
 
+  /** dépense mise à part : { contre… }, ou null (absente de la liste, ou refusée et dite) @param {any} u @param {string} datePayee @param {string | null} [avant] motif qui passe avant la liste */
+  const misePart = (u, datePayee, avant = null) => {
+    const id = String(u.id), p = parts.get(id);
+    if (!p) return null;
+    partsVues.add(id);
+    const code = !b || !cfg.non_rattache ? 'reglages-absents' : avant || commun(u, p, datePayee);
+    if (code) { partsRefusees.push({ ligne: id, code }); return null; }
+    nonComptees.push({ source: id, montant: -u.montant, a_part: true });
+    examinees.set(id, { ...examinees.get(id), a_part: true });
+    return { contre: String(cfg.non_rattache.compte), prouve: false, raison: 'non rattaché, à prouver : mis à part avec l\'accord de l\'utilisateur, rien déduit', lib: null };
+  };
+
   return {
     /** contrepartie voulue par l'utilisateur, ou null (pas de décision, ou refusée) @param {any} u unité classée @param {string} datePayee date de la ligne de banque */
     contrepartie(u, datePayee) {
       const id = String(u.id), d = decisions.get(id);
       // lot dette-reglee-2 : la ligne règle une facture déjà comptée l'exercice précédent : ni question ni choix
-      if (e.reglees && e.reglees.has(id)) { if (d) { vues.add(id); refusees.push({ ligne: id, code: 'deja-en-charge-possible' }); } return null; }
+      if (e.reglees && e.reglees.has(id)) { if (d) { vues.add(id); refusees.push({ ligne: id, code: 'deja-en-charge-possible' }); } return misePart(u, datePayee, 'deja-en-charge-possible'); }
       if (b && u.statut === 'piece-attendue' && u.montant < 0) examiner(u, datePayee);
+      const lu = lus.admises.get(id);
+      if (lu) {
+        misePart(u, datePayee, 'papier-retrouve');
+        nonComptees.push({ source: id, montant: -u.montant, papier_lu: true });
+        if (examinees.has(id)) examinees.set(id, { ...examinees.get(id), papier_lu: true });
+        return { ...lu, contre: cfg.exploitant, prouve: false, lib: null };
+      }
+      const part = misePart(u, datePayee, d ? 'choix-de-l-utilisateur' : null);
+      if (part) return part;
       if (!d) return null;
       vues.add(id);
       const refuser = (/** @type {string} */ code) => { refusees.push({ ligne: id, code }); return null; };
@@ -166,7 +215,11 @@ export function jugeDecisions(e) {
     /** bilan des décisions, une fois toutes les lignes écrites ; une décision sans ligne écrite est « ligne-inconnue » */
     bilan() {
       const absentes = [...decisions.keys()].filter((id) => !vues.has(id)).map((id) => ({ ligne: id, code: b ? 'ligne-inconnue' : 'reglages-absents' }));
-      return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes], examinees: b ? [...examinees.values()] : null, ...(b ? {} : { code: 'reglages-absents' }) };
+      const mises = nonComptees.filter((x) => x.a_part), perdues = [...parts.keys()].filter((id) => !partsVues.has(id)).map((id) => ({ ligne: id, code: 'ligne-inconnue' }));
+      const aPart = e.aPart && e.aPart.ok ? { a_part: { accord: e.aPart.accord, nombre: mises.length, total: mises.reduce((s, x) => s + x.montant, 0), refusees: [...partsRefusees, ...perdues] } } : {};
+      const papiers = nonComptees.filter((x) => x.papier_lu), somme = (/** @type {number} */ s) => papiers.reduce((t, x) => t + Math.max(0, s * x.montant), 0);
+      const papiersLus = e.papiersLus && e.papiersLus.ok ? { papiers_lus: { lu_le: e.papiersLus.lu_le, nombre: papiers.length, debit: somme(1), credit: somme(-1), refusees: lus.refusees } } : {};
+      return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes], examinees: b ? [...examinees.values()] : null, ...aPart, ...papiersLus, ...(b ? {} : { code: 'reglages-absents' }) };
     }
   };
 }
