@@ -1,0 +1,112 @@
+{
+  "lot": "FCI-78-achats-2",
+  "code": "d50c99bab426bc65cc2f6f64eaed0eefc067ae2d",
+  "cas": [
+    {
+      "cas": "Facture de services payée plus tard par un seul virement du même montant, relié au classement",
+      "conforme": true,
+      "resultat": "78A-1 vert (données inventées) : écriture AC à la date de la facture, charge et 445880 au débit, 401 auxiliaire au crédit ; ligne levée ; OD 445660/445880 à la date du virement, « à prouver » (CGI) ; 401 et 445880 « prouve », raison vide. 78A-branchement M1 et 78A-P8 : dans le journal complet, après achatsPayes, les deux jambes restent « prouve ». Essai réel en lecture seule : 3 factures payées seules par une ligne levée ont leurs 2 jambes « prouvées »."
+    },
+    {
+      "cas": "Un seul virement qui paie plusieurs factures du même fournisseur, relié aux factures au classement",
+      "conforme": true,
+      "resultat": "78A-2 vert : une AC par facture à sa date, ligne levée seulement si toutes écrites, une OD de TVA par facture à la date du virement ; jambes 401 et 445880 « à prouver » avec la raison « ligne pour plusieurs factures » (condition d'entite-achat-paye-1). Essai réel : une ligne levée pour 4 factures, 4 OD de TVA, 8 jambes « à prouver » avec cette raison."
+    },
+    {
+      "cas": "Facture à plusieurs lignes imprimées allant à des comptes de charge différents",
+      "conforme": true,
+      "resultat": "78A-3 vert : une jambe de charge par ligne imprimée selon la table du fournisseur, chacune « à prouver : compte choisi comme le cabinet, règle de classement non jugée » ; libellé sans motif ou à deux motifs : aucune écriture, statut « libellé de ligne non réglé »."
+    },
+    {
+      "cas": "Facture qui correspond à une facture à recevoir de l'ouverture extournée au premier jour",
+      "conforme": true,
+      "resultat": "78A-4 vert : écrite en entier, charge « à prouver » avec la raison « à rapprocher du 408 de l'ouverture extourné » ; facture déjà écrite par fnp-tva (source fnp-tva-<n°>, même fournisseur et TTC) : aucune écriture ici, ligne levée ; 78A-G1 : aucune TVA virée depuis l'attente des achats pour elle."
+    },
+    {
+      "cas": "Virement dont le libellé cite le numéro d'une autre facture que celle du montant",
+      "conforme": true,
+      "resultat": "78A-5 vert : les deux factures écrites, ligne non levée (reste à prouver), aucune OD de TVA, statut « TVA de facture(s) sans paiement relié dans l'exercice gardée au compte d'attente au 31/12 » ; jambes 401 et 445880 « à prouver : aucun paiement relié dans l'exercice »."
+    },
+    {
+      "cas": "Facture de fin d'année payée l'année suivante, à cheval sur deux années",
+      "conforme": true,
+      "resultat": "78A-6 vert : écriture AC dans l'exercice, dette au 31/12 (controle.dettes = 1), statut de dette « à prouver » quand un débit du même fournisseur reste à prouver, statut TVA en attente au 31/12 ; 401 et 445880 « à prouver : aucun paiement relié dans l'exercice » avec le verdict « pro ». Essai réel : 3 factures sans paiement relié, 6 jambes avec cette raison."
+    },
+    {
+      "cas": "Facture de l'exercice précédent payée dans l'exercice",
+      "conforme": true,
+      "resultat": "78A-7 vert : aucune écriture AC, ligne de banque non levée, à prouver."
+    },
+    {
+      "cas": "Avoir d'un fournisseur rangé avec les factures",
+      "conforme": true,
+      "resultat": "78A-8 vert : aucune écriture pour l'avoir ; la facture du même fournisseur et du même total écrite avec toutes ses jambes « à prouver » (avoir possible), ligne non levée."
+    },
+    {
+      "cas": "Facture sans TVA (taxe nulle, hors taxe égal au total)",
+      "conforme": true,
+      "resultat": "78A-9 vert : écriture sans jambe 445880, équilibrée, ligne levée, aucune OD de TVA ; 78A-P6 : seule la jambe 401 « prouve » quand la facture est payée seule et reliée."
+    },
+    {
+      "cas": "Fournisseur non reconnu : facture d'un fournisseur sans réglage, ou débit sans fournisseur reconnu",
+      "conforme": true,
+      "resultat": "78A-10 vert : aucune écriture, ligne non levée, statut qui nomme achats.tiers (fournisseur sans réglage) ou aux_libelle (alias absent)."
+    },
+    {
+      "cas": "Facture datée d'un autre exercice rangée dans le dossier de l'exercice",
+      "conforme": true,
+      "resultat": "78A-11 vert : facture marquée d'un autre exercice ou datée de l'exercice suivant : aucune écriture, statut « facture datée d'un autre exercice »."
+    },
+    {
+      "cas": "Deux factures du même fournisseur, même montant, numéros et dates différents",
+      "conforme": true,
+      "resultat": "78A-12 vert : deux écritures AC."
+    },
+    {
+      "cas": "Ligne imprimée d'une prestation d'une période antérieure ou finissant après le 31/12",
+      "conforme": true,
+      "resultat": "78A-4 et 78A-13 verts : écriture passée, jambe de charge « à prouver » avec la raison de période antérieure (408 extourné) ou de période finissant après la clôture (charge constatée d'avance possible)."
+    },
+    {
+      "cas": "Relance du fournisseur qui liste plusieurs numéros de factures, rangée avec les factures",
+      "conforme": true,
+      "resultat": "78A-14 vert : facture sans n° lu (raison du lecteur) : aucune écriture, aucune ligne levée."
+    },
+    {
+      "cas": "Facture sans aucun paiement relié dans l'exercice, règle fci-achats-engagement au verdict « pro »",
+      "conforme": true,
+      "resultat": "78A-P1 vert : écriture AC passée ; 401 et 445880 « à prouver », raison « aucun paiement relié dans l'exercice » ; aucun texte « non payée » dans le résultat. Rouge avec la panne de tests/regles-choix.json (condition de paiement retirée), vu par compta-lot51e et par « 78A-pannes en mémoire »."
+    },
+    {
+      "cas": "Facture payée dans l'exercice mais dont la ligne de banque n'est pas levée (paiement non relié), règle au verdict « pro »",
+      "conforme": true,
+      "resultat": "78A-P2 vert : ligne gardée au même n° de facture mais autre auxiliaire : non levée, aucune OD de TVA ; 401 et 445880 « à prouver », raison « paiement non relié : ligne de banque b51 non levée ». Rouge avec la panne de paiement posée en mémoire (78A-pannes en mémoire)."
+    },
+    {
+      "cas": "Ligne de banque gardée qui porte une facture écrite au même auxiliaire, mais dont le montant diffère du TTC de la facture",
+      "conforme": true,
+      "resultat": "78A-P3 vert : un centime d'écart : ligne non levée, controle.reglees = 0, aucune OD de TVA ; jambes « paiement non relié : ligne de banque b52 non levée »."
+    },
+    {
+      "cas": "Un seul virement qui paie deux factures du même fournisseur, l'une écrite, l'autre non écrite (motif de ligne inconnu)",
+      "conforme": true,
+      "resultat": "78A-P4 et 78A-2 (2e partie) verts : ligne non levée ; jambes de la facture écrite « paiement non relié : ligne de banque <id> non levée » ; aucune OD de TVA."
+    },
+    {
+      "cas": "Facture payée en deux virements dans l'exercice (acompte puis solde)",
+      "conforme": true,
+      "resultat": "78A-P5 vert : AC passée, aucune ligne levée, aucune OD de TVA ; jambes « à prouver : aucun paiement relié dans l'exercice » ; les deux lignes restent à prouver."
+    },
+    {
+      "cas": "Un seul virement levé qui paie deux factures écrites du même fournisseur (montant égal à la somme des TTC), règle au verdict « pro »",
+      "conforme": true,
+      "resultat": "78A-2 vert : ligne levée, 2 OD de TVA à prouver ; jambes 401 et 445880 des deux AC « à prouver » avec la raison « paiement relié par la ligne de banque b2 pour plusieurs factures : aucun paiement de cette seule facture au centime ». Essai réel : la ligne qui paie 4 factures en laisse les 8 jambes à prouver."
+    },
+    {
+      "cas": "Écriture AC du journal des achats posée « prouvé » par le module, mais dont la ligne de banque n'est plus reliée au moment de la décision d'entite-achat-paye-1 (achatsPayes)",
+      "conforme": true,
+      "resultat": "78A-P7 vert : achatsPayes sur le journal construit : ligne de banque remise « à prouver » → les deux jambes de l'AC « à prouver », raison « facture lue, paiement non relié en banque dans l'exercice » ; ligne d'un autre auxiliaire : non reconnue ; jambes déjà « à prouver » : jamais rendues « prouvé ». 78A-P8 : la raison du module n'est pas écrasée. Essai réel : CHELSY identique hors version."
+    }
+  ],
+  "essai_reel": "Lecture seule (SELECT sur qg_etat, jeux actifs de l'exercice : classement de la société, factures d'achat, classement de l'autre société, inchangés depuis l'essai d'achats-1), code en mémoire, base cc71a5cd contre lot ; chiffres détaillés hors dépôt (dossier du projet). 10 écritures AC, journal équilibré ; 4 lignes de banque levées (3 pour une facture, 1 pour 4 factures), 7 OD de TVA à prouver ; jambes 401 et 445880 « prouvées » : 6 (3 factures payées seules et reliées) contre 20 dans achats-1 ; 8 « à prouver » (ligne pour plusieurs factures), 6 « à prouver » (aucun paiement relié dans l'exercice) ; jambes à prouver du journal : 137 (base) → 172 (lot), contre 158 pour achats-1. Statut des comptes 401000, 445880, 445660 et des comptes de charge : « à prouver » avant et après (aucune case ne passe de « à prouver » à « prouvé » ni l'inverse). Autre société : journal identique hors version ; société sans réglage achats : identique à la base hors version."
+}
