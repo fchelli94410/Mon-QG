@@ -41,7 +41,7 @@ export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 /** date de l'opération Airbnb, sauf si elle ne suit pas le séjour (au plus un mois après l'arrivée ; vu : 1 à 12 jours) : export au jour et au mois inversés @param {any} x fait */
-const dateAirbnb = (x) => (x && x.champs && dateOk(x.champs.debut) && dateOk(x.date) && x.date >= x.champs.debut && x.date <= plusJours(x.champs.debut, 31) ? x.date : null);
+export const dateAirbnb = (x) => (x && x.champs && dateOk(x.champs.debut) && dateOk(x.date) && x.date >= x.champs.debut && x.date <= plusJours(x.champs.debut, 31) ? x.date : null);
 export const finDeMois = (/** @type {any} */ p) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p)) ? new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5)), 0)).toISOString().slice(0, 10) : null);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 

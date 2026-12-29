@@ -41,6 +41,10 @@ test('gérant : texte masqué, empreinte différente ou OCR : la date à sa plac
   for (const t of [HAVRE.replace(`02/04/${AN}`, `O2/04/${AN}`), HAVRE.replace('Libellé', 'Libelle'), HAVRE.replace('Période', 'Periode')]) assert.deepEqual(lire(t), {}, t);
 });
 
+test('gérant : texte gardé tronqué ou incomplet : rien (une seconde date coupée ne se verrait pas)', () => {
+  for (const garde of [{ tronque: true }, { complet: false }]) for (const t of [HAVRE, recap(`15/03/${AN}`)]) assert.deepEqual(lire(t, { garde }), {}, JSON.stringify(garde));
+});
+
 test('gérant : deux dates, date impossible, hors du mois de la période et du suivant, autre période imprimée : rien', () => {
   for (const t of [`${tete(`02/04/${AN}`)}${tete(`03/04/${AN}`)}`, `${tete(`02/04/${AN}`)}${recap(`15/03/${AN}`)}`, `${tete(`02/05/${AN}`, `01/04/${AN}`, `30/04/${AN}`)}${tete(`02/04/${AN}`)}`,
     tete(`30/02/${AN}`), tete(`31/04/${AN}`), tete(`28/02/${AN}`), tete(`01/05/${AN}`), tete(`02/04/${AN + 1}`), recap(`28/02/${AN}`), recap(`02/05/${AN}`),

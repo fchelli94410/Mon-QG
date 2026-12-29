@@ -65,8 +65,8 @@ export const dateLue = (d) => (dateOk(d) ? { pieceDate: d } : {});
  * @returns {{ pieceDate?: string }}
  */
 export function dateDuPapier(ref, docs, textes, periode) {
-  const d = ref ? documentDe(docs, (x) => x.id === ref.doc) : null, t = d ? ((textes || {})[String(empreinteDoc(d))] || {}).texte : null;
-  if (typeof t !== 'string' || docs.filter((/** @type {any} */ x) => x && x.id === d.id).length !== 1) return {};
+  const d = ref ? documentDe(docs, (x) => x.id === ref.doc) : null, g = d ? (textes || {})[String(empreinteDoc(d))] || {} : {}, t = g.texte;
+  if (typeof t !== 'string' || g.tronque === true || g.complet === false || docs.filter((/** @type {any} */ x) => x && x.id === d.id).length !== 1) return {};
   const texte = t.normalize('NFC'), rendus = [...texte.matchAll(COMPTE_RENDU)], dates = new Set([...rendus, ...texte.matchAll(RECAPITULATIF)].map((m) => iso(m[1]))), [seule] = dates;
   if (dates.size !== 1 || !dateDansPeriode(seule, periode, 1)) return {};
   return rendus.every((m) => iso(m[2]).slice(0, 7) === periode && iso(m[3]).slice(0, 7) === periode) ? { pieceDate: seule } : {};
