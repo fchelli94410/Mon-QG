@@ -1,0 +1,91 @@
+{
+ "lot": "boite-lue-1",
+ "code": "0f354f625bfd90e4e7cd1bbad905794b876c1ab0",
+ "cas": [
+  {
+   "cas": "Tri des mails programmé, boîte de la société joignable",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) ; nombres seulement"
+  },
+  {
+   "cas": "Lecture de la boîte en échec, illisible ou coupée",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : ok faux, erreur 500, page illisible, copie du dépôt ratée"
+  },
+  {
+   "cas": "Plus de 40 mails en attente depuis le 22/12",
+   "conforme": true,
+   "resultat": "tests/imap.test.js relancé, vert ; code de lecture inchangé"
+  },
+  {
+   "cas": "Lecture et tri demandent le même accès OneDrive",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : ordre des étapes ; perte possible d'un passage noté : lue dans le code, non essayée"
+  },
+  {
+   "cas": "Passage dirigé vers l'appli de secours, sans mot de passe de la boîte",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : « attente » sans avertissement ; tests/imap.test.js relancé, vert ; code de lecture inchangé"
+  },
+  {
+   "cas": "Contrôles de nuit rallumé un jour",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : une seule étape lit la boîte dans tous les robots"
+  },
+  {
+   "cas": "Pire durée du tri avec l'étape en plus",
+   "conforme": true,
+   "resultat": "tests/copie-orga.test.js et tests/reprise-robots.test.js, pires cas : verts à 10 minutes"
+  },
+  {
+   "cas": "Procédure de la base recopiée dans le dépôt",
+   "conforme": true,
+   "resultat": "empreinte du texte recopié égale à celle lue dans la vraie base le 29/12 (sans les espaces) ; tests/schema.test.js, « procédures : à part des fonctions » : vert"
+  },
+  {
+   "cas": "Procédure changée ou absente dans la base, ou nouvelle procédure non recopiée",
+   "conforme": true,
+   "resultat": "tests/journaux-publics-robots.test.js, « comparaison des fonctions de la base » et tests/schema.test.js : absente, changée ou nouvelle = écart ; verts"
+  },
+  {
+   "cas": "Alerte d'un robot arrêté exprès, raté avant l'arrêt et pas encore repassé",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js, « robot arrêté exprès, raté avant l'arrêt » : vert"
+  },
+  {
+   "cas": "Robot de la liste raté après l'arrêt, ou déjà repassé, ou suspension finie",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js, « raté après l'arrêt, déjà repassé, suspension finie, reprise illisible, date illisible, autre robot » : vert"
+  },
+  {
+   "cas": "Liste des robots repassés illisible",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js, « raté après l'arrêt, déjà repassé, suspension finie, reprise illisible, date illisible, autre robot » : vert"
+  },
+  {
+   "cas": "Robot « Bilan de nuit » dans la liste des arrêts et son alerte ouverte",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js, « jamais arrêté exprès : le bilan lui-même, un état qui dure, une ligne des tâches » : vert"
+  },
+  {
+   "cas": "Alerte rangée dans les tâches, sans date de dernier raté",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js, « jamais arrêté exprès : le bilan lui-même, un état qui dure, une ligne des tâches » : vert"
+  },
+  {
+   "cas": "Deux passages du tri en même temps (horaire et lancement à la main)",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : un seul groupe, sans coupure ; file de GitHub non essayée en vrai"
+  },
+  {
+   "cas": "Lecture sans réponse au bout de 70 secondes",
+   "conforme": true,
+   "resultat": "tests/reprise-robots.test.js, « boîtes en IMAP : lues par le tri, avant lui, et par lui seul » : vert, étape jouée pour de vrai (bash, faux Mon QG) : code 28, un seul appel, « pas de réponse à temps »"
+  },
+  {
+   "cas": "Écran des réglages de la boîte",
+   "conforme": true,
+   "resultat": "tests/reglages-r1.test.js, « REG5 » : vert"
+  }
+ ]
+}
