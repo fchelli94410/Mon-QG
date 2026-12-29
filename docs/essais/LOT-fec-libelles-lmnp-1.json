@@ -1,0 +1,56 @@
+{
+ "lot": "fec-libelles-lmnp-1",
+ "code": "7d8c73227fe6548c631552938cec2e2807523cee",
+ "cas": [
+  {
+   "cas": "Ligne d'un compte de banque de passage 512 de la location meublée",
+   "conforme": true,
+   "resultat": "Libellé « Banque Zorglub » lu sur le journal inventé de la banque, dit libelle-propre ×2, aucune erreur de libellé"
+  },
+  {
+   "cas": "Ligne d'un compte d'intermédiaire 467 (gérant, plateforme, conciergerie)",
+   "conforme": true,
+   "resultat": "Libellé « Journal X - cle-z » (journal des intermédiaires inventé et clé), dit libelle-propre"
+  },
+  {
+   "cas": "Ligne du compte de la carte à débit différé",
+   "conforme": true,
+   "resultat": "Libellé « Carte Zorg » (journal carte inventé), dit libelle-propre"
+  },
+  {
+   "cas": "Ligne du compte d'attente 471000 ou du virement interne 580000 de la location meublée",
+   "conforme": true,
+   "resultat": "471000 et 580000 de la config : libelle-pcg ×2, aucune compte-sans-libelle ; rangerLmnp passe libelles_pcg (tests/compta-lmnp-fec-controle.test.js cas 1 et 7)"
+  },
+  {
+   "cas": "Ligne d'un compte du cabinet (charges, produits, immobilisations, emprunts, 108) sans libellé au FEC N-1 rangé",
+   "conforme": true,
+   "resultat": "606100 et 108000 sans libellé N-1 : compte-sans-libelle ×2, inchangé"
+  },
+  {
+   "cas": "Banque de config sans journal ou journal sans libellé, intermédiaire sans clé lisible, deux comptes propres de même numéro avec des libellés différents",
+   "conforme": true,
+   "resultat": "Banque sans journal, journal au libellé en espaces, même numéro avec deux libellés, clé d'intermédiaire vide, journal des intermédiaires sans libellé : aucun libellé propre, libelle-a-verifier comme avant"
+  },
+  {
+   "cas": "Sociétés (FCI, Chelsy) : pas de libelles_propres dans leur config de forme",
+   "conforme": true,
+   "resultat": "config.entites FCI et CHELSY : aucun libelles_propres"
+  },
+  {
+   "cas": "libelles_propres mal formé (pas un objet, numéro non numérique, libellé vide)",
+   "conforme": true,
+   "resultat": "tableau, texte, numéro non numérique, libellé vide, en espaces, nombre, null : libelles-propres-illisibles, aucun libelle-propre"
+  },
+  {
+   "cas": "Libellé propre et libellé du FEC N-1 pour le même numéro",
+   "conforme": true,
+   "resultat": "Libellé propre gagne ; FEC N-1 lu autre : alerte libelles-differents ; même libellé aux espaces et à la casse près : aucune alerte"
+  },
+  {
+   "cas": "Compte non_rattache (sous-compte du 108 créé par la config)",
+   "conforme": true,
+   "resultat": "108900 (non_rattache de la vraie config) absent des libellés propres"
+  }
+ ]
+}
