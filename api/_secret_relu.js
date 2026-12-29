@@ -3,7 +3,7 @@
 //  1. une LIGNE de texte relue, exacte au signe près, d'au moins LONGUEUR_MIN signes, dont l'empreinte est dans la liste ; la ligne
 //     seule doit donner le même passage (un mot-clé sur la ligne d'avant compte toujours) ; jamais un jeton ni une clé ;
 //  2. un fichier compressé (gzip) écrit en un seul bloc base64, qui se décompresse en entier : un mot-clé y tombe par hasard ;
-//  3. le repère de suivi des dossiers de Microsoft (adresse exacte, chemin fini par /delta).
+//  3. le repère de suivi des dossiers de Microsoft (la case entière est cette adresse, rien de plus).
 // La liste est en base (qg_etat, fermée au public), sous une clé qui porte l'empreinte de son texte, avec un aléa ; le dépôt ne porte
 // que cette empreinte (config/secrets-relus.json). Liste absente, changée ou illisible = vide : tout est compté.
 // Ajouter une ligne : la relire (dans le doute, ne pas l'ajouter), preparerListe() sur TOUTE la liste, ranger { texte } en base sous
@@ -15,7 +15,7 @@ import { passagesProbables, secretsProbables } from './_secret.js';
 
 /** @typedef {{ alea: string, lignes: Set<string> }} Relus */
 export const LONGUEUR_MIN = 40;
-const PREFIXE = 'zz:textes-relus', RE_SHA = /^[0-9a-f]{64}$/, CLAIR_MAX = 60_000_000, ADRESSE_MAX = 4000; // 18 millions d'octets en clair le 29/12/2026
+const PREFIXE = 'zz:textes-relus', RE_SHA = /^[0-9a-f]{64}$/, CLAIR_MAX = 60_000_000; // 18 millions d'octets en clair le 29/12/2026
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const marque = (/** @type {string} */ alea, /** @type {string} */ empreinteLigne) => sha(`${alea}\n${empreinteLigne}`);
 /** @returns {Relus} */
@@ -63,43 +63,29 @@ function blocCompresse(s) {
   const b = Buffer.from(s, 'base64');
   try { const r = /** @type {any} */ (gunzipSync(b, /** @type {any} */ ({ info: true, maxOutputLength: CLAIR_MAX }))); return r.engine.bytesWritten === b.length; } catch { return false; }
 }
-/** Le passage est-il le « token » d'une adresse de suivi des dossiers ? Adresse cherchée à ADRESSE_MAX signes au plus autour du
- * passage : une page de plusieurs millions de signes ne coûte rien de plus. @param {string} s @param {{ debut: number, fin: number }} p */
-function repereDossiers(s, p) {
-  if (!/[?&]token=$/.test(s.slice(Math.max(0, p.debut - 7), p.debut))) return false;
-  const avant = /[^\s"'<>]*$/.exec(s.slice(Math.max(0, p.debut - 200), p.debut)), apres = /^[^\s"'<>]*/.exec(s.slice(p.fin, p.fin + ADRESSE_MAX));
-  if (String(avant).length === 200) return false; // début de l'adresse pas vu : comptée
-  const u = String(avant) + s.slice(p.debut, p.fin) + String(apres);
-  if (!u.startsWith('https://graph.microsoft.com/') || /[\\#]/.test(u)) return false; // ce début fixe l'hôte : ni compte, ni port
-  try {
-    const a = new URL(u), t = a.searchParams.getAll('token');
-    return a.pathname.endsWith('/delta') && t.length === 1 && t[0].length >= LONGUEUR_MIN;
-  } catch { return false; }
-}
-/** Motifs d'un texte pour l'alerte : `comptes`, et `relus` (seulement dans des lignes relues). Une erreur ici ne casse jamais la
- * sauvegarde : tout est compté. @param {string} s @param {Relus} relus @returns {{ comptes: string[], relus: string[] }} */
+/** Repère de suivi des dossiers : la case entière est cette adresse, rien d'autre (alphabet fermé, aucun signe codé). */
+const RE_REPERE = new RegExp(`^https://graph\\.microsoft\\.com/v1\\.0/[A-Za-z0-9/]+/delta\\?(?:\\$select=[A-Za-z,]+&)?token=[A-Za-z0-9_-]{${LONGUEUR_MIN},}$`);
+/** Motifs d'un texte pour l'alerte : `comptes`, et `relus` (seulement dans des lignes relues). @param {string} s @param {Relus} relus
+ * @returns {{ comptes: string[], relus: string[] }} */
 export function motifsCase(s, relus) {
   const passages = passagesProbables(s), comptes = new Set(), vus = new Set();
   if (!passages.length) return { comptes: [], relus: [] };
-  try {
-    const bloc = passages.some((p) => !p.forme) && blocCompresse(s), lignes = new Map();
-    for (const p of passages) {
-      if (p.forme ? p.motif === 'paramètre d’adresse sensible' && repereDossiers(s, p) : bloc) continue;
-      (!p.forme && ligneRelue(s, p, relus, lignes) ? vus : comptes).add(p.motif);
-    }
-    return { comptes: [...comptes], relus: [...vus] };
-  } catch { return { comptes: [...new Set(passages.map((p) => p.motif))], relus: [] }; }
-}
-/** @param {string} s @param {{ debut: number, fin: number }} p @param {Relus} liste
- * @param {Map<number, { debut: number, fin: number }[]>} lignes passages de chaque ligne déjà jugée (vide : pas relue) */
-function ligneRelue(s, p, liste, lignes) {
-  if (!liste.lignes.size) return false;
-  const debut = s.lastIndexOf('\n', p.debut - 1) + 1;
-  let l = lignes.get(debut);
-  if (!l) {
-    const n = s.indexOf('\n', p.debut), t = s.slice(debut, n < 0 ? s.length : n);
-    l = t.length >= LONGUEUR_MIN && liste.lignes.has(marque(liste.alea, sha(t))) ? passagesProbables(t) : [];
-    lignes.set(debut, l);
+  const bloc = passages.some((p) => !p.forme) && blocCompresse(s), repere = RE_REPERE.test(s), relue = lignesRelues(s, relus);
+  for (const p of passages) {
+    if (p.forme ? repere && p.motif === 'paramètre d’adresse sensible' : bloc) continue;
+    (!p.forme && relue(p) ? vus : comptes).add(p.motif);
   }
-  return l.some((x) => x.debut === p.debut - debut && x.fin === p.fin - debut);
+  return { comptes: [...comptes], relus: [...vus] };
+}
+/** Le passage est-il celui que donne, seule, une ligne relue ? Chaque ligne est jugée une fois. @param {string} s @param {Relus} liste
+ * @returns {(p: { debut: number, fin: number }) => boolean} */
+function lignesRelues(s, liste) {
+  if (!liste.lignes.size) return () => false;
+  /** @type {Set<string>} */ const connus = new Set();
+  let debut = 0;
+  for (const l of s.split('\n')) {
+    if (l.length >= LONGUEUR_MIN && liste.lignes.has(marque(liste.alea, sha(l)))) for (const x of passagesProbables(l)) connus.add(`${debut + x.debut} ${debut + x.fin}`);
+    debut += l.length + 1;
+  }
+  return (p) => connus.has(`${p.debut} ${p.fin}`);
 }

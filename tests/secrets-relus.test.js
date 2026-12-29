@@ -25,7 +25,7 @@ const comptees = (/** @type {any} */ v, /** @type {any} */ r) => casesSecretes(v
 const JWT = 'eyJ' + 'hbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlLWludmVudGVl', CLE = 'sk-' + 'inventee0123456789abcdefgh';
 const SECRETS = ['mot de passe : soleil94', 'mdp Hunter2xyz', 'Le mot de passe Free est Hunter2xyz', 'mot de passe\nsoleil94', 'mot de passe :\r\nsoleil94', 'digicode 4B7291', 'code PIN 4821', 'code : 482155', 'mdp=' + 'a1'.repeat(900),
   'https://x.fr/mdp/' + 'Soleil94'.repeat(200), 'carte 4111 1111 1111 1111', 'CB Visa, cvv 123', JWT, CLE, `Bearer ${'Ab3'.repeat(10)}`, '-----BEGIN ' + 'PRIVATE KEY-----\nMIIinvente\nAAAA\n-----END PRIVATE KEY-----',
-  JSON.stringify({ api_key: 'abc123def456' }), 'https://x.fr/?access_token=Hunter2xyz', 'mot de passe correct horse battery staple', 'code wifi maison tigre rouge'];
+  JSON.stringify({ ['api_' + 'key']: 'abc123' + 'def456' }), 'https://x.fr/?access_token=Hunter2xyz', 'mot de passe correct horse battery staple', 'code wifi maison tigre rouge'];
 
 test('la ligne relue et les textes d’essai sont bien comptés sans la liste (sinon l’essai ne prouve rien)', () => {
   for (const t of [RELUE, AUTRE]) { assert.ok(t.length >= LONGUEUR_MIN); assert.ok(secretsProbables(t).length, t); assert.equal(comptees(t, aucune()).length, 1); }
@@ -53,7 +53,7 @@ test('mot-clé sur la ligne d’avant, puis une ligne relue qui a déjà son pro
   const t = `mot de passe :\n${RELUE}`; assert.ok(secretsProbables(t).length); assert.equal(comptees(t, de(RELUE)).length, 1);
 });
 test('jeton ou clé dans une ligne relue : toujours compté ; faux numéro de carte : relu', () => {
-  for (const s of [JWT, CLE, 'https://x.fr/?access_token=Hunter2xyz', JSON.stringify({ api_key: 'abc123def456' })]) { const l = `Une ligne assez longue pour la liste, avec ${s}`; assert.equal(comptees(l, de(l)).length, 1, l); }
+  for (const s of [JWT, CLE, 'https://x.fr/?access_token=Hunter2xyz', JSON.stringify({ ['api_' + 'key']: 'abc123' + 'def456' })]) { const l = `Une ligne assez longue pour la liste, avec ${s}`; assert.equal(comptees(l, de(l)).length, 1, l); }
   const c = 'Référence du dossier cb 4111111111111111 imprimée au bas de la page'; assert.deepEqual(secretsProbables(c), ['numéro de carte']); assert.equal(comptees(c, de(c)).length, 0);
 });
 test('ligne trop courte : refusée à la préparation, sans effet même si elle est dans la liste', () => {
@@ -79,15 +79,17 @@ test('jeton ou clé dans un vrai fichier compressé : compté, seul le mot-clé 
 });
 test('très gros textes : jugés vite, sans erreur, comptés', () => {
   const t = 'Zz' + 'a1B2_c3-'.repeat(8), R = de(RELUE), debut = Date.now();
-  for (const g of [`${'<a href="x"> '.repeat(80_000)}https://x.fr/?token=${t}`, Array.from({ length: 4000 }, (_, i) => `https://x.fr/${i}?token=${t}`).join(' '), 'mdp Hunter2xyz ; '.repeat(200)]) assert.ok(motifsCase(g, R).comptes.length);
+  const longue = 'code : 482155, '.repeat(64_000);
+  for (const g of [longue, `${'<a href="x"> '.repeat(80_000)}https://x.fr/?token=${t}`, Array.from({ length: 4000 }, (_, i) => `https://x.fr/${i}?token=${t}`).join(' '), 'mdp Hunter2xyz ; '.repeat(200)]) assert.ok(motifsCase(g, R).comptes.length);
   assert.ok(Date.now() - debut < 8000, `${Date.now() - debut} ms`);
 });
 test('repère de suivi des dossiers : pas compté ; toute autre adresse : comptée', () => {
   const t = 'Zz' + 'a1B2_c3-'.repeat(8), bon = `https://graph.microsoft.com/v1.0/me/drive/root/delta?token=${t}`, R = aucune();
   assert.ok(secretsProbables(bon).length); assert.equal(comptees({ suite: bon }, R).length, 0);
-  for (const u of [`https://graph.microsoft.com.x.fr/v1.0/me/drive/root/delta?token=${t}`, `https://graph.microsoft.com@x.fr/root/delta?token=${t}`, `https://qui@graph.microsoft.com/root/delta?token=${t}`, `https://graph.microsoft.com:8443/root/delta?token=${t}`,
-    `http://graph.microsoft.com/root/delta?token=${t}`, `https://graph.microsoft.com/root/liste?token=${t}`, `https://graph.microsoft.com/x?a=/delta&token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/root/delta?token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/${'a'.repeat(200 - 'https://graph.microsoft.com//delta?token='.length)}/delta?token=${t}`, `${bon}&token=${t}`,
-    `${bon}&access_token=${t}`, 'https://graph.microsoft.com/root/delta?token=Hunter2xyz', `https://graph.microsoft.com\\root/delta?token=${t}`, `${bon}&sig=abc`, `https://graph.microsoft.com/root/delta?token=${JWT}`]) assert.equal(comptees({ u }, R).length, 1, u);
+  assert.equal(comptees({ suite: bon.replace('?', '?$select=id,name,parentReference&') }, R).length, 0, 'forme vue en base');
+  for (const u of [`https://graph.microsoft.com.x.fr/v1.0/me/drive/root/delta?token=${t}`, `https://graph.microsoft.com@x.fr/v1.0/root/delta?token=${t}`, `https://qui@graph.microsoft.com/v1.0/root/delta?token=${t}`, `https://graph.microsoft.com:8443/v1.0/root/delta?token=${t}`,
+    `http://graph.microsoft.com/v1.0/root/delta?token=${t}`, `https://graph.microsoft.com/v1.0/root/liste?token=${t}`, `https://graph.microsoft.com/v1.0/x?a=/delta&token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/v1.0/root/delta?token=${t}`, `https://x.fr/?u=https://graph.microsoft.com/${'a'.repeat(200 - 'https://graph.microsoft.com//delta?token='.length)}/delta?token=${t}`, `${bon}&token=${t}`,
+    `${bon}&access_token=${t}`, 'https://graph.microsoft.com/v1.0/root/delta?token=Hunter2xyz', `https://graph.microsoft.com\\v1.0/root/delta?token=${t}`, `${bon}&sig=abc`, `${bon}%26password%3DSoleil94`, `${bon}&%74oken=Soleil94`, `voir ${bon}`, `https://graph.microsoft.com/v1.0/x?password=Soleil94&u=/delta?token=${t}`, `${bon}/${CLE}`, `${bon}\nmdp Soleil94`, `https://graph.microsoft.com/v1.0/root/delta?token=${JWT}`]) assert.equal(comptees({ u }, R).length, 1, u);
 });
 test('noms de champs, réglages et tables copiées telles quelles : comme avant', async () => {
   const l = 'note PIN 4821, un nom de champ assez long pour entrer dans la liste', R = de(l, RELUE);
