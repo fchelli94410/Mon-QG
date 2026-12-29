@@ -222,7 +222,7 @@ test('32-8 CHELSY : pas d\'entrée achats, classement identique hors version', (
   assert.ok(!JSON.stringify(net2(a)).includes('lien à confirmer : numéro cité'));
 });
 
-test('32-8 versions : ca3-entite-8 et banque-entite-15', () => {
-  assert.equal(VERSION_CA3, 'ca3-entite-8');
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-15');
+test('32-8 versions (portées par FCI-32-9) : ca3-entite-9 et banque-entite-16', () => {
+  assert.equal(VERSION_CA3, 'ca3-entite-9');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-16');
 });

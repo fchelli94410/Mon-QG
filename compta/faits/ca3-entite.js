@@ -15,7 +15,7 @@
 // de sa part lue (lignes manquantes écrites dans « manque »), périodicité reconstituée d'après les prélèvements « 3310CA3 »
 // (« a-comparer », jamais prouvée), paiements rattachés par le mois du motif, dernier trimestre lu dans le classement de l'exercice
 // suivant, contrôle annuel au centime (collectée − déductible − crédit d'ouverture + crédit final = prélèvements rattachés).
-export const VERSION_CA3 = 'ca3-entite-8'; // lot FCI-32-8 : raison du classement reprise pour l'encaissement non relié et le débit d'achat non relié (ca3-entite-7 : lot FCI-32-5 : totaux comparés aux cases 374 et 378 de la liasse lue (écart, causes possibles sans montant), raison « OD du cabinet » sans cause retirée (ca3-entite-6 : lot FCI-32-hc-3 ; ca3-entite-5 : lot FCI-32-od-3 ; ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2))
+export const VERSION_CA3 = 'ca3-entite-9'; // lot FCI-32-9 : loyer hors champ dont la raison du classement porte la partie « avenant signé rangé en base » (partieAvenant) : reprise au lieu de « <pièce> en attente » ; ca3-entite-8 : lot FCI-32-8 : raison du classement reprise pour l'encaissement non relié et le débit d'achat non relié (ca3-entite-7 : lot FCI-32-5 : totaux comparés aux cases 374 et 378 de la liasse lue (écart, causes possibles sans montant), raison « OD du cabinet » sans cause retirée (ca3-entite-6 : lot FCI-32-hc-3 ; ca3-entite-5 : lot FCI-32-od-3 ; ca3-entite-4 : lot FCI-32-achats-2 ; ca3-entite-3 : lot FCI-32-4 ; ca3-entite-2 : lot FCI-32-2))
 // Lot FCI-32-achats-2 (fiche docs/lancements/LOT-FCI-32-achats-2.json, avis « pro ») : familles de l'entrée « achats » (e.achats.familles)
 // reliées à une ou plusieurs factures d'achat (preuve « clé1 clé2 … », clés de faits sans doublon) : TVA imprimée de CHAQUE facture
 // additionnée, chacune une fois, à la date du débit seulement si la mention « encaissements » est lue ET la nature « services » prouvée
@@ -23,7 +23,7 @@ export const VERSION_CA3 = 'ca3-entite-8'; // lot FCI-32-8 : raison du classemen
 // sinon toute la ligne dans « manque » avec la raison (CGI art. 269-2-a et c, 271-I-2). Famille 2 (preuve « clé doc ») inchangée.
 import { createHash } from 'node:crypto';
 import { moisDuVirement, RAISONS_FRAIS } from './frais-entite.js';
-import { nette, MOTIF_EN_FACE } from './banque-entite.js';
+import { nette, MOTIF_EN_FACE, partieAvenant } from './banque-entite.js';
 import { RAISONS_ACHATS, RAISON_MAX } from './achats-entite.js';
 // Lot FCI-32-8 (fiche docs/lancements/LOT-FCI-32-8.json, avis « pro ») : la raison du classement (colonne « raison ») est reprise, sans
 // rien en retirer, pour un encaissement non relié (« encaissement non relié : <raison> ») et un débit d'achat non relié (« débit non
@@ -281,7 +281,7 @@ export function calculerCa3(e) {
       } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) {
         const h = l.montant < 0 ? horsChamp.get(l.famille) : undefined;
         if (h) {
-          manqueD(l, `${TEXTES_HC.prefixe} : ${h.nature} (${h.texte}), ${h.piece || 'pièce'} en attente`);
+          manqueD(l, `${TEXTES_HC.prefixe} : ${h.nature} (${h.texte}), ${partieAvenant(l.raison) || `${h.piece || 'pièce'} en attente`}`); // lot FCI-32-9 : partie avenant de la raison du classement (motif ancré), sinon pièce en attente
           hc.push({ id: l.id, date: l.date, famille: l.famille, nature: h.nature, texte: h.texte, libelle: h.libelle, statut: 'non-prouve', preuve: null });
         } else if (notesFrais !== null && l.famille === notesFrais && l.montant < 0) manqueD(l, raisonNoteFrais(l));
         else manqueD(l, RAISONS_CA3.debit);

@@ -41,7 +41,7 @@ const STATUTS_V4 = { cases: Array(4).fill(['a-comparer', 'a-comparer', 'a-prouve
 const statuts = (r) => ({ cases: r.trimestres.map((q) => CASES.map((c) => q.cases[c].statut)), totaux: [r.totaux.collectee.statut, r.totaux.deductible.statut], ctl: r.controle_annuel.statut });
 
 test('OD3-1 : version 5 ; statuts de toutes les cases identiques à ca3-entite-4, grand livre lu, non lu ou en doute (test bloquant)', () => {
-  assert.equal(VERSION_CA3, 'ca3-entite-8');
+  assert.equal(VERSION_CA3, 'ca3-entite-9');
   for (const cabinet of [undefined, { etat: 'non-lu' }, { etat: 'doute', raison: 'inventé' }]) assert.deepEqual(statuts(calculerCa3(base({ cabinet }))), STATUTS_V4);
   // lot FCI-32-5 (changements_methode tva-od-cabinet-sans-regul) : grand livre lu, trimestre sans OD hors liquidation ni autre manque :
   // déductible « a-comparer » (plus la raison sans cause), jamais « prouvée » ; le T2 garde son débit à prouver, le T4 son OD hors liquidation
@@ -274,7 +274,7 @@ test('OD3-20 : rangerTvaEntite : grand livre absent, en double ou d\'une autre v
   const lu = await essai({ cle: 'g', valeur: { version_code: VERSIONS.gl, docs: [D], ecritures: { egaux: EGAUX } } });
   assert.equal(lu.comparaison_cabinet.etat, 'lu');
   assert.equal(lu.comparaison_cabinet.source, 'g');
-  assert.equal(lu.version_code, 'ca3-entite-8');
+  assert.equal(lu.version_code, 'ca3-entite-9');
 });
 
 test('OD3-21 : config FCI : code de liquidation, liste des comptes et trois textes ; plus de texte brut odCabinet', () => {
