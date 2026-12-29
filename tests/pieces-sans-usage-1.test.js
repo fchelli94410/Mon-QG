@@ -32,8 +32,8 @@ const LISTE = (reliees, lignes = []) => ({ version: VERSION_PAPIERS_LUS, lu_le: 
 // la liste garde toujours une ligne de l'ancien tableau : un achat de la société, sans pièce
 const N = L(90, -707, { date: '2031-02-01' }), UN = U(N), NEUTRE = { ...tete(UN), nature: 'hors-location', pieces: [] };
 /** un achat de 34,90 € relié ; ps : ses pièces, r : champs de la liste, credit : remboursement listé, avec : [ligne, unité, verdict] hors de la liste */
-const une = ({ ps = [PC(1, 3490)], montant = -3490, r = {}, u = {}, v = {}, vs = null, credit = null, rc = {}, vc = {}, avec = [], o = {}, base = null, part = 0, l1 = {} } = {}) => {
-  const l = L(1, montant, l1), a = U(l, { statut: 'piece-reliee', raison: null, pieces: ps.map((p) => p.cle), ...u }, part), c = credit ? L(2, credit.montant, { date: '2031-03-20', ...credit }) : null, uc = c ? U(c) : null;
+const une = ({ ps = [PC(1, 3490)], montant = -3490, r = {}, u = {}, v = {}, vs = null, credit = null, rc = {}, vc = {}, avec = [], o = {}, base = null, l1 = {} } = {}) => {
+  const l = L(1, montant, l1), a = U(l, { statut: 'piece-reliee', raison: null, pieces: ps.map((p) => p.cle), ...u }), c = credit ? L(2, credit.montant, { date: '2031-03-20', ...credit }) : null, uc = c ? U(c) : null;
   const banque = [N, l, ...(c ? [c] : []), ...avec.map((x) => x[0])], us = [UN, a, ...(uc ? [uc] : []), ...avec.map((x) => x[1])];
   const brute = LISTE(base === null ? [R(a, ps, { ...(uc ? { remboursement: { ...tete(uc), papier: 'mail de la commande', ...rc } } : {}), ...r })] : base(a, uc)), liste = lirePapiersLus(brute, AN);
   const verdicts = parLigne([V(UN), ...(vs || [VR(a, ps, v)]).map((x) => ({ ligne: a.id, ...x })), ...(uc ? [V(uc, vc)] : []), ...avec.map((x) => x[2] || V(x[1]))]);
@@ -83,7 +83,7 @@ test('pièce changée depuis la lecture, champ par champ, disparue ou en double 
 
 test('seconde pièce d\'un autre exercice, d\'une autre devise, non vérifiée ou illisible : refusée, même si la première est arrêtée pour sa nature', () => {
   const p = PC(1, 1490, { theme: 'autre' });
-  for (const [o, code] of [[{ date: '2030-12-30' }, 'autre-annee'], [{ date: null }, 'autre-annee'], [{ devise: 'USD' }, 'papier-douteux'], [{ devise: null }, 'papier-douteux'], [{ montant_verifie: false }, 'papier-douteux'], [{ montant_verifie: false, montant_ocr: true }, 'papier-douteux'], [{ remarque: 'total illisible, à vérifier' }, 'papier-douteux'], [{ remarque: 'remboursement partiel' }, 'papier-douteux']]) {
+  for (const [o, code] of [[{ date: '2030-12-30' }, 'autre-annee'], [{ date: null }, 'autre-annee'], [{ devise: 'USD' }, 'papier-douteux'], [{ devise: null }, 'papier-douteux'], [{ montant_verifie: false }, 'papier-douteux'], [{ montant_verifie: false, montant_ocr: true }, 'papier-douteux'], [{ remarque: 'total illisible, à vérifier' }, 'papier-douteux'], [{ remarque: 'remboursement partiel' }, 'papier-douteux'], [{ remarque: 'note de crédit' }, 'papier-douteux']]) {
     refusee(une({ ps: [p, PC(2, 2000, o)] }), code); refusee(une({ ps: [PC(2, 2000, o), p] }), code);
   }
 });
@@ -91,6 +91,7 @@ test('seconde pièce d\'un autre exercice, d\'une autre devise, non vérifiée o
 test('montant lu par OCR : admis seulement si la banque le confirme, pour une seule pièce', () => {
   const ps = [PC(1, 3490, { montant_verifie: false, montant_ocr: true })];
   admise(une({ ps, v: { montant_ocr: true, ocr_confirme_banque: true } })); refusee(une({ ps, v: { montant_ocr: true } }), 'recherche-a-refaire'); refusee(une({ ps }), 'papier-douteux');
+  refusee(une({ ps: [PC(1, 1490), PC(2, 2000, { montant_verifie: false, montant_ocr: true })], v: { montant_ocr: true, ocr_confirme_banque: true } }), 'papier-douteux');
 });
 
 test('avoir, énergie, eau, assurance, copropriété, impôt, conciergerie : jamais cachés au 108', () => {
@@ -120,6 +121,16 @@ test('remboursement partiel de la même commande, listé avec sa sortie : débit
   const r = une({ credit: { montant: 1500 } }); admise(r);
   assert.deepEqual([r.y.compte, r.y.credit, r.y.statut, r.y.raison], [EXPLOITANT, 1500, 'a-prouver', `${SANS_USAGE} ; ${REMBOURSE}`]);
   assert.deepEqual(r.s.papiers_lus.relies, { nombre: 2, debit: 3490, credit: 1500 }); assert.equal(r.j.balance[ATTENTE], undefined);
+});
+
+test('achat relié payé par carte : à sa date d\'achat, compté parmi les lignes reliées ; achat de l\'année d\'avant : refusé', () => {
+  const carte = (achat) => {
+    const l = L(1, -5000, { libelle: 'CARTE', date: '2031-03-31' }), p = PC(1, 3490), a = U(l, { montant: -3490, date_achat: achat, statut: 'piece-reliee', pieces: [p.cle] }, 1), b = U(l, { montant: -1510, date_achat: '2031-03-05' }, 2), us = [UN, a, b];
+    return { a, j: journalLmnp({ an: AN, banque: [N, l], classement: us, cfgClassement: CFGC, cfg: CFG, ouvertures: AN_VIDE, od: [], biensQuotePart: ['b2'], biensConnus: BIENS, pieces: [p], verdicts: parLigne([V(UN), VR(a, [p]), V(b)]), decisions: null, libelles: libs(us), papiersLus: lirePapiersLus(LISTE([R(a, [p])]), AN) }) };
+  };
+  const r = carte('2031-03-06'), e = r.j.ecritures.find((x) => x.source === r.a.id); assert.equal(r.j.erreur, undefined); assert.equal(e.date, '2031-03-06'); assert.deepEqual(e.lignes.filter((x) => x.compte === EXPLOITANT).map((x) => x.debit), [3490]);
+  assert.deepEqual(r.j.compteurs.pieces_reliees, { total: 1, comptes: {}, attente: { [SANS_USAGE]: 1 } });
+  assert.deepEqual(carte('2030-12-30').j.sans_justificatif.papiers_lus.refusees.map((x) => x.code), ['autre-annee']);
 });
 
 test('remboursement partiel hors de la liste : reste au compte d\'attente, la sortie est admise (limite dite)', () => {
@@ -159,6 +170,13 @@ test('paire de l\'ancien tableau quand une autre dépense du même montant préc
   const paire = [P(ua), P(ub, { annule: ua.id })], j = ancien(paire, [a, b, d], [ua, ub, charge]);
   assert.deepEqual(j.sans_justificatif.papiers_lus.refusees.map((x) => x.code).sort(), ['autre-depense-possible', 'paire-refusee']); assert.equal(jambe(j, b).compte, ATTENTE);
   assert.deepEqual(ancien(paire, [a, b], [ua, ub]).sans_justificatif.papiers_lus.refusees, []);
+  // toute autre dépense compte, quel que soit son rangement ; seul un virement entre comptes suivis ne compte pas
+  const codes = (o, l = d) => ancien(paire, [a, b, l], [ua, ub, U(l, o)]).sans_justificatif.papiers_lus.refusees.length;
+  for (const o of [{ type: 'intermediaire' }, { type: 'pret' }, { type: 'perso', statut: 'perso' }, { statut: 'annulee' }, { statut: 'hors-lmnp' }, {}]) assert.equal(codes(o), 2, JSON.stringify(o));
+  assert.equal(codes({ type: 'interne' }), 0);
+  const avant = (n) => ({ ...d, date: new Date(Date.parse(b.date) - n * 86400000).toISOString().slice(0, 10) }); // délai : au jour près
+  const tot = L(2, 3490, { date: '2031-06-20' }), ut = U(tot), loin = (n) => { const x = { ...d, date: new Date(Date.parse(tot.date) - n * 86400000).toISOString().slice(0, 10) }, m = L(1, -3490, { date: '2031-06-10' }), um = U(m); return ancien([P(um), P(ut, { annule: um.id })], [m, tot, x], [um, ut, U(x)]).sans_justificatif.papiers_lus.refusees.length; };
+  assert.equal(codes({}, avant(0)), 2); assert.equal(loin(DELAI), 2); assert.equal(loin(DELAI + 1), 0);
   const c = L(4, 3490, { date: '2031-03-21' }), uc = U(c); assert.deepEqual(ancien([...paire, P(ud), P(uc, { annule: ud.id })], [a, b, c, d], [ua, ub, uc, ud]).sans_justificatif.papiers_lus.refusees, []);
   const w = { ...b, compte: 'B' }, uw = U(w), propre = { nature: 'virement-propre' }; assert.deepEqual(ancien([P(ua, propre), P(uw, { ...propre, annule: ua.id })], [a, w, d], [ua, uw, charge]).sans_justificatif.papiers_lus.refusees, []);
 });
@@ -168,6 +186,11 @@ test('refus en chaîne : une paire refusée fait refuser le crédit d\'une autre
   const p1 = [P(ua), P(ub, { annule: ua.id })], p2 = [P(ud, { libelle: 'autre' }), P(uc, { annule: ud.id })], vu = (ls) => Object.fromEntries(ancien(ls, [a, b, c, d], us).sans_justificatif.papiers_lus.refusees.map((x) => [x.ligne, x.code]));
   const attendu = { [ud.id]: 'ligne-changee', [uc.id]: 'paire-refusee', [ub.id]: 'autre-depense-possible', [ua.id]: 'paire-refusee' };
   assert.deepEqual(vu([...p1, ...p2]), attendu); assert.deepEqual(vu([...p2, ...p1].reverse()), attendu);
+  // chaîne à trois : une dépense hors de la liste refuse la paire 1 (vue par elle seule), qui refuse la paire 2
+  const x = (rang, date, m = -3490) => L(rang, m, { date }), h = x(20, '2031-02-01'), s1 = x(21, '2031-03-01'), k1 = x(22, '2031-04-01', 3490), s2 = x(23, '2031-06-20'), k2 = x(24, '2031-05-25', 3490), s0 = x(25, '2031-05-20');
+  const ls = [h, s1, k1, s0, k2, s2], [uh, u1, w1, u0, w2, u2] = ls.map((l) => U(l)), q1 = [P(u1), P(w1, { annule: u1.id })], q2 = [P(u0), P(w2, { annule: u0.id })];
+  const trois = (l) => Object.fromEntries(ancien(l, ls, [uh, u1, w1, u0, w2, u2]).sans_justificatif.papiers_lus.refusees.map((y) => [y.ligne, y.code])), chaine = { [w1.id]: 'autre-depense-possible', [u1.id]: 'paire-refusee', [w2.id]: 'autre-depense-possible', [u0.id]: 'paire-refusee' };
+  assert.deepEqual(trois([...q1, ...q2]), chaine); assert.deepEqual(trois([...q2, ...q1]), chaine);
 });
 
 test('mauvais tableau : ligne reliée dans l\'ancien, ligne sans pièce dans le nouveau : refusées ; même ligne dans les deux : liste refusée en entier', () => {

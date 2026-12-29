@@ -4,7 +4,7 @@
 // ou aucune : jamais une recette ni une charge en trop cachée. Le jugement d'une ligne se fait avant l'écriture, ici, une seule fois.
 // Lot pieces-sans-usage-1 (29/12/2026) : second tableau « reliees », lignes déjà reliées à leurs pièces et arrêtées par un doute sur l'usage ; un
 // remboursement partiel n'y entre qu'avec sa sortie. La charge gagne toujours ; un motif technique n'ouvre jamais le compte de l'exploitant.
-// Pas vus : remboursement partiel hors de la liste, plus tardif que le délai réglé, sur un compte non suivi, ou rangé par une règle (loyer, prêt, virement) ; la nature écrite dans la liste est lue à la main.
+// Pas vus : dépense de l'exercice précédent qu'un crédit de janvier rembourserait ; période imprimée sur la pièce ; remboursement partiel hors de la liste, plus tardif que le délai réglé, sur un compte non suivi, ou rangé par une règle (loyer, prêt, virement) ; la nature écrite dans la liste est lue à la main.
 // Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-papiers-lus-1.json et LOT-pieces-sans-usage-1.json.
 
 import { DOUTES_USAGE, jugerPiece, porteMot } from './compte-piece.js';
@@ -24,7 +24,7 @@ export const NATURES_RELIEES = Object.freeze(['equipement', 'mobilier', 'menage'
 /** champs de la pièce recopiés à la lecture : un seul changé = pièce à relire */
 export const CHAMPS_PIECE = Object.freeze(['domaine', 'type', 'theme', 'vendeur', 'date', 'montant', 'devise', 'bien', 'bien_du_dossier', 'remarque']);
 /** mots de la remarque qui disent autre chose qu'un doute sur l'usage */
-const REMARQUE_REFUSEE = ['illisible', 'avoir', 'avoirs', 'remboursement', 'remboursé', 'remboursée'];
+const REMARQUE_REFUSEE = ['illisible', 'illisibles', 'avoir', 'avoirs', 'note de crédit', 'remboursement', 'remboursements', 'remboursé', 'remboursée', 'remboursés', 'remboursées'];
 /** délai de remboursement qui dépasse l'exercice, sans crédit trouvé dans la banque fournie */
 export const NON_VERIFIE = 'remboursement après le 31/12 non vérifié';
 
@@ -145,7 +145,7 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
   /** @type {[string, string, any][]} sortie, crédit, ligne du crédit : ensemble ou pas du tout */
   const paires = [...[...lignes.values()].filter((l) => l.montant > 0).map((l) => /** @type {[string, string, any]} */ ([l.annule, l.ligne, l])), ...[...reliees.values()].filter((l) => l.remboursement).map((l) => /** @type {[string, string, any]} */ ([l.ligne, l.remboursement.ligne, l.remboursement]))];
   // une dépense hors de la liste, ou refusée, du même montant et avant le crédit : c'est peut-être elle qu'il rembourse
-  const rival = (/** @type {any} */ c) => c.nature !== 'virement-propre' && [...unites.values()].some((y) => y.montant === -c.montant && !['annulee', 'hors-lmnp'].includes(y.statut) && !['interne', 'intermediaire', 'pret', 'perso'].includes(y.type) && !(codes.has(String(y.id)) && !codes.get(String(y.id)))
+  const rival = (/** @type {any} */ c) => c.nature !== 'virement-propre' && [...unites.values()].some((y) => y.montant === -c.montant && y.type !== 'interne' && !(codes.has(String(y.id)) && !codes.get(String(y.id)))
     && jours(achatDe(y), achatDe(c)) >= 0 && jours(achatDe(y), achatDe(c)) <= delai);
   for (let change = true; change;) { // un refus peut en entraîner un autre : jusqu'à ce que rien ne bouge, quel que soit l'ordre
     change = false;
