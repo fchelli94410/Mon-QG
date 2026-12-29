@@ -27,6 +27,7 @@ import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLec
 import { creerCache } from './cache-robot.js';
 import { memoireSurPlace } from './memoire-fichier.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
+import { etapeListeSuivie } from './liste-suivie.js';
 import { etapeRechercheImmo } from './recherche-immo.js';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 import { ligneCompteur } from './raisons.js';
@@ -53,6 +54,7 @@ async function main() {
   let bloquants = 0;
   const defauts = controlerConfig(cfg);
   for (const d of defauts) { bloquants++; console.log(`ÉCART règles : ${d}`); }
+  await etapeListeSuivie({ an: AN, appel: appli }); // lot liste-suivie-1 : en premier, avant tout ce que le plafond d'octets peut couper
   let t0 = Date.now();
   const lignes = await appli(`op=lignes&an=${AN}`);
   if (!lignes.ok) { console.log(`::error::journal de banque : ${sansChiffre(lignes.erreur)}`); process.exit(1); }
