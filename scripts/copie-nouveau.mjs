@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageSauvegarde, PAGE } from '../api/_garde.js';
-import { lireRelus } from '../api/_secret_relu.js';
+import { lireRelus, reglageRelus } from '../api/_secret_relu.js';
 import { demander, UN_ESSAI } from './lire-base.mjs';
 
 const TABLE = 'qg_etat', JOUR = 86_400_000, HEURE = 3_600_000, AGE_MAX = 8 * JOUR;
@@ -126,15 +126,15 @@ async function parDifferences(dem, etat, liste, relus) {
   return { lignes, relues: relues.size };
 }
 
-/** @param {any} env @param {{ dem?: typeof demander, prendre?: typeof telecharger, maintenant?: number }} [o] */
-export async function copier(env, { dem = (q, plus = {}) => demander(q, { ...env, ...plus }), prendre = telecharger, maintenant = Date.now() } = {}) {
+/** @param {any} env @param {{ dem?: typeof demander, prendre?: typeof telecharger, maintenant?: number, liste?: string | null }} [o] liste : empreinte des textes relus (essais) */
+export async function copier(env, { dem = (q, plus = {}) => demander(q, { ...env, ...plus }), prendre = telecharger, maintenant = Date.now(), liste: relue = reglageRelus() } = {}) {
   const complet = env.COMPLET === 'true', empreinte = empreinteRegles();
   /** @type {string | null} */ let cle = null;
   /** @type {Etat | null} */ let etat = null;
   /** @type {{ lignes: any[], total: number } | null} */ let vue = null;
   let raison = '';
   /** @type {Promise<any> | null} */ let liste1 = null;
-  const relus = () => (liste1 ??= lireRelus((q) => dem(/** @type {any} */ (q), UN_ESSAI))); // une fois, seulement si une ligne lue a une case
+  const relus = () => (liste1 ??= lireRelus((q) => dem(/** @type {any} */ (q), UN_ESSAI), { empreinte: relue })); // une fois, seulement si une ligne lue a une case
   try { cle = (await dem({ quoi: 'cle-etat' })).cle; if (!/^[0-9a-f]{64}$/.test(String(cle))) cle = null; } catch { /* ancien relais : lecture entière */ }
   if (!cle) raison = 'relais sans clé d’état';
   else {
@@ -166,7 +166,8 @@ export async function copier(env, { dem = (q, plus = {}) => demander(q, { ...env
     for (const b of p.lignes) lignes.set(b.cle, await fiche(b, liste.get(b.cle)?.xmin ?? null, relus));
     if (etat) comparer(etat, lignes);
   }
-  return { lignes, lues, total, cle: vue ? cle : null, etat: { empreinte, complet: entiere ? maintenant : /** @type {Etat} */ (etat).complet, debut: maintenant, lignes } };
+  const cases = [...lignes.values()].flatMap((f) => f.cases), relues = cases.filter((c) => c.relue).length;
+  return { lignes, lues, total, cases, relues, masquees: cases.length - relues, cle: vue ? cle : null, etat: { empreinte, complet: entiere ? maintenant : /** @type {Etat} */ (etat).complet, debut: maintenant, lignes } };
 }
 
 /** Lecture entière contre état : une ligne autre à date égale a été changée sans le dire. @param {Etat} etat @param {Map<string, Fiche>} lignes */
@@ -187,14 +188,13 @@ function comparer(etat, lignes) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const r = await copier(process.env), fiches = [...r.lignes.values()], cases = fiches.flatMap((f) => f.cases);
+    const r = await copier(process.env), fiches = [...r.lignes.values()], { cases, relues } = r;
     writeFileSync(process.argv[2], fiches.filter((f) => f.ligne).map((f) => JSON.stringify(f.ligne) + '\n').join(''));
     if (process.env.CASES && cases.length) appendFileSync(process.env.CASES, cases.map((c) => JSON.stringify(c) + '\n').join(''));
     if (r.cle && process.env.ETAT) {
       try { mkdirSync(process.env.ETAT, { recursive: true }); writeFileSync(join(process.env.ETAT, 'etat.bin'), chiffrer(r.etat, r.cle)); } catch { dire('::warning::qg_etat : état pas gardé, lecture entière la nuit prochaine'); }
     }
-    const relues = cases.filter((c) => c.relue).length;
     if (relues) dire(`${TABLE} : ${relues} case(s) déjà relue(s), sans secret : pas comptées`);
-    process.stdout.write(JSON.stringify({ lues: r.lues, total: r.total, masquees: cases.length - relues }) + '\n');
+    process.stdout.write(JSON.stringify({ lues: r.lues, total: r.total, masquees: r.masquees }) + '\n');
   } catch { dire('qg_etat : copie en échec (détail non montré : journal public)'); process.exitCode = 1; }
 }

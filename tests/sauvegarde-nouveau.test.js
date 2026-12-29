@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { copier, chiffrer, dechiffrer, empreinteRegles, telecharger } from '../scripts/copie-nouveau.mjs';
 import { relais, EMETTEUR } from '../supabase/functions/sauvegarde/relais.js';
 import { pageSauvegarde } from '../api/_garde.js';
+import { preparerListe } from '../api/_secret_relu.js';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const reglages = JSON.parse(lire('supabase/functions/sauvegarde/reglages.json')), DEPOT = JSON.parse(lire('config/profil.json')).depot;
@@ -28,7 +29,7 @@ function monde(n = 2300) {
   /** @type {Map<string, any>} */ const l = new Map();
   let ecriture = 100;
   const m = {
-    l, t: NUIT1, cleBase: 'cle-inventee', sansXmin: false, ancien: false, /** @type {string[]} */ vus: [], /** @type {(q: URLSearchParams, page: number) => void} */ avant: () => {},
+    l, t: NUIT1, cleBase: 'cle-inventee', sansXmin: false, ancien: false, /** @type {string | undefined} */ liste: undefined, /** @type {string[]} */ vus: [], /** @type {(q: URLSearchParams, page: number) => void} */ avant: () => {},
     ecrire: (/** @type {string} */ cle, /** @type {any} */ valeur, /** @type {number | null} */ maj = m.t - H) => { l.set(cle, { cle, valeur, maj: maj === null ? l.get(cle).maj : iso(maj), xmin: String(++ecriture) }); },
     effacer: (/** @type {string} */ cle) => { l.delete(cle); },
     dem: async (/** @type {any} */ q) => {
@@ -64,7 +65,7 @@ async function nuit(m, piece, env = {}) {
   /** @type {string[]} */ const dits = [], dire = console.error;
   console.error = (/** @type {any} */ x) => { dits.push(String(x)); };
   try {
-    const r = await copier(env, { dem: /** @type {any} */ (m.dem), prendre: async () => piece, maintenant: m.t });
+    const r = await copier(env, { dem: /** @type {any} */ (m.dem), prendre: async () => piece, maintenant: m.t, ...(m.liste === undefined ? {} : { liste: m.liste }) });
     return { r, vus: [...m.vus], dit: dits.join('\n'), piece: r.cle ? chiffrer(r.etat, r.cle) : null, tout: m.vus.includes('tout') };
   } finally { console.error = dire; }
 }
@@ -177,6 +178,16 @@ test('secrets : ligne écartée jamais gardée ; case comptée même sans être 
   assert.ok(!texte(x.r).includes(T)); assert.ok(!x.dit.includes(T));
   assert.ok(!JSON.stringify([...x.r.lignes.values()]).includes(T), 'aucune ligne brute dans l’état');
   assert.ok(!/** @type {Buffer} */ (x.piece).includes('fait:'), 'chiffré');
+});
+test('ligne relue (lot secrets-justes-1) : marquée la nuit complète, marque gardée la nuit d’après, hors du total ; le vrai secret reste compté', async () => {
+  const m = monde(30), vue = 'Reçu : question sur les mots de passe du site : facture de la box du mois'; // inventé
+  const l = preparerListe([{ sha: createHash('sha256').update(vue).digest('hex'), longueur: vue.length }]);
+  m.liste = l.empreinte; m.ecrire(l.cle, { texte: l.texte }); m.ecrire('note:1', { t: vue }); m.ecrire('note:2', { t: 'Le mot de passe Free est Hunter2xyz' });
+  const un = await nuit(m, null); assert.ok(un.tout); assert.deepEqual([un.r.masquees, un.r.relues], [1, 1]); assert.equal(un.vus.filter((v) => v === 'relus').length, 1);
+  m.t += J; m.ecrire('fait:00003', 2);
+  const deuxieme = await nuit(m, un.piece); assert.equal(deuxieme.tout, false); assert.deepEqual([deuxieme.r.masquees, deuxieme.r.relues], [1, 1]);
+  assert.deepEqual(deuxieme.r.cases.filter((c) => c.relue).map((c) => c.id), ['note:1']); assert.ok(!texte(deuxieme.r).includes('facture de la box'), 'toujours masquée');
+  m.liste = 'a'.repeat(64); const sans = await nuit(m, null); assert.deepEqual([sans.r.masquees, sans.r.relues], [2, 0]); assert.match(sans.dit, /liste des textes relus illisible/);
 });
 test('dimanche, export : lecture entière comparée, sans avertissement ; ancien relais : lecture entière, pas d’état', async () => {
   const x = await deux((m) => m.ecrire('fait:00001', 1), { COMPLET: 'true' }); assert.ok(x.tout); assert.ok(!x.dit.includes('::warning::')); assert.match(x.dit, /2299 lignes de même date .* toutes égales/);
