@@ -1,0 +1,171 @@
+{
+ "lot": "attente-cherchee-1",
+ "code": "ea1c41466451fd53a22a77a4b63a48cf6dafef8a",
+ "cas": [
+  {
+   "cas": "Virement reçu d'un particulier, recherche finie, rien n'indique un loyer",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier », vert"
+  },
+  {
+   "cas": "Remise de chèques sans nom, ou virement d'une société inconnue au motif illisible",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier », vert"
+  },
+  {
+   "cas": "Dépense par carte ou virement, recherche finie, aucun papier",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier », vert"
+  },
+  {
+   "cas": "Entrée de la catégorie « loyer non exclu » comptée avec les autres",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier », vert"
+  },
+  {
+   "cas": "Pièce au même montant arrivée depuis, que la recherche n'a pas examinée",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « pièce arrivée depuis », vert"
+  },
+  {
+   "cas": "Pièces écartées à la main, nommées dans la liste, seules citées par le juge des pièces",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « pièce arrivée depuis », vert"
+  },
+  {
+   "cas": "Libellé, montant, date ou compte changés depuis la recherche",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « libellé, montant, date », vert"
+  },
+  {
+   "cas": "Dépense cherchée dont le même montant est revenu ensuite",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « dépense cherchée rendue ensuite », vert"
+  },
+  {
+   "cas": "Ligne présente dans deux tableaux de la liste",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « forme : ligne dans deux tableaux », vert"
+  },
+  {
+   "cas": "L'utilisateur a tranché la ligne à l'écran",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « choix de l'utilisateur », vert"
+  },
+  {
+   "cas": "Ligne qu'une règle ou une pièce range ailleurs",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « ligne rangée ailleurs », vert"
+  },
+  {
+   "cas": "Dépense cherchée, encore à trancher par l'utilisateur",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « dépense cherchée : toujours examinée », vert"
+  },
+  {
+   "cas": "Compte d'attente fait seulement de lignes cherchées et de paires annulées",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : trois lignes cherchées ; juge : mêlés avec une paire annulée », vert"
+  },
+  {
+   "cas": "Une seule ligne ni cherchée à la main, ni « papier attendu » par la recherche automatique finie",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : une ligne ni cherchée », vert"
+  },
+  {
+   "cas": "Journal qui porte la cause neuve sur une ligne hors banque, sans montant ou sur un autre compte que l'attente",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : deux causes, hors banque, autre compte, montant illisible », vert"
+  },
+  {
+   "cas": "Journal d'une société qui porterait la cause neuve",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : société », vert"
+  },
+  {
+   "cas": "Recette omise possible",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier (bilan) », vert"
+  },
+  {
+   "cas": "Débit marqué « loyer non exclu »",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « forme : débit « loyer non exclu » », vert"
+  },
+  {
+   "cas": "Ligne présente aussi dans la liste acceptée des dépenses mises à part, admise là",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « ligne aussi mise à part », vert"
+  },
+  {
+   "cas": "Entrée cherchée précédée, dans le délai de remboursement, d'une dépense du même montant",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « entrée précédée d'une dépense », vert"
+  },
+  {
+   "cas": "Dépense cherchée du même montant qu'un crédit dit « annule une sortie » dans un autre tableau",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « dépense cherchée, crédit « annule une sortie » », vert"
+  },
+  {
+   "cas": "Ligne à deux causes, dont la cause neuve",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : deux causes sur une ligne », vert"
+  },
+  {
+   "cas": "Recherche automatique du robot absente ou illisible, lignes cherchées à la main présentes",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : trois lignes cherchées, sans recherche automatique », vert"
+  },
+  {
+   "cas": "Nombre ou total de lignes à cause neuve différent du bilan rangé dans le journal",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : nombre ou total différents », vert"
+  },
+  {
+   "cas": "Achat lu dans un relevé de carte (part #k)",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « achat lu dans un relevé de carte », vert"
+  },
+  {
+   "cas": "Compte d'attente encore non soldé, raisons levées",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « compte d'attente non soldé : manque des cases ; juge : jamais validable », vert"
+  },
+  {
+   "cas": "Liste qui n'a que des lignes cherchées",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « forme : lignes vide admis avec cherchees », vert"
+  },
+  {
+   "cas": "Entrée cherchée dont toutes les dépenses du même montant dans le délai sont nommées dans depenses_vues, avec leur date et leur montant",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « entrée précédée d'une dépense », vert"
+  },
+  {
+   "cas": "Une seule de ces dépenses non nommée, ou dépense nommée inconnue ou changée",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « entrée précédée d'une dépense », vert"
+  },
+  {
+   "cas": "Lignes cherchées, lignes « papier attendu » automatiques et paires annulées mêlées",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « juge : lignes cherchées, papier attendu et paire mêlés », vert"
+  },
+  {
+   "cas": "Dépense cherchée proche du 31 décembre, remboursement peut-être l'année suivante",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « bords de l'exercice », vert"
+  },
+  {
+   "cas": "Entrée de début d'année, dépense possible l'exercice précédent",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « bords de l'exercice », vert"
+  },
+  {
+   "cas": "Dépenses et entrées dans la même catégorie « papier absent »",
+   "conforme": true,
+   "resultat": "tests/attente-cherchee-1.test.js : « virement d'un particulier (débit et crédit séparés, lu_le) », vert"
+  }
+ ]
+}
