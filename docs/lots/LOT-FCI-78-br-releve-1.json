@@ -1,12 +1,12 @@
 {
   "lot": "FCI-78-br-releve-1",
   "auteur": "fil Claude du lot FCI-78-br-releve-1 (session_01Veurips1wdiu8NYBVvVepQ, fil « Refaire l’appli compta de zéro »)",
-  "relecteur": "agent relecteur indépendant neuf (développeur senior et expert-comptable, relecture du code du 29/12/2026 en lecture seule dans un worktree temporaire retiré à la fin), qui n'a écrit ni le lot, ni sa fiche de lancement, ni l'avis avant code ; complément : agent relecteur indépendant neuf (148390d0 et 0c012012 : rapport de l'expert relié aux règles 512 et 580, essais), docs/lots/LOT-FCI-78-br-releve-1-relecture-2.md, 1re relecture base..cc71a5cd dans docs/lots/LOT-FCI-78-br-releve-1-relecture.md",
+  "relecteur": "agent relecteur indépendant neuf (développeur senior et expert-comptable, relecture du code du 29/12/2026 en lecture seule dans un worktree temporaire retiré à la fin), qui n'a écrit ni le lot, ni sa fiche de lancement, ni l'avis avant code ; complément : agent relecteur indépendant neuf (148390d0 et 0c012012 : rapport de l'expert relié aux règles 512 et 580, essais), docs/lots/LOT-FCI-78-br-releve-1-complement-relecture.md, 1re relecture base..cc71a5cd dans docs/lots/LOT-FCI-78-br-releve-1-relecture.md",
   "verdict": "pro",
   "graves": 0,
   "base": "209eccd993c061a74ce58a2e56baf103dd69311b",
   "relu": "0c01201284bb2907760fea6701854ed3f4b77852",
-  "rapport": "docs/lots/LOT-FCI-78-br-releve-1-relecture-2.md",
+  "rapport": "docs/lots/LOT-FCI-78-br-releve-1-complement-relecture.md",
   "rapport_sha256": "a0fba4f75e8c529d570c55b6c9e531cf61aea0fff54d92378b1c0b051b7583da",
   "refus": [],
   "regles_comptables": [
