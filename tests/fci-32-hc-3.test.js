@@ -59,7 +59,7 @@ const statutsValeurs = (r) => ({ cases: r.trimestres.map((q) => CASES.map((c) =>
   ctl: [r.controle_annuel.statut, r.controle_annuel.gauche, r.controle_annuel.droite, r.controle_annuel.ecart], causes: r.controle_annuel.causes.lignes.map((x) => [x.id, x.montant]) });
 
 test('HC3-1 : version 6 ; statuts, valeurs, a_prouver, contrôle et lignes des causes identiques à ca3-entite-5 (test bloquant)', () => {
-  assert.equal(VERSION_CA3, 'ca3-entite-7');
+  assert.equal(VERSION_CA3, 'ca3-entite-8');
   assert.deepEqual(statutsValeurs(calculerCa3(base())), V5.config);
   assert.deepEqual(statutsValeurs(calculerCa3(base({ tvaCfg: TVA0 }))), V5.sans);
 });

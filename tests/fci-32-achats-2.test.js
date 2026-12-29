@@ -44,7 +44,7 @@ test('achats-2 cas 1-9, 29, 30 : jeu de forme réelle, liens et raisons', () => 
   assert.equal(etat(r, 7), 'a5'); // cas 4 : 21/07
   assert.equal(etat(r, 8), 'b1 b2 b3 b4'); // cas 5 et 30 : quatre factures, celle de décembre reste ouverte
   assert.equal(etat(r, 5), RAISONS_ACHATS.cite); // cas 6 : n° cité ≠ facture du montant
-  assert.equal(etat(r, 6), RAISONS_ACHATS.aucune); // cas 3 : facture citée par le 24/06 non relié, jamais par le montant seul
+  assert.equal(etat(r, 6), RAISONS_ACHATS.vue.replace('{n}', 'FC000104')); // cas 3 : facture citée par le 24/06 non relié, jamais par le montant seul ; lot FCI-32-8 : raison « vue en base, lien à confirmer » (plus « aucune », fausse)
   assert.equal(etat(r, 1), RAISONS_ACHATS.aucune); // cas 7 et 30 : aucune candidate (facture de l'exercice précédent)
   assert.equal(etat(r, 0), RAISONS_ACHATS.fournisseur); // cas 9 : chèque sans fournisseur reconnu
   assert.equal(etat(r, 2), RAISONS_ACHATS.fournisseur); // cas 8 : courtage, aucun fournisseur ni facture lue
@@ -112,7 +112,7 @@ test('achats-2 cas 20 : paire annulée jamais reliée, passage valide jugé seul
   assert.equal(st.r1, 'annulee'); assert.equal(st.r2, 'annulee'); assert.equal(st.r3, 'reliee');
   assert.equal(j.lignes.find((l) => l.id === 'r3')?.preuve, 'k1');
   assert.equal(j.achatsRelies, 1);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-14');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-15');
 });
 
 test('achats-2 cas 23 et 31 : jeu incomplet, nom à voir, jeu absent = aucun lien', () => {
@@ -191,7 +191,7 @@ test('achats-2 cas 1, 4, 5, 26, 33 : TVA de chaque facture reliée additionnée,
   assert.equal(ded(r, 2).valeur, 50000); // TVA de a1 au T2 — inventé
   assert.equal(ded(r, 3).valeur, 5000 + 20000 + 150); // b1 + b2 + frais bancaires au T3 — inventé
   assert.deepEqual(ded(r, 2).manque, []);
-  assert.equal(VERSION_CA3, 'ca3-entite-7');
+  assert.equal(VERSION_CA3, 'ca3-entite-8');
 });
 
 test('achats-2 cas 16, 25, 36 : mention absente ou débits, nature non prouvée, nature biens lue : ligne reliée, TVA dans « manque »', () => {

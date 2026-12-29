@@ -114,7 +114,7 @@ test('32-5 OD3 : config FCI : textes sans « lot suivant » ni « décision » ;
   const t = reglesDe('FCI').tva;
   assert.deepEqual(Object.keys(t.odCabinetTextes).sort(), ['nonLu', 'regul']);
   assert.ok(!JSON.stringify(t.odCabinetTextes).match(/lot suivant|décision/));
-  assert.equal(VERSION_CA3, 'ca3-entite-7');
+  assert.equal(VERSION_CA3, 'ca3-entite-8');
   assert.ok(RAISONS_CA3.liasse.length > 10);
 });
 
@@ -130,7 +130,7 @@ test('32-5 OD4 : rangerTvaEntite lit le jeu liasse de l’exercice et le passe a
   };
   const avec = await essai({ 'liasse-fci:2025': JEU_LIASSE() });
   assert.equal(avec.jeu.totaux.collectee.comparaison.liasse, 100000); // inventé
-  assert.equal(avec.jeu.version_code, 'ca3-entite-7');
+  assert.equal(avec.jeu.version_code, 'ca3-entite-8');
   assert.ok(!/aucune OD hors liquidation|lot suivant|décision/.test(avec.jeu.regle));
   const sans = await essai({ 'liasse-fci:2024': JEU_LIASSE() });
   assert.match(sans.jeu.totaux.collectee.comparaison.raison, /jeu liasse-fci de l'exercice absent/); // relecture du 28/12/2026 (FAIBLE 1) : nommé avec l'entité
@@ -253,7 +253,7 @@ test('32-5 A9 : famille 7 (notes de frais) inchangée mot pour mot, avec ou sans
   assert.deepEqual(f7(a), f7(b));
   assert.equal(a.lignes.find((/** @type {any} */ l) => l.id === 'p1').statut, 'reliee');
   assert.deepEqual([a.achatsDits.length, b.achatsDits.length], [1, 0]);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-14');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-15');
   // le jeu des frais n'est pas une entrée de ce calcul : son hors_motif n'est lu que par l'entrée « frais » (aucun code de ce lot ne l'écrit)
   assert.ok(!('tiers_hors_fournisseurs' in (entreeDe('FCI', 'frais') || {})));
 });

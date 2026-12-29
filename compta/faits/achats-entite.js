@@ -13,6 +13,7 @@
 //   - n° cité dans le libellé : seules les factures citées peuvent être payées par ce débit, et une facture citée n'est jamais payée
 //     par un débit qui ne la cite pas ; « aurait pu payer » : un débit à prouver rend à prouver tout lien vers une facture d'un
 //     sous-ensemble de candidates de somme égale à ce débit ;
+//   - lot FCI-32-8 : pool sans somme au montant parce que citeesAilleurs a ôté une facture = raison « vue en base » qui la nomme ;
 //   - bornes en config : max_factures_combinaisons (factures ouvertes), max_noeuds_combinaisons (calcul) ; au-delà, tout à prouver.
 import { createHash } from 'node:crypto';
 
@@ -31,6 +32,9 @@ export const RAISONS_ACHATS = {
   plusieurs: 'achat : plusieurs affectations possibles',
   sansSolution: 'achat : aucune affectation où chaque débit du fournisseur reçoit ses factures',
   auraitPu: 'achat : facture qu\'un débit à prouver du même fournisseur aurait pu payer',
+  // lot FCI-32-8 : facture (ou somme) du montant en base, ôtée du pool parce que son n° est cité par un autre débit ; {n} = n° lus
+  vue: 'achat : facture {n} vue en base, lien à confirmer : numéro cité par un autre virement',
+  vues: 'achat : plusieurs factures ou sommes de factures au montant : {n} vues en base, lien à confirmer : numéro cité par un autre virement',
   // lot FCI-32-5 : noms à voir du dossier des frais jugés tiers par tiers (fichier à voir = au mieux un tiers, jamais un débit)
   nomSansTiers: 'achat : fichier à voir sans tiers unique reconnu dans son nom (copie ou avoir possible de tout fournisseur)',
   nomFournisseur: 'achat : fichier à voir de ce fournisseur dans le dossier des frais (copie ou avoir possible)',
@@ -131,6 +135,28 @@ export function jugerAchats({ an, it, pris, net, achats, cfg }) {
   return { raisons, preuves, reliees, noeuds, dits };
 }
 
+/** lot FCI-32-8 : longueur maximale d'une raison lisible par le jeu TVA (compta/faits/ca3-entite.js) */
+export const RAISON_MAX = 300;
+/**
+ * Lot FCI-32-8 : raison « vue en base » des factures de sommes égales au montant (chaque n° lu une fois, ordre de lecture :
+ * localeCompare numérique, puis clé ; « FC9 » avant « FC10 ») ; une seule facture en tout = singulier ; liste coupée
+ * (« et <k> autres ») si la raison dépasserait RAISON_MAX caractères.
+ * @param {FactureAchat[][]} sommes
+ */
+export function raisonVue(sommes) {
+  /** @type {Map<string, FactureAchat>} */ const parCle = new Map();
+  for (const o of sommes) for (const f of o) parCle.set(f.cle, f);
+  const fs = [...parCle.values()].sort((a, b) => String(a.numero).localeCompare(String(b.numero), undefined, { numeric: true }) || a.cle.localeCompare(b.cle));
+  const ns = [...new Set(fs.map((f) => String(f.numero)))];
+  if (fs.length === 1) return RAISONS_ACHATS.vue.replace('{n}', ns[0]);
+  for (let k = ns.length; k >= 1; k--) {
+    const liste = k === ns.length ? ns.join(', ') : `${ns.slice(0, k).join(', ')} et ${ns.length - k} autres`;
+    const r = RAISONS_ACHATS.vues.replace('{n}', liste);
+    if (r.length <= RAISON_MAX) return r;
+  }
+  return RAISONS_ACHATS.vues.replace('{n}', `${ns.length} factures`);
+}
+
 /**
  * Jugement des débits d'un fournisseur. Rend, par débit, la raison « à prouver » ou la liste des factures payées.
  * @param {{ an: number, it: any[], net: (l: string) => string, debits: number[], factures: FactureAchat[], maxF: number, maxN: number, compteur: { n: number } }} e
@@ -165,15 +191,24 @@ function jugerFournisseur({ an, it, net, debits, factures, maxF, maxN, compteur 
   /** @type {Map<number, FactureAchat[][]>} */ const options = new Map();
   for (const i of debits) {
     const x = it[i], m = -x.montant, c = /** @type {Set<string>} */ (cites.get(i)), ailleurs = citeesAilleurs(i);
-    const pool = ouvertes.filter((f) => /** @type {string} */ (f.date) <= x.date && !(ailleurs.has(num(f)) && !c.has(num(f))));
+    const avant = ouvertes.filter((f) => /** @type {string} */ (f.date) <= x.date);
+    const otee = (/** @type {FactureAchat} */ f) => ailleurs.has(num(f)) && !c.has(num(f));
+    const pool = avant.filter((f) => !otee(f));
     const s = sousEnsembles(pool, m);
     if (s === null) return tous(RAISONS_ACHATS.long);
+    if (!s.length) {
+      // lot FCI-32-8 : pool sans somme au montant ; si citeesAilleurs a ôté une facture datée au plus tard du débit, même recherche
+      // sans l'exclusion (mêmes factures que le point fixe « aurait pu payer »), dans la même borne de nœuds ; aucun lien
+      const s2 = avant.some(otee) ? sousEnsembles(avant, m) : [];
+      if (s2 === null) return tous(RAISONS_ACHATS.long);
+      out.set(i, s2.length ? raisonVue(s2) : RAISONS_ACHATS.aucune);
+      continue;
+    }
     if (c.size) {
       const bons = s.filter((o) => o.length === c.size && o.every((f) => c.has(num(f))));
-      if (!bons.length) { out.set(i, s.length ? RAISONS_ACHATS.cite : RAISONS_ACHATS.aucune); continue; }
+      if (!bons.length) { out.set(i, RAISONS_ACHATS.cite); continue; }
       options.set(i, bons);
-    } else if (!s.length) out.set(i, RAISONS_ACHATS.aucune);
-    else options.set(i, s);
+    } else options.set(i, s);
   }
   // étape 2 : toutes les solutions sur les débits restants (ordre fixe par id : résultat indépendant de l'ordre des lignes)
   const restants = [...options.keys()].sort((a, b) => String(it[a].id).localeCompare(String(it[b].id)));
