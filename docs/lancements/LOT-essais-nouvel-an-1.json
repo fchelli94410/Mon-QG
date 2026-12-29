@@ -1,0 +1,73 @@
+{
+ "lot": "essais-nouvel-an-1",
+ "demande": [
+  "Suite de l'envoi arrêté dans la nuit du 28 au 29/12/2026 par un essai lié à la date : trouver avant le Nouvel An les autres essais qui bloqueraient les envois à partir du 01/01/2027, et les réparer sans changer l'appli.",
+  "Règle 7 de Franck : chaque erreur devient un test."
+ ],
+ "existant": "Tous les essais joués le 29/12/2026 avec l'horloge mise au 01/01/2027 : deux échouent pour de vrai. tests/audit-11-dates-0512.test.js (M1) donne un fichier sans date de modification : nonReconnus (api/_lmnp.js) prend alors l'année en cours, règle écrite. tests/tableau-sites.test.js (COL14) attend « 2026 » dans le nom du Word, alors que titreWord (api/_sites.js) prend l'année du jour, règle T13.",
+ "preuve_de_fin": "Les deux fichiers d'essais à 0 échec à la date du jour, au 01/01/2027 et au 15/06/2028 (horloge simulée) ; rouges avant à ces deux dates futures. Code abîmé exprès : ils échouent encore. Aucun fichier de l'appli changé.",
+ "cas_reels": [
+  {
+   "cas": "Facture reconnue sans période, modifiée en novembre 2026, regardée pour 2026",
+   "attendu": "à classer en 2026, quel que soit le jour où l'essai tourne",
+   "piege": false
+  },
+  {
+   "cas": "Même facture sans date de modification, regardée pour l'année en cours",
+   "attendu": "à classer dans l'année en cours, et pas dans celle d'avant : règle gardée et essayée, année, chemins et jour pris par aujourdhuiParis()",
+   "piege": true
+  },
+  {
+   "cas": "Nom du Word extrait",
+   "attendu": "titre de l'année du jour, et « 2031 » quand l'année 2031 est demandée ; jamais une année écrite à la main",
+   "piege": true
+  },
+  {
+   "cas": "Essai joué le 1er janvier entre minuit et 1 h, heure de Paris",
+   "attendu": "même résultat ; le serveur d'essais est en heure universelle, l'année du titre est lue par la même fonction que l'appli ; à noter : titreWord suit l'heure du serveur, donc l'ancienne année pendant cette heure-là",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans période rangée dans le dossier de 2026 et modifiée en janvier 2027",
+   "attendu": "hors de ce lot : elle n'est montrée dans aucune année aujourd'hui (vrai trou de l'appli, trouvé par le relecteur) ; à réparer dans un lot à part, nommé dans le reste ; aucun essai de ce lot ne la dit juste",
+   "piege": true
+  },
+  {
+   "cas": "Code vraiment faux : facture avalée, ou titre sans l'année",
+   "attendu": "l'essai échoue encore",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : seuls des essais changent, aucune lecture.",
+  "service_sature": "sans objet : seuls des essais changent, aucun service appelé.",
+  "donnee_absente": "Date de modification absente : l'année en cours, comme l'appli l'a toujours fait."
+ },
+ "avis_avant_code": {
+  "relecteur": "un second agent indépendant neuf (29/12/2026)",
+  "verdict": "pro",
+  "avis": "Un premier agent avait dit « non » pour M1 : trou de l'appli à écrire, cas sans date à ajouter. Fiche complétée, un second agent dit « pro » avec une condition : comparer aussi titreWord() à l'année du jour et l'essayer sur un code abîmé, horloge 2027 ; garder le même fichier dans les chemins lus pour l'année d'avant. À ouvrir ensuite : le lot du trou."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Deux fichiers d'essais touchés, aucun code de l'appli ; retour arrière par git revert, sans effet en ligne."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Deux fichiers d'essais touchés, aucun code de l'appli ; retour arrière par git revert, sans effet en ligne."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Deux fichiers d'essais touchés, aucun code de l'appli ; retour arrière par git revert, sans effet en ligne."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Deux fichiers d'essais touchés, aucun code de l'appli ; retour arrière par git revert, sans effet en ligne."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Deux fichiers d'essais touchés, aucun code de l'appli ; retour arrière par git revert, sans effet en ligne."
+  }
+ }
+}
