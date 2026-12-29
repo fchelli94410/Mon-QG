@@ -183,3 +183,17 @@ test('état des factures rangé par l\'appli : le délai de config/classement.js
   };
   assert.equal(await etat(`${AN + 1}-01-02`), 'a-prouver', 'délai dépassé'); assert.equal(await etat(`${AN}-12-20`), 'payee', 'témoin à temps');
 });
+
+test('facture de l\'année d\'avant refusée au report : sa ligne reste réservée, une autre facture n\'est jamais dite payée par elle', async () => {
+  const G = (cle, jour, m, o = {}) => P(cle, `${AN}-12-${jour}`, m, 'Amazon', o), d1 = G('a#1', '20', 500, { ref_paiement: 'REF-DUO' }), d2 = G('b#1', '20', 400, { ref_paiement: 'REF-DUO' }), c = G('c#1', '28', 900);
+  const fond = []; for (let d = Date.UTC(AV, 0, 5); d < Date.UTC(AN + 1, 5, 30); d += 20 * 864e5) fond.push(L(`SG|f|${d}#0`, new Date(d).toISOString().slice(0, 10), -77, 'CB FOND'));
+  const etats = async (/** @type {any[]} */ ps) => {
+    const depot = depotMemoire(), toutes = [...fond, L('SG|r|1#0', `${AN + 1}-01-04`, -900, 'CARTE X1 AMAZON')];
+    for (const p of ps) await depot.etatEcrire(`base-pieces:lmnp:${AN}:${p.cle.split('#')[0]}`, { fichier: p.cle.split('#')[0], nom: 'x.pdf', pieces: [p] });
+    for (const x of [AV, AN, AN + 1]) await depot.etatEcrire(`base-banque:${x}`, { maj: 'm', lignes: toutes.filter((y) => y.date.startsWith(String(x))) });
+    await depot.etatEcrire(`base-liens:${AN}`, { maj: 'l', liens: avecCodes(ps.map((p) => ({ piece: p.cle, ligne: null, regle: null, raison: AU_DELA }))) }); await depot.etatEcrire(`base-liens:${AN + 1}`, { maj: 'l', liens: [] });
+    assert.equal((await facturesDuPassage(AN, { depot, le: 't' })).reponse.ok, true); return new Map((await depot.etatLire(CLE_FACTURES(AN))).lignes.map((/** @type {any} */ x) => [x.cle, x]));
+  };
+  assert.equal((await etats([c])).get('c#1').etat, 'payee-ensuite', 'témoin : facture seule');
+  const e = await etats([d1, d2, c]); for (const k of ['a#1', 'b#1', 'c#1']) assert.equal(e.get(k).etat, 'a-prouver', k); assert.match(e.get('c#1').raison, /refusé pour/);
+});

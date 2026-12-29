@@ -151,7 +151,7 @@ function controler({ an, pieces, bases, banques }) {
 }
 
 /**
- * @param {{ an: number, pieces: any[], bases: { liens: any[], reportees?: any[] }[], banques: Record<number, any[]|null>, plateformes?: string[], alias?: any[], geres?: string[], intermediaires?: RegExp[], groupes?: any, datesGerant?: Map<string, string|null> }} e
+ * @param {{ an: number, pieces: any[], bases: { liens: any[], reportees?: any[], refusees?: any[] }[], banques: Record<number, any[]|null>, plateformes?: string[], alias?: any[], geres?: string[], intermediaires?: RegExp[], groupes?: any, datesGerant?: Map<string, string|null> }} e
  *   pieces : celles des deux bases ; bases : base-liens de l'année puis de la suivante ; banques : lignes par année (null = pas lue) ;
  *   plateformes : noms des plateformes qui retiennent leur commission ; geres : biens confiés à un gérant ; intermediaires : noms des conciergeries et gérants, qui peuvent retenir leur facture ; datesGerant : fait du compte rendu → date ;
  *   groupes : config/classement.json › paiementsGroupes (délai d'un vendeur payé à l'expédition, lot liens-2026-2)
@@ -174,7 +174,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
   }
   // lot liens-2026-2 : ligne au lien refusé (délai dépassé) : réservée, jamais le « seul débit » d'une autre facture
   const refusees = new Set();
-  for (const b of bases) for (const x of b.liens) if (x.refusee && !prises.has(x.refusee)) { prises.set(x.refusee, x.piece); refusees.add(x.refusee); }
+  for (const b of bases) for (const x of [...b.liens, ...(b.refusees || [])]) if (x.refusee && !prises.has(x.refusee)) { prises.set(x.refusee, x.piece); refusees.add(x.refusee); }
   const pg = paiementsGroupes(cfgGroupes), dateAchat = (/** @type {any} */ o) => { const l = parId.get(o.ids[0]); return (l && l.date_achat) || o.date; };
   /** @type {Map<string, number>} */ const jumelles = new Map();
   for (const { p } of listees) { const j = jumelle(p); if (j) jumelles.set(j, (jumelles.get(j) || 0) + 1); }

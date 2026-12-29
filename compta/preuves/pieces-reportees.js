@@ -49,18 +49,18 @@ export function aReporter(/** @type {any[]} */ avant, /** @type {Set<string>} */
  * @param {{ an: number, pieces: any[], lignes: any[], liens: any[], options: any, juger: (liens: any[], pieces: any[]) => any,
  *   lire: (cle: string) => Promise<any>, lirePieces: (an: number) => Promise<any[]>, lireReleves?: (an: number) => Promise<any> }} e juger : jugerLignes de l'année, réglages posés ;
  *   lireReleves : jeu « releves » d'une année, null s'il n'y en a pas
- * @returns {Promise<{ verdicts: any, reportees: { piece: string, lignes: string[], regle: string, exercice: number }[] }>}
+ * @returns {Promise<{ verdicts: any, reportees: { piece: string, lignes: string[], regle: string, exercice: number }[], refusees: { piece: string, refusee: string }[] }>} refusees : lien trop tardif d'une facture de N-1, sa ligne reste réservée
  */
 export async function relierReportees({ an, pieces, lignes, liens, options, juger, lire, lirePieces, lireReleves = async () => null }) {
   const v = juger(liens, pieces), cles = ouvertes(await lire(`base-liens:${an - 1}`));
-  if (!cles.size) return { verdicts: v, reportees: [] };
+  if (!cles.size) return { verdicts: v, reportees: [], refusees: [] };
   const proposees = aReporter(await lirePieces(an - 1), cles, pieces);
-  if (!proposees.length) return { verdicts: v, reportees: [] };
+  if (!proposees.length) return { verdicts: v, reportees: [], refusees: [] };
   // seules les lignes sans aucune pièce de l'année au montant ; la recherche se fait sur toutes les lignes encore libres, pour voir les doutes
   const seules = new Set(v.verdicts.filter((/** @type {any} */ x) => x.verdict === 'a-prouver' && x.raison.startsWith(AUCUNE_PIECE)).map((/** @type {any} */ x) => x.ligne));
   const prises = new Set(liens.filter((x) => x && x.ligne).flatMap(lignesDe).concat(liens.flatMap((x) => (x && x.refusee ? [x.refusee] : [])))); // ligne au lien refusé : réservée
   let trouves = joindre(proposees, lignes.filter((l) => l && !prises.has(l.id)), options);
-  const parId = new Map(lignes.map((l) => [l.id, l]));
+  const parId = new Map(lignes.map((l) => [l.id, l])), refusees = trouves.flatMap((x) => (x.refusee ? [{ piece: x.piece, refusee: x.refusee }] : []));
   if (trouves.some((x) => x.ligne && !IMPRIMEES.test(String(x.regle)))) {
     // abonnement au même prix : la ligne de janvier peut être celle d'une facture de l'année pas encore rangée
     // tout débit égal des deux années compte, quels que soient son compte et sa règle ; banque de N-1 absente ou pas lue en entier sur ce compte : rien n'est relié ainsi
@@ -83,7 +83,7 @@ export async function relierReportees({ an, pieces, lignes, liens, options, juge
   const parLigne = (/** @type {any} */ x) => trouves.filter((t) => t.ligne && lignesDe(t).includes(x.ligne)).map((t) => t.piece);
   const neufs = new Map(w.verdicts.map((/** @type {any} */ x) => [x.ligne, x.pieces.length && parLigne(x).length ? { ...x, reportees: parLigne(x) } : x])), verdicts = v.verdicts.map((/** @type {any} */ x) => (seules.has(x.ligne) ? neufs.get(x.ligne) : x));
   const compte = Object.fromEntries(VERDICTS.map((k) => [k, verdicts.filter((/** @type {any} */ x) => x.verdict === k).length]));
-  return { verdicts: { ...v, compte, verdicts }, reportees: trouves.filter((x) => x.ligne).map((x) => ({ piece: x.piece, lignes: lignesDe(x), regle: String(x.regle), exercice: an - 1 })) };
+  return { verdicts: { ...v, compte, verdicts }, reportees: trouves.filter((x) => x.ligne).map((x) => ({ piece: x.piece, lignes: lignesDe(x), regle: String(x.regle), exercice: an - 1 })), refusees };
 }
 
 /**
