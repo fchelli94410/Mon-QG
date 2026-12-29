@@ -13,7 +13,7 @@ const JOUR = 86400000;
 const vraieTache = (l, tache, nuit) => { const v = l.find((x) => x.name === tache), n = nuit && l.find((x) => x.name === nuit); return n && n.conclusion !== 'skipped' && (!v || v.conclusion === 'skipped') ? n : v; };
 /** durée (minutes, arrondie au-dessus) des tâches exécutées, du début de la première à la fin de la dernière ; null = vraie tâche sautée
  * @param {any} j réponse « jobs » de l'API @param {string} tache @param {number} run @param {string} [nuit] */
-function minutesDesTaches(j, tache, run, nuit) {
+export function minutesDesTaches(j, tache, run, nuit) {
   const non = new Error(`durée non lue (run ${run})`), l = j && j.jobs;
   if (!Array.isArray(l) || !l.length || l.length !== j.total_count) throw non;
   const vraie = vraieTache(l, tache, nuit);

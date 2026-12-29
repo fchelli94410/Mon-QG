@@ -1,0 +1,136 @@
+{
+ "lot": "nuits-calcul-1",
+ "code": "9b9acd71c5f9f37f71f43937861ae8b1f855d917",
+ "cas": [
+  {
+   "cas": "Deux passages programmés réussis, sous leur maximum, compteur égal ou en hausse",
+   "conforme": true,
+   "resultat": "essai sur les vrais passages du 29/12 (sauvegarde de demain imitée par celle du 29/12) : « comptée », 2 min et 2 min sur 10, trois entités sans baisse ; tests/nuits-calcul-1.test.js, essai « nuit réussie », vert"
+  },
+  {
+   "cas": "Un des deux robots n'est pas parti cette nuit-là",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec… », vert"
+  },
+  {
+   "cas": "Passage programmé en échec, annulé, ou coupé par sa limite de temps",
+   "conforme": true,
+   "resultat": "vrais passages du 27/12 : « non comptée », les deux robots « failure » ; tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec… », vert"
+  },
+  {
+   "cas": "Passage raté puis relancé à la main dans GitHub, et vert",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec, annulé, relancé… », vert"
+  },
+  {
+   "cas": "Passage lancé à la main en échec dans la journée (arrêt à la limite gratuite)",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « passage lancé à la main, raté : sans effet », vert"
+  },
+  {
+   "cas": "Passage réussi au-dessus de sa durée maximale",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « durée : au-dessus du maximum », vert"
+  },
+  {
+   "cas": "Passage vert mais avec une erreur écrite au journal (annotation « failure »)",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « erreur au journal », vert"
+  },
+  {
+   "cas": "Compteur « justes » d'une entité et d'une année plus bas le lendemain, ou disparu",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « compteur : baisse ou disparition », vert"
+  },
+  {
+   "cas": "Mesures du compteur : avant = sauvegarde programmée du jour, finie avant le premier calcul ; après = sauvegarde programmée du lendemain, commencée après le dernier. L'une manque, est en désordre, ou n'existe qu'à la main",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « mesures du compteur : manquantes, ratées, relancées, à la main ou en désordre », vert"
+  },
+  {
+   "cas": "Nuit du jour même, ou sauvegarde du lendemain pas encore passée",
+   "conforme": true,
+   "resultat": "vrais passages, bilan simulé au 30/12 : « pas encore jugée (sauvegarde du lendemain pas passée) » ; tests/nuits-calcul-1.test.js, essai « sauvegarde du lendemain pas passée », vert"
+  },
+  {
+   "cas": "Nuits réussies, puis une ratée, puis des réussies",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « suite : les dernières seulement, la coupure nommée », vert"
+  },
+  {
+   "cas": "Plus de 7 nuits réussies de suite",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « suite : arrêt à 7, huitième nuit pas lue », vert"
+  },
+  {
+   "cas": "Nuits d'avant le 29/12/2026 (robots arrêtés ou sans la voie légère)",
+   "conforme": true,
+   "resultat": "lancé aujourd'hui avec les vrais réglages : aucune nuit lue avant le 29/12 ; tests/nuits-calcul-1.test.js, essai « suite : rien avant la date de départ », vert"
+  },
+  {
+   "cas": "Un seul appel à GitHub illisible au milieu de la suite",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « GitHub muet ou illisible au milieu », vert"
+  },
+  {
+   "cas": "Copie du bilan qui ne contient que scripts, config et .github/actions",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « copie partielle du bilan », vert"
+  },
+  {
+   "cas": "Compteur dit « périmé », « liasse absente » ou « liasse illisible » après la nuit",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « compteur périmé, absent ou illisible après la nuit », vert"
+  },
+  {
+   "cas": "Baisse venue d'un lancement à la main ou d'une mise en ligne entre les deux sauvegardes",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « compteur : baisse ou disparition (phrase « cause non attribuée à la nuit ») », vert"
+  },
+  {
+   "cas": "Deux passages programmés du même robot le même jour",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « robot pas parti… ou parti deux fois dont une ratée », vert"
+  },
+  {
+   "cas": "Entités à 0 juste avant et après (location meublée, FCI)",
+   "conforme": true,
+   "resultat": "vrais passages : location meublée et FCI « 0 puis 0 » ; tests/nuits-calcul-1.test.js, essai « nuit réussie », vert"
+  },
+  {
+   "cas": "Nombre d'annotations reçu différent de celui annoncé par GitHub",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « GitHub muet ou illisible au milieu (60 annoncées, 1 reçue) », vert"
+  },
+  {
+   "cas": "« RIB à changer » et contrôle de l'ancien registre en échec (30 nuits)",
+   "conforme": true,
+   "resultat": "tests/compteur-nuits.test.js relancé, vert : « fausse cause », « nuit calme », « robot en panne depuis la veille » ; lu en base le 29/12 : ces lignes sont dans les mineures"
+  },
+  {
+   "cas": "Passage vert mais tâche « nuit » sautée, absente ou non réussie",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « tâche de nuit sautée, absente ou non réussie », vert"
+  },
+  {
+   "cas": "Sauvegarde du lendemain finie après le premier calcul du lendemain",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « mesures du compteur (fin après le premier calcul) », vert"
+  },
+  {
+   "cas": "Sauvegarde relancée ou non réussie",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « mesures du compteur (relancée, non réussie) », vert"
+  },
+  {
+   "cas": "Passage programmé encore en file ou en cours",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « sauvegarde du lendemain pas passée, ou passage en cours », vert"
+  },
+  {
+   "cas": "Cases « perdue(s) » en hausse alors que le nombre de justes monte (Chelsy, du 28 au 29/12)",
+   "conforme": true,
+   "resultat": "tests/nuits-calcul-1.test.js, essai « compteur en hausse, cases perdues en hausse », vert"
+  }
+ ]
+}

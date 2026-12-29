@@ -1,0 +1,176 @@
+{
+ "lot": "nuits-calcul-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "trois agents relecteurs indépendants neufs (relectures du 29/12/2026, lot nuits-calcul-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "9b492c7c2ed5e0e7f165a687a6e43c973cb47bd0",
+ "relu": "93d9f1ed3e07ec54cc06fa546923bb8865f802d9",
+ "rapport": "docs/lots/LOT-nuits-calcul-1-relecture.md",
+ "rapport_sha256": "7c2710a74f05ae4cc04d272cb010e993a37407f7764238496719ad5ece89c56c",
+ "refus": [],
+ "regles_comptables": "aucune : aucun montant, compte ni statut ne change ; lecture des passages de GitHub seulement",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 50 : le robot dit chaque matin combien de nuits de calcul ont réussi de suite, sur 7, en comptant depuis la première nuit (29/12/2026), sans rien recommencer",
+    "fait": true,
+    "preuve": "Vrais passages : 29/12 comptée (sauvegarde du lendemain imitée), 27/12 non comptée ; suite recalculée chaque matin depuis GitHub, rien à recommencer"
+   },
+   {
+    "demande": "Une nuit compte seulement si les passages programmés des deux robots de calcul ont réussi, sans erreur au journal, sous la durée maximale écrite en config, et si le compteur « justes » de chaque entité est au moins égal à celui de la veille",
+    "fait": true,
+    "preuve": "tests/nuits-calcul-1.test.js, 16 essais : échec, relance, durée, erreur au journal, compteur en baisse, mesures en désordre"
+   },
+   {
+    "demande": "Compteur « 30 nuits sans alerte » : vérifier que les deux fausses causes (vieilles tâches, contrôle de l'ancien registre) sont sorties par une règle écrite et testée",
+    "fait": true,
+    "preuve": "tests/compteur-nuits.test.js relancé, vert ; en base le 29/12, ces deux causes sont dans les mineures ; le compteur reste à 0 pour de vraies alertes"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Deux passages programmés réussis, sous leur maximum, compteur égal ou en hausse",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : essai sur les vrais passages du 29/12 (sauvegarde de demain imitée par celle du 29/12) : « comptée », 2 min et 2 min sur 10, trois entités sans baisse ; tests/nuits-calcul-1.test.js, essai « nuit réussie », vert"
+   },
+   {
+    "cas": "Un des deux robots n'est pas parti cette nuit-là",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec… », vert"
+   },
+   {
+    "cas": "Passage programmé en échec, annulé, ou coupé par sa limite de temps",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : vrais passages du 27/12 : « non comptée », les deux robots « failure » ; tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec… », vert"
+   },
+   {
+    "cas": "Passage raté puis relancé à la main dans GitHub, et vert",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « robot pas parti, en échec, annulé, relancé… », vert"
+   },
+   {
+    "cas": "Passage lancé à la main en échec dans la journée (arrêt à la limite gratuite)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « passage lancé à la main, raté : sans effet », vert"
+   },
+   {
+    "cas": "Passage réussi au-dessus de sa durée maximale",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « durée : au-dessus du maximum », vert"
+   },
+   {
+    "cas": "Passage vert mais avec une erreur écrite au journal (annotation « failure »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « erreur au journal », vert"
+   },
+   {
+    "cas": "Compteur « justes » d'une entité et d'une année plus bas le lendemain, ou disparu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « compteur : baisse ou disparition », vert"
+   },
+   {
+    "cas": "Mesures du compteur : avant = sauvegarde programmée du jour, finie avant le premier calcul ; après = sauvegarde programmée du lendemain, commencée après le dernier. L'une manque, est en désordre, ou n'existe qu'à la main",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « mesures du compteur : manquantes, ratées, relancées, à la main ou en désordre », vert"
+   },
+   {
+    "cas": "Nuit du jour même, ou sauvegarde du lendemain pas encore passée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : vrais passages, bilan simulé au 30/12 : « pas encore jugée (sauvegarde du lendemain pas passée) » ; tests/nuits-calcul-1.test.js, essai « sauvegarde du lendemain pas passée », vert"
+   },
+   {
+    "cas": "Nuits réussies, puis une ratée, puis des réussies",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « suite : les dernières seulement, la coupure nommée », vert"
+   },
+   {
+    "cas": "Plus de 7 nuits réussies de suite",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « suite : arrêt à 7, huitième nuit pas lue », vert"
+   },
+   {
+    "cas": "Nuits d'avant le 29/12/2026 (robots arrêtés ou sans la voie légère)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : lancé aujourd'hui avec les vrais réglages : aucune nuit lue avant le 29/12 ; tests/nuits-calcul-1.test.js, essai « suite : rien avant la date de départ », vert"
+   },
+   {
+    "cas": "Un seul appel à GitHub illisible au milieu de la suite",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « GitHub muet ou illisible au milieu », vert"
+   },
+   {
+    "cas": "Copie du bilan qui ne contient que scripts, config et .github/actions",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « copie partielle du bilan », vert"
+   },
+   {
+    "cas": "Compteur dit « périmé », « liasse absente » ou « liasse illisible » après la nuit",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « compteur périmé, absent ou illisible après la nuit », vert"
+   },
+   {
+    "cas": "Baisse venue d'un lancement à la main ou d'une mise en ligne entre les deux sauvegardes",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « compteur : baisse ou disparition (phrase « cause non attribuée à la nuit ») », vert"
+   },
+   {
+    "cas": "Deux passages programmés du même robot le même jour",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « robot pas parti… ou parti deux fois dont une ratée », vert"
+   },
+   {
+    "cas": "Entités à 0 juste avant et après (location meublée, FCI)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : vrais passages : location meublée et FCI « 0 puis 0 » ; tests/nuits-calcul-1.test.js, essai « nuit réussie », vert"
+   },
+   {
+    "cas": "Nombre d'annotations reçu différent de celui annoncé par GitHub",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « GitHub muet ou illisible au milieu (60 annoncées, 1 reçue) », vert"
+   },
+   {
+    "cas": "« RIB à changer » et contrôle de l'ancien registre en échec (30 nuits)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/compteur-nuits.test.js relancé, vert : « fausse cause », « nuit calme », « robot en panne depuis la veille » ; lu en base le 29/12 : ces lignes sont dans les mineures"
+   },
+   {
+    "cas": "Passage vert mais tâche « nuit » sautée, absente ou non réussie",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « tâche de nuit sautée, absente ou non réussie », vert"
+   },
+   {
+    "cas": "Sauvegarde du lendemain finie après le premier calcul du lendemain",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « mesures du compteur (fin après le premier calcul) », vert"
+   },
+   {
+    "cas": "Sauvegarde relancée ou non réussie",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « mesures du compteur (relancée, non réussie) », vert"
+   },
+   {
+    "cas": "Passage programmé encore en file ou en cours",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « sauvegarde du lendemain pas passée, ou passage en cours », vert"
+   },
+   {
+    "cas": "Cases « perdue(s) » en hausse alors que le nombre de justes monte (Chelsy, du 28 au 29/12)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-nuits-calcul-1.json : tests/nuits-calcul-1.test.js, essai « compteur en hausse, cases perdues en hausse », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai « GitHub muet ou illisible au milieu » : « non lue », jamais réussie ni ratée",
+   "service_sature": "Même essai : 15 s par appel, 45 s en tout, « au moins N » ; étape sans effet sur le bilan",
+   "donnee_absente": "Essai des réglages absents : « non mesuré » et la raison, code 0"
+  },
+  "tests": "Passage « Essais » 52531032869 sur 93d9f1ed3 : 12489 essais, 0 échec ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : l'étape disparaît, rien n'est gardé nulle part",
+  "controle_en_ligne": "Au premier bilan de nuit après la mise en ligne : ligne « nuits de calcul réussies de suite » présente, nuit du 29/12 jugée, aucun refus du jeton",
+  "reste": [
+   "Essai avec deux sauvegardes le lendemain",
+   "Vraie panne provoquée : pas lancée, sans accord ; alerte d'une vraie panne reçue en 12 secondes le 29/12"
+  ]
+ }
+}

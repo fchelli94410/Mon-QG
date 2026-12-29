@@ -1,0 +1,177 @@
+{
+ "lot": "nuits-calcul-1",
+ "demande": [
+  "Étape 50 : le robot dit chaque matin combien de nuits de calcul ont réussi de suite, sur 7, en comptant depuis la première nuit (29/12/2026), sans rien recommencer",
+  "Une nuit compte seulement si les passages programmés des deux robots de calcul ont réussi, sans erreur au journal, sous la durée maximale écrite en config, et si le compteur « justes » de chaque entité est au moins égal à celui de la veille",
+  "Compteur « 30 nuits sans alerte » : vérifier que les deux fausses causes (vieilles tâches, contrôle de l'ancien registre) sont sorties par une règle écrite et testée"
+ ],
+ "existant": "Durée maximale : config/tableau-pro.json › plafondsRobots, lue par scripts/durees-robots.mjs et dite au journal du bilan de nuit (lot durees-nuit-1). Compteur « justes » par entité : mesuré chaque nuit sur la base restaurée (scripts/tableau-nuit.mjs, métrique 13) et publié dans une annotation « tableau-nuit » du robot de sauvegarde. Compteur des 30 nuits : lot 50a en ligne, les deux fausses causes sont déjà mineures (tests/compteur-nuits.test.js : « fausse cause », « causes réelles des nuits du 19 au 21/12 », « nuit calme », « robot en panne depuis la veille ») ; relu en base le 29/12 : elles sont bien dans les mineures, les bloquantes restantes sont de vraies alertes. Manque : rien ne compte les 7 nuits.",
+ "methodes": "1) garder un compteur en base, augmenté chaque matin : un matin raté casse la suite, et il faut recommencer. 2) recalculer chaque matin toutes les nuits à partir de GitHub (passages, tâches, annotations) : rien à garder, un matin raté se rattrape seul, la nuit du 29/12 compte déjà ; choisie, gratuite, lecture seule. 3) relire les journaux en texte : fragile, refusé.",
+ "maquette": "Aucun écran : lignes au journal du robot « Bilan de nuit ».",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas, faux GitHub, données inventées ; essai en lecture seule sur les vrais passages : nuit du 29/12 jugée avec ses vraies durées ; essais de la branche à 0 échec ; relecture « pro » ; en ligne, au bilan du matin suivant : « nuits de calcul réussies de suite : N sur 7 ».",
+ "cas_reels": [
+  {
+   "cas": "Deux passages programmés réussis, sous leur maximum, compteur égal ou en hausse",
+   "attendu": "nuit comptée ; la ligne donne les durées, les maximums, les numéros de passage et les compteurs avant et après",
+   "piege": false
+  },
+  {
+   "cas": "Un des deux robots n'est pas parti cette nuit-là",
+   "attendu": "nuit non comptée, « pas de passage programmé », la suite repart",
+   "piege": true
+  },
+  {
+   "cas": "Passage programmé en échec, annulé, ou coupé par sa limite de temps",
+   "attendu": "nuit non comptée, avec le nom du robot et sa conclusion",
+   "piege": true
+  },
+  {
+   "cas": "Passage raté puis relancé à la main dans GitHub, et vert",
+   "attendu": "nuit non comptée, « relancé » : un ancien passage relancé rejoue l'ancien code",
+   "piege": true
+  },
+  {
+   "cas": "Passage lancé à la main en échec dans la journée (arrêt à la limite gratuite)",
+   "attendu": "sans effet : seuls les passages programmés font une nuit",
+   "piege": true
+  },
+  {
+   "cas": "Passage réussi au-dessus de sa durée maximale",
+   "attendu": "nuit non comptée, durée et maximum dits ; égal au maximum = compté",
+   "piege": true
+  },
+  {
+   "cas": "Passage vert mais avec une erreur écrite au journal (annotation « failure »)",
+   "attendu": "nuit non comptée, « erreur au journal » ; un avertissement ne bloque pas ; un constat comptable écrit en texte dans un passage vert (forme du FEC) non plus, et la fiche le dit",
+   "piege": true
+  },
+  {
+   "cas": "Compteur « justes » d'une entité et d'une année plus bas le lendemain, ou disparu",
+   "attendu": "nuit non comptée ; entité, année et deux nombres dits ; entité ou année nouvelle acceptée, sans masquer une baisse d'une autre",
+   "piege": true
+  },
+  {
+   "cas": "Mesures du compteur : avant = sauvegarde programmée du jour, finie avant le premier calcul ; après = sauvegarde programmée du lendemain, commencée après le dernier. L'une manque, est en désordre, ou n'existe qu'à la main",
+   "attendu": "nuit non comptée, « compteur non mesuré » ; une sauvegarde lancée à la main est ignorée",
+   "piege": true
+  },
+  {
+   "cas": "Nuit du jour même, ou sauvegarde du lendemain pas encore passée",
+   "attendu": "pas jugée jusqu'à la fin du lendemain, puis « compteur non mesuré » ; le jour d'une nuit est la date UTC de création du passage",
+   "piege": true
+  },
+  {
+   "cas": "Nuits réussies, puis une ratée, puis des réussies",
+   "attendu": "la suite compte seulement les dernières ; la nuit qui l'a coupée est nommée avec sa raison",
+   "piege": true
+  },
+  {
+   "cas": "Plus de 7 nuits réussies de suite",
+   "attendu": "« 7 sur 7 », lecture arrêtée à la septième",
+   "piege": true
+  },
+  {
+   "cas": "Nuits d'avant le 29/12/2026 (robots arrêtés ou sans la voie légère)",
+   "attendu": "jamais lues : date de départ écrite en config",
+   "piege": true
+  },
+  {
+   "cas": "Un seul appel à GitHub illisible au milieu de la suite",
+   "attendu": "« au moins N » et « nuit du … non lue » : ni comptée, ni dite ratée ; relue le lendemain",
+   "piege": true
+  },
+  {
+   "cas": "Copie du bilan qui ne contient que scripts, config et .github/actions",
+   "attendu": "le programme se charge et écrit ses lignes",
+   "piege": true
+  },
+  {
+   "cas": "Compteur dit « périmé », « liasse absente » ou « liasse illisible » après la nuit",
+   "attendu": "nuit non comptée, « compteur pas à jour »",
+   "piege": true
+  },
+  {
+   "cas": "Baisse venue d'un lancement à la main ou d'une mise en ligne entre les deux sauvegardes",
+   "attendu": "nuit non comptée (demande stricte), et la ligne dit « entre deux sauvegardes, cause non attribuée à la nuit »",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages programmés du même robot le même jour",
+   "attendu": "tous doivent réussir ; un seul raté = nuit non comptée",
+   "piege": true
+  },
+  {
+   "cas": "Entités à 0 juste avant et après (location meublée, FCI)",
+   "attendu": "acceptées, car 0 n'est pas une baisse ; la ligne montre les 0 : ce compteur ne prouve rien de plus pour elles",
+   "piege": true
+  },
+  {
+   "cas": "Nombre d'annotations reçu différent de celui annoncé par GitHub",
+   "attendu": "« non lue », jamais « sans erreur »",
+   "piege": true
+  },
+  {
+   "cas": "« RIB à changer » et contrôle de l'ancien registre en échec (30 nuits)",
+   "attendu": "mineures, le compteur monte de 1 ; une vraie panne le remet à 0 (déjà écrit et testé, lot 50a : relancé, rien recodé)",
+   "piege": true
+  },
+  {
+   "cas": "Passage vert mais tâche « nuit » sautée, absente ou non réussie",
+   "attendu": "nuit non comptée ; la durée n'est jamais prise sur l'autre tâche",
+   "piege": true
+  },
+  {
+   "cas": "Sauvegarde du lendemain finie après le premier calcul du lendemain",
+   "attendu": "« compteur non mesuré » : le calcul suivant pourrait masquer une baisse",
+   "piege": true
+  },
+  {
+   "cas": "Sauvegarde relancée ou non réussie",
+   "attendu": "mesure refusée ; les heures sont lues sur sa tâche, pas sur la date de création du passage",
+   "piege": true
+  },
+  {
+   "cas": "Passage programmé encore en file ou en cours",
+   "attendu": "pas jugé, jamais « pas de passage »",
+   "piege": true
+  },
+  {
+   "cas": "Cases « perdue(s) » en hausse alors que le nombre de justes monte (Chelsy, du 28 au 29/12)",
+   "attendu": "nuit comptée selon la demande ; le nombre de perdues est dit sur la ligne",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse de GitHub vide, partielle (nombre reçu différent du nombre annoncé) ou annotation de forme inconnue : « non lue », jamais « réussie » ni « ratée ».",
+  "service_sature": "15 secondes par appel, 45 secondes en tout (limite de l'étape : 2 minutes ; le bilan reste sous ses 3 minutes) ; au-delà, ce qui est lu est dit et la suite est « au moins N ». Aucun effet sur le résultat ni sur l'alerte du bilan.",
+  "donnee_absente": "Jeton, config ou date de départ absents : une ligne « non mesuré » avec la raison, code 0."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant neuf (second avis du 29/12/2026, lot nuits-calcul-1)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (compteur périmé, mesures d'avant et d'après mal définies, baisse de jour), repris. Second avis « pro », 0 grave ; ses cinq points moyens et ses trois faibles sont ajoutés aux cas : tâche de nuit sautée, sauvegarde d'après trop tardive ou relancée, nuit pas encore jugeable, passage en cours, cases perdues dites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots 50a, 50c, durees-nuit-1 et nuit-legere-1 en ligne ; première nuit réussie le 29/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : scripts/nuits-calcul.mjs (nouveau), scripts/durees-robots.mjs (une fonction exportée), config/tableau-pro.json, .github/workflows/bilan-nuit.yml, tests/durees-nuit.test.js (étapes du bilan), tests/nuits-calcul-1.test.js (nouveau), inventaire et index. Aucun autre fil sur ces fichiers le 29/12."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule de GitHub par le jeton du passage ; un droit de lecture ajouté (checks: read) pour les annotations. Aucune base, aucune clé."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Compter une nuit fausse : chaque condition doit être lue, sinon la nuit ne compte pas. Gêner le bilan : étape à part, sans effet sur son résultat, une fois l'alerte fermée."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : l'étape disparaît, rien n'est gardé nulle part."
+  }
+ },
+ "hors_lot": "L'alerte de contrôle (panne injectée reçue en moins de 24 h) : « 7 sur 7 » ne ferme pas l'étape 50 à lui seul ; preuves dans le dossier de l'étape. Les deux robots jugés sont nommés en config : « Comptes intermédiaires » n'a pas de passage de nuit."
+}
