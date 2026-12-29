@@ -2,9 +2,10 @@
 // demande du robot « Comptes intermédiaires » (POST /api/compta?op=fecfaits&an=AAAA). Lu une fois, rangé en bloc :
 // si le jeu actif vient déjà du même fichier (id + date de modification OneDrive), rien n'est téléchargé ni écrit.
 // Réponse en comptes seulement (aucun montant : journal public des robots).
-import { creerFaits, stockageQgEtat } from './_faits.js';
+import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { createRequire } from 'node:module';
-import { faitsDuFec, jeuDuFec, VERSION_FEC, VERSION_FEC_ENTITE } from '../compta/faits/fec.js';
+import { faitsDuFec, jeuDuFec, VERSION_FEC, VERSION_FEC_ENTITE, libellesDuFec, jeuLibellesFec, MOT_FEC_LIBELLES, VERSION_FEC_LIBELLES } from '../compta/faits/fec.js';
+import { createHash } from 'node:crypto';
 import { INTERMEDIAIRES, SIREN_LMNP, choisirFec, telechargerItem, FecAmbigu } from './_compta_intermediaires.js';
 import { sansCabinet } from '../compta/preuves/annee-en-cours.js';
 import { dossierExiste, enfants } from './_compta_journal.js';
@@ -104,8 +105,18 @@ export async function rangerFec(at, an, d = {}) {
   // lot annee-en-cours-1 : jamais_range = aucun FEC de cette année rangé un jour ; un FEC rangé puis disparu n'est pas un FEC jamais reçu
   if (!f) return { ok: false, absent: true, ...(actif ? {} : { jamais_range: true }), erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
   const v = actif && actif.valeur;
-  if (v && v.version_code === version && v.fichier && v.fichier.id === f.id && f.modifie && v.fichier.modifie === f.modifie) {
-    return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0 };
+  // lot fec-libelles-lmnp-4 : location meublée seule : CompteLib dans un jeu à part, lié au doc fec-v1 du même contenu
+  const libActif = ent ? null : await faits.jeuActif(MOT_FEC_LIBELLES, an), lv = libActif && libActif.valeur;
+  const memeFichier = (/** @type {any} */ x) => !!x && !!x.fichier && x.fichier.id === f.id && !!f.modifie && x.fichier.modifie === f.modifie;
+  if (v && v.version_code === version && memeFichier(v)) {
+    if (ent || (lv && lv.version_code === VERSION_FEC_LIBELLES && lv.doc === v.doc && memeFichier(lv))) return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0, ...(ent ? {} : { libelles: 'deja' }) };
+    // jeu fec déjà rangé, libellés absents : un téléchargement, le doc recalculé doit être celui du jeu fec, sinon rien rangé (non bloquant)
+    const oct = f.octets || await (d.telecharger || telechargerItem)(at, f.id);
+    const docLu = cleDoc(createHash('sha256').update(oct).digest('hex'), VERSION_FEC);
+    if (docLu !== v.doc) return { ok: true, deja: true, lignes: v.lignes, telecharge: true, ecrites: 0, ms: Date.now() - t0, libelles: 'contenu-different' };
+    const { jeu: jl, fin: fl } = jeuLibellesFec(an, docLu, libellesDuFec(oct), f, d.maintenant || new Date());
+    const rl = await faits.ajouter([jl, ...(libActif && libActif.cle === jl[0] ? [] : [fl])]);
+    return { ok: true, deja: true, lignes: v.lignes, telecharge: true, ecrites: rl.ecrites, ms: Date.now() - t0, libelles: 'range' };
   }
   // lot fec-seul-1, avant tout téléchargement : (c) « FEC seul » = ajout seul, jamais un jeu actif remplacé (autre fichier, autre date de
   // modification ou autre version de code) ; (a) FEC d'une entité : SIREN en tête du nom = celui de la config, pour tous les passages
@@ -131,7 +142,10 @@ export async function rangerFec(at, an, d = {}) {
   // même jeu déjà actif (fichier re-déposé à l'identique) : aucune nouvelle fin
   // même contenu déjà rangé sous un autre nom ou une autre date : le doc d'origine reste (ajout seul), le fichier lu est dans le jeu
   const docDeja = (await faits.lire([doc[0]])).has(doc[0]);
-  const paires = [...(docDeja ? [] : [doc]), ...lignes, jeu, ...(actif && actif.cle === jeu[0] ? [] : [fin])];
+  // lot fec-libelles-lmnp-4 : libellés du même contenu dans le même envoi (fins en dernier : rien d'actif à moitié)
+  const lib = ent ? null : jeuLibellesFec(an, doc[0], libellesDuFec(octets), f, d.maintenant || new Date());
+  const libPaires = lib ? [lib.jeu, ...(libActif && libActif.cle === lib.jeu[0] ? [] : [lib.fin])] : [];
+  const paires = [...(docDeja ? [] : [doc]), ...lignes, jeu, ...libPaires.slice(0, 1), ...(actif && actif.cle === jeu[0] ? [] : [fin]), ...libPaires.slice(1)];
   const r = await faits.ajouter(paires);
-  return { ok: true, deja: false, lignes: lignes.length, telecharge: true, ecrites: r.ecrites, dejaEcrites: r.deja, ms: Date.now() - t0 };
+  return { ok: true, deja: false, lignes: lignes.length, telecharge: true, ecrites: r.ecrites, dejaEcrites: r.deja, ms: Date.now() - t0, ...(lib ? { libelles: 'range' } : {}) };
 }

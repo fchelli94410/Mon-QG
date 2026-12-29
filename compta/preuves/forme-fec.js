@@ -23,7 +23,10 @@ import { REPRIS } from './reprise-n1.js';
 // natures_pieces : « exacts » (égalité) à côté de « debuts ». Fiche : docs/lancements/LOT-fec-forme-2025-1.json.
 // Lot fec-libelles-lmnp-1 : cfg.libelles_propres { numéro: libellé } = libellé que Mon QG donne aux comptes qu'il crée lui-même (location meublée),
 // lu avant la reprise ; dit libelle-propre ; alerte libelles-differents si le FEC N-1 en lit un autre. Fiche : docs/lancements/LOT-fec-libelles-lmnp-1.json.
-export const VERSION_FORME_FEC = 'forme-fec-10';
+// Lot fec-libelles-lmnp-4 : libellesAvant { compte: libellé | null } (jeu fec-libelles du FEC N-1, même contenu) remplace les libellés du FEC
+// N-1 (null = ambigu) ; cfg.pcg_d_abord (location meublée seule) : libellé PCG des comptes créés par la config lu avant le FEC N-1 et le
+// grand livre. Fiche : docs/lancements/LOT-fec-libelles-lmnp-4.json.
+export const VERSION_FORME_FEC = 'forme-fec-11';
 const CAS_MANQUE = new Set(['releve-non-relie', 'lecture-ia']);
 /** pieceManque lisible : cas connu et papier non vide @param {any} m */
 const manqueLisible = (m, cas = CAS_MANQUE) => !!m && typeof m === 'object' && !Array.isArray(m) && cas.has(m.cas) && typeof m.papier === 'string' && m.papier.trim() !== '';
@@ -66,16 +69,17 @@ export function nomsDuFecAvant(faits) {
 }
 
 /**
- * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any, voir?: (texte: string) => void }} e
+ * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string, gl?: any, libellesPcg?: any, voir?: (texte: string) => void, libellesAvant?: Record<string, string | null> }} e
  *   journal : contenu rangé (ecritures, auxiliaires) ; cfg : config du journal de la société ; fecAvant : faits du FEC de l'exercice d'avant ;
  *   cloture : MM-JJ (hypothèse des deux sociétés : 31 décembre)
  * @returns {{ statut: 'forme-brouillard' | 'forme-en-erreur', transmissible: false, ordre_validation: 'non-verifiable', ecritures: number, lignes: number,
  *   erreurs: Record<string, number>, alertes: Record<string, number>, dits: Record<string, number> }} nombres et codes seulement
  */
-export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined, voir = undefined }) {
+export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31', gl = null, libellesPcg = undefined, voir = undefined, libellesAvant = undefined }) {
   /** @type {Record<string, number>} */ const erreurs = {}, /** @type {Record<string, number>} */ alertes = {}, /** @type {Record<string, number>} */ dits = {};
   const plus = (/** @type {Record<string, number>} */ o, /** @type {string} */ k, n = 1) => { if (n) o[k] = (o[k] || 0) + n; };
   const ecritures = /** @type {any[]} */ (journal.ecritures), avant = nomsDuFecAvant(fecAvant);
+  if (libellesAvant) for (const [k, v] of Object.entries(libellesAvant)) avant.comptes.set(k, v === null ? null : String(v).trim());
   const ouv = cfg.ouverture || {}, codeAN = ouv.code;
   /** @type {Map<string, string>} */ const libJournal = new Map(Object.entries(communs));
   if (codeAN && ouv.lib) libJournal.set(codeAN, ouv.lib);
@@ -198,6 +202,9 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       let compteLib = '';
       if (propres && Object.hasOwn(propres, c)) {
         compteLib = propres[c]; plus(dits, 'libelle-propre');
+        const n1 = avant.comptes.get(c); if (n1 && norm(n1) !== norm(compteLib)) plus(alertes, 'libelles-differents');
+      } else if (cfg.pcg_d_abord === true && crees.has(c) && pcg && pcg[c]) {
+        compteLib = pcg[c]; plus(dits, 'libelle-pcg');
         const n1 = avant.comptes.get(c); if (n1 && norm(n1) !== norm(compteLib)) plus(alertes, 'libelles-differents');
       } else if (autreNumero.has(c)) {
         const r = libRenumerote(c);

@@ -21,7 +21,7 @@ function forme(es, { cfg = cfgFormeLmnp(LM, AN), fecAvant = [], pcg = PCG } = {}
 }
 const avec627 = [{ compte_fec: '627000', champs: { compte_lib: 'Services bancaires', debit: 0, credit: 0 } }]; // inventé : seul le 627 a un libellé N-1
 
-test('version : forme-fec-10', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-10'));
+test('version : forme-fec-10 ou suivante', () => assert.match(VERSION_FORME_FEC, /^forme-fec-(1[0-9]|[2-9][0-9])$/)); // lot fec-libelles-lmnp-4 : forme-fec-11
 
 test("Ligne d'un compte de banque de passage 512 de la location meublée", () => {
   const r = forme([E('OD', '512901'), E('OD', '512902')], { fecAvant: avec627 });
