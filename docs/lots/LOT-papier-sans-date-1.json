@@ -1,0 +1,106 @@
+{
+ "lot": "papier-sans-date-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 29/12/2026, lot papier-sans-date-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c567ef32a3f1036a024c563713685fc4e40386ba",
+ "relu": "f5385725c39c37c7d6538e4a10bf5556627df342",
+ "rapport": "docs/lots/LOT-papier-sans-date-1-relecture.md",
+ "rapport_sha256": "a73bcadcf2fc8d10b28a967195cd7f0ed5860b9b8352e6f75be553f7b3817488",
+ "refus": [],
+ "regles_comptables": "aucune : seule la liste « à classer » change, aucun montant ni compte",
+ "fin": {
+  "points": [
+   {
+    "demande": "Trou trouvé par un relecteur le 29/12/2026 : une facture de société sans période dans son nom, rangée dans le dossier de frais d'une année mais modifiée l'année suivante, n'est « à classer » dans aucune année. La montrer dans l'année du dossier.",
+    "fait": true,
+    "preuve": "PSD-1 à PSD-4 : la facture est à classer dans l'année de son dossier, une seule fois ; rouge avant le code"
+   },
+   {
+    "demande": "Règle déjà écrite dans api/_lmnp.js (05/12, audit 11, M1) : « un fichier RECONNU mais SANS période ne disparaît jamais ». Règle 7 de Franck : chaque erreur devient un test.",
+    "fait": true,
+    "preuve": "Sept essais ajoutés (PSD-1 à PSD-7), M1 complété"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture reconnue sans période, dossier de l'année 2026, modifiée en novembre 2026",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-1 : vues 2025 à 2028 : [0, 1, 0, 0]"
+   },
+   {
+    "cas": "Même facture, modifiée en janvier 2027, vues 2025, 2026 et 2027",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-1 : modifiée le 04/01/2027, ou sans date de modification : [0, 1, 0, 0] ; [0, 0, 0, 0] avant le code"
+   },
+   {
+    "cas": "Même facture dont le nom porte une date d'envoi de janvier 2027 (« envoyée le »)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-2 : [0, 1, 0, 0] ; même résultat quand le nom cite 2025 sans mois"
+   },
+   {
+    "cas": "Même facture dans un sous-dossier du dossier de l'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-3 : [0, 1, 0, 0]"
+   },
+   {
+    "cas": "Dossier de l'année suivante lu aussi par la vue 2026 (documents reçus en N+1)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-4 : [0, 0, 1, 0]"
+   },
+   {
+    "cas": "Dossier déjà compris (« Revenus 2026 »), lu par deux groupes, papier daté de 2027",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-6 : dossiers « Revenus » : la règle nouvelle rend null, l'ancienne s'applique ; essais existants des sociétés et du foyer verts"
+   },
+   {
+    "cas": "Vue 2026 qui lit le dossier écrit avec l'année suivante",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-4 et PSD-7 : 2027 rendu pour un dossier écrit avec l'année suivante ; une plage fixe d'années n'est jamais prise"
+   },
+   {
+    "cas": "Papier dont le nom porte une période 2027, rangé dans le dossier 2026",
+    "fait": false,
+    "raison": "Hors de ce lot, dit dans la fiche de lancement : le papier reste invisible comme avant, à étudier dans un autre lot"
+   },
+   {
+    "cas": "Dossier sans année dans son chemin (banque, juridique)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-5 et PSD-7 : null, donc règle d'avant"
+   },
+   {
+    "cas": "Fichier NON reconnu, sans date, dans le dossier de l'année",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-5 : [0, 0, 0, 0]"
+   },
+   {
+    "cas": "Fichier avec sa période, ignoré par décision ou rangé par sa fiche",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-5 : période lue ou décision : [0, 0, 0, 0] ; rangement par fiche : essais existants verts"
+   },
+   {
+    "cas": "Nom de dossier avec accents décomposés (OneDrive), ou dossier voisin qui commence pareil",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : PSD-3 : NFD reconnu ; « … 2026 bis » rend null"
+   },
+   {
+    "cas": "Biens de la location meublée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-papier-sans-date-1.json : L'option n'est donnée que par les sociétés et le foyer ; PSD-6 : sans elle, même résultat qu'avant ; essais de la location verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : aucune lecture ajoutée ; fonction pure",
+   "service_sature": "sans objet : aucun service appelé",
+   "donnee_absente": "PSD-5 : dossier vide ou absent : null, règle d'avant"
+  },
+  "tests": "Passage « Essais » 52430837717 sur f5385725c : 12 075 essais, 11 605 réussis, 0 échec, 470 sautés (écrans et vraies données, rejoués en recette) ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : l'ancien choix d'année revient ; rien n'est écrit en base ni sur OneDrive",
+  "controle_en_ligne": "Lecture seule : « à classer » 2025 et 2026 des sociétés avant et après ; chaque papier en plus est nommé et rangé dans le dossier de son année",
+  "reste": [
+   "Papier dont le nom porte une période 2027, rangé dans le dossier 2026 : reste invisible, à étudier",
+   "Doubles entre groupes sur les dossiers fixes, déjà là avant ce lot"
+  ]
+ }
+}

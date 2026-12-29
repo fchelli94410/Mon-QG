@@ -4,7 +4,7 @@
 // entier (controle_le, compta/preuves/controle-complet.js), aucune raison, lignes comptées ; un papier attendu ne l'empêche pas.
 import { DIT_REPRIS } from '../faits/grand-livre.js';
 
-export const VERSION_VALIDER = 'valider-annee-2';
+export const VERSION_VALIDER = 'valider-annee-4';
 /** raisons qu'un choix de l'utilisateur lève (liste fermée) ; toute autre raison, connue ou non, va à l'appli */
 const REPONSES = ['compte d\'attente, choix comptable à faire', 'decisions-refusees'];
 export const GROUPES = Object.freeze([
@@ -12,6 +12,7 @@ export const GROUPES = Object.freeze([
   { id: 'appli', titre: 'L’appli s’en occupe', sous: '' }]);
 const FRAICHEUR = { ou: 'général', champ: 'à jour', exige: 'mêmes jeux et mêmes versions du code', vu: 'attendu non fourni', nombre: 1 };
 const LIGNES = { ou: 'grand livre', champ: 'lignes', exige: 'chaque ligne comptée une fois, par son statut', vu: 'lignes-non-comptees', nombre: null };
+const NON_LU = { ou: 'journal', champ: 'contrôles de l\'appli', exige: 'banque, équilibre, emprunts et écarts avec l\'expert-comptable lus justes', vu: 'controle-non-lu', nombre: null };
 /** champs qui portent un code : il vaut un, quel que soit le nombre de choses en cause ; nombre non rendu */
 const CODE = /\braisons\[\]\.code$/;
 /** phrases connues, par ce qui est vu ; sinon « exigé : vu », tel quel */
@@ -19,7 +20,7 @@ const PHRASES = /** @type {Record<string, string>} */ ({
   'compte d\'attente, choix comptable à faire': 'À trancher au compte d’attente', 'decisions-refusees': 'Un choix enregistré est refusé',
   'compte d\'attente, référence de la ligne en face non rangée': 'Compte d’attente : opération en face pas encore reliée', 'compte d\'attente, recherche du papier à faire': 'Compte d’attente : recherche du papier à finir',
   'attente-non-soldee': 'Compte d’attente pas à zéro', 'lignes-a-prouver': 'Des écritures restent à prouver', 'liasse-perimee': 'Déclaration à recalculer', 'liasse-absente': 'Déclaration pas encore calculée',
-  'lignes-non-comptees': 'Lignes du grand livre non comptées', 'capital-restant-du-different': 'Emprunt : reste dû différent', 'echeances-de-pret-incompletes': 'Emprunt : échéances incomplètes', 'virements-non-soldes': 'Virements entre comptes à relier', 'carte-non-soldee': 'Carte bancaire pas à zéro',
+  'lignes-non-comptees': 'Lignes du grand livre non comptées', 'controle-non-lu': 'Contrôle non lu', 'capital-restant-du-different': 'Emprunt : reste dû différent', 'echeances-de-pret-incompletes': 'Emprunt : échéances incomplètes', 'virements-non-soldes': 'Virements entre comptes à relier', 'carte-non-soldee': 'Carte bancaire pas à zéro',
   'banque-non-controlee': 'Relevés de banque à contrôler', 'releve-manquant-ou-en-double': 'Relevé de banque manquant ou en double', 'dettes-ou-creances-ouvertes': 'Dettes ou créances encore ouvertes',
   'factures-de-decembre-non-payees-non-lues': 'Factures de décembre non payées : pas encore lues', 'achats-de-decembre-a-ecrire': 'Achats de décembre à écrire', 'plateformes-incompletes': 'Plateformes : papiers à compléter',
   'gerants-incompletes': 'Gérants : comptes rendus à compléter', 'conciergerie-incompletes': 'Conciergerie : factures à compléter' });
@@ -60,15 +61,39 @@ function lignesDe(gl) {
 }
 
 /**
- * @param {{ entite: string, an: number, gl: any, jugement?: any, rechercheLue?: boolean, perime?: boolean, valide_le?: string | null, controle_le?: string | null }} e
- *   gl : grand livre du même journal ; jugement : jugerJournal du même journal ; perime : une source comparée a changé ; valide_le : jour de
- *   la validation (heure de Paris) d'une année déjà validée ; controle_le : début du dernier calcul complet de ce journal, null s'il ne vaut plus
+ * Lot valider-ecran-3 : les quatre contrôles que l'écran « prêt » coche, chacun LU dans le journal rangé et sa comparaison, jamais déduit du
+ * jugement ; un seul absent, faux ou de forme inconnue = null. « juste » faux : sans objet, dit sans coche.
+ * @param {any} v journal rangé @param {any} comparaison valeur de base-fec-comptes @param {number} an
+ * @returns {{ id: string, juste: boolean, texte: string }[] | null}
  */
-export function lectureValider({ entite, an, gl, jugement, rechercheLue = false, perime = false, valide_le = null, controle_le = null }) {
+export function controlesLus(v, comparaison, an) {
+  const j = v && v.journal, c = comparaison && comparaison.comparaison, plein = (/** @type {any} */ l) => Array.isArray(l) && l.length > 0, zero = (/** @type {any} */ x) => !!x && x.sans_cause && x.sans_cause.nombre === 0;
+  if (!j || !j.controles_banque || !plein(j.controles_banque.soldes) || !j.controles_banque.soldes.every((/** @type {any} */ s) => s && s.egal === true && s.date === `${an}-12-31`)) return null;
+  if (!j.controles || j.controles.equilibre !== true || !Array.isArray(j.prets) || !j.prets.every((/** @type {any} */ p) => p && p.ecart_restant_du === 0)) return null;
+  if (!c || !plein(c.comptes) || !c.comptes.every(zero) || !c.resultat || c.resultat.sans_cause !== 0) return null;
+  return [{ id: 'banque', juste: true, texte: 'Chaque compte bancaire suivi tombe juste avec son relevé du 31 décembre.' }, { id: 'equilibre', juste: true, texte: 'Débits et crédits sont égaux.' },
+    j.prets.length ? { id: 'emprunts', juste: true, texte: 'Le reste dû de chaque emprunt du journal est celui de la banque.' } : { id: 'emprunts', juste: false, texte: 'Aucun emprunt dans le journal.' },
+    { id: 'expert', juste: true, texte: 'Chaque écart avec l’expert-comptable a sa raison.' }];
+}
+/** dépenses sans facture tranchées par choix écrit, comptées ou non : nombre du code « sans-justificatif » du journal ; absent = 0, illisible = null @param {any} v */
+export function choixLus(v) {
+  const rs = v && v.journal && Array.isArray(v.journal.raisons) ? v.journal.raisons.filter((/** @type {any} */ x) => x && x.code === 'sans-justificatif') : null;
+  return !rs || rs.length > 1 ? null : !rs.length ? 0 : Number.isSafeInteger(rs[0].nombre) && rs[0].nombre > 0 ? rs[0].nombre : null;
+}
+
+/**
+ * @param {{ entite: string, an: number, gl: any, jugement?: any, rechercheLue?: boolean, perime?: boolean, valide_le?: string | null, controle_le?: string | null, controles?: any[] | null, choix?: number | null, papiers?: any }} e
+ *   gl : grand livre du même journal ; jugement : jugerJournal du même journal ; perime : une source comparée a changé ; valide_le : jour de
+ *   la validation (heure de Paris) d'une année déjà validée ; controle_le : début du dernier calcul complet de ce journal, null s'il ne vaut plus ;
+ *   controles, choix : controlesLus et choixLus du même journal, exigés pour « pret » et rendus avec lui seulement ;
+ *   papiers : ceux de la fiche d'une année validée, rendus tels quels
+ */
+export function lectureValider({ entite, an, gl, jugement, rechercheLue = false, perime = false, valide_le = null, controle_le = null, controles = null, choix = null, papiers = null }) {
   const tete = { version: VERSION_VALIDER, entite, an, maj: gl ? gl.maj : null, controle_le: /** @type {string | null} */ (null) };
-  if (valide_le) return { ...tete, etat: 'valide', valide_le, lignes: lignesDe(gl), groupes: [], papiers: null };
+  if (valide_le) return { ...tete, etat: 'valide', valide_le, lignes: lignesDe(gl), groupes: [], papiers };
   if (perime) return { ...tete, etat: 'bloque', valide_le: null, lignes: null, groupes: grouper([{ ...FRAICHEUR, vu: 'périmé' }]), papiers: null };
   const dite = jugement.raisons.some((/** @type {any} */ x) => x.champ === 'à jour'), frais = !dite && !!controle_le, lignes = lignesDe(gl);
   const raisons = [...(dite || frais ? [] : [FRAICHEUR]), ...jugement.raisons, ...(lignes ? [] : [LIGNES])];
-  return { ...tete, etat: raisons.length ? 'bloque' : 'pret', valide_le: null, controle_le: frais ? controle_le : null, lignes, groupes: grouper(raisons), papiers: papiersDe(jugement, rechercheLue) };
+  if (!raisons.length && (!controles || choix === null)) raisons.push(NON_LU);
+  return { ...tete, etat: raisons.length ? 'bloque' : 'pret', ...(raisons.length ? {} : { controles, choix }), valide_le: null, controle_le: frais ? controle_le : null, lignes, groupes: grouper(raisons), papiers: papiersDe(jugement, rechercheLue) };
 }

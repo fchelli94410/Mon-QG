@@ -1,0 +1,137 @@
+{
+ "lot": "valider-ecran-3",
+ "demande": [
+  "Franck, 28/12/2026 à 18 h, sur la carte « Valider l'image des écrans des locations ? » : « Oui, comme sur l'image ». Ce lot : l'écran 3, « Prêt, avec des papiers attendus ». Le clic « Valider » est le lot d'après.",
+  "Planifier la livraison, 28/12 : « Un papier attendu ne bloque pas. Le nombre et le total sont lus en base, jamais recalculés dans l'écran. »",
+  "« Les écrans marchent pour toute année et toute entité, rien de propre à Franck dans le code. »",
+  "« Tests d'écran 390 et 1440, clic en moins de 5 secondes, relecture indépendante. »",
+  "Reprises de la relecture de valider-fraicheur-1 et de valider-ecran-1 : essais manquants (annulation de la trace retentée, écriture du journal ratée, fiche de validation illisible) ; au clavier, la barre du bas ne cache plus la ligne choisie."
+ ],
+ "existant": "Route op=valider-annee (api/_compta_valider.js, compta/preuves/valider-annee.js) : état « pret » déjà rendu avec lignes, papiers et heure du contrôle ; la page dit seulement une phrase. Les quatre contrôles de la maquette sont déjà dans le journal rangé et déjà exigés par jugerJournal (config/forme-journaux.json) : controles_banque.soldes[].egal, controles.equilibre, prets[].ecart_restant_du, comparaison.comptes[].sans_cause.nombre et comparaison.resultat.sans_cause (le compteur sans_cause n'est qu'un compte rendu : pas lu). Styles de public/valider-annee.css et grand-livre.css.",
+ "maquette": "Écran 3 de maquette-locations-valider.png, validée par Franck le 28/12/2026 à 18 h (« Oui, comme sur l'image »).",
+ "preuve_de_fin": "Tests écrits avant le code, un par cas et par panne, données inventées : module, vraie route, puis la vraie page dans un navigateur à 390 et 1440, base à 200 ms par lecture ; captures comparées à la maquette ; npm test à 0 échec ; relecture « pro » par un autre agent. En ligne : aucune vraie année n'est prête aujourd'hui (plusieurs centaines de lignes à prouver) : contrôler seulement que 2025 et 2026 restent « bloque », avec les mêmes raisons qu'avant.",
+ "cas_reels": [
+  {
+   "cas": "Année prête avec des papiers attendus",
+   "attendu": "pastille « Prêt à valider » ; nombre de lignes prouvées en grand, « lignes prouvées sur N » ; barre et légende de l'écran 2 (prouvées selon le journal, reprises de l'an dernier, sans preuve) : trois nombres lus ; bouton « Valider <année> » en bas, encore grisé, « Le bouton arrive. »",
+   "piege": false
+  },
+  {
+   "cas": "Légende de la maquette : « 12 sans facture, par choix écrit », « 36 papier attendu »",
+   "attendu": "la route compte ces deux-là en opérations et non en lignes du grand livre : pas mis dans la barre, dont la somme doit faire le total ; chacun est dit à part, avec le mot que la route rend",
+   "piege": true
+  },
+  {
+   "cas": "Carte « Papier attendu »",
+   "attendu": "nombre et montant rendus par la route (papiers), motifs dessous, « Pas prouvées » et « Pas dans une déclaration tant que le papier manque. » ; motif non mesuré : « montant non mesuré », jamais 0 € ; total partiel : la phrase de la route « hors motifs non mesurés » ; recherche non lue : « Pas mesuré » ; la flèche de la maquette est retirée : aucun écran d'arrivée n'est dessiné. La phrase sur la déclaration est celle de la maquette validée (règle 2 de Franck : un chiffre sans document n'est pas prouvé)",
+   "piege": false
+  },
+  {
+   "cas": "Aucun papier compté mais un motif non mesuré (cas courant : opérations hors comptes suivis)",
+   "attendu": "le motif et « montant non mesuré » ; jamais « 0 ligne » ni « 0,00 € »",
+   "piege": true
+  },
+  {
+   "cas": "Aucun papier attendu et aucun motif non mesuré",
+   "attendu": "pas de carte à zéro : « Aucune ligne comptée en papier attendu. »",
+   "piege": true
+  },
+  {
+   "cas": "Dépenses sans facture tranchées par choix écrit",
+   "attendu": "nombre lu dans les raisons du journal (code « sans-justificatif ») : « N dépenses sans facture tranchées par choix écrit, comptées ou non » ; code absent : rien d'écrit ; nombre illisible : pas prêt",
+   "piege": true
+  },
+  {
+   "cas": "Contrôlé par l'appli : les quatre phrases de la maquette",
+   "attendu": "chaque phrase vient du champ du journal lu : soldes de banque tous « egal » vrai, datés du 31 décembre de l'année, au moins un (un par compte suivi : exigé par le juge) ; équilibre vrai ; écart du reste dû à 0 pour chaque emprunt du journal ; aucun écart sans cause, compte par compte et sur le résultat, liste des comptes non vide. Champ juste : phrase cochée",
+   "piege": false
+  },
+  {
+   "cas": "Aucun emprunt dans l'année",
+   "attendu": "la route le dit elle-même (« Aucun emprunt dans le journal. », sans coche) : jamais confondu avec un contrôle manquant",
+   "piege": true
+  },
+  {
+   "cas": "Emprunt réglé sans compte, donc absent du journal",
+   "attendu": "la phrase dit « de chaque emprunt du journal », jamais « de tous les emprunts »",
+   "piege": true
+  },
+  {
+   "cas": "Un des contrôles absent, faux ou de forme inconnue alors que le jugement ne le dit pas",
+   "attendu": "jamais « prêt » : état « bloque », raison « Contrôle non lu », dans le groupe de l'appli, ajoutée seulement s'il n'y a aucune autre raison (2025 et 2026 ne changent pas) ; ceinture en plus du juge, qui l'exige déjà",
+   "piege": true
+  },
+  {
+   "cas": "Ce que fait « Valider »",
+   "attendu": "trois phrases de la maquette, mot pour mot, avec l'année affichée ; « figées » n'est vrai qu'au clic, lot d'après : titre et phrases au même endroit, bouton grisé",
+   "piege": false
+  },
+  {
+   "cas": "Bouton touché, ou Entrée au clavier",
+   "attendu": "rien ne part : aucune demande autre que GET ; aucune confirmation",
+   "piege": true
+  },
+  {
+   "cas": "Heure du contrôle",
+   "attendu": "« Journal calculé le … » et « Contrôlé en entier le … » en bas, comme quand des points bloquent",
+   "piege": true
+  },
+  {
+   "cas": "Voir le grand livre depuis l'écran prêt",
+   "attendu": "lien de la même année et de la même entité, « À relire avant de valider »",
+   "piege": false
+  },
+  {
+   "cas": "Écran 2 et année validée",
+   "attendu": "inchangés, sauf la marge au clavier",
+   "piege": true
+  },
+  {
+   "cas": "Au clavier, raison ou lien choisi en bas de page",
+   "attendu": "entièrement visible au-dessus de la barre du bas",
+   "piege": true
+  },
+  {
+   "cas": "Société, quelle que soit l’année",
+   "attendu": "jamais prête : fraîcheur pas contrôlée, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Texte long, nombre à quatre chiffres, écran de 390",
+   "attendu": "rien ne déborde ; milliers séparés par une espace, dans les trois états",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "État « pret » sans contrôles, avec un contrôle non juste, sans lignes, sans papiers ou sans heure : « La réponse est illisible. », aucun nombre.",
+  "service_sature": "503 ou base muette : phrase et « Réessayer », comme aujourd'hui.",
+  "donnee_absente": "Champ de contrôle absent du journal : jamais coché, jamais prêt."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant neuf (28/12/2026)",
+  "verdict": "pro",
+  "avis": "0 grave. Six points moyens écrits dans les cas : champs exacts des écarts sans cause, date des soldes, emprunts du journal seulement, motif non mesuré seul, choix comptés ou non, raison ajoutée seulement si aucune autre. Flèche retirée et sociétés dites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots valider-lecture-2, valider-ecran-1 et valider-fraicheur-1 relus « pro », même branche."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : compta/preuves/valider-annee.js, api/_compta_valider.js, public/valider-annee.* (versions relevées), tests ; à comparer aux branches ouvertes juste avant le code."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Champs lus dans le journal et la comparaison déjà chargés par la route : aucune lecture de plus. Formes 2025 et 2026 regardées en base le 28/12."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cocher un contrôle qui n'est pas juste : valeur lue, jamais déduite de l'absence de raison ; refus côté route et côté page. Faire croire que le bouton marche : grisé, phrase dite."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : la page redit la phrase datée du lot d'avant ; rien n'est écrit en base."
+  }
+ }
+}

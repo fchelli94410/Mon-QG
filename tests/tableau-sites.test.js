@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import {
   COLONNES, CINQ_CHAMPS, controlerSaisie, ajouterSite, modifierSite, retirerSite, rattacherCase, ajouterDocSite, noterPassage, statutSite,
   tableauSites, casesDeCollecte, siteDeCase, trouvesDepuisEtats, ceQuOnVaChercher, attendusAn, extractionWord, enDocx, lireTableauDocx,
-  traiterSites, CLE_LISTE, CLE_DESCRIPTIONS, TITRE_WORD
+  traiterSites, CLE_LISTE, CLE_DESCRIPTIONS, TITRE_WORD, titreWord
 } from '../api/_sites.js';
 import { ecartsWord } from '../api/_comparaison_word.js';
 import { lireZip } from '../api/_zip.js';
@@ -104,7 +104,9 @@ test('COL14 : le Word extrait a une ligne par site (comptes clos compris), relu 
   const ex = extractionWord(liste, {});
   assert.equal(ex.titre, TITRE_WORD);
   const w = /** @type {any} */ (enDocx(ex));
-  assert.equal(w.nom, 'Collecte compta 2026 - sites et sources.docx');
+  assert.equal(w.nom, `${TITRE_WORD}.docx`);
+  assert.equal(titreWord(2031), 'Collecte compta 2031 - sites et sources', 'l’année demandée');
+  assert.equal(titreWord(), titreWord(new Date().getFullYear()), 'sans année : celle du jour');
   assert.deepEqual(lireZip(w.contenu).map((f) => f.nom).sort(), ['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
   const lignes = lireTableauDocx(w.contenu);
   assert.equal(lignes.length, 1 + liste.length);
