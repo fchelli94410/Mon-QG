@@ -17,19 +17,14 @@
  "fin": {
   "points": [
    {
-    "demande": "Textes coupés rangés comme complets : correction sous un nouveau nom, relecteur neuf (Planifier 15 h 25 UTC)",
+    "demande": "Fil « Planifier la livraison », 29/12 14 h 55 UTC : « Suite jusqu'à minuit, par gain : 1. Dettes fournisseurs, partie code. 2. Charges d'avance, partie code restante. 3. Intérêts courus, partie code. »",
     "fait": true,
-    "preuve": "code af2c397a, tests/textes-coupes-2.test.js 10/10, relecture pro 0 GRAVE"
+    "preuve": "partie code des charges d'avance : les textes coupés (cause « texte incomplet ») ne passent plus pour complets ; dettes et intérêts courus mesurés sans gain ce soir, Planifier a choisi ce lot (15 h 25 UTC)"
    },
    {
-    "demande": "Fil Sécurité : repasser en incomplet un texte rangé complet quand une lecture coupée le contredit, puis accepter la lecture entière",
+    "demande": "Fil « Planifier la livraison », 29/12 15 h 25 UTC : « Oui pour textes-coupes-1, sous un nouveau nom et avec un relecteur neuf : un texte coupé rangé comme complet peut fausser d'autres chiffres. Après lui, cherche combien de textes sont dans ce cas en base et lesquels touchent 2025 ou 2026. »",
     "fait": true,
-    "preuve": "test « cas 11 » : complet=false, texte gardé, puis lecture entière rangée complet=true"
-   },
-   {
-    "demande": "Après le lot : compter en base les textes dans ce cas et ceux qui touchent 2025 ou 2026",
-    "fait": false,
-    "raison": "mesure en lecture seule faite juste après ce lot, hors du dépôt (données réelles), donnée au fil Planifier"
+    "preuve": "nouveau nom textes-coupes-2, relecteur neuf aff35b128e7374f0c « pro » 0 GRAVE ; repassage en incomplet demandé par le fil Sécurité : test « cas 11 » ; comptage en base fait en lecture seule après le code, hors dépôt (données réelles), remis au fil Planifier"
    }
   ],
   "cas": [
