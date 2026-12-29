@@ -1,0 +1,132 @@
+{
+ "lot": "boite-lue-1",
+ "demande": [
+  "La boîte mail de facturation de la société, non lue depuis le 22/12, est de nouveau lue plusieurs fois par jour",
+  "« Contrôles de nuit » en échec : cause trouvée et corrigée",
+  "Robots éteints exprès : une règle écrite dit ce qui est voulu, rien de masqué"
+ ],
+ "existant": "Lecture de la boîte : api/_compta_imap.js (lecture seule, 40 mails par passage, reprise mail par mail, passage noté seulement si tout est lu), appelée par une étape de controles-nuit.yml, robot arrêté exprès depuis le 23/12 (config/organisation.json › suspendus). Boîte muette depuis plus de 48 h = alerte bloquante déjà écrite (api/_boites.js). Dernier échec de controles-nuit.yml, le 22/12 : une seule étape, texte d'une fonction de la base différent du dépôt ; ce texte est égal aujourd'hui (neuf empreintes comparées le 29/12), mais la procédure de ménage de la base, gardée par ordre de Franck, manque au dépôt : l'étape échouerait encore. Robot arrêté : arreteExpres (api/_departs_robots.js), déjà lu par l'écran (api/_coeur/technique.js › pannesEcran), pas par le bilan de nuit, qui compte donc deux fois le même arrêt.",
+ "methodes": "Boîte : 1) rallumer controles-nuit.yml : interdit pour l'instant, il n'a pas son arrêt automatique ; 2) nouveau robot : un horaire de plus à surveiller ; 3) déplacer l'étape dans tri-mails.yml, qui tourne sept fois par jour et lit déjà l'autre boîte : choisie, gratuite. Texte des fonctions : recopier la procédure dans docs/fonctions-memoire.sql et la comparer comme les autres ; l'exclure du contrôle cacherait un changement.",
+ "maquette": "Aucun écran nouveau : mêmes lignes, dans les mêmes listes.",
+ "preuve_de_fin": "Essais écrits avant le code, un par cas ; texte de la procédure égal à celui de la base (empreinte lue) ; essais de la branche à 0 échec ; relecture « pro » ; en ligne, au premier tri : passage de la boîte noté, nombre de mails et de pièces au journal.",
+ "cas_reels": [
+  {
+   "cas": "Tri des mails programmé, boîte de la société joignable",
+   "attendu": "étape de lecture avant le tri, nombres seulement au journal ; passage noté ; l'alerte de 48 h se ferme seule",
+   "piege": false
+  },
+  {
+   "cas": "Lecture de la boîte en échec, illisible ou coupée",
+   "attendu": "avertissement au journal, le tri part quand même, son alerte n'est ni ouverte ni fermée pour cela ; la boîte vieillit et l'alerte de 48 h joue au bilan suivant : 72 heures au pire, au lieu d'un robot rouge ; accepté, car sept nouveaux essais par jour",
+   "piege": true
+  },
+  {
+   "cas": "Plus de 40 mails en attente depuis le 22/12",
+   "attendu": "40 par passage, le reste au suivant ; passage noté seulement quand il ne reste rien",
+   "piege": true
+  },
+  {
+   "cas": "Lecture et tri demandent le même accès OneDrive",
+   "attendu": "dans le robot, la lecture d'abord, puis le tri ; un tri lancé ailleurs peut coïncider, comme aujourd'hui : chaque lecture demande son propre jeton ; un passage noté peut être perdu si les deux écrivent ensemble, il est renoté au passage suivant",
+   "piege": true
+  },
+  {
+   "cas": "Passage dirigé vers l'appli de secours, sans mot de passe de la boîte",
+   "attendu": "« en attente », rien de noté, aucune erreur ; l'état de la boîte y est « pas connectée », mineur, et l'alerte de 48 h s'y tait : dit ici, inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Contrôles de nuit rallumé un jour",
+   "attendu": "il ne lit plus la boîte : une seule étape la lit",
+   "piege": true
+  },
+  {
+   "cas": "Pire durée du tri avec l'étape en plus",
+   "attendu": "570 secondes au lieu de 470 : limite portée de 9 à 10 minutes, essai existant du pire cas",
+   "piege": true
+  },
+  {
+   "cas": "Procédure de la base recopiée dans le dépôt",
+   "attendu": "comparée comme une fonction, mais dans une liste à part du schéma ; texte relu : aucun effacement de ligne, aucune donnée",
+   "piege": false
+  },
+  {
+   "cas": "Procédure changée ou absente dans la base, ou nouvelle procédure non recopiée",
+   "attendu": "écart nommé ou compté, robot rouge",
+   "piege": true
+  },
+  {
+   "cas": "Alerte d'un robot arrêté exprès, raté avant l'arrêt et pas encore repassé",
+   "attendu": "mineure, « arrêté exprès » ; la ligne « N robots arrêtés exprès : nuit sans preuve » reste bloquante : une cause comptée une fois, rien de masqué",
+   "piege": true
+  },
+  {
+   "cas": "Robot de la liste raté après l'arrêt, ou déjà repassé, ou suspension finie",
+   "attendu": "vraie panne, bloquante comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Liste des robots repassés illisible",
+   "attendu": "panne bloquante, jamais « arrêté exprès »",
+   "piege": true
+  },
+  {
+   "cas": "Robot « Bilan de nuit » dans la liste des arrêts et son alerte ouverte",
+   "attendu": "panne bloquante : son arrêt n'est pas compté ailleurs, il ne devient jamais mineur",
+   "piege": true
+  },
+  {
+   "cas": "Alerte rangée dans les tâches, sans date de dernier raté",
+   "attendu": "jugée comme avant ; seules les lignes du journal technique peuvent être « arrêté exprès »",
+   "piege": true
+  },
+  {
+   "cas": "Deux passages du tri en même temps (horaire et lancement à la main)",
+   "attendu": "l'un attend l'autre, la boîte n'est jamais lue deux fois à la fois par le robot ; un troisième remplace celui qui attend, sans perte : le suivant reprend au dernier mail lu",
+   "piege": true
+  },
+  {
+   "cas": "Lecture sans réponse au bout de 70 secondes",
+   "attendu": "« pas de réponse », pas « échec » : le serveur finit le mail en cours, le tri part ; aucun mail nouveau n'est commencé après 35 secondes",
+   "piege": true
+  },
+  {
+   "cas": "Écran des réglages de la boîte",
+   "attendu": "dit « plusieurs fois par jour » à la place de « chaque nuit »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Boîte : avertissement, passage pas noté. Texte des fonctions : robot rouge, comme avant.",
+  "service_sature": "Boîte : 70 secondes d'attente, 100 au plus avec la connexion, puis le tri part.",
+  "donnee_absente": "Mot de passe de la boîte absent : « en attente ». Liste des robots repassés absente : aucun n'est tenu pour repassé, comme pour la ligne des arrêts."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant neuf (avis avant code du 29/12/2026, lot boite-lue-1)",
+  "verdict": "pro",
+  "avis": "Pro, aucun GRAVE. Trois points moyens repris dans la fiche : liste des robots repassés lue une fois, avant le tri des alertes, et règle existante réutilisée ; délai de 70 secondes gardé, « pas de réponse » distingué d'un échec ; alerte plus lente en cas d'échec de la boîte, écrite. Trois faibles repris : phrase de l'écran des réglages, nom d'étape sans société, procédure comparée à part avec ses droits."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots 50a, alertes-4 et alertes-justes en ligne."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Touchés : .github/workflows/tri-mails.yml et controles-nuit.yml, api/_bilan_nuit.js, api/_departs_robots.js, api/_compta_reglages.js, api/_schema.js, scripts/comparer-fonctions.mjs, docs/fonctions-memoire.sql, essais (copie-orga, reprise-robots, journaux-publics-robots, schema, compteur-nuits). Aucun autre lot de l'envoi du 29/12 ne les touche, à revérifier avant la remise."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun droit nouveau, aucune clé. Boîte en lecture seule ; pièces rangées sans rien écraser. Base : rien d'effacé ni de changé."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cacher une vraie panne : seul un robot de la liste, raté avant l'arrêt et pas repassé, devient mineur, et l'arrêt reste bloquant. Gêner le tri : lecture bornée, échec sans effet sur lui."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : l'étape revient dans controles-nuit.yml ; les pièces déjà rangées restent, le dernier mail lu est gardé."
+  }
+ },
+ "hors_lot": "Les textes contenant des secrets : lot à part. La mesure de la place de la base, elle aussi portée par un robot arrêté : mise de côté après deux avis « non » (date de l'alerte et délai du bilan), reprise dans un autre lot ; l'alerte reste bloquante d'ici là. Rallumer controles-nuit.yml, memoire.yml ou un autre robot arrêté : décision du coordinateur."
+}
