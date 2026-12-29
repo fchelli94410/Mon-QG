@@ -94,23 +94,11 @@
     "preuve": "non rejoué : code du journal figé non touché (journal-fige.js : l'empreinte couvre pieceDate, journal-fige-refuse) ; aucune clé journal-valide en base au 29/12"
    }
   ],
-  "pannes": [
-   {
-    "panne": "reponse_illisible",
-    "fait": true,
-    "preuve": "Texte de facture illisible : aucune écriture de TVA, comme avant (facturesEnTexte › illisibles) ; date non réelle sur une ligne : aucune pieceDate, erreur de forme gardée, jamais une date supposée ; relevé de carte sans date d'achat : comme avant ; validation du journal illisible : journal-valide-illisible, comme avant. Tests : cas sans date, date impossible, texte sans « Date : » (aucune pieceDate, écriture comme avant)."
-   },
-   {
-    "panne": "service_sature",
-    "fait": true,
-    "preuve": "sans objet : aucun appel extérieur nouveau, calcul sur les données déjà rangées ; base saturée : rien d'écrit, comme avant. Tests : cas sans date, date impossible, texte sans « Date : » (aucune pieceDate, écriture comme avant)."
-   },
-   {
-    "panne": "donnee_absente",
-    "fait": true,
-    "preuve": "Date d'achat ou date de facture absente : aucune pieceDate, date-piece-non-rangee comme avant ; aucune facture : écriture non faite comme avant. Tests : cas sans date, date impossible, texte sans « Date : » (aucune pieceDate, écriture comme avant)."
-   }
-  ],
+  "pannes": {
+   "reponse_illisible": "Date non réelle (30 février, format jj/mm/aaaa, mal formée) ou texte sans « Date : » lisible : aucune pieceDate, écriture et montant comme avant, erreur de forme gardée (tests « Ligne de jeu ou de facture sans date réelle », « Achat par carte sans date d'achat lisible », « Texte de facture sans Date »).",
+   "service_sature": "sans objet : aucun appel extérieur nouveau, calcul sur les données déjà rangées en base.",
+   "donnee_absente": "Date d'achat ou date de facture absente : aucune pieceDate, date-piece-non-rangee comme avant (tests « Achat par carte sans date d'achat lisible », « Ligne de jeu … sans date réelle »)."
+  },
   "reste": [
    "MOYEN : chemin jeu sans garde « une seule Date : » (journal-tva-commissions.js:83) ; texte à deux « Date : » donne encore une écriture (comportement d'avant).",
    "MOYEN : pas de test propre pour le journal figé (journal-fige couvre pieceDate).",
