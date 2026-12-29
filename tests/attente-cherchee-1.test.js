@@ -77,7 +77,7 @@ test('forme : ligne dans deux tableaux, en double, débit « loyer non exclu »,
   const u = U(L(1, -2300)), w = U(L(2, 900)), lire = (cs, ls) => lirePapiersLus(LISTE(cs, ls), AN), hors = { ...C(u), nature: 'hors-location' };
   assert.equal(lire([C(u), C(w, { constat: 'loyer-non-exclu' })]).ok, true);
   assert.equal(lirePapiersLus({ ...LISTE([]), lignes: [hors] }, AN).ok, true);
-  for (const [cs, ls] of [[[C(u)], [hors]], [[C(u), C(u)]], [[C(u, { constat: 'loyer-non-exclu' })]], [[C(u, { constat: 'constructor' })]], [[C(u, { papier: ' ' })]], [[C(u, { pieces: undefined })]], [[C(u, { date: '2030-06-10' })]], [[]], [[C(u, { depenses_vues: [] })]], [[C(w, { depenses_vues: ['x'] })]], [[C(w, { depenses_vues: [{ ...vue(u), montant: -1 }] })]], [{}]]) assert.equal(lire(cs, ls).ok, false, JSON.stringify(cs));
+  for (const [cs, ls] of [[[C(u)], [hors]], [[C(u), C(u)]], [[C(u, { constat: 'loyer-non-exclu' })]], [[C(u, { constat: 'constructor' })]], [[C(u, { papier: ' ' })]], [[C(u, { pieces: undefined })]], [[C(u, { pieces: [''] })]], [[C(u, { date: '2030-06-10' })]], [[]], [[C(u, { depenses_vues: [] })]], [[C(w, { depenses_vues: ['x'] })]], [[C(w, { depenses_vues: [{ ...vue(u), montant: -1 }] })]], [{}]]) assert.equal(lire(cs, ls).ok, false, JSON.stringify(cs));
   assert.equal(lirePapiersLus({ version: VERSION_PAPIERS_LUS, lu_le: '2032-01-02', cherchees: [C(u)] }, AN).ok, false);
   const j = J([L(1, -2300)], [u], LISTE([C(u), C(u)])); assert.equal(j.raisons.filter((r) => r.code === 'papiers-lus-illisible').length, 1); assert.equal(jambe(j, L(1, -2300)).compte, ATTENTE);
 });
@@ -119,6 +119,8 @@ test('dépense cherchée du même montant qu\'un crédit « annule une sortie »
 test('bords de l\'exercice : remboursement ou dépense de l\'année voisine non vérifiés, dits dans la raison', () => {
   admise(une(-2300, {}, { l1: { date: '2031-12-20' } }), 'papier-cherche', `${S} ; ${NON_VERIFIE}`);
   admise(une(1500, {}, { l1: { date: '2031-01-09' } }), 'papier-cherche', `${E} ; ${AVANT_NON_VERIFIE}`);
+  const jan = (n) => ({ l1: { date: new Date(Date.UTC(AN, 0, 1 + n)).toISOString().slice(0, 10) } });
+  admise(une(1500, {}, jan(DELAI - 1)), 'papier-cherche', `${E} ; ${AVANT_NON_VERIFIE}`); admise(une(1500, {}, jan(DELAI)), 'papier-cherche', E);
   admise(une(1500, { constat: 'loyer-non-exclu' }, { l1: { date: '2031-12-20' } }), 'loyer-non-exclu', LNE);
   assert.ok(DELAI > 11 && DELAI < 200);
 });
@@ -143,10 +145,16 @@ test('classement et juge des pièces en désaccord, ou ligne illisible : contrô
   refusee(une(-2300, {}, { u: { pieces: ['f9#1'] } }), 'recherche-a-refaire'); refusee(une(-2300, {}, { u: { verdict: null } }), 'recherche-a-refaire'); refusee(une(-2300, {}, { v: { raison: LIGNE_ILLISIBLE } }), 'recherche-a-refaire');
 });
 
+test('facture reportée de l\'année d\'avant citée par le juge : refusée, même nommée dans la liste ; la ligne bloque comme avant', () => {
+  const r = une(-2300, { pieces: ['f1#1'] }, { v: { pieces: ['f1#1'], reportees: ['f1#1'] } }); refusee(r, 'papier-possible'); assert.deepEqual(codes(r.x), ['controle-non-fait']);
+});
+
 test('entrée : dépense au classement illisible, dépense achetée avant le délai mais débitée dedans, virement interne et délai dépassé', () => {
   const avec = (d, ud) => { const l = L(1, 1500), a = U(l); return { a, ...(() => { const j = J([l, d], [a, ...(ud ? [ud] : [])], LISTE([C(a)]), { vs: [V(a)] }); return { j, x: jambe(j, l), s: j.sans_justificatif.papiers_lus }; })() }; };
   const d = L(2, -1500, { date: '2031-06-05' }), loin = L(2, -1500, { date: '2031-01-02' });
   refusee(avec(d, null), 'remboursement-possible'); refusee(avec(d, U(d)), 'remboursement-possible');
+  const le = (n) => L(2, -1500, { date: new Date(Date.parse('2031-06-10') - n * 864e5).toISOString().slice(0, 10) }), [bord, apres, jour] = [le(DELAI), le(DELAI + 1), le(0)];
+  refusee(avec(bord, U(bord)), 'remboursement-possible'); refusee(avec(jour, U(jour)), 'remboursement-possible'); admise(avec(apres, U(apres)), 'papier-cherche', E);
   admise(avec(loin, U(loin)), 'papier-cherche', E); admise(avec(d, U(d, { regle: 'interne', type: 'interne', statut: 'classee', raison: null })), 'papier-cherche', E);
   admise(avec(d, U(d, { date_achat: '2031-01-02' })), 'papier-cherche', E); // achat trop ancien : c'est la date d'achat qui compte
 });
@@ -223,4 +231,12 @@ test('juge : société : la cause neuve ne lève rien ; causes connues et bloqua
   for (const c of ['papier-cherche', 'loyer-non-exclu']) assert.equal(CAUSES[c].bloque, true);
   const v = juste('societe', attenduDe('FCI', AN, REGLAGES.journaux)); v.ecritures = [{ source: SRC(1), date: '2031-05-04', origine: 'banque', lignes: [jl('512001', 0, 9), jl(ATTENTE, 9, 0, 'a-prouver', ['papier-cherche'])] }]; v.balance = { ...copie(v.balance), 471000: { debit: 9, credit: 0, solde: 9 } }; // inventé
   const r = juger(v, null, 'FCI'); assert.equal(r.raisons.filter((x) => String(x.exige).includes(`aucune ligne au ${CPT}`)).length, 1); assert.deepEqual(dits(r), []);
+});
+
+test('vrai journal passé au juge, part de carte comprise : lignes cherchées recoupées avec son bilan et en attente, montants justes', () => {
+  const h = { releve: H('a') }, v = L(1, 1500, h), d = L(2, -2300, h), k = L(3, -5000, h), us = [U(v), U(d), U(k, { montant: -2000, date_achat: '2031-05-20' }, 1), U(k, { montant: -3000, date_achat: '2031-05-22' }, 2)];
+  const j = J([v, d, k], us, LISTE([C(us[0], { constat: 'loyer-non-exclu' }), ...us.slice(1).map((u) => C(u))]));
+  assert.deepEqual(j.sans_justificatif.papiers_lus.refusees, []);
+  const m = juste('lmnp', { ...attenduDe('LMNP', AN, REGLAGES.journaux), calcul: CALCUL }); m.calcul = CALCUL; m.journal = j;
+  const r = juger(m); assert.equal(bloque(r).attente, 0); assert.deepEqual(bloque(r).codes, []); assert.equal(r.validable, false); assert.deepEqual(dits(r), [[DEP, 3, 7300], [LOY, 1, 1500]]);
 });

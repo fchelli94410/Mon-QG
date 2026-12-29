@@ -16,8 +16,8 @@ const req = createRequire(import.meta.url), LMNP = req('../config/journal-entite
 const sha = (x) => createHash('sha256').update(x).digest('hex'), AN = 2031, PDF = sha('pdf'), M = 'baltard-montevrain', D = 'poulet-le-havre', REC = G.gerants[M].recapitulatif;
 const doc = (o = {}) => ({ id: 'FICHIER-1', doc: `doc:${PDF}:${VERSION_GERANT}`, texte_sha: null, ...o }), fait = (pos, s = PDF) => `fait:gerant:${s}:o${pos}:${VERSION_GERANT}`;
 
-test('liste commune : 19 codes, deux non bloquants ; code hors liste, liste vide ou sans référence : bloque', () => {
-  assert.equal(Object.keys(LISTE).length, 19); assert.deepEqual(Object.keys(LISTE).filter((k) => LISTE[k].bloque === false).sort(), ['accepte-sans-piece', 'piece-seule']);
+test('liste commune : 21 codes, deux non bloquants ; code hors liste, liste vide ou sans référence : bloque', () => {
+  assert.equal(Object.keys(LISTE).length, 21); assert.deepEqual(Object.keys(LISTE).filter((k) => LISTE[k].bloque === false).sort(), ['accepte-sans-piece', 'piece-seule']);
   for (const k of Object.keys(LISTE)) { assert.equal(typeof LISTE[k].bloque, 'boolean', k); assert.ok(LISTE[k].sens.length > 10, k); assert.ok(CODES.has(k)); }
   const n = { code: 'piece-seule', ref: 'a' };
   assert.equal(bloque([n]), false); assert.equal(bloque([n, { code: 'accepte-sans-piece', ref: 'a' }]), false);

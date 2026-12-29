@@ -168,6 +168,8 @@ export function jugerPapiersLus({ an, liste, unites, libelles, verdicts, credits
   const tard = (/** @type {any} */ l) => (jours(l.date, `${an}-12-31`) < delai ? NON_VERIFIE : null);
   for (const l of liste && liste.ok ? liste.cherchees.values() : []) {
     const c = CONSTATS[/** @type {keyof typeof CONSTATS} */ (l.constat)], u = unites.get(l.ligne), non = codeDe(l, l.pieces) || (expliquees.has(l.ligne) ? 'sans-objet' : null)
+      // facture reportée de l'année d'avant citée par le juge : à relier, même nommée dans la liste
+      || (verdictsDe(l.ligne).some((v) => Array.isArray(v.reportees) && v.reportees.length) ? 'papier-possible' : null)
       // pièce ou verdict du classement en désaccord avec le juge des pièces, date ou montant illisible : le contrôle est à refaire, jamais caché
       || (codePieceAttendue(u, verdicts) === 'controle-non-fait' ? 'recherche-a-refaire' : null) || (l.montant > 0 && rembourse(l, u) ? 'remboursement-possible' : null);
     if (non) sansSuite.push({ ligne: l.ligne, code: non }); else cherchees.set(l.ligne, { raison: [l.montant < 0 ? c.sortie : c.entree, l.montant < 0 ? tard(l) : jours(`${an}-01-01`, l.date) < delai ? AVANT_NON_VERIFIE : null].filter(Boolean).join(' ; '), code: c.code, constat: l.constat });
