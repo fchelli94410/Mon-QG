@@ -1,0 +1,66 @@
+{
+  "lot": "FCI-78-titres-garde-1",
+  "code": "e15d798d2bda2ab73078eb8b4b602e52df09afd9",
+  "cas": [
+    {
+      "cas": "Exercice réel de l'entité, règle réécrite avec le verdict « pro » et le passage PCG art. 1021-3 et 112-1, relevé de portefeuille arrêté après la clôture, rangé, sans ligne de position, aucun mouvement du compte espèces titres dans la période.",
+      "conforme": false,
+      "resultat": "Non vérifiable sur les vraies données à ce code : aucun jeu documents-fci-portefeuille en base (SELECT sur qg_etat : 0 clé), donc le relevé n'est pas rangé. Essai réel en lecture seule (clotureTitres avec la règle et le réglage réels du dépôt, état de la base) : la garde passe (verdict « pro », passage PCG art. 1021-3 lu) et la clôture reste à prouver avec la raison « relevé de portefeuille non rangé ». En mémoire, données inventées : PF-9 et PF-26 (règle réelle du dépôt, sans champ rempli à la main) donnent « prouve », montants identiques. Les 25 jambes ne sont levées qu'après le rangement du relevé par le robot et la mise en ligne : à mesurer en ligne."
+    },
+    {
+      "cas": "Même exercice, en ligne, avant que le robot ait rangé le relevé de portefeuille (aucun jeu de documents du portefeuille en base au 29/12).",
+      "conforme": true,
+      "resultat": "Essai réel en lecture seule : jeu journal-fci 2025 actif (version journal-3) : 140 entrées de controles.a_prouver, dont 25 qui citent le compte titres ; aucun jeu documents-fci-portefeuille ; clotureTitres avec la règle et le réglage réels : à prouver, raison « relevé de portefeuille non rangé », 0 jambe levée. La fin dira « fait »: false tant que le jeu manque."
+    },
+    {
+      "cas": "Règle avec le passage d'inventaire recopié mais verdict vide, « non » ou absent.",
+      "conforme": true,
+      "resultat": "PF-26 : verdict absent, vide, « non », « Pro », « pro » entouré d'espaces, « pro sans effet », ou règle absente : à prouver, raison « sans verdict « pro » », jambes du compte titres à prouver, montants identiques au cas prouvé. Essai réel : verdict vide ⇒ même raison."
+    },
+    {
+      "cas": "Règle « pro » dont le passage ne contient pas le PCG art. 1021-3, ou le contient vide, ou porte « non vérifié ».",
+      "conforme": true,
+      "resultat": "PF-26 : passage sans « PCG art. 1021-3 : « … » », vide, blanc, guillemets vides, « non vérifié (à recopier) », article renommé en L123-12 ou guillemet ouvrant retiré : à prouver, raison « texte d'inventaire (PCG art. 1021-3) absent du passage de la règle », montants identiques."
+    },
+    {
+      "cas": "Ancien champ passage_l123_12 rempli d'un texte, passage sans PCG 1021-3 et verdict vide.",
+      "conforme": true,
+      "resultat": "PF-26 : passage_l123_12 rempli seul avec verdict vide ⇒ « sans verdict « pro » » ; avec verdict « pro » mais sans 1021-3 ⇒ raison d'inventaire : le champ n'est plus lu. PF-26, PF-30 et tests/fci-78-choix.test.js : la règle réelle ne porte plus le champ ; git grep dans le code : seulement docs figés."
+    },
+    {
+      "cas": "Passage de la règle retouché d'un seul caractère après l'avis (par exemple une apostrophe droite à la place de la courbe de « l’annexe » de l'art. 112-1).",
+      "conforme": true,
+      "resultat": "PF-31 : apostrophe courbe de « l’annexe » remplacée par une droite ou art. 1021-3 retiré ⇒ empreinte du choix différente de tests/regles-choix.json ; le passage de la règle réelle commence par la recopie du test (une seule U+2019) ; tests/compta-lot51e.test.js vert avec la nouvelle empreinte."
+    },
+    {
+      "cas": "Deux paires achat-vente appariées le même jour (ordre de la journée non imprimé) : essai annoncé au lot FCI-34-portefeuille-1 et manquant (MOYEN 5 de sa relecture, F3).",
+      "conforme": true,
+      "resultat": "PF-32 : deux paires appariées le même jour ⇒ à prouver, « méthode de sortie des titres fongibles non appliquée », montants identiques (le code de la base le faisait déjà ; essai ajouté)."
+    },
+    {
+      "cas": "Deux comptes-titres de la même entité, même titulaire imprimé et même type de contrat, relevé de l'un rangé sous le nom de fichier de l'autre.",
+      "conforme": true,
+      "resultat": "PF-30 : la même phrase de limite est dans le choix de la règle, dans le non_couvert de la ligne de tests/regles-choix.json et dans le _source du réglage FCI ; piste F4 écrite dans la fiche. Aucun n° de compte ni empreinte de n° (PF-30 : aucune suite de 9 chiffres ni empreinte de 64 caractères dans le réglage)."
+    },
+    {
+      "cas": "Autre entité du réglage ou entité sans réglage de clôture des titres.",
+      "conforme": true,
+      "resultat": "PF-21 (Chelsy et entités sans réglage) vert ; npm test 12 344 / 0 ; empreintes de tests/causes-prets-1.test.js recalculées : chaque jeu égal à l'empreinte précédente avec moteur journal-16, seule la version change."
+    },
+    {
+      "cas": "Essais du lot FCI-34-portefeuille-1 : cas 1 (exercice réel) et cas 15 (n° et nom du titulaire imprimés) marqués « conforme » à tort.",
+      "conforme": true,
+      "resultat": "docs/essais/LOT-FCI-34-portefeuille-1.json : cas 1 et 15 à conforme: false, résultat = raison de fin.cas[0] et [14] de docs/lots/LOT-FCI-34-portefeuille-1.json, champ code inchangé (c6f6852c…)."
+    },
+    {
+      "cas": "Version du moteur : un autre lot a pris journal-17 ou une version au-dessus avant la fusion.",
+      "conforme": true,
+      "resultat": "journal-17 vu libre au lancement (git show de compta/faits/journal.js sur toutes les branches origin/* : plus haute journal-16) ; à revérifier à la fusion, version écrite dans le commentaire de journal.js."
+    },
+    {
+      "cas": "Changement de mise en page du relevé : titulaire ou type de contrat illisible.",
+      "conforme": true,
+      "resultat": "Code de lecture du relevé inchangé (compta/faits/releve-portefeuille.js non touché) ; PF-25 et tests du lecteur verts : relevé illisible ou d'un autre contrat ou titulaire écarté avec sa raison, jamais prouvé."
+    }
+  ]
+}
