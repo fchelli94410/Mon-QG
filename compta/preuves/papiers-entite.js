@@ -25,7 +25,7 @@ function papiersDe(e, neutre) {
     const p = typeof l.preuve === 'string' ? l.preuve : '', docs = docsDe(p), r = douteuse(l) ? 3 : estTotalAnnuel(p) ? 1 : estTitres(p, docs) ? 2 : 0;
     if (p) ecrite = true;
     for (const d of docs) noter(d, r);
-    if (!docs.length && FAIT.test(p)) noter(FAIT_LU, douteuse(l) ? 3 : 0);
+    if (!docs.length && FAIT.test(p)) noter(FAIT_LU, r);
   }
   if (vus.size) return AVANT.map((avant, i) => ({ avant, docs: [...vus].filter(([k, r]) => r === i && k !== FAIT_LU).map(([k]) => k), lu: vus.get(FAIT_LU) === i })).filter((x) => x.docs.length || x.lu);
   if (ecrite || e.origine !== 'banque') return [{ dit: PAPIER.nonControle }];

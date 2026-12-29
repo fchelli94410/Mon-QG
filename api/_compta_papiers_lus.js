@@ -16,7 +16,7 @@ async function fichesLues(cles, lire, delaiMs) {
   if (!cles.length) return new Map();
   /** @type {any} */ let t;
   const muettes = new Promise((ok) => { t = setTimeout(() => ok(null), delaiMs); });
-  try { return /** @type {any} */ (await Promise.race([Promise.resolve().then(() => lire(cles)).catch(() => null), muettes])); } finally { clearTimeout(t); }
+  try { const m = await Promise.race([Promise.resolve().then(() => lire(cles)).catch(() => null), muettes]); return m instanceof Map ? m : null; } finally { clearTimeout(t); }
 }
 
 /** { ids } ou { dit } de chaque écriture → ce que l'écran montre, dans le même ordre
@@ -34,7 +34,7 @@ export async function lirePapiers(papiers, depot, { delaiMs = DELAI_FICHES_MS, n
  * @returns {Promise<{ papiers: Record<string, ({ doc: string, nom: string | null } | { dit: string })[]>, papiers_non_lus: boolean }>} */
 export async function lirePapiersEntite(parNum, lire, { delaiMs = DELAI_FICHES_MS } = {}) {
   const cles = [...new Set(Object.values(parNum).flat().flatMap((g) => g.docs || []))].filter((c) => FORME.doc.test(c)), fiches = await fichesLues(cles, lire, delaiMs);
-  const un = (/** @type {string} */ doc) => { const f = fiches && fiches.get(doc); return !f || !Array.isArray(f.sources) || typeof f.sources[0] !== 'string' || !idPieceOk(f.sources[0]) ? { dit: PAPIER.fiche } : estLocataire({ nom: f.nom }) ? { dit: PAPIER.protege } : { doc, nom: f.nom || null }; };
-  const groupe = (/** @type {any} */ g) => (g.dit ? [g] : g.docs.length && !fiches ? [{ dit: PAPIER.nonLusPage }, ...(g.lu ? [{ dit: DITS.lu }] : [])] : [...(g.avant ? [{ dit: g.avant }] : []), ...g.docs.map(un), ...(g.lu ? [{ dit: DITS.lu }] : [])]);
-  return { papiers: Object.fromEntries(Object.entries(parNum).map(([n, l]) => [n, uneFois(l.flatMap(groupe))])), papiers_non_lus: !fiches };
+  const un = (/** @type {string} */ doc) => { const f = fiches && fiches.get(doc); return !f || !Array.isArray(f.sources) || typeof f.sources[0] !== 'string' || !idPieceOk(f.sources[0]) ? { dit: PAPIER.fiche } : estLocataire({ nom: f.nom }) ? { dit: PAPIER.protege } : { doc, nom: (typeof f.nom === 'string' && f.nom.trim()) || null }; };
+  const groupe = (/** @type {any} */ g) => (g.dit ? [g] : g.docs.length && !fiches ? [{ dit: PAPIER.nonLusPage }, ...(g.lu ? [{ dit: DITS.lu }] : [])] : [...(g.avant ? [{ dit: g.avant }] : []), ...uneFois(g.docs.map(un)), ...(g.lu ? [{ dit: DITS.lu }] : [])]);
+  return { papiers: Object.fromEntries(Object.entries(parNum).map(([n, l]) => [n, l.flatMap(groupe)])), papiers_non_lus: !fiches };
 }

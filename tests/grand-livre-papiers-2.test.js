@@ -49,6 +49,8 @@ const CAS = /** @type {[any, any[]][]} */ ([
   [paiement('TITRES', `${fait(4, 'historique-titres')} ${doc(4, 'historique-titres-v1')}`), [dit(TITRES), { doc: doc(4, 'historique-titres-v1'), nom: 'Titres.pdf' }]],
   [paiement('CESSIONS', doc(5, 'releve-cessions-v1')), [dit(TITRES), dit(FICHE)]],
   [paiement('FAIT', `${fait(6)} ${fait(7)}`), [dit(LU)]],
+  [paiement('FAIT TITRES', fait(4, 'historique-titres')), [dit(TITRES), dit(LU)]],
+  [{ lib: 'DEUX SANS FICHE', lignes: [[BANQUE, 0, 200], ['627000', 100, 0, doc(8)], ['627000', 100, 0, doc(9), 'a-prouver']] }, [dit(FICHE), dit(CITE), dit(FICHE)]],
   [paiement('ENREGISTRE', 'enregistre:zeta:2031:recu:abc ligne-banque:1'), [dit(LU)]],
   [paiement('FAIT CITE', fait(6), 'a-prouver'), [dit(CITE), dit(LU)]],
   [{ lib: 'MELANGE', lignes: [[BANQUE, 0, 200], ['627000', 100, 0, doc(1), 'a-prouver'], ['627000', 100, 0, fait(6)]] }, [dit(LU), dit(CITE), D(1, 'Facture <b>eau</b>.pdf')]],
@@ -58,14 +60,14 @@ const CAS = /** @type {[any, any[]][]} */ ([
   [paiement('INTERNE', null, 'reliee', INTERNE), [dit(HORS)]], [paiement('EMPRUNT', null, 'reliee', '164900'), [dit(HORS)]],
   [{ lib: 'OD SANS', origine: 'od', lignes: [['627000', 100, 0], ['471000', 0, 100]] }, [dit(NON_CONTROLE)]],
   [paiement('SANS FICHE', doc(8)), [dit(FICHE)]], [paiement('SANS ID', doc(9)), [dit(FICHE)]], [paiement('ID ABIME', doc(10)), [dit(FICHE)]], [paiement('CLE COURTE', 'doc:0123456789ab:essai-v1'), [dit(FICHE)]],
-  [paiement('LOCATAIRE', `${doc(11)} ${doc(12)}`), [dit(PROTEGE)]], [paiement('NOM VIDE', doc(13)), [D(13, null)]],
+  [paiement('LOCATAIRE', `${doc(11)} ${doc(12)}`), [dit(PROTEGE)]], [paiement('NOM VIDE', doc(13)), [D(13, null)]], [paiement('NOM BLANC', doc(14)), [D(14, null)]],
 ]);
-const FICHES = /** @type {[string, any][]} */ ([[doc(1), 'Facture <b>eau</b>.pdf', 'ID!1'], [doc(2), LONG, 'ID!2'], [doc(4, 'historique-titres-v1'), 'Titres.pdf', 'ID!4'], [doc(5, 'releve-cessions-v1'), 'Cessions.pdf', undefined], [doc(9), 'x.pdf', undefined], [doc(10), 'x.pdf', 'a/b'], [doc(11), 'Carte identité locataire secret.pdf', 'ID!11'], [doc(12), 'Carte identité locataire secret deux.pdf', 'ID!12'], [doc(13), '', 'ID!13']].map(([c, nom, id]) => [String(c), { nom, sources: id ? [id] : [] }]));
+const FICHES = /** @type {[string, any][]} */ ([[doc(1), 'Facture <b>eau</b>.pdf', 'ID!1'], [doc(2), LONG, 'ID!2'], [doc(4, 'historique-titres-v1'), 'Titres.pdf', 'ID!4'], [doc(5, 'releve-cessions-v1'), 'Cessions.pdf', undefined], [doc(9), 'x.pdf', undefined], [doc(10), 'x.pdf', 'a/b'], [doc(11), 'Carte identité locataire secret.pdf', 'ID!11'], [doc(12), 'Carte identité locataire secret deux.pdf', 'ID!12'], [doc(13), '', 'ID!13'], [doc(14), '   ', 'ID!14']].map(([c, nom, id]) => [String(c), { nom, sources: id ? [id] : [] }]));
 const journal = (/** @type {any[]} */ plus = [], change = (/** @type {any} */ _v) => {}) => { const v = ajouter(copie(jeuSociete(E)), [...CAS.map(([c]) => c), ...plus]); change(v); return v; };
 /** base en mémoire : le jeu, sa fin, les fiches */
 function monde(/** @type {any} */ v, { ms = 0, fiches = 'ok' } = {}) {
   const brut = stockageMemoire(), lues = /** @type {string[][]} */ ([]), attendre = () => new Promise((ok) => setTimeout(ok, ms)), jeu = cleJeu(`journal-${s}`, AN, v), m = new Map(FICHES);
-  const st = { ...brut, async lire(/** @type {string[]} */ c) { if (ms) await attendre(); if (c.some((x) => x.startsWith('doc:'))) { lues.push(c); if (fiches === 'panne') throw new Error('base 503'); if (fiches === 'muettes') return new Promise(() => {}); return new Map(c.filter((x) => m.has(x)).map((x) => [x, m.get(x)])); } return brut.lire(c); }, async tranche(/** @type {any[]} */ ...a) { if (ms) await attendre(); return /** @type {any} */ (brut).tranche(...a); } };
+  const st = { ...brut, async lire(/** @type {string[]} */ c) { if (ms) await attendre(); if (c.some((x) => x.startsWith('doc:'))) { lues.push(c); if (fiches === 'panne') throw new Error('base 503'); if (fiches === 'autre') return /** @type {any} */ ({}); if (fiches === 'muettes') return new Promise(() => {}); return new Map(c.filter((x) => m.has(x)).map((x) => [x, m.get(x)])); } return brut.lire(c); }, async tranche(/** @type {any[]} */ ...a) { if (ms) await attendre(); return /** @type {any} */ (brut).tranche(...a); } };
   return { v, jeu, lues, st, faits: creerFaits(/** @type {any} */ (st)), pret: brut.inserer([[jeu, v], [cleFin(`journal-${s}`, AN, new Date(LE)), { jeu }]]) };
 }
 /** la vraie route @returns {Promise<{ statut: number, corps: any, texte?: string }>} */
@@ -98,7 +100,7 @@ test('GPS-3 : nombres et statuts inchangés ; csv identique, sans lire une fiche
 });
 
 test('GPS-4 : fiches en panne ou muettes : grand livre montré, seuls les liens sont « non lus » ; base en panne : 503', async () => {
-  for (const fiches of ['panne', 'muettes']) { const b = monde(journal(), { fiches }), r = await route(b); assert.deepEqual([r.statut, r.corps.papiers_non_lus, papiers(r, b.v, 'UN DOC'), papiers(r, b.v, 'SANS'), papiers(r, b.v, 'FAIT')], [200, true, [dit(NON_LUS)], [dit(AUCUN)], [dit(LU)]]); assert.deepEqual(papiers(r, b.v, 'CITE'), [dit(NON_LUS)]); }
+  for (const fiches of ['panne', 'muettes', 'autre']) { const b = monde(journal(), { fiches }), r = await route(b); assert.deepEqual([r.statut, r.corps.papiers_non_lus, papiers(r, b.v, 'UN DOC'), papiers(r, b.v, 'SANS'), papiers(r, b.v, 'FAIT')], [200, true, [dit(NON_LUS)], [dit(AUCUN)], [dit(LU)]]); assert.deepEqual(papiers(r, b.v, 'CITE'), [dit(NON_LUS)]); }
   const b = monde(journal()); b.st.tranche = async () => { throw new Error('base 503'); }; assert.equal((await route({ ...b, faits: creerFaits(/** @type {any} */ (b.st)) })).statut, 503);
 });
 
