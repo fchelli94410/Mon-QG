@@ -84,7 +84,7 @@ test('qpp-3 : relevé absent, refusé, autre date, montant différent, même sen
   pareil(q({ total: total('440,00', '260,00', '180,00') }), 'Total ≠ somme des lignes'); // inventé
   pareil(q({ nom: 'AUTRE NOM' }), 'dénomination ≠ PV'); // inventé
   pareil(q({ lignes: [LIGNES[0], ligne('16/05/2030', PIECE, 'OD', 'Affectation', '', '250,00', '150,00'), LIGNES[2]] }), 'autre date'); // inventé
-  pareil(q({ lignes: [LIGNES[0], ligne('15/05/2030', PIECE, 'OD', 'Affectation', '', '250,01', '149,99'), ligne('20/11/2030', '3011-BR-000008', 'BR', 'C/C', '30,00', '', '179,99')], total: total('430,00', '250,01', '179,99') }), 'un centime d\'écart'); // inventé
+  pareil(q({ lignes: [LIGNES[0], ligne('15/05/2030', PIECE, 'OD', 'Affectation', '', '249,99', '150,01'), ligne('20/11/2030', '3011-BR-000008', 'BR', 'C/C', '30,00', '', '180,01')], total: total('430,00', '249,99', '180,01') }), 'un centime d\'écart'); // inventé
   pareil(q({ lignes: [LIGNES[0], ligne('15/05/2030', PIECE, 'OD', 'Affectation', '250,00', '', '650,00'), ligne('20/11/2030', '3011-BR-000008', 'BR', 'C/C', '30,00', '', '680,00')], total: total('680,00', '', '680,00') }), 'même sens'); // inventé
 });
 
