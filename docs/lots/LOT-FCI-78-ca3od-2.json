@@ -1,0 +1,184 @@
+{
+  "lot": "FCI-78-ca3od-2",
+  "auteur": "fil Claude du lot FCI-78-ca3od-2 (session_01Veurips1wdiu8NYBVvVepQ, fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "quatre agents relecteurs indépendants, neufs, qui n'ont écrit ni le lot, ni sa fiche de lancement, ni l'avis avant code : (1) développeur senior et expert-comptable, 1re relecture de base..e67b9649 (code 3beca3b8), « non », GRAVE valeurs réelles dans un test (docs/lots/LOT-FCI-78-ca3od-2-relecture.md) ; (2) développeur senior et expert-comptable, relecture finale de base..74ffa29c (correction cba87ba7), « pro » (docs/lots/LOT-FCI-78-ca3od-2-finale-relecture.md) ; (3) contrôle de la branche propre base..10324c6d, « non » sur le seul champ « code » des essais, code jugé juste et identique (docs/lots/LOT-FCI-78-ca3od-2-propre-relecture.md) ; (4) relecture de la branche propre base..ce5c0eb6, « pro » (docs/lots/LOT-FCI-78-ca3od-2-branche-propre-relecture.md). Tous en lecture seule dans des worktrees temporaires retirés à la fin.",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4e333dff44a7e8908817b2b8eb3dd01038b30aa8",
+  "relu": "ce5c0eb6f2e0fd9669884bb88895a251baf2413c",
+  "rapport": "docs/lots/LOT-FCI-78-ca3od-2-branche-propre-relecture.md",
+  "rapport_sha256": "08d6a48fbbab569671171283647cf771890c8b558ae944199a46c2ab68a34701",
+  "refus": [
+    {
+      "raison": "1re relecture du code (3beca3b8, relu e67b9649) : « non », GRAVE : dates et montant des prélèvements de TVA du test tests/fci-78-ca3od.test.js recopiés des valeurs réelles de la société et marqués « inventé ». Corrigé par cba87ba7 (valeurs réellement inventées, forme-fec-9, statut « OD écrite » relié à controles.refusees), relu « pro ». Puis, sur ordre du fil Sécurité, lot refait sur la branche propre claude/lot-fci-78-ca3od-2b depuis 4e333dff (fiche 7af8ae83, code 6b2b6727 = même arbre que cba87ba7) pour que 3beca3b8, qui garde les valeurs réelles, n'entre jamais dans main. Le « non » du contrôle de la branche propre (10324c6d) porte sur le champ « code » des essais (SHA de l'ancienne branche), pas sur le code : un seul refus du code."
+    }
+  ],
+  "regles_comptables": "aucune : aucune règle ajoutée, changée ou retirée dans config/decisions-compta.json (fichier non touché). La liquidation applique PCG art. 1214-44 et 1121-1, recopiés dans config/journal-entites.json › FCI.od._ca3 et comparés mot pour mot à la copie de l'ANC par le relecteur avant code (avis « pro » : « Règle comptable : aucune ajoutée ») ; sous-comptes : chelsy-fournisseur-auxiliaire (art. 1131-1), déjà en ligne, non changée.",
+  "regles_en_attente": [
+    {
+      "id": "fci-tva-credit-reporter",
+      "raison": "Crédit de TVA (compte 44567, crédit reporté ou à reporter) : CGI art. 271 et ann. II non lus, à recopier puis avis d'un expert-comptable ; en attendant, aucune OD d'un trimestre dont le crédit reporté ou le crédit à reporter n'est pas nul (od-ca3.js, OD-9). Aucun crédit dans le jeu de 2025."
+    }
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "« Les OD de CA3 trimestrielles et la TVA jamais virée. »",
+        "fait": false,
+        "raison": "Fait pour les OD de CA3 : compta/faits/od-ca3.js écrit l'OD d'un trimestre seulement si la collectée et la déductible du journal égalent les cases du jeu au centime (OD-1 à OD-22 verts ; essai réel en mémoire, jeu forcé en ca3-entite-9 : T2 et T3 écrits, T1 à 0, T4 refusé avec sa cause). Pas fait pour « la TVA jamais virée » : l'à-nouveau créditeur de la TVA collectée est exclu de la comparaison et jamais liquidé, statut « à-nouveau de la TVA collectée non liquidé par l'appli : à prouver » seulement (OD-12), comme prévu par la preuve de fin (7). Pas encore vu en ligne (controle_en_ligne)."
+      },
+      {
+        "demande": "« Code les modules nouveaux dans leurs propres fichiers, pour ne laisser qu'un petit branchement ce soir. »",
+        "fait": true,
+        "preuve": "Module nouveau compta/faits/od-ca3.js (183 lignes) et test nouveau tests/fci-78-ca3od.test.js ; branchement limité : compta/faits/journal-entite.js (+10/-), compta/faits/journal.js (version journal-15 seule), api/_compta_journal_entite.js (chargeur tvaDuJournal), réglage od.ca3 dans le bloc FCI de config/journal-entites.json (git diff 4e333dff..ce5c0eb6 --stat, 27 fichiers ; relecture finale : « branchement petit, journal-entite.js:547-552 et :599 »)."
+      },
+      {
+        "demande": "Remplacement décidé par le coordinateur (29/12/2026), recopié : « une OD n'est écrite que si la TVA collectée et la TVA déductible du journal sont égales, au centime, aux cases du jeu CA3. Sinon : aucune OD, et la ligne passe « à prouver » avec la cause chiffrée. »",
+        "fait": true,
+        "preuve": "Garde de od-ca3.js : g.od rempli seulement si egal (od-ca3.js:130-133), seule entrée des OD de CA3 au journal (journal-entite.js:551) ; égalité stricte au centime, comptes exacts, à-nouveaux exclus ; sinon aucune OD et statut « à prouver » avec jeu, journal et écart dans controles.tva_ca3.trimestres. Tests OD-1, OD-3, OD-4, OD-5, OD-6 verts ; mutations des relecteurs (garde retirée, garde « ≤ », collectée non comparée) rouges. Essai réel : T4 refusé, écart chiffré."
+      },
+      {
+        "demande": "« Ajoute un test qui prouve que les frais bancaires ne sont pas comptés deux fois. »",
+        "fait": true,
+        "preuve": "OD-1 (frais toutes taxes comprises, TVA des frais dans la case : aucune OD, compte déductible jamais crédité, charge de frais inchangée) et OD-3 (trimestre mixte achats + frais : aucune OD, écart = TVA des frais) verts ; OD-pannes : garde retirée ou réduite à « ≤ » → OD-3 rouge ; OD-7 propriété : aucune OD ne rend le compte déductible créditeur. npm test sur cba87ba7 (même arbre que 6b2b6727, vérifié par les relecteurs : tree 444cb0a2) : 12 564 tests, 12 311 réussis, 0 échec, 253 sautés, rejoué par la 1re relecture et la relecture finale ; tests/fci-78-ca3od.test.js (données inventées)."
+      },
+      {
+        "demande": "Versions, recopié : « achats-2 (journal-14 ou plus) et br-releve-1 (journal-13) passeront avant ce lot : la version sera la suivante de la plus haute vue au lancement. »",
+        "fait": true,
+        "preuve": "Base 4e333dff (tête d'achats-2, qui contient br-releve-1 en journal-13 et achats-2 en journal-14) ; VERSION_JOURNAL = journal-15 dans compta/faits/journal.js (OD-0) ; aucune branche poussée n'utilisait journal-15 au lancement (fiche, depend_de). Ce lot part en ligne après br-releve-1 et achats-2, jamais avant."
+      },
+      {
+        "demande": "Critère de l'étape 78 visé (feuille-de-route.md l. 232-233), recopié : « TVA : OD de CA3 trimestrielle de l'action 32 (44571, 44566, 44562, 4458x, régularisations, crédit reporté → 44551 ou 44567), paiement DGFIP sur le 512 » et « 44551 (ou 44567 si le T4 est en crédit) au 31/12 = résultat de la CA3 du T4 de l'action 32 »",
+        "fait": false,
+        "raison": "Partiel. Fait : OD de CA3 trimestrielle (44571 débit, 44566 crédit, 44551 crédit) pour les trimestres dont la garde tient ; contrôle (d′) « 44551 au 31/12 = nette due du T4 » lu sans écriture d'ajustement (OD-10). Pas fait : le T4 de l'exercice est refusé (déductible du journal à 0 contre une case faite de TVA de relevés de frais bancaires), donc le contrôle (d′) reste « à prouver : OD du T4 non écrite » jusqu'au lot « TVA des frais bancaires » ; crédit de TVA (44567) en attente (CGI art. 271 à recopier) ; régularisations du cabinet nommées, jamais écrites ; paiement DGFIP sur le 512 = ligne de banque existante, reliée par la raison seulement ; l'action 32 n'est pas cochée."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Trimestre dont la collectée et la déductible portées au journal (mouvements hors à-nouveaux) égalent au centime les cases du jeu, nette due non nulle, cases « a-prouver ».",
+        "fait": true,
+        "preuve": "OD-2 et OD-8 verts : OD au dernier jour du trimestre, montants recopiés du jeu, jambes « à prouver » avec « à comparer : CA3 introuvable », paiement relié par la raison, statut inchangé. Essai réel : 2 OD écrites (T2, T3), 0 refusée. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Frais bancaires passés toutes taxes comprises au compte de frais, dont la TVA imprimée est comptée dans la case déductible du jeu, aucun débit du compte déductible au journal dans le trimestre.",
+        "fait": true,
+        "preuve": "OD-1 vert : aucune OD, compte déductible jamais crédité, charge de frais inchangée, statut « à prouver » avec jeu, journal et écart. Essai réel : T4 refusé pour ce motif. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Facture d'achat payée dans le trimestre, TVA virée au compte déductible à la date du paiement par le journal des achats, égale à la part achats de la case déductible, sans frais bancaires à TVA dans le trimestre.",
+        "fait": true,
+        "preuve": "OD-2, OD-7 et OD-16 verts : OD écrite seulement à l'égalité, déductible du trimestre revenue à zéro, jambes jamais meilleures que leur case. Essai réel : T2 et T3 écrits. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Collectée du journal différente de la case du jeu (encaissement non relié, facture partiellement encaissée, ou écart d'un centime d'arrondi).",
+        "fait": true,
+        "preuve": "OD-5 et OD-6 verts : aucune OD, statut avec collectée du jeu, du journal et écart ; un centime d'écart suffit à refuser. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Trimestre à 0 : collectée, déductible et nette due à 0 dans le jeu et au journal, mais un prélèvement de TVA rattaché à ce trimestre.",
+        "fait": true,
+        "preuve": "OD-8 vert : aucune écriture, statut « trimestre à 0 » « à prouver », prélèvement relié avec l'écart de paiement du jeu. Essai réel : T1 à 0, son prélèvement relié. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Crédit de TVA : crédit reporté ou crédit à reporter non nul dans le jeu pour un trimestre.",
+        "fait": true,
+        "preuve": "OD-9 vert : aucune OD, statut « règle du crédit de TVA en attente (CGI art. 271 à recopier) », compte de crédit jamais écrit ; règle listée dans regles_en_attente. Essai réel : aucun crédit dans le jeu. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "T4 payé en janvier de l'exercice suivant, ou T4 sans OD parce que la garde l'a refusé.",
+        "fait": true,
+        "preuve": "OD-10 vert : solde du compte à décaisser au 31/12 comparé à la nette due du T4, causes lues dans le jeu, aucune écriture d'ajustement ; T4 refusé : « à prouver : OD du T4 non écrite » avec la cause chiffrée. Essai réel : T4 refusé, contrôle (d′) « à prouver ». (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Paiement d'un trimestre qui ne correspond pas à sa nette due, ou paiement de la CA3 du T4 de l'exercice précédent face à l'à-nouveau du compte à décaisser.",
+        "fait": true,
+        "preuve": "OD-11 et OD-8 verts : paiements reliés par le motif (choix de ca3-entite), paiement du T4 N-1 relié à l'à-nouveau du compte à décaisser, jamais par le montant, statuts inchangés, aucune OD nouvelle. Essai réel : 3 lignes reliées, 0 non trouvée. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "TVA collectée jamais virée : à-nouveau créditeur du compte collectée que la CA3 du premier trimestre ne compte pas.",
+        "fait": true,
+        "preuve": "OD-12 vert : à-nouveau créditeur exclu de la comparaison, jamais liquidé, statut « à-nouveau de la TVA collectée non liquidé par l'appli : à prouver », aucune écriture inventée (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727)). La liquidation elle-même n'est pas faite : point 1 de la demande en fait: false et « reste ». Essai réel : aucune ouverture lue, statut non posé."
+      },
+      {
+        "cas": "Jeu TVA absent, d'une autre version que le code (robot pas repassé), calculé sur un autre classement que le journal, ou mal formé (pas 4 trimestres, valeur non entière, cases non équilibrées).",
+        "fait": true,
+        "preuve": "OD-13 et OD-21 verts : jeu absent, autre version, autre classement, illisible ou mal formé : aucune OD, statut avec la raison, refusées 0. Essai réel sur le jeu en base (ca3-entite-7) : « autre version : relancer le robot », 0 OD, journal identique hors statut. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Société sans réglage od.ca3 (CHELSY, location meublée) ou exercice tenu par Mon QG (jeu TVA sans objet).",
+        "fait": true,
+        "preuve": "OD-17 vert : journal sans réglage od.ca3 identique à l'octet à l'empreinte de la base ; OD-14 : exercice tenu = « sans objet », aucune OD ; OD-20 : seul FCI a le réglage. Essai réel : CHELSY identique hors version. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "OD de TVA du cabinet hors liquidation (régularisations) vues par la comparaison au grand livre du cabinet.",
+        "fait": true,
+        "preuve": "OD-15 vert : régularisations du cabinet nommées par un statut, jamais écrites. Essai réel : 4 OD du cabinet nommées, aucune écrite. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Trimestre dont la case déductible du jeu additionne la TVA de factures d'achat, virée au compte déductible par le journal des achats, et la TVA imprimée de frais bancaires passés toutes taxes comprises au compte de frais",
+        "fait": true,
+        "preuve": "OD-3 vert : aucune OD, déductible du journal = part achats seule, écart = TVA des frais, compte déductible jamais créditeur, charge inchangée ; OD-pannes : garde retirée ou « ≤ » → OD-3 rouge. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Facture d'achat écrite par le chemin des factures à recevoir (fnp-tva), TVA restée à son compte d'attente, comptée par le jeu dans la case déductible à la date de son paiement",
+        "fait": true,
+        "preuve": "OD-4 vert : TVA de la facture fnp-tva jamais portée au compte déductible : aucune OD, écart chiffré, aucune écriture de l'appli sur le compte déductible. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      },
+      {
+        "cas": "Facture d'achat comptée par le jeu (ligne de banque reliée) dont le journal des achats n'a pas viré la TVA (paiement non levé au centime, facture payée en deux fois sur deux trimestres, refus de la règle de déduction)",
+        "fait": true,
+        "preuve": "OD-4 et OD-6 verts : déductible du journal plus petite que la case : aucune OD, écart chiffré dans controles.tva_ca3, aucune écriture qui comble l'écart. (docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727) ; tests/fci-78-ca3od.test.js, 0 échec)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "OD-13 vert : jeu TVA mal formé (3 trimestres, valeur non entière ou null, cases non équilibrées) : aucune OD, statut « à prouver » avec la raison, aucune OD partielle, refusées 0 ; journal non changé hors statuts (tests/fci-78-ca3od.test.js ; docs/essais/LOT-FCI-78-ca3od-2.json (code 6b2b6727)).",
+      "service_sature": "OD-21 vert : base muette ou en erreur à la lecture du jeu TVA par le chargeur de api/_compta_journal_entite.js : état « illisible », statut « à prouver », aucune OD ; le module od-ca3.js est pur, sans réseau (tests/fci-78-ca3od.test.js). Non vu en ligne.",
+      "donnee_absente": "OD-13, OD-4 et OD-6 verts : jeu absent, d'une autre version ou d'un autre classement : aucune OD, statut avec la raison ; TVA absente du journal : garde « TVA liquidée ≠ TVA portée au journal », aucune OD ; CA3 déposée absente : OD « à comparer : CA3 introuvable », jambes « à prouver » ; jamais un faux 0. Essai réel : jeu en base en ca3-entite-7 → 0 OD, « relancer le robot »."
+    },
+    "tests": "Tests écrits avec le code dans 6b2b6727 (même arbre que cba87ba7) : tests/fci-78-ca3od.test.js, OD-0 à OD-22 et OD-pannes, données inventées (valeurs réelles du 1er code 3beca3b8 remplacées, vérifié sur chaque ligne ajoutée par la relecture de la branche propre). npm test sur cba87ba7 (même arbre que 6b2b6727, vérifié par les relecteurs : tree 444cb0a2) : 12 564 tests, 12 311 réussis, 0 échec, 253 sautés, rejoué par la 1re relecture et la relecture finale ; tests/fci-78-ca3od.test.js (données inventées) ; tests touchés (fci-78-*, fci-34-*, chelsy-*, causes-prets-1, forme-journaux, grand-livre-entite-1, forme-fec*, fci-b3-348) : 910 tests, 907 réussis, 0 échec, 3 sautés (clé des vraies données absente). 12 empreintes FIGE changées par la seule version (contre-épreuve journal-14 : 17/17). Mutations des relecteurs : garde retirée 9 échecs, « ≤ » 7, collectée non comparée 4, bornes sans début 1 ; restées vertes (MOYEN M1 et FAIBLE 1-2, dans « reste ») : 2e construction sans les autres OD, à-nouveaux inclus, comptes par préfixe. Aucun test retiré ni sauté en plus.",
+    "retour_arriere": "Retirer le réglage od.ca3 du bloc FCI de config/journal-entites.json : module non appelé, une seule construction, journal identique à la base hors version (OD-17, empreinte prise sur 4e333dff). Sinon git revert des commits de code du lot (6b2b6727), avec sa propre fiche, jamais par écrasement, puis passage du robot qui réécrit le journal. Aucune donnée saisie réécrite : le robot range un nouveau jeu journal, l'ancien reste.",
+    "controle_en_ligne": "Après la mise en ligne (après br-releve-1 et achats-2, jamais avant) ET après un passage du robot TVA qui range le jeu TVA de l'exercice 2025 en ca3-entite-9, puis du robot du journal : lire en base, en SELECT seulement, sans rien modifier ni envoyer, par clé exacte, le jeu journal de la société en journal-15 et le jeu TVA du même classement (sources.tva). Attendu, comme l'essai réel : (1) OD de CA3 du T2 et du T3 écrites au dernier jour du trimestre, jambes « à prouver », « à comparer : CA3 introuvable » ; (2) T1 sans écriture (trimestre à 0) ; (3) T4 refusé, cause « déductible du journal ≠ case (TVA de relevés de frais bancaires) » avec jeu, journal et écart dans controles.tva_ca3.trimestres, contrôle (d′) « à prouver : OD du T4 non écrite » ; (4) 0 refusée, balance équilibrée, 3 lignes de banque du compte à décaisser reliées, statuts inchangés, 4 régularisations du cabinet nommées et non écrites ; (5) liasse 2033-A : 5 cases changées sur 360 (072, 169, 172, 176, 180), statuts « à prouver » inchangés, 2033-B sans ligne changée ; FEC de contrôle : +6 date-piece-piece-introuvable, +6 journal-sans-libelle, +6 compte-sans-libelle. Si le jeu TVA du passage n'est pas en ca3-entite-9 : « relancer le robot », 0 OD, la vérification attend le passage suivant. Aucun montant ni date réels recopiés dans le dépôt. fait: false jusqu'à ce passage (lot pas encore en ligne).",
+    "reste": [
+      {
+        "point": "MOYEN M1 de la relecture finale (repris par les deux relectures de la branche propre) : OD-18 (tests/fci-78-ca3od.test.js:292-302) ne prouve pas « journal identique hors OD de CA3 » quand le journal a d'autres OD ; la mutation od: [...g.od] (journal-entite.js:551) reste verte.",
+        "fait": false,
+        "raison": "Code juste (essai réel : écritures hors CA3 identiques à la base) ; à corriger dans un lot suivant : ajouter une autre OD (tva-enc ou inventaire) au journal d'OD-18."
+      },
+      {
+        "point": "FAIBLE 1 à 7 de la relecture finale : OD-12 ne prouve pas l'exclusion des à-nouveaux ; aucun test des comptes par numéro exact (od-ca3.js:116) ; jambe de collectée « prouve » possible sans CA3 déposée ; statut « OD écrite » posé avant la 2e construction (relié par OD-7 seulement) ; aucun test dédié pour dejaDits (forme-fec.js:227) ; +6 journal-sans-libelle et +6 compte-sans-libelle au FEC de contrôle ; section liasse de l'essai réel difficile à lire.",
+        "fait": false,
+        "raison": "Sans faux chiffre aujourd'hui (erreurs dans le sens sûr ou impossibles sur 2025) ; à reprendre dans un lot suivant avec M1."
+      },
+      {
+        "point": "Lot « TVA des frais bancaires » (TVA imprimée des frais reliés portée au compte déductible à la date du débit) : prérequis de l'OD du T4 et du contrôle (d′), et de la cause « OD de CA3 trimestrielles et contrôle 44551 » de l'étape 78.",
+        "fait": false,
+        "raison": "Hors de ce lot (fiche, depend_de et preuve de fin 7) ; tant qu'il n'est pas en ligne, le T4 reste sans OD et (d′) « à prouver »."
+      },
+      {
+        "point": "Règle du crédit de TVA (compte 44567) : CGI art. 271 à recopier, avis d'un expert-comptable, puis règle dans config/decisions-compta.json.",
+        "fait": false,
+        "raison": "Texte non lu, jamais écrit de mémoire ; aucune OD d'un trimestre en crédit (OD-9) ; voir regles_en_attente."
+      },
+      {
+        "point": "À-nouveau de la TVA collectée (« TVA jamais virée ») non liquidé par l'appli.",
+        "fait": false,
+        "raison": "Statut « à prouver » seulement (OD-12) ; aucune écriture inventée ; à liquider dans un lot qui lira la pièce du cabinet."
+      },
+      {
+        "point": "Robot TVA à relancer : le jeu TVA en base est en ca3-entite-7 ; tant qu'il n'est pas rangé en ca3-entite-9, le journal porte « autre version : relancer le robot » et 0 OD.",
+        "fait": false,
+        "raison": "Passage du robot après la mise en ligne, puis controle_en_ligne."
+      },
+      {
+        "point": "Commit 3beca3b8 (1er code, valeurs réelles dans un test) : resté sur l'ancienne branche poussée, jamais ancêtre de cette branche ; l'historique public de l'ancienne branche le garde.",
+        "fait": false,
+        "raison": "Retrait impossible sans réécrire l'historique (interdit) ; au coordinateur et au fil Sécurité de décider s'il faut le dire à Franck."
+      },
+      {
+        "point": "Rapports de relecture copiés dans docs/lots/ avec les valeurs réelles qu'ils citaient remplacées par « [valeur réelle retirée] » (note de copie en fin de chaque rapport) ; verdicts et SHA inchangés ; originaux hors dépôt dans le dossier du projet.",
+        "fait": true,
+        "preuve": "grep des valeurs de l'essai réel sur les 4 rapports copiés : 0 résultat."
+      }
+    ]
+  }
+}
