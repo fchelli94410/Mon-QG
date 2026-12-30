@@ -1,0 +1,110 @@
+{
+ "lot": "siren-fec-1",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 : le FEC de contrôle de la location meublée garde l'erreur « fec-nom » car le SIREN manque ; le donner sans jamais écrire le numéro dans le dépôt. Accord du 29/12 16 h 03 UTC pour le lire dans le nom des FEC du cabinet déjà rangés en base, envoi de mercredi soir, étape 71"
+ ],
+ "existant": "api/_compta_fec_forme.js › rangerLmnp prend le SIREN dans config/plan-comptable-lmnp.json › siren, vide exprès (dépôt public), donc nomFichierFEC (api/_fec_conformite.js) rend null et l'erreur « fec-nom » reste. Le même module lit déjà le jeu actif « fec » de N-1 (location meublée seulement ; les sociétés ont « fec-<société> ») et ses lignes ; la fiche « doc: », qui porte le nom du fichier, n'est pas encore lue ici. choisirFec (api/_compta_intermediaires.js) et fecSansCabinet (api/_compta_faits_fec.js) tirent déjà un numéro du nom d'un fichier, mais avant rangement, sur OneDrive. Mesuré en base le 29/12 : deux jeux, 1,5 ko chacun ; le document du FEC 2024 porte un nom de forme « <SIREN>FEC20241231 », celui de 2025 a un nom libre, sans numéro. Le numéro du nom 2024 est le même que sur deux autres papiers déjà rangés (liasse et avis de cotisation foncière), vu à la main.",
+ "methodes": "1) réglage privé en base et chiffré dans les essais (mécanique de l'étape 72) : oblige à pousser le numéro en clair sur une branche publique le temps de le chiffrer, et fait relire toute la base à la sauvegarde ; écarté ; 2) numéro écrit dans config/ : interdit ; 3) texte de la liasse ou de l'avis : lecture d'un numéro dans du texte libre, plus fragile ; 4) retenu, gratuit : nom des FEC du cabinet rangés pour N-1, N-2 et N-3 (nom fixé par l'article A. 47 A-1 du LPF : SIREN, « FEC », date de clôture), tous d'accord, clé de contrôle du numéro juste. Cinq petites lectures de plus au plus (deux par jeu de N-2 et N-3, une pour les fiches).",
+ "maquette": "Aucun écran.",
+ "preuve_de_fin": "Essais écrits avant le code, valeurs inventées ; essais de la forme verts ; relecture « pro » ; en ligne, après le passage de nuit : base-fec-forme:lmnp:2025 sans « fec-nom », sources.siren_de rempli ; sociétés inchangées.",
+ "cas_reels": [
+  {
+   "cas": "FEC N-1 rangé, nom « <SIREN>FEC<N-1>1231 » avec autre chose devant et derrière",
+   "attendu": "numéro lu, plus d'erreur « fec-nom », fiche « doc: » citée dans sources.siren_de ; un seul nom : « siren-un-seul-nom » dit",
+   "piege": false
+  },
+  {
+   "cas": "FEC N-1 au nom libre sans numéro, FEC N-2 ou N-3 au nom réglementaire",
+   "attendu": "numéro pris ; toutes les fiches qui le portent citées",
+   "piege": true
+  },
+  {
+   "cas": "Deux FEC avec deux numéros différents",
+   "attendu": "aucun numéro : « fec-nom » reste, « siren-discordant » dans les dits",
+   "piege": true
+  },
+  {
+   "cas": "Numéro écrit dans la config : seul, pareil que les noms, puis différent",
+   "attendu": "seul ou pareil : pris ; différent : aucun numéro, « siren-discordant » dit",
+   "piege": true
+  },
+  {
+   "cas": "Nom dont la date n'est pas le 31/12 de l'année du jeu",
+   "attendu": "nom ignoré, « siren-nom-illisible » dit",
+   "piege": true
+  },
+  {
+   "cas": "Suite de plus de neuf chiffres avant « FEC », plus ou moins de huit après, clé de contrôle fausse, neuf zéros, deux numéros dans un même nom",
+   "attendu": "nom ignoré, « siren-nom-illisible » dit",
+   "piege": true
+  },
+  {
+   "cas": "Aucun FEC rangé dans les trois années",
+   "attendu": "comme avant : « fec-nom »",
+   "piege": true
+  },
+  {
+   "cas": "Même calcul relancé, rien de changé",
+   "attendu": "déjà rangé, rien écrit",
+   "piege": true
+  },
+  {
+   "cas": "Nouveau FEC du cabinet rangé, autre contenu, nom réglementaire",
+   "attendu": "forme refaite : le numéro et sa source comptent dans le calcul",
+   "piege": true
+  },
+  {
+   "cas": "Marque de fin de N-2 ou N-3 dont le jeu a disparu",
+   "attendu": "« siren-fec-perdu » dit ; les autres noms servent",
+   "piege": true
+  },
+  {
+   "cas": "Lignes du FEC N-1 présentes, fiche « doc: » absente",
+   "attendu": "forme gardée, pas de numéro, « siren-fiche-absente » dit",
+   "piege": true
+  },
+  {
+   "cas": "Société (deux entités inventées)",
+   "attendu": "son numéro vient comme avant de sa fiche ; aucune lecture de plus, forme inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Réponse de l'opération et journal du robot, publics",
+   "attendu": "nombres et codes seulement : ni numéro ni nom de fichier",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fiche sans nom ou nom qui n'est pas un texte : pas de numéro, « siren-fiche-absente » dit ; jamais une exception.",
+  "service_sature": "Lecture en panne : réponse « lecture-ratee » comme pour le reste de la forme, rien d'écrit, repris au passage suivant.",
+  "donnee_absente": "Aucun jeu pour une année : ignorée. Marque de fin sans jeu en N-2 ou N-3 : « siren-fec-perdu » dit ; en N-1 : « fec-avant-illisible » comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant neuf (avis avant code du 29/12/2026, lot siren-fec-1)",
+  "verdict": "pro",
+  "avis": "Pro, aucun GRAVE : nom « SIREN, FEC, date de clôture » (LPF, article A. 47 A-1), numéro lu et non déduit. Points moyens repris : un seul nom ne se prouve pas lui-même (dit), fiche « doc: » jamais changée (limite écrite), fiche pas encore lue par ce module, jeu absent distingué d'un jeu perdu, codes et clés seulement dans la réponse. Points faibles repris : neuf zéros, deux numéros, huit chiffres exacts, config seule, nom refusé dit."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de la tête de la PR 293 (fec-libelles-lmnp-4), qui contient la PR 290 ; à envoyer avec ou après elles."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_fec_forme.js (rangerLmnp), compta/faits/fec.js (une fonction pure), un essai neuf. Le fil qui tient la PR 293 a donné son accord et sa tête."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule de fiches déjà en base ; aucune clé, aucun fichier OneDrive ouvert ; aucun numéro dans le dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Prendre le numéro d'une autre entité : seul le mot « fec » de la location meublée est lu et tous les noms doivent s'accorder, mais un seul nom ne se prouve pas lui-même : c'est dit (« siren-un-seul-nom »), et le numéro de 2024 a été recoupé à la main avec la liasse et l'avis de cotisation. Il ne sert qu'au nom du fichier, aucun montant ne change."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : « fec-nom » revient, aucune donnée à défaire."
+  }
+ },
+ "hors_lot": "Le choix des FEC d'archive (api/_compta_intermediaires.js) garde le numéro de la config, vide. Les pièces du registre (api/_lmnp_pieces.js) gardent leur nom provisoire. Dès 2028, sans FEC du cabinet dans les trois années, le numéro viendra du FEC validé par l'appli : autre lot. Une fiche « doc: » ne change jamais : même contenu redéposé sous un meilleur nom = premier nom gardé (limite de l'ajout seul)."
+}

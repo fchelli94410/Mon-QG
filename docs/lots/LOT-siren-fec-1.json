@@ -1,0 +1,101 @@
+{
+ "lot": "siren-fec-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "agent relecteur indépendant neuf (relecture du 29/12/2026, lot siren-fec-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f77bb7c3e4d61ba5183009e9a944f207372d875a",
+ "relu": "56fa41bb48a8c196e60b62a9c23d62f672cca2f6",
+ "rapport": "docs/lots/LOT-siren-fec-1-relecture.md",
+ "rapport_sha256": "797692492ba03e6a17262cbbc0d540321807ed38cdd424b4fa8dcfc98ce373cd",
+ "refus": [],
+ "regles_comptables": "aucune : le numéro ne sert qu'au nom du fichier (LPF, art. A. 47 A-1) ; aucun montant, compte ni statut ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 : le FEC de contrôle de la location meublée garde l'erreur « fec-nom » car le SIREN manque ; le donner sans jamais écrire le numéro dans le dépôt. Accord du 29/12 16 h 03 UTC pour le lire dans le nom des FEC du cabinet déjà rangés en base, envoi de mercredi soir, étape 71",
+    "fait": true,
+    "preuve": "tests/siren-fec-1.test.js, « forme rangée » : « fec-nom » tombe, la fiche du FEC est citée, ni numéro ni nom dans la réponse ; aucun numéro dans le dépôt"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FEC N-1 rangé, nom « <SIREN>FEC<N-1>1231 » avec autre chose devant et derrière",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « nom réglementaire » et « forme rangée » ; verts"
+   },
+   {
+    "cas": "FEC N-1 au nom libre sans numéro, FEC N-2 ou N-3 au nom réglementaire",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « nom réglementaire » (trois années) et « nom libre en N-1, réglementaire en N-3 » ; verts"
+   },
+   {
+    "cas": "Deux FEC avec deux numéros différents",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « deux numéros » et « nouveau FEC discordant » ; verts"
+   },
+   {
+    "cas": "Numéro écrit dans la config : seul, pareil que les noms, puis différent",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « deux numéros, ou config différente » : quatre situations ; vert"
+   },
+   {
+    "cas": "Nom dont la date n'est pas le 31/12 de l'année du jeu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « nom ressemblant mais refusé » : autre année, autre jour ; vert"
+   },
+   {
+    "cas": "Suite de plus de neuf chiffres avant « FEC », plus ou moins de huit après, clé de contrôle fausse, neuf zéros, deux numéros dans un même nom",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « nom ressemblant mais refusé » : neuf noms ; vert"
+   },
+   {
+    "cas": "Aucun FEC rangé dans les trois années",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « aucun FEC » ; vert ; tests/compta-lmnp-fec-controle.test.js, cas 1, inchangé et vert"
+   },
+   {
+    "cas": "Même calcul relancé, rien de changé",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « forme rangée » : second passage déjà rangé ; vert"
+   },
+   {
+    "cas": "Nouveau FEC du cabinet rangé, autre contenu, nom réglementaire",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « nouveau FEC discordant = forme refaite » ; vert"
+   },
+   {
+    "cas": "Marque de fin de N-2 ou N-3 dont le jeu a disparu",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « fiche absente, jeu perdu » et « jeu de N-2 disparu » ; verts"
+   },
+   {
+    "cas": "Lignes du FEC N-1 présentes, fiche « doc: » absente",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « fiche absente en N-1 : forme gardée » ; vert"
+   },
+   {
+    "cas": "Société (deux entités inventées)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « sociétés » ; vert ; essais des sociétés d'avant inchangés et verts"
+   },
+   {
+    "cas": "Réponse de l'opération et journal du robot, publics",
+    "fait": true,
+    "preuve": "docs/essais/LOT-siren-fec-1.json : tests/siren-fec-1.test.js, « forme rangée » : ni numéro ni nom dans la réponse et la fiche rangée ; vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/siren-fec-1.test.js, « fiche absente, nom qui n'est pas un texte » : dit, aucune exception",
+   "service_sature": "Même fichier, « base muette » : « lecture-ratee », rien écrit",
+   "donnee_absente": "Même fichier : aucun FEC = comme avant ; jeu de N-2 disparu = dit"
+  },
+  "tests": "Passage « Essais » 52561723939 sur 1057c100f (ce lot réuni à la branche) : 12568 essais, 0 échec, 473 sautés (vraies données absentes, rejouées en recette) ; eslint et tsc sans erreur",
+  "retour_arriere": "git revert : « fec-nom » revient, aucune donnée à défaire",
+  "controle_en_ligne": "Après le premier passage de nuit qui suit l'envoi : base-fec-forme:lmnp:2025 sans « fec-nom », sources.siren_de rempli ; sociétés inchangées",
+  "reste": [
+   "Nom mal écrit sans chiffre collé à « FEC » : à dire aussi",
+   "Dès 2028 : numéro à lire dans le FEC validé par l'appli"
+  ]
+ }
+}

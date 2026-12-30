@@ -1,0 +1,91 @@
+{
+ "lot": "fec-libelles-lmnp-4",
+ "code": "15ecf0ef40989600be83a7481ab874f5489755c9",
+ "cas": [
+  {
+   "cas": "FEC LMNP N-1 déjà rangé en fec-v1, aucun jeu fec-libelles : passage op=fecfaits",
+   "conforme": true,
+   "resultat": "Base avec le seul jeu fec : un téléchargement, 2 clés écrites (jeu fec-libelles + fin), libellés lus sans espaces de bord, jeu fec et faits identiques, réponse deja + libelles « range » (test 5)"
+  },
+  {
+   "cas": "Passage suivant, même fichier",
+   "conforme": true,
+   "resultat": "0 téléchargement, 0 écriture, libelles « deja », message « déjà rangé, rien relu » (test 6)"
+  },
+  {
+   "cas": "Fichier re-déposé (autre date de modification) ou autre version du lecteur",
+   "conforme": true,
+   "resultat": "Un seul téléchargement, jeux fec et fec-libelles actifs portent la nouvelle date du fichier (test 7) ; autre version du lecteur du jeu fec : un téléchargement, jeux refaits (test 22)"
+  },
+  {
+   "cas": "Même compte avec deux CompteLib différents dans le FEC",
+   "conforme": true,
+   "resultat": "Libellé null, la forme compte libelle-ambigu 1 (test 3)"
+  },
+  {
+   "cas": "Même compte avec un CompteLib vide sur certaines lignes et rempli sur d'autres, ou rempli avec des espaces de bord différents",
+   "conforme": true,
+   "resultat": "Libellés lus, sans espaces de bord, sans_libelle 0 (test 2)"
+  },
+  {
+   "cas": "Compte sans CompteLib (colonne vide) ou colonne CompteLib absente",
+   "conforme": true,
+   "resultat": "Compte absent de libelles, sans_libelle 1 dans les deux cas ; en-têtes normés absents = erreur (test 4) ; sans jeu la forme garde compte-sans-libelle (test 12)"
+  },
+  {
+   "cas": "Forme LMNP 2025 avec jeu fec-libelles 2024 du même fichier que le jeu fec 2024",
+   "conforme": true,
+   "resultat": "compte-sans-libelle 2 sans jeu, absent avec le jeu ; sources.fec_libelles = clé du jeu, branche forme-lmnp-2 (test 12)"
+  },
+  {
+   "cas": "Jeu fec-libelles d'un autre fichier que le jeu fec N-1 lu",
+   "conforme": true,
+   "resultat": "Dit libelles-autre-fichier, compte-sans-libelle 2, sources.fec_libelles null (test 13)"
+  },
+  {
+   "cas": "Compte que Mon QG crée (banque de passage, intermédiaire, carte) présent au FEC du cabinet sous le même numéro",
+   "conforme": true,
+   "resultat": "libelle-propre 3, alerte libelles-differents 3, aucun compte-sans-libelle (test 15)"
+  },
+  {
+   "cas": "FEC d'une société (entite FCI ou CHELSY), et forme d'une société avec 471000 ou un compte du notaire libellé au FEC N-1 ou au grand livre",
+   "conforme": true,
+   "resultat": "Aucun jeu fec-libelles pour une entité ; forme FCI et CHELSY égale au résultat figé sur la base d'avant le lot (aucune erreur ni alerte, libelle-gl-n 10) (test 11)"
+  },
+  {
+   "cas": "Année sans cabinet ou FEC absent, ambigu, déséquilibré, hors exercice",
+   "conforme": true,
+   "resultat": "FEC déséquilibré, hors exercice, absent : ok false, aucun jeu fec-libelles (test 10)"
+  },
+  {
+   "cas": "Octets téléchargés dont le doc fec-v1 recalculé diffère du doc du jeu fec actif",
+   "conforme": true,
+   "resultat": "ok, deja, libelles « contenu-different », 0 écriture, jeu fec inchangé, message au robot « libellés non rangés (contenu différent) » (test 8)"
+  },
+  {
+   "cas": "Compte non_rattache présent au FEC du cabinet avec un libellé",
+   "conforme": true,
+   "resultat": "Compte dans la reprise ; erreur libelle-a-verifier 1, libellé du cabinet jamais pris (test 16)"
+  },
+  {
+   "cas": "471000 ou 580000 avec un libellé au FEC N-1 du cabinet",
+   "conforme": true,
+   "resultat": "libelle-pcg 2, alerte libelles-differents 2 ; libellé du cabinet égal au PCG : pas d'alerte (test 17)"
+  },
+  {
+   "cas": "Jeu fec-libelles mal formé en base (version autre, numéro non numérique, libellé vide, sans_libelle absent)",
+   "conforme": true,
+   "resultat": "5 formes cassées : dit libelles-illisibles, compte-sans-libelle 2, sources.fec_libelles null (test 14)"
+  },
+  {
+   "cas": "Config non_rattache mal formée (pas un objet, compte absent ou non numérique)",
+   "conforme": true,
+   "resultat": "6 formes : compte absent de la reprise (test 18)"
+  },
+  {
+   "cas": "Doc fec-v1 recalculé différent : passages suivants",
+   "conforme": true,
+   "resultat": "Retéléchargé à chaque passage (2 en 2 passages), rien rangé, ok true (test 9)"
+  }
+ ]
+}
