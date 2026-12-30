@@ -1,0 +1,112 @@
+{
+  "lot": "fin-annee-familles-1",
+  "objet": "Fin d'année : la raison « exports-non-cites-non-lus » des produits constatés d'avance et des versements en transit ne se lève que si tous les documents des jeux d'export nommés par le jeu « nuits » sont lus et cités par ses séjours ; document non cité nommé sans montant.",
+  "auteur": "Claude (fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "agent ab5b2f36f4ba66fed (indépendant, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+  "relu": "52c28dfbfe88dc1b4255a197029ff7e0628893de",
+  "rapport": "docs/lots/LOT-fin-annee-familles-1-relecture.md",
+  "rapport_sha256": "b5bea96d4c421b35e88bf903c4312e4db79e8ae803bfd7f746e5ba3f2d9ec911",
+  "refus": [],
+  "regles_comptables": "aucune : contrôle seul, aucune écriture, aucun montant ni compte changé",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil Planifier, 30/12/2026 1 h 16 UTC : cible suivante, les 9 familles de fin d'année ; commencer par celles qui n'attendent ni papier ni choix ; liste revue par un relecteur avant la fiche",
+        "fait": true,
+        "preuve": "fait : tests/fin-annee-familles-1.test.js ; seul le premier contrôle (exports non cités) est dans ce lot, les autres familles suivent dans l'ordre validé"
+      },
+      {
+        "demande": "Fil Planifier, 30/12/2026 1 h 18 UTC : une raison posée à chaque calcul quelles que soient les données est un défaut de code ; si le contrôle manquant peut se faire avec ce qui est rangé, on le code et la raison disparaît seulement quand il passe ; chaque raison a deux tests, un cas où elle bloque, un cas où elle se lève",
+        "fait": true,
+        "preuve": "fait : raison levée seulement quand le contrôle passe (cas 1, 5, 6), gardée sinon (cas 2, 3, 4, 7, 9) ; deux tests au moins par sens"
+      },
+      {
+        "demande": "Ordre validé par Planifier (1 h 21 UTC) après l'avis de l'expert : d'abord la raison « exports-non-cites-non-lus » des familles « produits-constates-avance » et « versements-en-transit »",
+        "fait": true,
+        "preuve": "fait : exportsDesSejours (sejours-a-recevoir.js) et controlesPlateformes (journal-fin-annee.js) ; branché dans fin-lmnp.js"
+      },
+      {
+        "demande": "Règle du projet : rien n'est deviné ; un export non lu garde la raison bloquante",
+        "fait": true,
+        "preuve": "fait : tout jeu absent, illisible ou document non cité garde la raison (cas 2, 3, 4, 9, 12)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Tous les documents des jeux d'export sont cités par les séjours du jeu « nuits »",
+        "fait": true,
+        "preuve": "tests/fin-annee-familles-1.test.js cas 1 : exportsDesSejours rend { lu: true, non_cites: [] } ; raison absente des deux familles ; autres raisons identiques au calcul sans contrôle."
+      },
+      {
+        "cas": "Un jeu d'export porte un second document qu'aucun séjour ne cite (export d'un autre profil)",
+        "fait": true,
+        "preuve": "cas 2 : second document airbnb du jeu non cité → non_cites [airbnb, doc] ; raison gardée sur les deux familles ; ligne non comptée « export-non-cite », montant null."
+      },
+      {
+        "cas": "Le jeu « nuits » ne dit pas de quels jeux d'export il est tiré (calcul d'avant, entrees absentes)",
+        "fait": true,
+        "preuve": "cas 3 : entrees null, absentes ou jeu « nuits » null → lu false ; raison gardée."
+      },
+      {
+        "cas": "Un jeu d'export cité par le jeu « nuits » est introuvable en base ou sans liste de documents lisible",
+        "fait": true,
+        "preuve": "cas 4 : jeu introuvable, null, sans docs, docs non tableau, document sans clé ; entrees mal formées → lu false à chaque fois."
+      },
+      {
+        "cas": "Le jeu de l'exercice suivant (abritel) porte le même document que celui de l'exercice",
+        "fait": true,
+        "preuve": "cas 5 : même document dans les jeux abritel 2025 et 2026 → compté une fois, cité → { lu: true, non_cites: [] }."
+      },
+      {
+        "cas": "Aucun séjour dans le jeu « nuits » et aucun document dans les jeux",
+        "fait": true,
+        "preuve": "cas 6 : jeux lus vides et aucun séjour → levé ; jeu airbnb ou abritel absent alors que la plateforme est dans les biens → lu false ; plateforme absente des biens → pas exigé."
+      },
+      {
+        "cas": "Résultat des séjours rangé par un calcul d'avant ce lot (pas de contrôle des exports)",
+        "fait": true,
+        "preuve": "cas 7 : b9.exports absent, null, sans non_cites, lu non booléen ou false, et b9 d'un calcul d'avant → raison gardée."
+      },
+      {
+        "cas": "Séjour qui cite un document d'un autre type que airbnb ou abritel (booking)",
+        "fait": true,
+        "preuve": "cas 8 : séjour booking citant un autre document → sans effet, { lu: true, non_cites: [] }."
+      },
+      {
+        "cas": "Export abritel de l'exercice suivant, distinct de celui de l'exercice, qu'aucun séjour de l'exercice ne cite",
+        "fait": true,
+        "preuve": "cas 9 : jeu abritel de l'exercice suivant avec un document distinct non cité → non_cites [abritel, doc]."
+      },
+      {
+        "cas": "Jeu d'export lisible dont la liste de documents est vide (docs: [])",
+        "fait": true,
+        "preuve": "cas 10 : docs [] → lu true ; docs {} → lu false."
+      },
+      {
+        "cas": "Panne de la lecture des jeux d'export, la lecture des versements des séjours ayant réussi",
+        "fait": true,
+        "preuve": "cas 11 : lecture en panne → exception ; finLmnpBase : nuits_jeu « non-lu », erreur « exports des séjours non contrôlés », séjours à recevoir calculés, b9.exports null."
+      },
+      {
+        "cas": "Séjour qui cite un fait d'une autre version de lecteur que celle du document du jeu",
+        "fait": true,
+        "preuve": "cas 12 : fait en version airbnb-v1, document du jeu en airbnb-v2 → document non cité ; une seule fonction (docsCites) sert à la lecture et au contrôle."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "jeu d'export sans liste de documents ou document sans clé : lu false, raison gardée (cas 4, 10)",
+      "service_sature": "lecture des jeux en panne : raison gardée, nuits_jeu « non-lu », erreur notée, séjours à recevoir gardés (cas 11)",
+      "donnee_absente": "jeu « nuits » ou entrees absents, jeu d'une plateforme des biens absent : lu false, raison gardée (cas 3, 6)"
+    },
+    "reste": "MOYEN : le jeu « nuits » ne lit que le premier export airbnb ; deux exports abritel distincts peuvent n'être cités qu'en partie : la raison peut rester sur les vraies données. FAIBLE : entrees.airbnb absent non testé à part ; jeu sans bien = levée ; élément non_cites illisible nommé « ? ». Part privée (état forcé) reportée au lot de l'écriture de la part privée, où sa raison peut se lever.",
+    "tests": "tests/fin-annee-familles-1.test.js 13/13 ; 126 fichiers de tests liés (journal-fin-annee, sejours-a-recevoir, fin-lmnp, journal-validable, forme-journaux, regles-choix) : 2 083 réussis, 0 échec ; suite complète : seuls les échecs PDF connus (pdfjs-dist absent du poste)",
+    "retour_arriere": "git revert du lot : versions sejours-a-recevoir-3 et journal-fin-annee-10, la raison revient sur les deux familles au recalcul",
+    "controle_en_ligne": "après le calcul LMNP 2025 : base-liasse:2025 › fin_lmnp.sejours_a_recevoir.b9.exports (lu, non_cites) et base-journal-lmnp:2025 › fin_annee.familles produits-constates-avance et versements-en-transit : raison « exports-non-cites-non-lus » absente si non_cites est vide, sinon documents nommés « export-non-cite »"
+  }
+}
