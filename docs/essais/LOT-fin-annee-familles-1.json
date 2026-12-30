@@ -1,0 +1,78 @@
+{
+  "lot": "fin-annee-familles-1",
+  "code": "00c50543dccbe695b25eb13fb63377f561f4e9af",
+  "cas": [
+    {
+      "cas": "Tous les documents des jeux d'export sont cités par les séjours du jeu « nuits »",
+      "attendu": "Raison « exports-non-cites-non-lus » absente des deux familles ; les autres raisons inchangées",
+      "conforme": true,
+      "resultat": "tests/fin-annee-familles-1.test.js cas 1 : exportsDesSejours rend { lu: true, non_cites: [] } ; raison absente des deux familles ; autres raisons identiques au calcul sans contrôle."
+    },
+    {
+      "cas": "Un jeu d'export porte un second document qu'aucun séjour ne cite (export d'un autre profil)",
+      "attendu": "Raison gardée sur les deux familles tant que le jeu porte un document non cité (le jeu « nuits » ne lit que le premier export airbnb : raison gardée tant que le jeu airbnb porte plusieurs exports) ; le document non cité est nommé dans les lignes non comptées, sans montant",
+      "conforme": true,
+      "resultat": "cas 2 : second document airbnb du jeu non cité → non_cites [airbnb, doc] ; raison gardée sur les deux familles ; ligne non comptée « export-non-cite », montant null."
+    },
+    {
+      "cas": "Le jeu « nuits » ne dit pas de quels jeux d'export il est tiré (calcul d'avant, entrees absentes)",
+      "attendu": "Raison gardée : le contrôle n'est pas fait",
+      "conforme": true,
+      "resultat": "cas 3 : entrees null, absentes ou jeu « nuits » null → lu false ; raison gardée."
+    },
+    {
+      "cas": "Un jeu d'export cité par le jeu « nuits » est introuvable en base ou sans liste de documents lisible",
+      "attendu": "Raison gardée : jamais lu comme « aucun document »",
+      "conforme": true,
+      "resultat": "cas 4 : jeu introuvable, null, sans docs, docs non tableau, document sans clé ; entrees mal formées → lu false à chaque fois."
+    },
+    {
+      "cas": "Le jeu de l'exercice suivant (abritel) porte le même document que celui de l'exercice",
+      "attendu": "Compté une fois ; cité = levé",
+      "conforme": true,
+      "resultat": "cas 5 : même document dans les jeux abritel 2025 et 2026 → compté une fois, cité → { lu: true, non_cites: [] }."
+    },
+    {
+      "cas": "Aucun séjour dans le jeu « nuits » et aucun document dans les jeux",
+      "attendu": "Raison levée seulement si les jeux sont lus et vides ; un jeu absent garde la raison",
+      "conforme": true,
+      "resultat": "cas 6 : jeux lus vides et aucun séjour → levé ; jeu airbnb ou abritel absent alors que la plateforme est dans les biens → lu false ; plateforme absente des biens → pas exigé."
+    },
+    {
+      "cas": "Résultat des séjours rangé par un calcul d'avant ce lot (pas de contrôle des exports)",
+      "attendu": "Raison gardée",
+      "conforme": true,
+      "resultat": "cas 7 : b9.exports absent, null, sans non_cites, lu non booléen ou false, et b9 d'un calcul d'avant → raison gardée."
+    },
+    {
+      "cas": "Séjour qui cite un document d'un autre type que airbnb ou abritel (booking)",
+      "attendu": "Sans effet sur le contrôle : seuls les jeux airbnb et abritel sont contrôlés",
+      "conforme": true,
+      "resultat": "cas 8 : séjour booking citant un autre document → sans effet, { lu: true, non_cites: [] }."
+    },
+    {
+      "cas": "Export abritel de l'exercice suivant, distinct de celui de l'exercice, qu'aucun séjour de l'exercice ne cite",
+      "attendu": "Raison gardée : il peut porter des acomptes de décembre ; document nommé",
+      "conforme": true,
+      "resultat": "cas 9 : jeu abritel de l'exercice suivant avec un document distinct non cité → non_cites [abritel, doc]."
+    },
+    {
+      "cas": "Jeu d'export lisible dont la liste de documents est vide (docs: [])",
+      "attendu": "Compté « lu et vide » seulement si docs est un tableau ; sans effet sur la levée",
+      "conforme": true,
+      "resultat": "cas 10 : docs [] → lu true ; docs {} → lu false."
+    },
+    {
+      "cas": "Panne de la lecture des jeux d'export, la lecture des versements des séjours ayant réussi",
+      "attendu": "Raison gardée, empreinte du jeu « nuits » mise à « non-lu » ; les séjours à recevoir (418) restent calculés avec les versements lus",
+      "conforme": true,
+      "resultat": "cas 11 : lecture en panne → exception ; finLmnpBase : nuits_jeu « non-lu », erreur « exports des séjours non contrôlés », séjours à recevoir calculés, b9.exports null."
+    },
+    {
+      "cas": "Séjour qui cite un fait d'une autre version de lecteur que celle du document du jeu",
+      "attendu": "Document du jeu compté non cité (raison gardée) ; les documents cités viennent du même extracteur que la lecture des versements (une seule fonction)",
+      "conforme": true,
+      "resultat": "cas 12 : fait en version airbnb-v1, document du jeu en airbnb-v2 → document non cité ; une seule fonction (docsCites) sert à la lecture et au contrôle."
+    }
+  ]
+}

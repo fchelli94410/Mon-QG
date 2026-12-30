@@ -33,7 +33,7 @@ const bloque = (r, re) => { rien(r); const c = dit(r, re); assert.ok(c.length >=
 
 test('d7 cas 1 : séjour d’une nuit, deux lignes « Payé » sans date, crédit du 2 janvier : au 418, brut = revenus, frais = transaction − commission, net = banque', () => {
   const r = calcul(), s = r.sejours[0];
-  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-3');
+  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-4');
   assert.deepEqual([r.sejours.length, s.plateforme, s.bien, s.code, s.arrivee, s.depart], [1, 'abritel', 'bsud', 'HA-X', '2025-12-31', '2026-01-01']);
   assert.deepEqual([s.brut, s.net, s.brut - s.net, s.verse_le, s.banque, s.statut, s.cause], [17000, 15600, 1400, '2026-01-02', '15600-2026-01-02', 'prouve', null]); // inventé : 500 + 900
   assert.deepEqual([s.montant, s.produit, s.commission, s.nuits_passees, s.nuits_total], [15600, 17000, 1400, 1, 1]); // inventé
@@ -202,7 +202,7 @@ test('d7 fin d’année : pièces du jeu « taxe-tva » et faits du jeu « abrit
   const ok = /** @type {any} */ (await calculer(fx(jeux())));
   assert.deepEqual([ok.sources.rapports_abritel, ok.sources.abritel_jeu], [(await import('../compta/preuves/fin-lmnp.js')).empreinteRapportsAbritel(jeux()['taxe-tva']), 'jeu:abritel:2025:a1']); // lot liasse-apres-taxe-1 : empreinte des pièces « paiements-abritel »
   assert.ok(lus.includes('paiement-abritel|dp1') && lus.includes('abritel|da1') && !lus.some((x) => x.endsWith('|dt1')));
-  assert.equal(ok.sejours_a_recevoir.version, 'sejours-a-recevoir-3'); assert.equal(dit(ok.sejours_a_recevoir, /non lus/).length, 0);
+  assert.equal(ok.sejours_a_recevoir.version, 'sejours-a-recevoir-4'); assert.equal(dit(ok.sejours_a_recevoir, /non lus/).length, 0);
   assert.equal(await signatureFinLmnp({ fx: fx(jeux()), an: 2025, precA: null }), ok.sources_sha);
   assert.equal(await signatureFinLmnp({ fx: fx(jeux('jeu:taxe-tva:2025:t2')), an: 2025, precA: null }), ok.sources_sha); // lot liasse-apres-taxe-1 : jeu refait, mêmes pièces = même signature
   const sans = /** @type {any} */ (await calculer(fx({ nuits: jeux().nuits })));

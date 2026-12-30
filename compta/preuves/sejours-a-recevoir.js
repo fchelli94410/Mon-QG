@@ -25,7 +25,7 @@ const COMPTE = '418', LUES = ['airbnb', 'abritel'];
 const RAPPORT = req('../../config/taxe-tva.json').taxeSejour.plateformes.abritel;
 /** nuits à partir desquelles Airbnb peut payer un séjour par mensualités : jamais partagé */
 export const LONG_SEJOUR = 28;
-export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-3';
+export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-4'; // lot fin-annee-familles-1 : b9.exports (documents des jeux d'export non cités) (4)
 /** lot b9-transit-avance-1 : causes propres au 418 (versements d'après le 31/12) ; toute autre cause, ou une cause sans code, rend incomplètes
  * les familles « produits-constates-avance » et « versements-en-transit » (journal-fin-annee.js). Ni « plusieurs fois » ni « long séjour » :
  * une mensualité de décembre peut couvrir janvier. */
@@ -45,18 +45,52 @@ function sejoursDuJeu(nuits) {
   return [...par.values()];
 }
 
+/** documents d'export cités par les séjours du jeu « nuits », par type lu (seul extracteur, lot fin-annee-familles-1) ; jeu mal formé = exception
+ * @param {any} nuits @returns {Record<string, string[]>} */
+function docsCites(nuits) {
+  const cles = nuits ? sejoursDuJeu(nuits).flatMap((s) => s.sources || []) : [];
+  return Object.fromEntries(LUES.map((type) => [type, [...new Set(cles.map((/** @type {any} */ c) => new RegExp(`^fait:${type}:([^:]+):[^:]+:([^:]+)$`).exec(String(c))).filter(Boolean).map((/** @type {any} */ m) => cleDoc(m[1], m[2])))]]));
+}
+
 /** faits des documents d'où viennent les séjours du jeu « nuits » (un document par export) @param {any} fx @param {any} nuits
  * @returns {Promise<Record<string, [string, any][][]>>} */
 export async function lireFaitsSejours(fx, nuits) {
   /** @type {Record<string, [string, any][][]>} */ const out = {};
-  /** @type {any[]} */ let cles = [];
+  /** @type {Record<string, string[]>} */ let docs;
   // jeu mal formé : aucun document à lire ; l'erreur est dite par le calcul (sejoursARecevoirSur), pas prise pour une base en panne
-  try { cles = nuits ? sejoursDuJeu(nuits).flatMap((s) => s.sources || []) : []; } catch { return out; }
-  for (const type of LUES) {
-    const docs = new Set(cles.map((/** @type {any} */ c) => new RegExp(`^fait:${type}:([^:]+):[^:]+:([^:]+)$`).exec(String(c))).filter(Boolean).map((/** @type {any} */ m) => cleDoc(m[1], m[2])));
-    out[type] = await Promise.all([...docs].map((d) => fx.faitsDuDoc(type, d, { max: 50000 })));
-  }
+  try { docs = docsCites(nuits); } catch { return out; }
+  for (const type of LUES) out[type] = await Promise.all(docs[type].map((d) => fx.faitsDuDoc(type, d, { max: 50000 })));
   return out;
+}
+
+/**
+ * lot fin-annee-familles-1 : documents des jeux d'export nommés par le jeu « nuits » (entrees) que ses séjours ne citent pas. Un document
+ * cité est lu en entier (lignes et versements) ; un document jamais cité n'est lu par personne : la raison « exports-non-cites-non-lus »
+ * ne se lève que si { lu: true, non_cites: [] }. Contrôle non fait ({ lu: false }) : entrees absentes ou illisibles, jeu d'une plateforme des
+ * biens non nommé, jeu introuvable ou sans liste de documents. Panne de lecture : exception (l'appelant garde la raison).
+ * @param {any} fx faits (lire) @param {any} nuits jeu « nuits » @returns {Promise<{ lu: boolean, non_cites: { type: string, doc: string }[] }>}
+ */
+export async function exportsDesSejours(fx, nuits) {
+  const non = { lu: false, non_cites: [] }, e = nuits && typeof nuits === 'object' ? nuits.entrees : null;
+  if (!e || typeof e !== 'object') return non;
+  /** @type {Record<string, any>} */ const jeux = { abritel: e.abritel, airbnb: e.airbnb === null ? [] : typeof e.airbnb === 'string' ? [e.airbnb] : null };
+  if (!LUES.every((t) => Array.isArray(jeux[t]) && jeux[t].every((/** @type {any} */ k) => typeof k === 'string' && k))) return non;
+  /** @type {Record<string, string[]>} */ let cites;
+  try { cites = docsCites(nuits); } catch { return non; }
+  const plateformes = new Set((Array.isArray(nuits.biens) ? nuits.biens : []).flatMap((/** @type {any} */ b) => (b && Array.isArray(b.plateformes) ? b.plateformes : [])));
+  if (LUES.some((t) => !jeux[t].length && plateformes.has(t))) return non; // plateforme des biens sans jeu d'export : rien n'est lu
+  const lus = await fx.lire([...new Set(LUES.flatMap((t) => jeux[t]))]);
+  /** @type {{ type: string, doc: string }[]} */ const non_cites = [];
+  for (const t of LUES) {
+    /** @type {Set<string>} */ const vus = new Set();
+    for (const k of jeux[t]) {
+      const v = lus.get(k);
+      if (!v || typeof v !== 'object' || !Array.isArray(v.docs) || !v.docs.every((/** @type {any} */ d) => d && typeof d.doc === 'string' && d.doc)) return non;
+      for (const d of v.docs) vus.add(d.doc);
+    }
+    for (const d of [...vus].sort()) if (!cites[t].includes(d)) non_cites.push({ type: t, doc: d });
+  }
+  return { lu: true, non_cites };
 }
 
 /** lignes de réservation d'une plateforme, même forme pour les deux (montants non lus = null) @param {string} pf @param {[string, any][][]} docs @param {any} src */
@@ -222,11 +256,12 @@ function sejoursDesRapports({ an, r, nuits, biens, src, lignes, banqueComplete, 
  * rien n'est lu et que les sources sont incomplètes ; complet : false dès qu'une cause peut cacher un montant ; en_transit : versements
  * partis avant le 31/12 et pas lus en banque, hors du total (« prouve » s'ils sont lus dans la banque de l'année suivante) ; od : écritures de clôture seules, sans l'extourne d'ouverture.
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], nuits: any, faits: Record<string, [string, any][][]> | null, lignes: any[] | null,
- *   banqueComplete: boolean, suivantes?: any[] | null, sources?: any[], rapportsAbritel?: any }} e suivantes : banque des premiers mois de l'année suivante (null = non lue) ;
+ *   banqueComplete: boolean, suivantes?: any[] | null, sources?: any[], rapportsAbritel?: any, exportsSejours?: any }} e suivantes : banque des premiers mois de l'année suivante (null = non lue) ;
  *   rapportsAbritel (lot d7-abritel-rapports-2) : { pieces : pièces du jeu « taxe-tva » avec leurs faits (null = jeu absent), numeros : n° des faits
- *   du jeu « abritel » (null = jeu absent) } ; { erreur } ou null = base en panne ; absent = étape non faite (appels d'avant)
+ *   du jeu « abritel » (null = jeu absent) } ; { erreur } ou null = base en panne ; absent = étape non faite (appels d'avant) ;
+ *   exportsSejours (lot fin-annee-familles-1) : résultat d'exportsDesSejours, rangé tel quel dans b9.exports (null = non contrôlé)
  */
-export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, suivantes = null, sources = SOURCES, rapportsAbritel = undefined }) {
+export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lignes, banqueComplete, suivantes = null, sources = SOURCES, rapportsAbritel = undefined, exportsSejours = undefined }) {
   const fin = `${an}-12-31`, lendemain = `${an + 1}-01-01`;
   /** @type {any[]} */ const causes = [];
   /** @param {string} code lot b9-transit-avance-1 @param {string} cause @param {any} [x] @param {boolean} [incomplet] un montant peut manquer au total */
@@ -371,7 +406,7 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
   const dites = [fecKo ? 'FEC de l’exercice absent, vide ou illisible : produits à recevoir du cabinet non comparés' : ecart === null || ecart === 0 ? ''
     : fecLu === 0 ? 'aucun produit à recevoir au FEC du cabinet (compte 418 vide au 31/12)' : 'produits à recevoir du FEC différents du calcul sur les séjours',
   complet ? '' : 'total incomplet, écart provisoire (voir les causes)'].filter(Boolean);
-  return { version: VERSION_SEJOURS_A_RECEVOIR, an, compte: COMPTE, sejours: recevoir, total_lu, complet, en_transit, b9: { avances, transit, limites }, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: dites.length ? dites.join(' ; ') : null, causes,
+  return { version: VERSION_SEJOURS_A_RECEVOIR, an, compte: COMPTE, sejours: recevoir, total_lu, complet, en_transit, b9: { avances, transit, limites, exports: exportsSejours ?? null }, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: dites.length ? dites.join(' ; ') : null, causes,
     hors_perimetre: ['loyers encaissés par les gérants (solde dû par le gérant)', 'produits à recevoir à l’ouverture de l’exercice'], od: r.od.filter((/** @type {any} */ o) => o.source.startsWith(`regul-${COMPTE}-`)) };
 }
 
