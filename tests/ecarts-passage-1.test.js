@@ -86,3 +86,20 @@ test('facture en double puis annulée au 401 du cabinet : cause sur le 401, la c
 test('version de la comparaison montée', async () => {
   const { VERSION_FEC_COMPTES } = await import('../compta/preuves/fec-comptes.js'); assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-8');
 });
+
+test('relecture 1 : à-nouveau du cabinet lu par son journal d\'ouverture (config), jamais deviné : aucune cause', async () => {
+  const { createRequire } = await import('node:module'), AN = createRequire(import.meta.url)('../config/liasse_is.json').journauxOuverture[0];
+  const app = [['a1', '2031-04-02', ['606000', 30], ['512010', -30]]], cab = [[AN, '1', '2031-01-01', ['108000', 30], ['401000', -30]], ['BQ', '2', '2031-02-02', ['401000', 30], ['108000', -30]], ['HA', '3', '2031-04-02', ['606000', 30], ['108000', -30]]];
+  const r = R(app, cab); assert.ok(!types(r).includes(P('401000')));
+});
+
+test('relecture 1 : cause reçue qui cite une ligne déjà prise par une cause « passage » : la calculée cède', () => {
+  const r = R(appliPassage, cabDirect, { causes: [{ id: 'k1', type: 'oubli', motif: 'ligne oubliée par le cabinet sur ce compte', lignes: ['appli:g1#0', 'appli:g1#1'] }] });
+  assert.ok(!types(r).includes(P('467020')));
+});
+
+test('relecture 1 : cause « passage » reçue qui ne cite qu\'une partie du compte : refusée', () => {
+  const app = [...appliPassage, ['g3', '2031-04-02', ['467020', 10], ['512010', -10]], ['g4', '2031-04-09', ['615000', 10], ['467020', -10]]];
+  const r = R(app, [...cabDirect, ['HA', '2', '2031-04-09', ['615000', 10], ['108000', -10]]], { causes: [{ id: 'k1', type: 'passage', motif: 'compte soldé dans l\'année, un seul côté', lignes: ['appli:g1#0', 'appli:g2#1'] }] });
+  assert.match(r.causes_refusees.find((k) => k.id === 'k1').raison, /toutes les lignes/);
+});

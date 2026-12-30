@@ -146,7 +146,7 @@ function refusType(k, ls, x) {
       return c.some((l) => l.cote === 'appli' || !avec16.has(`${l.cote}|${l.ecriture}`)) || total(c, (l) => l.debit + l.credit) >= EURO ? 'prêt : 658 ou 758 seulement chez le cabinet, avec une ligne 16 citée de la même écriture, et moins d\'un euro en tout' : null;
     }
     case 'passage': return !tous(PASSAGE) || new Set(ls.map((l) => l.compte)).size !== 1 || deux || ls.length < 2 ? 'passage : un seul compte permis (401, 411, 467, 471 à 473, 1648, 1688), un seul côté, deux lignes au moins'
-      : x.lignes.some((/** @type {any} */ l) => l.compte === ls[0].compte && l.cote !== ls[0].cote) ? 'passage : compte présent des deux côtés' : null;
+      : x.lignes.some((/** @type {any} */ l) => l.compte === ls[0].compte && l.cote !== ls[0].cote) ? 'passage : compte présent des deux côtés' : x.lignes.filter((/** @type {any} */ l) => l.compte === ls[0].compte).length !== ls.length ? 'passage : toutes les lignes du compte exigées' : null;
     case 'amortissement': return tous(/^(28|681)/) ? null : 'amortissement : comptes 28 et 681 seulement';
     case 'arrondi': return [...sens.values()].some((g) => g.length !== 2 || g[0].cote === g[1].cote) ? 'arrondi : par paire, une ligne de chaque côté' : [...sens.values()].some((g) => Math.abs(total(g, signe)) >= EURO) ? 'arrondi : un euro ou plus sur une paire' : null;
     case 'regroupement': return sens.size !== 1 || !deux ? 'regroupement : même compte et même sens exigés' : Math.min(A.length, K.length) !== 1 || ls.length < 3 ? 'regroupement : une ligne contre plusieurs' : null;

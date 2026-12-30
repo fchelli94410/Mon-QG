@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
+/** journaux d'ouverture du FEC du cabinet, lus dans la configuration (jamais devinés) ; liste vide = aucune cause « passage » côté cabinet */
+const JOURNAUX_AN = new Set((req('../../config/liasse_is.json').journauxOuverture || []).map((/** @type {any} */ j) => String(j).trim().toUpperCase()));
 /** compte d'immobilisation → compte de ses amortissements */
 const PLAN_28 = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((/** @type {any} */ x) => x && x.compte && x.amort).map((/** @type {any} */ x) => [String(x.compte), String(x.amort)]));
 
@@ -161,7 +163,8 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
   const citees = new Set([...prises, ...causes.flatMap((k) => k.lignes)]);
   for (const c of [...new Set(lignes.map((l) => l.compte))].filter((x) => PASSAGE.test(x)).sort(parTexte)) {
     const ls = lignes.filter((l) => l.compte === c), cote = ls[0].cote;
-    if (ls.length < 2 || ls.some((l) => l.cote !== cote || !seules.has(l.cle) || citees.has(l.cle) || ouverture(/** @type {any[]} */ (ecritures.get(`${l.cote}|${l.ecriture}`)))) || total(ls, net) !== 0) continue;
+    const aNouveau = (/** @type {any} */ l) => (l.cote === 'cabinet' ? !JOURNAUX_AN.size || JOURNAUX_AN.has(String(l.ecriture).split('|')[0].trim().toUpperCase()) : false) || ouverture(/** @type {any[]} */ (ecritures.get(`${l.cote}|${l.ecriture}`)));
+    if (ls.length < 2 || ls.some((l) => l.cote !== cote || !seules.has(l.cle) || citees.has(l.cle) || aNouveau(l)) || total(ls, net) !== 0) continue;
     ajouter(`passage|${c}`, 'passage', c, `compte présent ${cote === 'appli' ? 'dans l\'appli' : 'chez le cabinet'} seulement, soldé dans l'exercice : ses lignes s'annulent`, ls);
   }
   return { causes, non_calculees };
