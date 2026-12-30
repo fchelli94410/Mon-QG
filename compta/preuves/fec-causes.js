@@ -10,9 +10,13 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
+/** journaux d'ouverture du FEC du cabinet, lus dans la configuration (jamais devinés) ; liste vide = aucune cause « passage » côté cabinet */
+const JOURNAUX_AN = new Set((req('../../config/liasse_is.json').journauxOuverture || []).map((/** @type {any} */ j) => String(j).trim().toUpperCase()));
 /** compte d'immobilisation → compte de ses amortissements */
 const PLAN_28 = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((/** @type {any} */ x) => x && x.compte && x.amort).map((/** @type {any} */ x) => [String(x.compte), String(x.amort)]));
 
+/** comptes de tiers et de passage permis pour la cause « passage » (liste fermée, avis d'expert du lot ecarts-passage-1) */
+export const PASSAGE = /^(401|411|467|47[1-3]|1648|1688)/;
 const COURUS = /^(1648|1688)/, FAMILLE_PRET = /^(661|616|658|758|108)/, UN_COTE = 'd\'un seul côté : à lire', SANS_CONTRE = 'contrepartie exacte absente ou ambiguë dans une écriture';
 const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 const net = (/** @type {any} */ l) => l.debit - l.credit;
@@ -155,6 +159,14 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
   }
   for (const c of comptes(/^16/)) if (!COURUS.test(c) && !comptesPrets.includes(c) && enEcart(c)) non('prets', c, 'aucun prêt calculé à ce compte');
   causes.push(...causesVentes({ lignes, seules, delai }));
+  // lot ecarts-passage-1 : compte d'un seul côté, soldé dans l'exercice (ses lignes s'annulent), calculé en dernier : jamais une ligne déjà prise
+  const citees = new Set([...prises, ...causes.flatMap((k) => k.lignes)]);
+  for (const c of [...new Set(lignes.map((l) => l.compte))].filter((x) => PASSAGE.test(x)).sort(parTexte)) {
+    const ls = lignes.filter((l) => l.compte === c), cote = ls[0].cote;
+    const aNouveau = (/** @type {any} */ l) => (l.cote === 'cabinet' ? !JOURNAUX_AN.size || JOURNAUX_AN.has(String(l.ecriture).split('|')[0].trim().toUpperCase()) : false) || ouverture(/** @type {any[]} */ (ecritures.get(`${l.cote}|${l.ecriture}`)));
+    if (ls.length < 2 || ls.some((l) => l.cote !== cote || !seules.has(l.cle) || citees.has(l.cle) || aNouveau(l)) || total(ls, net) !== 0) continue;
+    ajouter(`passage|${c}`, 'passage', c, `compte présent ${cote === 'appli' ? 'dans l\'appli' : 'chez le cabinet'} seulement, soldé dans l'exercice : ses lignes s'annulent`, ls);
+  }
   return { causes, non_calculees };
 }
 

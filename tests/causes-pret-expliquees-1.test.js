@@ -32,7 +32,7 @@ test('cas 1 : mêmes montants, tableaux lus et fournis, lignes reliées : « exp
   assert.match(k.motif, /mêmes montants, écrits autrement/); assert.deepEqual(k.pieces, [H(1)]);
   assert.equal(cause(r, 'calcul|pret|164100').statut, 'explique'); assert.ok(cpt(r, '164100').causes.every((x) => x.statut === 'explique'));
   assert.equal(r.compteurs.a_prouver, 0); assert.ok(!r.raisons.some((x) => x.code === 'ecarts-a-prouver'));
-  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-7');
+  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-8');
 });
 
 test('cas 2 : une ligne de l\'appli citée encore « à prouver » : la cause reste « a-prouver »', () => {

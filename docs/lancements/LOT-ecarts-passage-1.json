@@ -1,0 +1,105 @@
+{
+  "lot": "ecarts-passage-1",
+  "demande": [
+    "Fil Planifier, 30/12/2026 0 h 36 UTC : comparaison au cabinet, 51 comptes sans cause ; donner le nombre attendu après les lots prêts",
+    "Fil Planifier, 30/12/2026 0 h 39 UTC : dans le premier lot, viser les 8 faux écarts, les 11 erreurs du cabinet et les 6 choix d'expert ; donner le chiffre obtenu, pas seulement le prévu",
+    "Règle du projet : rien n'est deviné ; une cause dit d'où vient l'écart, elle ne le prouve pas ; un écart sans document reste « à prouver »"
+  ],
+  "existant": "compta/preuves/fec-comptes.js compare le FEC du cabinet au journal ligne par ligne ; un compte garde des « lignes seules » sans cause quand rien ne les rapproche. compta/preuves/fec-causes.js calcule déjà quatre familles de causes (dotations, prêts, intérêts courus, ventes) ; les causes écrites (fec-causes-ecrites.js) exigent la validation d'une personne. Constaté en base le 30/12 (base-fec-comptes:2025) : cinq comptes n'existent que d'un seul côté et y sont soldés à zéro (quatre de l'appli : comptes de passage et d'échéances différées ; un du cabinet : fournisseur payé dans l'année). Leurs lignes s'annulent entre elles : aucun effet sur le bilan ni sur le résultat. Les autres « faux écarts » du tri du 27/12 (108 de l'exploitant, 681 des dotations, prêt d'Arles) ont un effet réel : hors de ce lot. Les erreurs du cabinet et les choix d'expert demandent une cause par compte avec document : lots suivants (ce lot est le plus petit qui se mesure seul).",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec. Au calcul 2025 qui suit : compteurs.sans_cause baisse du nombre de comptes d'un seul côté soldés à zéro (attendu 51 → 46), aucun autre compteur ni montant ne change sauf a_prouver (causes « à prouver » tant que leurs lignes ne le sont pas) ; le chiffre obtenu est relu en base.",
+  "cas_reels": [
+    {
+      "cas": "Compte de passage de l'appli (gérant) : débits et crédits égaux dans l'année, absent du FEC du cabinet",
+      "attendu": "Cause calculée « passage » citant toutes ses lignes ; le compte n'est plus « sans cause »",
+      "piege": false
+    },
+    {
+      "cas": "Compte fournisseur du cabinet : facture puis paiement dans l'année, absent de l'appli qui écrit la charge en direct",
+      "attendu": "Cause « passage » du côté du cabinet",
+      "piege": false
+    },
+    {
+      "cas": "Compte d'un seul côté dont les lignes ne s'annulent pas (solde non nul)",
+      "attendu": "Aucune cause : reste sans cause",
+      "piege": true
+    },
+    {
+      "cas": "Compte présent des deux côtés, soldé à zéro des deux",
+      "attendu": "Aucune cause « passage » : les lignes se rapprochent ou restent seules comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Compte hors de la liste fermée permise (401, 411, 467, 471 à 473, 58, 1648, 1688) : 108, classes 2, 6 et 7, 10 à 12, 16 hors intérêts courus, 455, 512",
+      "attendu": "Jamais une cause « passage » ; reçue d'une personne : refusée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du compte déjà citée par une autre cause calculée ou reçue",
+      "attendu": "Aucune cause « passage » pour ce compte : jamais une ligne citée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du compte déjà rapprochée (pas seule)",
+      "attendu": "Aucune cause : le compte n'est pas d'un seul côté",
+      "piege": true
+    },
+    {
+      "cas": "Cause « passage » reçue d'une personne qui ne respecte pas la forme (deux côtés, solde non nul, 108)",
+      "attendu": "Refusée avec sa raison, comme les autres types",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'un seul côté soldé à zéro mais avec une ligne d'à-nouveau",
+      "attendu": "Aucune cause : la somme nulle cacherait une différence d'ouverture",
+      "piege": true
+    },
+    {
+      "cas": "Compte 1648 dont les lignes sont déjà prises par la cause calculée « intérêts courus »",
+      "attendu": "Aucune cause « passage » : passage calculé en dernier, jamais une ligne déjà prise",
+      "piege": true
+    },
+    {
+      "cas": "471 d'un seul côté où deux erreurs s'annulent",
+      "attendu": "Cause « passage » sur le 471 seulement, statut à prouver ; les contreparties en 6 ou 7 restent comparées et en écart",
+      "piege": true
+    },
+    {
+      "cas": "Facture en double puis annulée au 401 du cabinet",
+      "attendu": "Cause « passage » sur le 401 ; la charge reste comparée",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne de montant illisible : déjà refusée par la lecture des lignes (montantsOk) ; aucune cause.",
+    "service_sature": "Sans objet : calcul pur sur les lignes déjà chargées, aucun appel neuf.",
+    "donnee_absente": "FEC ou journal absent : la comparaison entière est en erreur comme avant ; aucune cause partielle."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent de relecture indépendant a0e1c4dba320e2aef (expert-comptable et développeur), différent de l'auteur",
+    "verdict": "pro",
+    "avis": "« Comptablement, c'est juste : un compte de tiers ou de passage soldé dans l'exercice d'un seul côté n'a d'effet ni sur le bilan de clôture ni sur le résultat ; ses contreparties (6, 7, 512, 108) restent comparées ailleurs, une erreur compensée dans un 471 se voit donc toujours sur elles. Le statut doit rester « à prouver » (aucune pièce). » Retenu : liste fermée de comptes permis, à-nouveau exclu, passage calculé en dernier."
+  },
+  "refus_precedents": [],
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part de main c3118b77 (fec-comptes-7) ; aucun lot prêt ne touche fec-comptes.js ni fec-causes.js"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Comparaison au cabinet confiée à ce fil par Planifier le 30/12 ; le juge (journal-validable.js) reste au fil Recettes, non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lu en base le 30/12 sans montant : comptes d'un seul côté et leur solde dans base-fec-comptes:2025"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Version fec-comptes montée ; une cause ne change aucun chiffre ni écriture ; contrôles existants (somme nulle, ligne citée une fois, compte égal non défait) s'appliquent"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis recalcul : comparaison refaite en entier"
+    }
+  }
+}
