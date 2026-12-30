@@ -26,7 +26,11 @@ const JUGE_PIECES = req('../../config/pieces-juge.json'), CAUSES = Object.keys(r
  */
 const CHOIX = ['compte-a-confirmer', 'charge-ou-immobilisation', 'detail-a-sortir', 'periode-a-prouver', 'double-possible', 'remboursement-possible', 'bien-non-lu', 'part-privee', 'autre-regime', 'paiement-non-trouve', 'ouverture-non-soldee'];
 const PAPIER = ['nature-non-lue', 'montant-incertain'];
-export const CODES_ATTENTE = Object.freeze({ code: Object.freeze(CAUSES.filter((c) => !CHOIX.includes(c) && !PAPIER.includes(c))), choix: Object.freeze(CHOIX.filter((c) => CAUSES.includes(c))), papier: Object.freeze(PAPIER.filter((c) => CAUSES.includes(c))) });
+/** lot attente-cherchee-1 : cause d'une ligne cherchée à la main jusqu'au bout → son constat au bilan du journal, ce qui en est dit en attente (dépense, entrée) */
+const CHERCHE = { 'papier-cherche': { constat: 'papier-absent', debit: 'recherche finie, aucun papier : dépense', credit: 'recherche finie, aucun papier ni indice de loyer : entrée' }, 'loyer-non-exclu': { constat: 'loyer-non-exclu', debit: null, credit: 'recherche finie, un loyer n\'est pas exclu : entrée' },
+  'lien-non-prouve': { constat: 'lien-non-prouve', debit: 'recherche finie, papier au même montant, lien ou logement non prouvé : dépense', credit: null }, 'retour-non-prouve': { constat: 'retour-non-prouve', debit: 'recherche finie, même montant parti puis revenu : dépense', credit: 'recherche finie, même montant parti puis revenu : entrée' } }; // lot attente-restes-1
+const DITS_CHERCHE = Object.values(CHERCHE).flatMap((x) => [x.debit, x.credit]).filter((x) => x !== null);
+export const CODES_ATTENTE = Object.freeze({ code: Object.freeze(CAUSES.filter((c) => !CHOIX.includes(c) && !PAPIER.includes(c) && !Object.hasOwn(CHERCHE, c))), choix: Object.freeze(CHOIX.filter((c) => CAUSES.includes(c))), papier: Object.freeze(PAPIER.filter((c) => CAUSES.includes(c))), cherche: Object.freeze(Object.keys(CHERCHE).filter((c) => CAUSES.includes(c))) });
 const ATT = { code: 'compte d\'attente, référence de la ligne en face non rangée', choix: 'compte d\'attente, choix comptable à faire', recherche: 'compte d\'attente, recherche du papier à faire' };
 // lot hors-suivis-a-prouver-1 : limite « opérations hors comptes suivis » à prouver, en attente sans montant mesuré (mesure: false)
 const HORS = 'opérations sur des comptes non suivis : non vues, à prouver', HORS_CODES = { nouveau: 'operations-hors-comptes-suivis-a-prouver', ancien: 'operations-hors-comptes-suivis-non-lues' };
@@ -146,14 +150,17 @@ function enFaceRangee(lettrage, ecritures) {
  * fenêtre close ; montant non vérifié : pièce reliée par une règle du juge (les mails ne sont pas fouillés). Juges qui se contredisent : code.
  * Une recherche périmée ne peut que faire passer une ligne entre bloquante et en attente, jamais en prouvée.
  * @param {any} l ligne @param {string} s source de l'écriture @param {any} rech recherche contrôlée ou null
- * @returns {{ vu: string, permanent?: true, montant?: number }} montant : seulement en attente
+ * Lot attente-cherchee-1 : ligne cherchée à la main, sa cause seule, bilan recoupé (cherchees) : en attente, sans la recherche automatique.
+ * @param {boolean} [cherchees] les lignes cherchées du journal se recoupent avec son bilan
+ * @returns {{ vu: string, permanent?: true, montant?: number, cherchee?: true }} montant : seulement en attente
  */
-function classerAttente(l, s, rech) {
+function classerAttente(l, s, rech, cherchees = false) {
   const code = { vu: ATT.code, permanent: /** @type {true} */ (true) }, causes = champDe(l, 'causes'), d = champDe(l, 'debit'), c = champDe(l, 'credit');
   if (champDe(l, 'statut') !== 'a-prouver' || !Array.isArray(causes) || !causes.length) return code;
   const codes = causes.map((x) => champDe(x, 'code')), entier = (/** @type {any} */ n) => Number.isSafeInteger(n) && n >= 0;
   if (codes.some((x) => typeof x !== 'string' || !CAUSES.includes(x)) || !entier(d) || !entier(c) || (d > 0) === (c > 0)) return code;
   if (codes.some((x) => CODES_ATTENTE.code.includes(x))) return code;
+  if (codes.some((x) => CODES_ATTENTE.cherche.includes(x))) { const vu = codes.length === 1 && cherchees && BANQUE.test(s) ? CHERCHE[/** @type {keyof typeof CHERCHE} */ (codes[0])][d > 0 ? 'debit' : 'credit'] : null; return vu ? { vu, montant: d + c, cherchee: true } : code; }
   // fiche, point 1 : source hors banque, deux causes papier mêlées et juges contradictoires vont en code avant tout choix
   const nature = codes.includes('nature-non-lue'), nonVerifie = codes.includes('montant-incertain');
   if (!BANQUE.test(s) || (nature && nonVerifie)) return code;
@@ -165,7 +172,23 @@ function classerAttente(l, s, rech) {
   return faite ? { vu: nature ? PAP : NON_VERIFIE, montant: d + c } : { vu: ATT.recherche };
 }
 
-/** écritures : dates, compte d'attente, virements internes @param {any} j partie qui porte les écritures @param {string} racine @param {any} cfg @param {any} an @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non @param {Set<string>} [enFace] location meublée : lignes d'attente lettrées en paire @param {{ rech: any, ajouter: (vu: string, montant: number, n?: number, source?: string) => void } | null} [attenteLm] location meublée : raisons par cause (lot attente-raisons-1) */
+/**
+ * Lot attente-cherchee-1 : les lignes cherchées à la main se recoupent-elles ? Toutes au compte d'attente réglé, une par source, et pour chaque
+ * constat même nombre, même débit et même crédit que le bilan rangé (sans_justificatif.papiers_lus.cherchees). Un doute : aucune n'est levée.
+ * @param {any} j @param {any} cfg @returns {boolean}
+ */
+function chercheesRecoupees(j, cfg) {
+  const bilan = champDe(champDe(champDe(j, 'sans_justificatif'), 'papiers_lus'), 'cherchees'), constats = Object.entries(CHERCHE);
+  if (!Array.isArray(bilan) || bilan.length !== constats.length) return false;
+  const siennes = liste(j.ecritures).flatMap((e) => liste(champDe(e, 'lignes')).map((l) => ({ l, s: String(champDe(e, 'source')).replace(/#0$/, ''), codes: liste(champDe(l, 'causes')).map((x) => champDe(x, 'code')) }))).filter((x) => x.codes.some((c) => CODES_ATTENTE.cherche.includes(c)));
+  if (!siennes.length || siennes.some(({ l }) => champDe(l, 'compte') !== cfg.attente) || new Set(siennes.map((x) => x.s)).size !== siennes.length) return false;
+  return constats.every(([code, { constat }]) => {
+    const b = bilan.filter((x) => champDe(x, 'constat') === constat), ls = siennes.filter((x) => x.codes.includes(code)), somme = (/** @type {string} */ k) => ls.reduce((t, { l }) => t + champDe(l, k), 0);
+    return b.length === 1 && b[0].nombre === ls.length && b[0].debit === somme('debit') && b[0].credit === somme('credit');
+  });
+}
+
+/** écritures : dates, compte d'attente, virements internes @param {any} j partie qui porte les écritures @param {string} racine @param {any} cfg @param {any} an @param {(champ: string, exige: string, vu: string, n: number, permanent?: boolean) => void} non @param {Set<string>} [enFace] location meublée : lignes d'attente lettrées en paire @param {{ rech: any, cherchees: boolean, ajouter: (vu: string, montant: number, n?: number, source?: string) => void } | null} [attenteLm] location meublée : raisons par cause (lot attente-raisons-1) */
 function lignesEtDates(j, racine, cfg, an, non, enFace = new Set(), attenteLm = null) {
   const ecritures = liste(j.ecritures), dates = { absent: 0, illisible: 0, 'autre année': 0 };
   for (const e of ecritures) {
@@ -187,7 +210,7 @@ function lignesEtDates(j, racine, cfg, an, non, enFace = new Set(), attenteLm = 
   const deLigne = ecritures.flatMap((e) => liste(champDe(e, 'lignes')).filter((l) => compteOk(champDe(l, 'compte'))).map((l) => ({ l, s: String(champDe(e, 'source')) })));
   const restantes = deLigne.filter(({ l, s }) => attente(l.compte) && !enFace.has(cle(l.compte, s))), E = 'aucune ligne au compte d\'attente';
   if (!attenteLm) non(C, E, ATT.code, restantes.length, true);
-  else for (const { l, s } of restantes) { const k = classerAttente(l, s, attenteLm.rech); if (k.montant !== undefined) attenteLm.ajouter(k.vu, k.montant, 1, k.vu === PAP ? s : undefined); else non(C, E, k.vu, 1, k.permanent); }
+  else for (const { l, s } of restantes) { const k = classerAttente(l, s, attenteLm.rech, attenteLm.cherchees); if (k.montant !== undefined) attenteLm.ajouter(k.vu, k.montant, 1, k.vu === PAP ? s : undefined); else non(C, E, k.vu, 1, k.permanent); }
   non(B, 'aucun compte d\'attente', 'compte d\'attente sans ligne vue', cles.filter((c) => attente(c) && !vus.has(c)).length);
 
   // virements internes : dans chaque compte, chaque montant autant de fois au débit qu'au crédit
@@ -208,18 +231,23 @@ function lignesEtDates(j, racine, cfg, an, non, enFace = new Set(), attenteLm = 
  * dont la source n'est pas choisie (sans_justificatif, « X » = « X#0 », un choix = une jambe), en nombre égal au nombre rangé ; solde rangé
  * du compte d'attente réglé égal à la somme signée de ses lignes papier. Sinon rien n'est retiré ni ajouté. Les lignes levées hors compte
  * d'attente entrent dans en_attente (celles du compte d'attente y sont déjà, par lignesEtDates) ; jamais prouvées.
- * @param {any} j @param {any} cfg @param {any} rech recherche contrôlée ou null @param {Set<string>} enFace
+ * Lot attente-cherchee-1 : une ligne cherchée à la main (débit ou crédit) compte comme un papier attendu, même sans recherche automatique.
+ * @param {any} j @param {any} cfg @param {any} rech recherche contrôlée ou null @param {Set<string>} enFace @param {boolean} cherchees
  * @param {(vu: string) => void} retirer @param {(vu: string, montant: number, n?: number, source?: string) => void} ajouter
  */
-function leverPapiers(j, cfg, rech, enFace, retirer, ajouter) {
+function leverPapiers(j, cfg, rech, enFace, cherchees, retirer, ajouter) {
   const ecritures = liste(j.ecritures);
-  if (!rech || !ecritures.every(objet)) return;
+  if (!(rech || cherchees) || !ecritures.every(objet)) return;
   /** @type {{ l: any, s: string }[]} */ const toutes = [];
   for (const e of ecritures) { const ls = liste(champDe(e, 'lignes')); if (!ls.every(objet)) return; for (const l of ls) toutes.push({ l, s: String(champDe(e, 'source')) }); }
   const rs = liste(champDe(j, 'raisons')), une = (/** @type {string} */ c) => rs.filter((x) => champDe(x, 'code') === c);
   // relecture du lot : une ligne de banque, de carte ou de virement interne non prouvée est une faute du moteur, jamais un papier
   const banque = new Set([...Object.values(objet(cfg.comptes) ? cfg.comptes : {}), cfg.carte, cfg.virement_interne]);
-  const papier = (/** @type {{ l: any, s: string }} */ { l, s }) => compteOk(l.compte) && !banque.has(l.compte) && !VIREMENT.test(l.compte) && !enFace.has(cle(l.compte, s)) && classerAttente(l, s, rech).vu === PAP && l.debit > 0 && l.credit === 0;
+  const papier = (/** @type {{ l: any, s: string }} */ { l, s }) => {
+    if (!compteOk(l.compte) || banque.has(l.compte) || VIREMENT.test(l.compte) || enFace.has(cle(l.compte, s))) return false;
+    const k = classerAttente(l, s, rech, cherchees);
+    return !!k.cherchee || (k.vu === PAP && l.debit > 0 && l.credit === 0);
+  };
   // relecture du lot : deux lignes levées de la même source (même ligne de banque) ne sont jamais comptées deux fois : rien n'est levé
   const distinctes = (/** @type {{ s: string }[]} */ xs) => new Set(xs.map(({ s }) => s.replace(/#0$/, ''))).size === xs.length;
   const lap = une('lignes-a-prouver'), sj = champDe(j, 'sans_justificatif'), u = (/** @type {string} */ x) => x.replace(/#0$/, '');
@@ -416,7 +444,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
   /** @type {string[]} */ const papiers = [];
   const ajouter = (/** @type {string} */ vu, /** @type {number} */ montant, n = 1, /** @type {string | undefined} */ source = undefined) => { const x = enAttente.get(vu) || { vu, nombre: 0, montant: 0 }; x.nombre += n; x.montant += montant; enAttente.set(vu, x); if (source !== undefined) papiers.push(source); };
   const sortie = (/** @type {any[]} */ raisons) => {
-    const par_raison = [PAP, NON_VERIFIE, ...NON_MESURES].map((k) => enAttente.get(k)).filter((x) => !!x).map((x) => (NON_MESURES.includes(x.vu) ? { ...x, montant: 0, mesure: false } : { ...x })).concat([...nommes.keys()].sort(parTexte).map((k) => /** @type {any} */ (nommes.get(k)))), nombre = par_raison.reduce((t, x) => t + x.nombre, 0);
+    const par_raison = [PAP, NON_VERIFIE, ...DITS_CHERCHE, ...NON_MESURES].map((k) => enAttente.get(k)).filter((x) => !!x).map((x) => (NON_MESURES.includes(x.vu) ? { ...x, montant: 0, mesure: false } : { ...x })).concat([...nommes.keys()].sort(parTexte).map((k) => /** @type {any} */ (nommes.get(k)))), nombre = par_raison.reduce((t, x) => t + x.nombre, 0);
     // lot a-prouver-raisons-2 : chaque ligne « papier attendu » nommée par l'empreinte de ses lignes de recherche, jamais sa source (nom de la banque)
     const lignes = papiers.map((s) => ({ empreintes: rech.lignes.filter((/** @type {any} */ x) => x.id === s || x.id.startsWith(`${s}#`)).map((/** @type {any} */ x) => x.ligne).sort(parTexte), endroits: ENDROITS })).sort((a, b) => parTexte(a.empreintes[0], b.empreintes[0]));
     return { validable: !raisons.length && !nombre, raisons, en_attente: { nombre, montant: par_raison.reduce((t, x) => t + x.montant, 0), par_raison, ...(lignes.length ? { lignes } : {}) }, pret: !raisons.length && nombre > 0 };
@@ -450,7 +478,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
     const non = (/** @type {string} */ champ, /** @type {string} */ exige, /** @type {string} */ vu, /** @type {number} */ n, permanent = false) => noter('journal', champ, exige, vu, n, permanent);
     const racine = lmnp ? '.journal' : '', j = lmnp ? v.journal : v, suivis = objet(cfg.comptes) ? Object.entries(cfg.comptes) : [];
     if (objet(j)) {
-      const enFace = lmnp ? enFaceRangee(v.lettrage, liste(j.ecritures)) : new Set(), comptes = lignesEtDates(j, racine, cfg, an, non, enFace, lmnp ? { rech, ajouter } : null), S = lmnp ? '.journal.controles_banque.soldes' : '.controles.soldes_banque', soldes = liste(lmnp ? champDe(j.controles_banque, 'soldes') : champDe(j.controles, 'soldes_banque'));
+      const enFace = lmnp ? enFaceRangee(v.lettrage, liste(j.ecritures)) : new Set(), cherchees = lmnp && chercheesRecoupees(j, cfg), comptes = lignesEtDates(j, racine, cfg, an, non, enFace, lmnp ? { rech, cherchees, ajouter } : null), S = lmnp ? '.journal.controles_banque.soldes' : '.controles.soldes_banque', soldes = liste(lmnp ? champDe(j.controles_banque, 'soldes') : champDe(j.controles, 'soldes_banque'));
       if (!suivis.length) non('comptes suivis', 'dits dans les réglages', 'attendu non fourni', 1);
       for (const [vu, n] of Object.entries(comparer(soldes.map((s) => cle(champDe(s, 'compte'), champDe(s, 'num'))), suivis.map(([c, num]) => cle(c, num))))) non(`${S}[].compte`, 'chaque compte suivi, une fois, avec son numéro', vu, n);
       if (!lmnp) leverPapiersSociete(v, cfg, (champ, vu, n) => { const k = cle('journal', champ, vu), x = m.get(k); if (x && n >= x.nombre) m.delete(k); else if (x) x.nombre -= n; },
@@ -458,7 +486,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
       if (lmnp) locationMeublee(v, cfg, R, an, comptes, non, ajouter);
       if (lmnp) finAnneePapiers(v, non, ajouter);
       // lot hors-suivis-a-prouver-1 : la limite est en attente (jamais prouvée) ; ni elle ni l'ancien code : signal absent = bloque
-      if (lmnp) { const rs = liste(champDe(j, 'raisons')).map((x) => champDe(x, 'code')); if (rs.includes(HORS_CODES.nouveau)) ajouter(HORS, 0); else if (!rs.includes(HORS_CODES.ancien)) non('.journal.raisons[].code', 'opérations hors comptes suivis dites (à prouver)', 'opérations hors comptes suivis non dites', 1); limitesAchats(j, (vu, n) => ajouter(vu, 0, n), non); leverPapiers(j, cfg, rech, enFace, (vu) => { const k = cle('journal', '.journal.raisons[].code', vu), x = m.get(k); if (x && x.nombre === 1) m.delete(k); }, ajouter); }
+      if (lmnp) { const rs = liste(champDe(j, 'raisons')).map((x) => champDe(x, 'code')); if (rs.includes(HORS_CODES.nouveau)) ajouter(HORS, 0); else if (!rs.includes(HORS_CODES.ancien)) non('.journal.raisons[].code', 'opérations hors comptes suivis dites (à prouver)', 'opérations hors comptes suivis non dites', 1); limitesAchats(j, (vu, n) => ajouter(vu, 0, n), non); leverPapiers(j, cfg, rech, enFace, cherchees, (vu) => { const k = cle('journal', '.journal.raisons[].code', vu), x = m.get(k); if (x && x.nombre === 1) m.delete(k); }, ajouter); }
     }
   }
   const rang = (/** @type {any} */ x) => (x.ou === 'général' ? (x.champ === 'à jour' ? 0 : 1) : x.champ === '.erreur' ? 2 : 2 + RANGS.indexOf(x.ou));

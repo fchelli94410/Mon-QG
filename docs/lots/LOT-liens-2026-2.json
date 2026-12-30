@@ -1,0 +1,127 @@
+{
+ "lot": "liens-2026-2",
+ "objet": "Débit trouvé trop tard pour un vendeur payé à l'expédition : plus relié ; factures de fin d'année reliées si les relevés de décembre sont lus en entier",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent a021c65a21bdc6d4b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0b14574cb19487e99097a83cbbe691dc7de1cd01",
+ "relu": "d33a6bf66b06a5b104983d13066b5c51a93d9839",
+ "rapport": "docs/lots/LOT-liens-2026-2-relecture.md",
+ "rapport_sha256": "af2e05649720e9ea4765b284ecf32a6cb27beaf7315ab2251b53c303285b35b4",
+ "refus": [
+  {
+   "relecteur": "agent a2cb555cf310ac2aa",
+   "raison": "refus d'une facture de l'année d'avant non transmis à l'état des factures : une autre facture dite payée par la ligne réservée",
+   "corrige": "fbfef1c5a0c976ae3fa0966641d80720066a148e"
+  }
+ ],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est créée ni changée ; un lien faux tombe, deux paiements prouvés sont reliés, tout doute reste « à prouver »",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Jugement de l'étape 43 du 29/12/2026 (« non ») : un débit de carte d'avril est relié à une facture de mars déjà payée quatre jours après sa date ; ce lien est faux et doit tomber",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « débit quarante jours après », vert ; vraies données relues sans rien modifier : en 2026 un seul lien tombe, le faux ; en 2025 aucun ne change"
+   },
+   {
+    "demande": "Même jugement : deux prélèvements d'électricité de janvier et février 2026 restent sans leur facture avec la raison « aucune ligne de banque lue les 30 et 31 décembre », alors que le relevé du compte couvre ces jours ; la raison est aussi donnée à une facture de 2026",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « facture du 23 décembre payée en janvier » et « facture de janvier rangée dans l'année d'avant », verts"
+   },
+   {
+    "demande": "Fil Planifier, 29/12/2026 : petits lots ; chaque débit est relié au centime ou « à prouver » avec une raison exacte",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : raison en liste fermée « paiement trouvé trop tard », pièces refusées nommées sur la ligne, vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Débit de carte passé quarante jours après la facture d'un vendeur payé à l'expédition",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « débit quarante jours après », vert"
+   },
+   {
+    "cas": "Factures d'un même paiement groupé, débit deux jours après la dernière facture",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « paiement groupé : relié deux jours après », vert"
+   },
+   {
+    "cas": "Paiement groupé trouvé au-delà du délai, compté depuis la dernière facture du groupe",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « paiement groupé : relié deux jours après, refus en entier », vert"
+   },
+   {
+    "cas": "Vendeur sans délai écrit (électricité, syndic), prélèvement quarante jours après la facture",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « vendeur sans délai écrit », vert"
+   },
+   {
+    "cas": "Avoir remboursé plus de dix jours après sa date",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « vendeur sans délai écrit, avoir », vert"
+   },
+   {
+    "cas": "Facture du 23 décembre payée le 8 janvier, relevé de décembre lu en entier mais sans ligne les 30 et 31",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « facture du 23 décembre payée en janvier », vert"
+   },
+   {
+    "cas": "Même facture, mais une ligne du relevé de décembre n'a pas été lue (somme différente des soldes) ou un jour manque entre deux relevés",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « ligne du relevé non lue, jour manquant », vert"
+   },
+   {
+    "cas": "Facture du 23 janvier de l'année, rangée dans l'année d'avant, payée en février",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « facture de janvier rangée dans l'année d'avant », vert"
+   },
+   {
+    "cas": "Débit refusé pour délai dépassé, et une facture de l'année d'avant du même vendeur au même montant",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « débit refusé pour délai dépassé », vert"
+   },
+   {
+    "cas": "Deux pièces du même vendeur au même montant, deux débits, une paire au-delà du délai",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « deux pièces au même montant, une paire au-delà du délai », vert"
+   },
+   {
+    "cas": "Paiement groupé de deux factures et d'un avoir, débité six semaines après la dernière facture",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « paiement groupé avec avoir : refusé trop tard », vert"
+   },
+   {
+    "cas": "Même paiement groupé avec avoir, débité deux jours après la dernière facture, avoir daté bien avant ou bien après",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « paiement groupé avec avoir : à temps », vert"
+   },
+   {
+    "cas": "État des factures : seul débit au montant refusé pour délai dépassé, ou trouvé au-delà du délai",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « état des factures : ligne refusée », vert"
+   },
+   {
+    "cas": "Facture au nom du vendeur écrit comme à la banque (nom abrégé du libellé), débit six semaines après",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « vendeur écrit comme à la banque », vert"
+   },
+   {
+    "cas": "Deux lignes du relevé de décembre non lues dont les montants s'annulent (somme juste, nombre d'opérations différent)",
+    "fait": true,
+    "preuve": "tests/liens-2026-2.test.js : « deux lignes du relevé non lues qui s'annulent », vert"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/liens-2026-2.test.js : « ligne du relevé non lue, jour manquant, soldes non enchaînés, relevé illisible » et « délai absent ou illisible dans la config », verts",
+   "service_sature": "tests/liens-2026-2.test.js : « lecture des relevés ratée : l'erreur remonte », vert",
+   "donnee_absente": "tests/liens-2026-2.test.js : « relevé à cheval », compte sans relevé connu : ancienne preuve seule admise ; « banque d'avant absente : non reliée », verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot puis Classement LMNP : anciens liens",
+  "controle_en_ligne": "Au Classement LMNP 2026 qui suit la mise en ligne, sans rien modifier : le débit d'avril est « à prouver » avec la raison « paiement trouvé trop tard », les deux prélèvements d'électricité de janvier et février sont reliés à leur facture, aucun autre lien ne change."
+ }
+}

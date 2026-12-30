@@ -1,5 +1,6 @@
 {
   "classement.json › fenetreJours": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "classement comparé au cabinet : même montant du 1er janvier au 31 décembre rapproché", "voit": "calcul"},
+  "classement.json › paiementsGroupes.0.delai_paiement_jours": {"test": "tests/liens-2026-2.test.js", "titre": "délai de dix jours : dixième jour relié, onzième refusé ; date d'achat de la carte avant la date de la ligne ; montant lu par OCR compris", "voit": "calcul"},
   "classement.json › prets.1.delai_retard_jours": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "échéance de prêt payée en deux fois : solde jusqu'à sept jours après, plus le lendemain", "voit": "calcul"},
   "classement.json › quotesParts.montevrain-pret.num": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "prêt commun de Montévrain : 88/315 du montant, au centime", "voit": "calcul"},
   "classement.json › quotesParts.montevrain-pret.den": {"test": "tests/regles-reglages-valeurs.test.js", "titre": "prêt commun de Montévrain : 88/315 du montant, au centime", "voit": "calcul"},

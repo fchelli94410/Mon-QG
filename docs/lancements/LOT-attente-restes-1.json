@@ -1,0 +1,204 @@
+{
+  "lot": "attente-restes-1",
+  "demande": [
+    "Fil Planifier, 28 et 29/12/2026 : lever les raisons de code qui bloquent la validation du journal 2025 de la location meublée ; petits lots, enchaîner sans accord. Restent les deux raisons du compte d'attente",
+    "Même fil, 29/12 : une entrée qui est un loyer retrouvé s'écrit à sa place, jamais à part « non comptée en recettes » ; une entrée sans papier reste « à prouver », avec une raison précise",
+    "Règle 2 de Franck : un papier manquant ne bloque la fin d'aucune étape ; le chiffre reste « à prouver » et visible"
+  ],
+  "existant": "Liste en base papiers-lus:<an>, lue et jugée une fois dans compta/preuves/papiers-lus.js (tableaux lignes, reliees, cherchees) ; écriture choisie dans sans-justificatif.js ; juge de fin d'étape journal-validable.js, qui recoupe chaque constat avec le bilan rangé. À écrire : deux constats de plus dans « cherchees » (papier au même montant sans lien prouvé ; même montant parti puis revenu) et un quatrième tableau « entrees » (loyer direct, revenu d'une autre activité). Écartés : un deuxième fichier de liste (deux contrôles à tenir) ; relier le chèque à la facture par le seul montant (jamais un lien par montant seul) ; mettre le loyer direct au compte d'attente (une recette connue serait cachée). Comptes de recettes par bien : config/plan-comptable-lmnp.json, déjà lu par le journal des plateformes.",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec ; sans les ajouts à la liste, écritures, soldes, raisons et verdict du juge identiques ; seul le bilan « cherchees » gagne ses constats neufs, à zéro. Au Classement 2025 qui suit : chaque ligne ajoutée porte sa raison neuve ou son refus ; seul changement de résultat, le loyer direct au compte de recettes de son bien ; les deux raisons du compte d'attente tombent si aucune ligne n'est refusée.",
+  "cas_reels": [
+    {
+      "cas": "Chèque sans nom au montant exact d'une facture lue d'un logement",
+      "attendu": "Reste au compte d'attente, à prouver, raison « recherche finie : papier au même montant, lien ou logement non prouvé » ; ne bloque plus, compté dans son propre total",
+      "piege": false
+    },
+    {
+      "cas": "Deux factures du même vendeur et du même montant pour trois débits",
+      "attendu": "Chaque débit restant au compte d'attente, à prouver, papiers nommés ; aucun lien choisi au hasard",
+      "piege": false
+    },
+    {
+      "cas": "Constat « lien non prouvé » sur une entrée, ou sans papier du même montant déclaré",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "Le juge des pièces cite un papier que la liste ne nomme pas",
+      "attendu": "Refusée et dite « papier possible »",
+      "piege": true
+    },
+    {
+      "cas": "Achat chez un marchand puis même montant rendu un mois plus tard, aucun papier",
+      "attendu": "Les deux restent au compte d'attente, à prouver, chacune nommant l'autre ; ne bloquent plus ; solde nul, résultat inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Entrée qui rend une dépense déjà mise à part, rien déduit",
+      "attendu": "L'entrée est admise au compte d'attente ; la dépense reste à part",
+      "piege": false
+    },
+    {
+      "cas": "Taxe payée fin décembre et rendue en entier en février suivant",
+      "attendu": "Admise au compte d'attente si ce crédit existe dans la banque de l'année suivante. Raison « rendu après l'exercice » seulement si un papier ou le motif bancaire du crédit montre que c'est cette taxe qui est rendue ; sinon « même montant parti puis revenu, retour non prouvé », et le crédit reste à juger dans son exercice.",
+      "piege": false
+    },
+    {
+      "cas": "L'autre ligne nommée n'existe pas, a changé de montant ou de date, ou précède quand elle doit suivre",
+      "attendu": "Refusée et dite ; un montant qui n'est pas l'opposé, ou un ordre faux, refuse la liste en entier",
+      "piege": true
+    },
+    {
+      "cas": "L'entrée nomme une dépense en charge, à l'actif, en dette, ou comptée par choix de l'utilisateur",
+      "attendu": "Refusée et dite : la charge serait trop forte, à traiter par une personne",
+      "piege": true
+    },
+    {
+      "cas": "Une autre dépense du même montant, non nommée, dans le délai avant l'entrée",
+      "attendu": "Refusée et dite « remboursement possible »",
+      "piege": true
+    },
+    {
+      "cas": "La dépense nomme son retour, mais un second crédit du même montant existe dans le délai",
+      "attendu": "Refusée et dite « remboursement possible »",
+      "piege": true
+    },
+    {
+      "cas": "Virement d'un voyageur connu, motif loyer et adresse d'un logement loué",
+      "attendu": "Crédit du compte de recettes de ce bien, à la date de la banque, à prouver, bien posé sur la ligne, réserve écrite",
+      "piege": false
+    },
+    {
+      "cas": "Loyer direct suivi d'un débit du même montant (caution rendue)",
+      "attendu": "Refusé et dit « remboursement possible »",
+      "piege": true
+    },
+    {
+      "cas": "Loyer direct au même montant qu'une autre entrée de la banque de l'exercice",
+      "attendu": "Refusé et dit « double possible »",
+      "piege": true
+    },
+    {
+      "cas": "Loyer direct d'un bien inconnu ou sans compte de recettes unique",
+      "attendu": "Refusé et dit « bien inconnu » ; jamais un compte deviné",
+      "piege": true
+    },
+    {
+      "cas": "Loyer d'une place de parking louée seule, papier lu",
+      "attendu": "Crédit du compte de l'exploitant, à prouver, raison « revenu d'une autre activité » ; total de ces entrées rendu à part au journal",
+      "piege": false
+    },
+    {
+      "cas": "Place de parking louée avec un logement meublé, ou papier qui ne montre pas les conditions du § 400 (local non aménagé, contrat d'au moins un mois, aucun service autre qu'un simple gardiennage)",
+      "attendu": "Jamais mise au tableau « entrees » comme autre activité ; reste au compte d'attente et bloque comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Dépense glissée dans le tableau des entrées",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "Ligne présente dans deux tableaux",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "Entrée expliquée par un retrait PayPal, reliée, classée par une règle ou changée depuis la lecture",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Choix de l'utilisateur sur la ligne",
+      "attendu": "Son choix gagne ; la ligne de la liste est refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Liste d'avant, sans les ajouts",
+      "attendu": "Écritures, soldes, raisons et verdict du juge identiques ; seul le bilan « cherchees » gagne ses constats neufs, à zéro ; bilan des entrées absent",
+      "piege": true
+    },
+    {
+      "cas": "Journal rangé avant ce lot, bilan à deux constats seulement",
+      "attendu": "Le juge ne lève rien de plus et ne plante pas : il bloque comme un bilan qui ne se recoupe pas, jusqu'au calcul suivant",
+      "piege": true
+    },
+    {
+      "cas": "Nombre ou total d'un constat neuf différent du bilan rangé",
+      "attendu": "Rien n'est levé",
+      "piege": true
+    },
+    {
+      "cas": "Loyer direct au 706, à prouver",
+      "attendu": "Rangé dans un bilan « entrees » propre (nature, nombre, total) ; reste parmi les lignes à prouver du journal, comme toute autre recette à prouver (raison « lignes-a-prouver », hors de ce lot) ; total des charges comptées et total « non compté » inchangés",
+      "piege": true
+    },
+    {
+      "cas": "La dépense nomme une entrée écrite en recette, reliée, ou qui annule déjà une autre dépense",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Entrée du même montant qu'une dépense, mais qui porte un indice de loyer (motif, voyageur, séjour, bail ou relevé de plateforme)",
+      "attendu": "Jamais admise en « retour possible » : la personne qui lit la range en « loyer-non-exclu » ou au tableau « entrees » ; elle n'est pas dite « retour non prouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Deux dépenses du même montant nomment le même retour",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "Loyer direct de fin d'année, caution rendue en janvier suivant",
+      "attendu": "Refusé et dit « remboursement possible » si le débit est en banque ; banque suivante absente : admis avec la réserve « caution rendue après le 31/12 non vérifiée »",
+      "piege": true
+    },
+    {
+      "cas": "Loyer direct au même montant qu'une créance des à-nouveaux",
+      "attendu": "Refusé et dit « double possible »",
+      "piege": true
+    },
+    {
+      "cas": "Revenu d'une place qui figure à l'actif ou dans les charges de la location meublée",
+      "attendu": "Admis si la liste le dit ; la raison ajoute « charges à revoir »",
+      "piege": true
+    },
+    {
+      "cas": "Compte d'attente fait seulement de lignes cherchées de tous constats et de paires annulées",
+      "attendu": "Les deux raisons tombent ; le journal n'est jamais dit prouvé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste mal formée, constat inconnu, autre ligne mal nommée : refusée en entier, dite « papiers-lus-illisible », journal comme sans la liste",
+    "service_sature": "Lecture de la liste qui échoue : le journal n'est pas calculé, l'ancien reste, comme avant ce lot",
+    "donnee_absente": "Banque de l'année suivante absente : la taxe rendue après l'exercice est refusée et dite, elle bloque comme avant ; loyer direct de fin d'année admis avec sa réserve ; biens connus absents : loyer direct refusé et dit"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ae3d2e4e512dd608c (expert-comptable et développeur, n'a pas écrit le lot)",
+    "verdict": "pro",
+    "avis": "Trois avis avant le code, 29/12/2026. Agent ab1c622eb839a3bd1 : règles « pro sous réserve », fiche « non », quinze corrections, reprises sauf une (loyer direct laissé parmi les lignes à prouver). Agent a404c2c039355ba92 : règle A et fiche « non », règle B « pro » ; quatre corrections reprises mot à mot, et le choix de laisser le loyer direct parmi les lignes à prouver jugé « bon, à garder ». Agent ae3d2e4e512dd608c : « non » pour trois points de texte, corrigés mot à mot ; son avis : « Une fois reprises telles quelles, je donne « pro » aux trois, sans nouveau tour ». Il rappelle : aucune charge inventée, loyer direct compté, autres revenus au total visible, rien n'est dit prouvé."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots papiers-lus-1, pieces-sans-usage-1 et attente-cherchee-1 finis, relus « pro », remis pour la mise en ligne de la nuit ; ce lot part de liens-2026-2, qui les contient"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/papiers-lus.js, sans-justificatif.js et journal-validable.js : aucun autre fil n'y travaille le 29/12 après-midi ; config/forme-journaux.json : données neuves ajoutées dans le même lot, comme demandé"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lignes restantes relues une par une le 29/12 en lecture seule : quinze lignes dans ces quatre cas, une année ; crédit de l'année suivante vu en base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Recette cachée : le loyer connu est compté, les autres revenus ont leur total à part ; charge inventée : aucun de ces cas n'écrit une charge ; double recette : même montant ailleurs = refus ; levée abusive : chaque constat recoupé en nombre et en total"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer les lignes ajoutées de la liste en base rend le journal d'avant ; un git revert du lot rend le code d'avant"
+    }
+  }
+}

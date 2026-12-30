@@ -1,0 +1,119 @@
+{
+ "lot": "liens-2026-2",
+ "demande": [
+  "Jugement de l'étape 43 du 29/12/2026 (« non ») : un débit de carte d'avril est relié à une facture de mars déjà payée quatre jours après sa date ; ce lien est faux et doit tomber",
+  "Même jugement : deux prélèvements d'électricité de janvier et février 2026 restent sans leur facture avec la raison « aucune ligne de banque lue les 30 et 31 décembre », alors que le relevé du compte couvre ces jours ; la raison est aussi donnée à une facture de 2026",
+  "Fil Planifier, 29/12/2026 : petits lots ; chaque débit est relié au centime ou « à prouver » avec une raison exacte"
+ ],
+ "existant": "Reprise du lot liens-2026-1, arrêté après deux relectures « non » (jamais mis en ligne). Son code est repris avec ses corrections et trois points de plus : a) dans un paiement groupé trop tardif, TOUTES les pièces de la ligne tombent, l'avoir compris (il gardait seul la ligne, qui passait « reliée ») ; le délai se compte depuis la dernière facture, jamais depuis l'avoir ; b) l'état des factures ne dit jamais « payée » par un débit réservé ou trop tardif, et dit « refusé pour » et non « déjà relié à » ; c) un essai garde le branchement du délai dans api/_compta_factures_etat.js. compta/preuves/joindre.js relie une pièce à une ligne du vendeur au montant entre 10 jours avant et 60 jours après sa date ; compta/preuves/pieces-reportees.js relie les factures rangées en N-1 et payées en N seulement si une ligne de banque de N-1 est datée du 30 ou du 31 décembre. À écrire : 1) config/classement.json › paiementsGroupes, délai facultatif « delai_paiement_jours » (dix jours) pour le vendeur payé par carte à l'expédition ; un lien trouvé au-delà est refusé, avec sa raison en liste fermée ; aucun lien nouveau, aucune nouvelle recherche. Visés : règles « unique », « abonnement » (un refus fait tomber tout le groupe même vendeur, même montant), « mensuel » et « ref_paiement » (délai compté depuis la dernière facture du groupe) ; jamais « prelevement » ni « contrat », ni un avoir remboursé seul ; date d'achat de la carte, sinon date de la ligne. La ligne refusée reste réservée : aucune facture de l'année d'avant ne la prend, et sa raison nomme les pièces refusées, paiement groupé compris. La source de la config dit que l'entrée sert aussi à ce délai. 2) la facture reportée regarde les relevés de banque de N-1 : chaque jour, de dix jours avant la facture au 31 décembre, doit être dans un relevé dont la somme des lignes lues égale au centime l'écart entre ses deux soldes, relevés enchaînés solde à solde ; somme faite sur les lignes de base-banque des deux années (relevé à cheval), rattachées au relevé par l'empreinte de leur document ; compte de la ligne trouvée. Relevés du compte connus : eux seuls prouvent, la ligne du 30 ou du 31 ne suffit plus (mesuré : aucun lien perdu, les sept liens reportés de 2026 tiennent sur une référence ou une date imprimée). Une facture dont la fenêtre commence en N n'a besoin d'aucun relevé de décembre, mais la banque de N-1 de ce compte doit être lue pour voir une répétition. Limite dite : un paiement fait par un autre compte non lu n'est pas vu. Écartés : raccourcir la recherche (elle créerait des liens nouveaux) ; relier un débit à une partie d'une commande par la somme (plusieurs sommes possibles, numéro de commande gardé seulement dans une remarque) ; les quinze débits « ambigus » restent à prouver avec leur raison.",
+ "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec. Mesuré en base le 29/12, sans rien modifier : sur 125 liens de ce vendeur en 2025 et 2026, 124 sont à trois jours au plus de la facture et un seul à 41 jours, le faux ; deux lignes de 2026 seulement portent la raison des 30 et 31 décembre. Au Classement 2026 qui suit : le débit d'avril redevient « à prouver » avec sa raison, les deux prélèvements d'électricité sont reliés à leur facture, aucun autre lien ne change. Comparaison au hasard ancien et nouveau code : identiques sans délai écrit ; avec délai, aucun lien nouveau et aucune ligne refusée encore reliée à une pièce, avoirs compris.",
+ "cas_reels": [
+  {
+   "cas": "Débit de carte passé quarante jours après la facture d'un vendeur payé à l'expédition",
+   "attendu": "Lien refusé ; pièce et ligne à prouver, raison « paiement trouvé trop tard » avec le délai",
+   "piege": true
+  },
+  {
+   "cas": "Factures d'un même paiement groupé, débit deux jours après la dernière facture",
+   "attendu": "Reliées comme avant, somme au centime",
+   "piege": false
+  },
+  {
+   "cas": "Paiement groupé trouvé au-delà du délai, compté depuis la dernière facture du groupe",
+   "attendu": "Aucune pièce du groupe reliée, même raison pour toutes",
+   "piege": true
+  },
+  {
+   "cas": "Vendeur sans délai écrit (électricité, syndic), prélèvement quarante jours après la facture",
+   "attendu": "Relié comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Avoir remboursé plus de dix jours après sa date",
+   "attendu": "Relié comme avant : le délai vaut pour les dépenses seulement",
+   "piege": true
+  },
+  {
+   "cas": "Facture du 23 décembre payée le 8 janvier, relevé de décembre lu en entier mais sans ligne les 30 et 31",
+   "attendu": "Reliée : le relevé couvre la fenêtre et sa somme est juste au centime",
+   "piege": false
+  },
+  {
+   "cas": "Même facture, mais une ligne du relevé de décembre n'a pas été lue (somme différente des soldes) ou un jour manque entre deux relevés",
+   "attendu": "Non reliée, raison « relevés non lus en entier » ",
+   "piege": true
+  },
+  {
+   "cas": "Facture du 23 janvier de l'année, rangée dans l'année d'avant, payée en février",
+   "attendu": "Reliée sans demander les relevés de décembre ; même montant payé une autre fois dans les deux années : non reliée, raison « paiement répété » ; banque de l'année d'avant absente : non reliée",
+   "piege": true
+  },
+  {
+   "cas": "Débit refusé pour délai dépassé, et une facture de l'année d'avant du même vendeur au même montant",
+   "attendu": "Le débit n'est pas donné à cette facture : il reste à prouver avec la raison du refus",
+   "piege": true
+  },
+  {
+   "cas": "Deux pièces du même vendeur au même montant, deux débits, une paire au-delà du délai",
+   "attendu": "Aucune des deux reliée : les paires peuvent être décalées",
+   "piege": true
+  },
+  {
+   "cas": "Paiement groupé de deux factures et d'un avoir, débité six semaines après la dernière facture",
+   "attendu": "Aucune des trois pièces reliée, débit à prouver, raison nommant les trois pièces",
+   "piege": true
+  },
+  {
+   "cas": "Même paiement groupé avec avoir, débité deux jours après la dernière facture, avoir daté bien avant ou bien après",
+   "attendu": "Les trois pièces reliées comme avant : l'avoir ne compte pas dans le délai",
+   "piege": true
+  },
+  {
+   "cas": "État des factures : seul débit au montant refusé pour délai dépassé, ou trouvé au-delà du délai",
+   "attendu": "Facture jamais dite payée ; texte « refusé pour », pas « déjà relié »",
+   "piege": true
+  },
+  {
+   "cas": "Facture au nom du vendeur écrit comme à la banque (nom abrégé du libellé), débit six semaines après",
+   "attendu": "Même délai, même refus que sous son nom complet",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes du relevé de décembre non lues dont les montants s'annulent (somme juste, nombre d'opérations différent)",
+   "attendu": "Relevé non compté, facture non reliée, raison « relevés non lus en entier »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu des relevés d'une autre forme, solde ou date absent : relevé non compté, facture non reliée, raison dite ; délai de config absent, négatif ou non entier : ignoré, comme avant",
+  "service_sature": "Lecture du jeu des relevés ratée : l'erreur remonte, rien n'est rangé, les anciens liens restent",
+  "donnee_absente": "Aucun relevé connu de ce compte pour N-1 : l'ancienne preuve (ligne datée du 30 ou du 31 décembre) reste seule admise"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aa25430d6b6e7a4ea",
+  "verdict": "pro",
+  "avis": "Méthode et cas suffisants, avec huit précisions : délai pour toute la ligne groupée, avoirs seuls exemptés ; vendeur écrit avec son libellé de banque ; ligne réservée rattachée à chaque pièce et gardée même si un gérant paie ; délai appliqué aussi par l'état des factures ; raison jamais lue comme « aucune pièce » ; raison dans les deux listes ; nombre d'opérations du relevé ; bornes à dix et onze jours, date d'achat ; un lien refusé ne vaut paiement chez aucun lecteur. Les deux cas demandés sont ajoutés, le reste guide le code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de la fusion 0b14574cb (attente-cherchee-1 et tête 3e177926 du fil Chelsy), relue « pro »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/joindre.js, pieces-reportees.js, raisons.js, api/_compta_reportees.js, config/classement.json, raisons-liens.json : tenus par aucun autre fil ce jour"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Liens, lignes et relevés relus en base le 29/12 : la somme des lignes de chaque relevé de décembre 2025 des cinq comptes suivis égale l'écart de ses soldes"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un paiement réel passé plus de dix jours après la facture devient « à prouver » : dit, jamais une charge retirée en silence ; aucun lien de 2025 touché"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis Classement LMNP : anciens liens"
+  }
+ }
+}

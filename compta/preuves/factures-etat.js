@@ -4,7 +4,7 @@
 // Un lien absent est complété ici pour cette liste seule quand un seul débit, dans toutes les lignes lues, porte le montant et le nom entier.
 // « non payée » = aucun débit possible sur les comptes lus, relevés lus au-delà du délai ; tout doute donne « à prouver » avec sa raison.
 // Aucune écriture comptable : la dette au 401 a son propre calcul (dettes-cloture.js). Fonctions pures, sans réseau.
-import { APRES_J, PRELEVE_APRES_J, libellesVendeurs, motsDeBanque, net, vendeurDans } from './joindre.js';
+import { APRES_J, PRELEVE_APRES_J, delaiDuVendeur, libellesVendeurs, motsDeBanque, net, paiementsGroupes, vendeurDans } from './joindre.js';
 import { CFG_RECUL, destinataire, prouveurDeNom, tousDans } from './dettes-cloture.js';
 import { pieceLueOcr, pieceVerifiee } from './piece-verifiee.js';
 import { RAISONS } from './raisons.js';
@@ -151,12 +151,13 @@ function controler({ an, pieces, bases, banques }) {
 }
 
 /**
- * @param {{ an: number, pieces: any[], bases: { liens: any[], reportees?: any[] }[], banques: Record<number, any[]|null>, plateformes?: string[], alias?: any[], geres?: string[], intermediaires?: RegExp[], datesGerant?: Map<string, string|null> }} e
+ * @param {{ an: number, pieces: any[], bases: { liens: any[], reportees?: any[], refusees?: any[] }[], banques: Record<number, any[]|null>, plateformes?: string[], alias?: any[], geres?: string[], intermediaires?: RegExp[], groupes?: any, datesGerant?: Map<string, string|null> }} e
  *   pieces : celles des deux bases ; bases : base-liens de l'année puis de la suivante ; banques : lignes par année (null = pas lue) ;
- *   plateformes : noms des plateformes qui retiennent leur commission ; geres : biens confiés à un gérant ; intermediaires : noms des conciergeries et gérants, qui peuvent retenir leur facture ; datesGerant : fait du compte rendu → date
+ *   plateformes : noms des plateformes qui retiennent leur commission ; geres : biens confiés à un gérant ; intermediaires : noms des conciergeries et gérants, qui peuvent retenir leur facture ; datesGerant : fait du compte rendu → date ;
+ *   groupes : config/classement.json › paiementsGroupes (délai d'un vendeur payé à l'expédition, lot liens-2026-2)
  * @returns {{ version: string, an: number, lignes: Etat[], etats: Record<string, number>, hors: Record<string, number>, sans_nature: { cle: string, date: string|null }[], autres_natures: Record<string, number>, doublons: number, lues: number, lus_jusquau: Record<string, string> }}
  */
-export function facturesEtat({ an, pieces, bases, banques, plateformes = [], alias = [], geres = [], intermediaires = [], datesGerant = new Map() }) {
+export function facturesEtat({ an, pieces, bases, banques, plateformes = [], alias = [], geres = [], intermediaires = [], groupes: cfgGroupes = [], datesGerant = new Map() }) {
   controler({ an, pieces, bases, banques });
   const { hors, listees, doublons, sansNature, natures } = trier(an, pieces), { paiements, refus } = paiementsDe(bases), { avec, motsCles } = motsDeBanque(alias);
   const { mvts, parId } = mouvements(Object.values(banques).flatMap((x) => x || []));
@@ -171,6 +172,10 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     const g = groupes.get(v.cle) || new Set(); g.add(unique.get(piece) || piece); groupes.set(v.cle, g);
     for (const l of v.lignes) if (piece < (prises.get(l) || '\uffff')) prises.set(l, piece);
   }
+  // lot liens-2026-2 : ligne au lien refusé (délai dépassé) : réservée, jamais le « seul débit » d'une autre facture
+  const refusees = new Set();
+  for (const b of bases) for (const x of [...b.liens, ...(b.refusees || [])]) if (x.refusee && !prises.has(x.refusee)) { prises.set(x.refusee, x.piece); refusees.add(x.refusee); }
+  const pg = paiementsGroupes(cfgGroupes), dateAchat = (/** @type {any} */ o) => { const l = parId.get(o.ids[0]); return (l && l.date_achat) || o.date; };
   /** @type {Map<string, number>} */ const jumelles = new Map();
   for (const { p } of listees) { const j = jumelle(p); if (j) jumelles.set(j, (jumelles.get(j) || 0) + 1); }
   // une date par compte lu l'année étudiée : les relevés doivent continuer après la facture
@@ -240,7 +245,7 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     if (plats.some((x) => ` ${v} `.includes(` ${x} `)) || code === 'commission-retenue-sur-versements') return ['a-prouver', 'plateforme', 'commission retenue par la plateforme sur ses versements : aucun débit attendu'];
     if (p.type === 'appel-fonds') return ['a-prouver', 'appel-fonds', 'appel du syndic : un virement peut payer plusieurs appels'];
     const debut = plus(p.date, -AVANT_FACTURE_J), debits = mvts.filter((o) => o.montant < 0 && o.date >= debut), egal = debits.find((o) => o.montant === -p.montant);
-    const cite = (/** @type {any} */ o) => { const q = o.ids.map((/** @type {string} */ i) => prises.get(i)).find(Boolean); return { texte: `${q ? `, déjà relié à ${nommer(q)}` : ''}`, plus: { debit: { date: o.date, ligne: o.ids[0] }, ...(q ? { piece_citee: q } : {}) } }; };
+    const cite = (/** @type {any} */ o) => { const id = o.ids.find((/** @type {string} */ i) => prises.has(i)), q = id && prises.get(id); return { texte: q ? `, ${refusees.has(id) ? 'refusé pour' : 'déjà relié à'} ${nommer(q)}` : '', plus: { debit: { date: o.date, ligne: o.ids[0] }, ...(q ? { piece_citee: q } : {}) } }; };
     if (egal && /\bcheque\b/.test(net(egal.libelle)) && egal.date >= p.date) return ['a-prouver', 'cheque-au-montant', `un chèque au même montant le ${fr(egal.date)}${cite(egal).texte}`, cite(egal).plus];
     if (!pieceVerifiee(p)) return ['a-prouver', 'montant-a-verifier', pieceLueOcr(p) ? 'montant lu par reconnaissance de caractères seulement' : 'montant non vérifié sur le texte'];
     if (!SANS_PAIEMENT.includes(code)) return ['a-prouver', `lien-${code || 'sans-code'}`, `paiement non tranché : ${r.raison || 'raison absente'}`];
@@ -283,6 +288,8 @@ export function facturesEtat({ an, pieces, bases, banques, plateformes = [], ali
     if (!mots.length || plats.some((x) => ` ${v} `.includes(` ${x} `)) || cles.some((c) => paiements.has(c)) || !refuses.every((r) => r && [...SANS_PAIEMENT, 'vendeur-absent-libelle'].includes(r.raison_code))) return null;
     const egaux = mvts.filter((o) => o.montant === -p.montant && (vendeurDans(mots, o.libelle) || auNom(p, parId.get(o.ids[0])))), o = egaux[0];
     if (egaux.length !== 1 || o.ids.length !== 1 || prises.has(o.ids[0]) || !copies.every((c) => auNom(c, parId.get(o.ids[0]))) || o.date < p.date || o.date > /** @type {string} */ (finDuDelai(p))) return null;
+    const delai = delaiDuVendeur(pg, p.vendeur);
+    if (delai !== null && dateAchat(o) > plus(p.date, delai)) return null; // même délai que joindre.js : jamais « payée » par un débit que le lien refuse
     if (copies.some((c) => c.preleve_le && !(dateOk(c.preleve_le) && Math.abs(num(c.preleve_le) - num(o.date)) <= PRELEVE_APRES_J))) return null;
     if (copies.some((c) => CONTREDIT.test(net(c.remarque)) || (Number.isInteger(c.montant_preleve) && c.montant_preleve !== p.montant))) return null;
     // une autre pièce de toute nature, au même montant, au nom proche, au nom du même débit ou sans vendeur lu

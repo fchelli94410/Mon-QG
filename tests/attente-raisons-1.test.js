@@ -56,11 +56,12 @@ const vus = (r) => du471(r).map((x) => `${x.vu}(${x.nombre})${x.permanent ? 'P' 
 /** une seule ligne jugée : sa raison ou son attente */
 const seul = (causes, recherche, o = {}) => { const v = meuble(); att(v, o.source || SRC(1), causes, 9, o.statut); return M(v, recherche); }; // inventé
 
-test('listes fermées : code, choix et papier couvrent exactement config/causes.json', () => {
-  const tous = [...CODES_ATTENTE.code, ...CODES_ATTENTE.choix, ...CODES_ATTENTE.papier];
+test('listes fermées : code, choix, papier et cherche (lot attente-cherchee-1) couvrent exactement config/causes.json', () => {
+  const tous = [...CODES_ATTENTE.code, ...CODES_ATTENTE.choix, ...CODES_ATTENTE.papier, ...CODES_ATTENTE.cherche];
   assert.equal(new Set(tous).size, tous.length, 'aucun code dans deux listes');
   assert.deepEqual([...tous].sort(), Object.keys(CAUSES.codes).sort());
   assert.deepEqual([...CODES_ATTENTE.papier].sort(), ['montant-incertain', 'nature-non-lue']);
+  assert.deepEqual([...CODES_ATTENTE.cherche].sort(), ['lien-non-prouve', 'loyer-non-exclu', 'papier-cherche', 'retour-non-prouve']);
 });
 
 test('cas 1 : nature-non-lue, recherche faite : « papier attendu » en attente, hors raisons, validable faux, prêt', () => {

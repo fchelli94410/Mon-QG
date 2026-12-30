@@ -1,0 +1,204 @@
+{
+  "lot": "pieces-sans-usage-1",
+  "demande": [
+    "Fil Planifier, 29/12/2026 : « Vise l'envoi de cette nuit (22 h au plus tard) » pour la suite du compte d'attente 2025 : achats en ligne et petit équipement, 22 lignes ; 19 trouvées reliées à leur facture au centime et bloquées par leur nature, leur bien ou leur destinataire, plus un remboursement partiel de l'une d'elles",
+    "Règle 2 de Franck : ce qui n'est pas prouvé locatif n'est pas déduit et reste « à prouver » ; aucune donnée réelle dans le dépôt : la liste est en base",
+    "Point moyen laissé par la relecture du lot papiers-lus-1 : refuser une paire de la liste quand une autre dépense du même montant précède le crédit"
+  ],
+  "existant": "Le lot papiers-lus-1 lit la liste papiers-lus:<an> et écrit au 108000 des lignes SANS pièce reliée ; compte-piece.js juge les pièces reliées et laisse au compte d'attente meubles, équipements, natures sans compte, bien différent du dossier et pièces « à vérifier ». À écrire : dans la même liste, un second tableau « reliees » (lignes reliées, champs de chaque pièce tels que lus), jugé au même endroit. Écartés par l'expert : déduire le petit équipement livré à un logement loué (l'adresse ne prouve pas l'usage) ; renoter les pièces en « ménage » ; couper une ligne mixte ; une règle par libellé.",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec ; sans le tableau « reliees », journal identique au champ près, sauf les paires refusées parce qu'une autre dépense du même montant précède le crédit, chacune nommée au journal (aucune sur la liste 2025, compté le 29/12). Au Classement LMNP 2025 qui suit : 19 débits et 1 crédit au plus quittent le compte d'attente pour le 108000 ; chacun est au 108000 ou nommé avec sa raison de refus ; charges, produits et résultat inchangés au centime.",
+  "cas_reels": [
+    {
+      "cas": "Achat relié à sa facture, équipement livré à un logement loué, aucun usage écrit",
+      "attendu": "Débit 108000, « à prouver », raison « aucun usage locatif écrit » ; aucune charge",
+      "piege": false
+    },
+    {
+      "cas": "Ligne payée pour deux ou trois factures, dont une adressée à la société du loueur ou sans logement",
+      "attendu": "Une seule écriture au 108000 pour le débit entier, jamais coupée ; aucune charge",
+      "piege": false
+    },
+    {
+      "cas": "Pièce notée « à vérifier » pour son destinataire, ouverte et nommée dans la liste",
+      "attendu": "Admise : le doute porte sur l'usage",
+      "piege": true
+    },
+    {
+      "cas": "Achat de ménage livré à un logement et rangé dans le dossier d'un autre",
+      "attendu": "108000, à prouver : le désaccord reste un doute",
+      "piege": false
+    },
+    {
+      "cas": "Achat de ménage dont le bien et le dossier s'accordent, mais mis dans la liste",
+      "attendu": "Refusée et dite : le compte de charge de la pièce gagne",
+      "piege": true
+    },
+    {
+      "cas": "Deux pièces reliées, une seule nommée dans la liste, ou une pièce nommée en trop",
+      "attendu": "Refusée et dite : reste au compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Pièce dont la nature, le bien, la remarque, la date ou le montant a changé depuis la lecture",
+      "attendu": "Refusée et dite : pièce changée",
+      "piege": true
+    },
+    {
+      "cas": "Seconde pièce datée d'un autre exercice, la première arrêtée pour sa nature",
+      "attendu": "Refusée : toutes les pièces sont jugées, pas seulement la première",
+      "piege": true
+    },
+    {
+      "cas": "Somme des pièces différente du débit d'un centime",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Pièce au montant non vérifié, illisible, ou dans une autre devise",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Avoir ou pièce d'énergie, d'assurance, de copropriété, d'impôt ou de conciergerie",
+      "attendu": "Refusée : dépense locative à trancher, jamais cachée au 108",
+      "piege": true
+    },
+    {
+      "cas": "Dépense au-dessus du plafond de consommable",
+      "attendu": "Refusée : immobilisation possible",
+      "piege": true
+    },
+    {
+      "cas": "Même pièce reliée aussi à une autre ligne",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Montant déjà compté ailleurs (charge ou dette écrite hors banque)",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Crédit du même montant après l'achat, hors de la liste",
+      "attendu": "Refusée : remboursement possible",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement partiel, mail lu qui nomme la même commande, écrit avec sa sortie",
+      "attendu": "Débit et crédit au 108000, jamais une recette ni une charge négative",
+      "piege": false
+    },
+    {
+      "cas": "Remboursement égal ou supérieur à sa sortie, antérieur, d'un autre exercice, ou nommé par deux sorties ; deux remboursements pour une sortie",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement partiel dont la sortie est refusée, ou l'inverse",
+      "attendu": "Les deux refusés et dits : jamais une moitié au 108",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement partiel plus tardif que le délai réglé, ou du même montant qu'une autre dépense qui le précède",
+      "attendu": "Les deux refusés et dits",
+      "piege": true
+    },
+    {
+      "cas": "Paire de la liste (achat et remboursement égaux) quand une autre dépense du même montant précède le crédit",
+      "attendu": "Paire refusée et dite : le crédit rembourse peut-être une charge déduite",
+      "piege": true
+    },
+    {
+      "cas": "Ligne reliée portée dans l'ancien tableau, ou ligne sans pièce dans le nouveau",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Même ligne dans les deux tableaux",
+      "attendu": "Liste refusée en entier",
+      "piege": true
+    },
+    {
+      "cas": "L'utilisateur a tranché la ligne, ou elle règle une dette de l'exercice précédent",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Libellé, montant, date ou compte de la ligne changés depuis la lecture ; achat par carte daté de l'année d'avant",
+      "attendu": "Refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Verdict du juge absent, en double ou différent du classement",
+      "attendu": "Refusée et dite : recherche à refaire",
+      "piege": true
+    },
+    {
+      "cas": "Fin d'année : délai de remboursement qui dépasse le 31 décembre",
+      "attendu": "Admise avec « remboursement après le 31/12 non vérifié »",
+      "piege": true
+    },
+    {
+      "cas": "Liste sans le tableau « reliees »",
+      "attendu": "Journal identique au champ près, sauf les paires refusées parce qu'une autre dépense du même montant précède le crédit, chacune nommée au journal",
+      "piege": true
+    },
+    {
+      "cas": "Ligne à deux pièces, l'une donnant seule un compte de charge, l'autre non",
+      "attendu": "Refusée et dite : reste au compte d'attente",
+      "piege": true
+    },
+    {
+      "cas": "Pièce arrêtée pour un motif technique : biens, pièces ou verdict non fournis, pièce d'une autre entité, règle de prêt",
+      "attendu": "Refusée et dite ; jamais au 108",
+      "piege": true
+    },
+    {
+      "cas": "Papier qui écrit l'usage locatif, ou doute qui porte sur le montant, la date ou l'article, mis dans la liste",
+      "attendu": "Ne doit pas y figurer : non vu par le programme, contrôlé à la lecture, chaque ligne avec son papier",
+      "piege": true
+    },
+    {
+      "cas": "Refus en chaîne : une dépense refusée fait refuser le crédit d'une autre ligne du même montant",
+      "attendu": "Même résultat quel que soit l'ordre des lignes",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement partiel hors de la liste",
+      "attendu": "Reste au compte d'attente ; la sortie est admise : non vu, limite dite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau « reliees » d'une autre forme, ligne en double, pièce sans clé, remboursement incohérent : liste refusée en entier, dite au journal (« papiers-lus-illisible », bloquant)",
+    "service_sature": "Lecture en base ratée ou liste changée pendant le calcul : rien n'est rangé, l'ancien journal reste (inchangé, lot papiers-lus-1)",
+    "donnee_absente": "Pièces ou verdicts non fournis : lignes reliées refusées et dites, elles restent au compte d'attente ; aucune liste : journal identique"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a695e08664e5dc82e",
+    "verdict": "pro",
+    "avis": "Trois avis. Agent afc2d84dc5ed14755 : déduire ces achats refusé (l'adresse ne prouve pas l'usage), compte de l'exploitant à prouver retenu. Agent a435ba1a17b0d5f20 : « non », six points bloquants (exception du remboursement partiel, motifs d'arrêt en liste fermée, ligne mixte, articulation avec la règle des pièces, preuve de fin, trois cas), tous repris. Agent a695e08664e5dc82e : règle « pro », fiche « pro » sur les cas et les pannes, deux précisions de rédaction et un cas de refus en chaîne, repris."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part de la tête de l'envoi du soir (65c677cf7), qui contient papiers-lus-1 et attente-papiers-1, relus « pro » ; factures relues le 29/12, dont les deux dont l'article n'était pas noté en entier"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/papiers-lus.js, sans-justificatif.js, journal-lmnp.js, config/forme-journaux.json, decisions-compta.json ; le fil Refaire est prévenu des fichiers touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "19 débits, 24 factures et 1 remboursement lus en base le 29/12, lecture seule, montants au centime"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Charge locative perdue : raison dite sur chaque ligne et total à part au journal ; charge ou recette cachée : la charge gagne, un crédit ne passe qu'avec sa sortie ; double écriture : une seule contrepartie par ligne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, ou retrait du tableau « reliees » de la liste en base, puis Classement LMNP : les lignes reviennent au compte d'attente"
+    }
+  }
+}

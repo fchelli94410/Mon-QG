@@ -33,7 +33,9 @@
     "amazon",
     "amzn"
    ],
-   "source": "Relecture du lot 13 (20/12/2026) : une commande Amazon payée en une fois regroupe plusieurs factures (référence de paiement commune) ; le libellé de banque écrit « AMAZON » ou « AMZN ». Sert seulement la règle c de compta/preuves/joindre.js."
+   "source": "Relecture du lot 13 (20/12/2026) : une commande Amazon payée en une fois regroupe plusieurs factures (référence de paiement commune) ; le libellé de banque écrit « AMAZON » ou « AMZN ». Sert la règle c de compta/preuves/joindre.js et le délai de paiement ci-dessous.",
+   "delai_paiement_jours": 10,
+   "delai_source": "Lot liens-2026-2 (29/12/2026) : ce vendeur débite la carte à l'expédition. Mesuré sur les liens de 2025 et 2026 : tous à trois jours au plus de la facture, sauf un lien faux à plus de quarante jours. Au-delà du délai, le lien est refusé et reste à prouver."
   }
  ],
  "retenuesVersements": [

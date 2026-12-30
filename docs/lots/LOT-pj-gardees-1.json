@@ -1,0 +1,136 @@
+{
+ "lot": "pj-gardees-1",
+ "auteur": "Claude, auteur de l'étape 48 (session 01VeuriqkWYuKaNGov2t8cFQ)",
+ "relecteur": "second relecteur indépendant neuf (relecture du 30/12/2026, lot pj-gardees-1)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+ "relu": "e5d56b359abd611c0a8f2ca68ba704765b08d9d0",
+ "rapport": "docs/lots/LOT-pj-gardees-1-relecture.md",
+ "rapport_sha256": "847f425897786b1b91c1b35f2cb7dbf9406fab53eca9f75a04b2cfe74d49f9b0",
+ "refus": [],
+ "regles_comptables": "aucune : le robot lit les mêmes pièces et juge de la même façon",
+ "fin": {
+  "points": [
+   {
+    "demande": "Le robot « Classement » perd à chaque passage les pièces jointes de mails qu'il vient de lire : ranger chaque lecture aussitôt, avec un essai qui coupe le passage avant 50 pièces et vérifie que rien n'est perdu (Planifier, 30/12)",
+    "fait": true,
+    "preuve": "PJ-1 : passage coupé à la 8e pièce : les 7 lues sont en base, le suivant ne les reprend pas ; PJ-11 : pièce reconnue rangée aussitôt"
+   },
+   {
+    "demande": "Ne jamais télécharger deux fois la même pièce jointe à plusieurs mails : demander d'abord son empreinte",
+    "fait": true,
+    "preuve": "PJ-2, PJ-3, PJ-7 : un contenu et deux empreintes pour la même pièce à trois mails"
+   },
+   {
+    "demande": "Quand la place du passage est prise, aller au bout au lieu de s'arrêter en rouge : les lignes concernées restent « à prouver », le nombre de pièces pas encore lues est écrit, jamais « papier absent »",
+    "fait": true,
+    "preuve": "PJ-4, PJ-5, PJ-9 : vrai plafond, le passage finit, recherche rangée, nombre de pièces pas encore lues écrit, lignes « mails-non-finis »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Passage coupé net (plafond) après quelques pièces lues, bien moins de 50",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-1 : coupé à la 8e pièce : 7 lectures en base ; le suivant prend les 13 autres et finit ; le 3e ne prend rien."
+   },
+   {
+    "cas": "Même pièce jointe à trois mails",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-2 : un contenu, deux empreintes, une lecture ; les trois lignes jugées."
+   },
+   {
+    "cas": "Pièce déjà lue et rangée sous une autre version de lecture",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-2 : contenu repris et relu une fois, même résultat."
+   },
+   {
+    "cas": "Place du passage presque prise",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-4 et PJ-5 : vrai plafond, 25 et 10 Mo inventés : aucun arrêt, recherche rangée, nombre écrit ; PJ-5 bis : lecture déjà chargée utilisée, aucune demande."
+   },
+   {
+    "cas": "Ligne dont une pièce n'est pas encore lue et dont aucune lue ne porte le montant",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-4 : chaque ligne d'une pièce laissée dit « mails-non-finis »."
+   },
+   {
+    "cas": "Ligne dont une pièce déjà lue porte le montant, une autre pas encore lue",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-4 : « montant-dans-un-mail » malgré une pièce non lue ou lue ensuite."
+   },
+   {
+    "cas": "Pièce trop grosse pour la place qui reste, une petite après elle",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-4 : la grosse attend, la petite d'après est lue."
+   },
+   {
+    "cas": "Le contenu reçu n'a pas l'empreinte annoncée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-7 : ligne non finie, aucune clé rangée."
+   },
+   {
+    "cas": "Empreinte connue mais lecture pas encore faite (place prise entre les deux)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-6 : contenu pris au passage suivant, une lecture."
+   },
+   {
+    "cas": "Robot lancé sans fichier de place (PC, essais)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-8 et PJ-1 : aucune limite sans fichier d'accord."
+   },
+   {
+    "cas": "Passage complet de contrôle (sans mémoire)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-2 : sans mémoire, deux contenus pour quatre pièces, même résultat."
+   },
+   {
+    "cas": "Pièce plus grosse que la place d'un passage entier",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-4 : « trop lourdes pour un passage : 1 », ligne non finie au 3e passage."
+   },
+   {
+    "cas": "Place prise entre deux parts d'une grosse pièce",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-5 : arrêt après la 2e part, rien de rangé ; PJ-5 bis : trois parts prises quand elles tiennent."
+   },
+   {
+    "cas": "Même contenu sous deux extensions",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-3 : deux lectures."
+   },
+   {
+    "cas": "Pièce seule de sa taille",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-2 : contenu direct, aucune empreinte demandée."
+   },
+   {
+    "cas": "Serveur qui rend le contenu malgré la demande d'empreinte seule",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-7 : contenu déjà lu : l'empreinte suffit ; contenu différent : le contenu rendu est lu, jamais redemandé."
+   },
+   {
+    "cas": "Mémoire des lectures en erreur ou pas chargée faute de place",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-7 et PJ-9 : la pièce dont la clé est en erreur attend (« mails-non-finis »), rien retéléchargé pour elle, cause dite ; les 29 autres sont prises ; PJ-10 : jamais relancée."
+   },
+   {
+    "cas": "Appel d'une pièce jointe coupé par le réseau",
+    "fait": true,
+    "preuve": "docs/essais/LOT-pj-gardees-1.json : PJ-7 : un seul essai, l'autre pièce est lue."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "PJ-7 : empreinte absente ou mal formée : contenu pris ; contenu qui n'est pas celui annoncé : injoignable, rien de rangé",
+   "service_sature": "PJ-7 et PJ-10 : un seul essai, l'autre pièce est lue ; PJ-9 : mémoire en erreur, seule la clé fautive attend",
+   "donnee_absente": "PJ-7 : pièce injoignable, ligne « mails-non-finis »"
+  },
+  "tests": "npm test du 30/12/2026 sur e5d56b359 : 12609 tests, 12355 réussis, 0 échec, 254 sautés (vraies données absentes de ce poste, rejouées en recette), code de sortie 0",
+  "retour_arriere": "git revert : le robot reprend comme avant ; les lectures déjà rangées restent bonnes",
+  "controle_en_ligne": "Premier passage complet après l'envoi : ligne « pièces jointes des mails », fin du passage atteinte, clés « pj » de la base en hausse ; au passage suivant, aucune de ces pièces reprise",
+  "reste": [
+   "Trier les pièces avant de les prendre, autre voie que l'appli : lot suivant",
+   "Réponse sans valeur pour une clé seule, facteur base64 et appel réel de l'empreinte seule : essais à ajouter au lot suivant"
+  ]
+ }
+}

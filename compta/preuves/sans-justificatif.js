@@ -10,7 +10,7 @@
 // Lot a-part-1 (29/12/2026) : dépenses que l'utilisateur accepte en une fois de mettre à part (règle lmnp-non-rattache, clé
 // non-rattache:<an>) : mêmes contrôles que « ne pas compter », écrites au compte réglé non_rattache. Cas : docs/lancements/LOT-a-part-1.json.
 
-import { jugerPapiersLus } from './papiers-lus.js';
+import { CONSTATS, ENTREES, jugerPapiersLus } from './papiers-lus.js';
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
 export const VERSION_MISES_A_PART = 'non-rattache-1';
@@ -76,11 +76,11 @@ export function lireMisesAPart(v, an) {
 /**
  * Juge les décisions pendant la construction du journal.
  * @param {{ an: number, cfg: any, decisions: any, libelles: any, verdicts: any, biens: Map<string, string> | null, quotes: Set<string> | null,
- *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any>, aPart?: ReturnType<typeof lireMisesAPart>, papiersLus?: any, unites?: Map<string, any>, creditsSuivants?: any[] }} e
+ *   credits: { date: string, montant: number, compte?: string, libelle?: string | null }[], deja: Set<number>, verifiable: boolean, blocage: string | null, doubles: Set<string>, regles?: Map<string, any>, reglees?: Map<string, any>, aPart?: ReturnType<typeof lireMisesAPart>, papiersLus?: any, expliquees?: Map<string, any>, pieces?: any, unites?: Map<string, any>, lignesSuivantes?: any[], nonClassees?: any[], creances?: Set<number> | null, compteLoyer?: (bien: string) => { compte: string, bien: string } | null }} e
  *   cfg : configuration du journal ; libelles : id d'unité → libellé de base-banque ; biens : nom net → identifiant ; quotes : noms nets des
  *   biens à quote-part non prouvée ; deja : montants des charges et dettes écrites ailleurs ; verifiable : ces écritures sont fournies ;
  *   blocage : réserve des à-nouveaux ; doubles : lignes de banque répétées ; regles : règles de config/classement.json par identifiant ;
- *   aPart : lireMisesAPart (dépenses mises à part d'un seul accord) ; papiersLus : lirePapiersLus (papiers-lus.js), jugée contre unites, les unités écrites, et creditsSuivants, crédits de la banque datés de l'exercice suivant
+ *   aPart : lireMisesAPart (dépenses mises à part d'un seul accord) ; papiersLus : lirePapiersLus (papiers-lus.js), jugée contre pieces (contextePieces), unites, les unités écrites, lignesSuivantes, lignes de la banque datées de l'exercice suivant, nonClassees, lignes au classement absent ou illisible, creances et compteLoyer (loyer direct)
  */
 export function jugeDecisions(e) {
   const { an, cfg, verdicts, credits } = e, decisions = new Map(Object.entries(objet(e.decisions) ? e.decisions : {})), libelles = objet(e.libelles) ? e.libelles : {};
@@ -88,7 +88,8 @@ export function jugeDecisions(e) {
   const vides = new Set(b ? b.remboursement_marchand.mots_vides.map((/** @type {string} */ m) => net(m)) : []);
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
   const parts = e.aPart && e.aPart.ok ? e.aPart.lignes : new Map(), partsVues = new Set(), /** @type {{ ligne: string, code: string }[]} */ partsRefusees = [];
-  const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.creditsSuivants || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), reglees: e.reglees || null });
+  const lus = jugerPapiersLus({ an, liste: e.papiersLus ?? null, unites: e.unites || new Map(), libelles, verdicts, credits, suivants: e.lignesSuivantes || [], nonClassees: e.nonClassees || [], delai, doubles: e.doubles, choisies: new Set(decisions.keys()), comptables: new Set([...decisions].filter(([, d]) => !d || d.choix !== 'ne-pas-compter').map(([id]) => id)), reglees: e.reglees || null, pieces: e.pieces || null, deja: e.deja, expliquees: e.expliquees || new Map(), creances: e.creances ?? null, compteLoyer: e.compteLoyer });
+  /** @type {any[]} */ const cherchees = [], /** @type {any[]} */ entreesLues = [], /** @type {{ ligne: string, code: string }[]} */ dejaAPart = [];
   const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
   const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
 
@@ -181,6 +182,8 @@ export function jugeDecisions(e) {
   };
 
   return {
+    /** logement lu d'un loyer direct admis, sinon null @param {any} u */
+    bienLu: (u) => (lus.entrees.get(String(u.id)) || {}).bien || null,
     /** contrepartie voulue par l'utilisateur, ou null (pas de décision, ou refusée) @param {any} u unité classée @param {string} datePayee date de la ligne de banque */
     contrepartie(u, datePayee) {
       const id = String(u.id), d = decisions.get(id);
@@ -194,8 +197,14 @@ export function jugeDecisions(e) {
         if (examinees.has(id)) examinees.set(id, { ...examinees.get(id), papier_lu: true });
         return { ...lu, contre: cfg.exploitant, prouve: false, lib: null };
       }
+      // lot attente-restes-1 : entrée dont la nature est lue ; un loyer va au compte de son bien, jamais parmi les lignes « non comptées »
+      const en = lus.entrees.get(id);
+      if (en) { entreesLues.push({ nature: en.nature, montant: u.montant }); return { contre: en.compte ?? cfg.exploitant, prouve: false, raison: [en.raison, en.compte ? e.blocage : null].filter(Boolean).join(' ; '), lib: null }; }
       const part = misePart(u, datePayee, d ? 'choix-de-l-utilisateur' : null);
-      if (part) return part;
+      const ch = lus.cherchees.get(id);
+      if (part) { if (ch) dejaAPart.push({ ligne: id, code: 'deja-mise-a-part' }); return part; }
+      // lot attente-cherchee-1 : reste au compte d'attente et toujours à trancher à l'écran ; seule la cause change
+      if (ch) { cherchees.push({ constat: ch.constat, montant: u.montant }); return { contre: cfg.attente, prouve: false, raison: ch.raison, codes: [ch.code], lib: 'Ligne à justifier' }; }
       if (!d) return null;
       vues.add(id);
       const refuser = (/** @type {string} */ code) => { refusees.push({ ligne: id, code }); return null; };
@@ -217,8 +226,8 @@ export function jugeDecisions(e) {
       const absentes = [...decisions.keys()].filter((id) => !vues.has(id)).map((id) => ({ ligne: id, code: b ? 'ligne-inconnue' : 'reglages-absents' }));
       const mises = nonComptees.filter((x) => x.a_part), perdues = [...parts.keys()].filter((id) => !partsVues.has(id)).map((id) => ({ ligne: id, code: 'ligne-inconnue' }));
       const aPart = e.aPart && e.aPart.ok ? { a_part: { accord: e.aPart.accord, nombre: mises.length, total: mises.reduce((s, x) => s + x.montant, 0), refusees: [...partsRefusees, ...perdues] } } : {};
-      const papiers = nonComptees.filter((x) => x.papier_lu), somme = (/** @type {number} */ s) => papiers.reduce((t, x) => t + Math.max(0, s * x.montant), 0);
-      const papiersLus = e.papiersLus && e.papiersLus.ok ? { papiers_lus: { lu_le: e.papiersLus.lu_le, nombre: papiers.length, debit: somme(1), credit: somme(-1), refusees: lus.refusees } } : {};
+      const papiers = nonComptees.filter((x) => x.papier_lu), relies = papiers.filter((x) => lus.reliees.has(x.source)), somme = (/** @type {number} */ s, l = papiers) => l.reduce((t, x) => t + Math.max(0, s * x.montant), 0);
+      const papiersLus = e.papiersLus && e.papiersLus.ok ? { papiers_lus: { lu_le: e.papiersLus.lu_le, nombre: papiers.length, debit: somme(1), credit: somme(-1), ...(lus.reliees.size ? { relies: { nombre: relies.length, debit: somme(1, relies), credit: somme(-1, relies) } } : {}), ...(e.papiersLus.cherchees.size ? { cherchees: Object.keys(CONSTATS).map((constat) => ({ constat, lignes: cherchees.filter((x) => x.constat === constat) })).map(({ constat, lignes }) => ({ constat, nombre: lignes.length, debit: lignes.reduce((t, x) => t + Math.max(0, -x.montant), 0), credit: lignes.reduce((t, x) => t + Math.max(0, x.montant), 0) })) } : {}), ...(e.papiersLus.entrees.size ? { entrees: Object.keys(ENTREES).map((nature) => entreesLues.filter((x) => x.nature === nature)).map((l, i) => ({ nature: Object.keys(ENTREES)[i], nombre: l.length, credit: l.reduce((t, x) => t + x.montant, 0) })) } : {}), refusees: [...lus.refusees, ...dejaAPart] } } : {};
       return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes], examinees: b ? [...examinees.values()] : null, ...aPart, ...papiersLus, ...(b ? {} : { code: 'reglages-absents' }) };
     }
   };
