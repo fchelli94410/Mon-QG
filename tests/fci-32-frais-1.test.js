@@ -104,7 +104,7 @@ test('C5 : note de trois mois : trois mois du nom ; candidate d\'un virement d\'
 test('C6 : justificatifs, tickets et factures restent hors motif ; noms à voir des achats inchangés', () => {
   for (const n of ['2025-04 - Justificatifs mars-avril 2025 - FCI.pdf', '2025-05 - Justificatifs ajout avril 2025 - FCI.pdf', '2025-12-09 - Tickets de caisse novembre (scan 1) - FCI.pdf', // inventé
     '2025-02-01 - Facture logiciel - FCI.pdf', '2025-03-02 - Train aller - FCI.pdf', '2025-03-03 - Course VTC - FCI.pdf', '2025-03-04 - Achat en ligne - FCI.pdf', '2025-03-05 - Avis de contravention - FCI.pdf']) assert.ok(!MOTIF.test(n), n); // inventé
-  for (const n of ['2025-01 - Note de frais janvier 2025 - FCI.doc', '2025-02 - Frais km février 2025 - FCI.xlsm', '2025-03 - Déplacements mars 2025 - FCI.docx']) assert.ok(MOTIF.test(n), n); // inventé
+  for (const n of ['2031-01 - Note de frais janvier 2031 - FCI.doc', '2031-02 - Frais km février 2031 - FCI.xlsm', '2031-03 - Déplacements mars 2031 - FCI.docx']) assert.ok(MOTIF.test(n), n); // inventé
   const achats = entreeDe('FCI', 'achats');
   assert.ok(achats && (achats.nomsDouteux || []).includes('facture') && achats.nomsDouteux.includes('avoir'));
 });
@@ -180,12 +180,12 @@ test('C12 : virement d\'un mois et note de deux mois = candidate (base) ; vireme
 test('C13 : documents déjà lus : lecteur inchangé, contrôles des noms AAAA-MM inchangés, contrôlés repris tels quels', async () => {
   assert.equal(VERSION_NOTE_FRAIS, 'note-frais-v3');
   const nom = LECTEURS['note-frais'].nom;
-  assert.deepEqual(nom('2025-01 - Note de frais janvier 2025 - FCI.doc', { moisImprimes: ['2025-01'] }), []);
-  assert.deepEqual(nom('2025-06 - Note de frais juin-juillet 2025 - FCI.doc', { moisImprimes: ['2025-06', '2025-07'] }), []);
-  assert.deepEqual(nom('2025-07 - Note de frais juin-juillet 2025 - FCI.doc', { moisImprimes: ['2025-06', '2025-07'] }), []);
-  assert.deepEqual(nom('2025-02 - Frais km février 2025 - FCI.xlsm', { mois: '2025-02' }), []);
-  assert.deepEqual(nom('2025-02 - Frais km février 2025 - FCI.xlsm', { mois: null }), [NOM_DIFF]);
-  const docs = [{ doc: 'doc:n', nom: '2025-01 - Note de frais janvier 2025 - FCI.doc', a_prouver: [], texte_sha: 't' }];
+  assert.deepEqual(nom('2031-01 - Note de frais janvier 2031 - FCI.doc', { moisImprimes: ['2031-01'] }), []);
+  assert.deepEqual(nom('2031-06 - Note de frais juin-juillet 2031 - FCI.doc', { moisImprimes: ['2031-06', '2031-07'] }), []);
+  assert.deepEqual(nom('2031-07 - Note de frais juin-juillet 2031 - FCI.doc', { moisImprimes: ['2031-06', '2031-07'] }), []);
+  assert.deepEqual(nom('2031-02 - Frais km février 2031 - FCI.xlsm', { mois: '2031-02' }), []);
+  assert.deepEqual(nom('2031-02 - Frais km février 2031 - FCI.xlsm', { mois: null }), [NOM_DIFF]);
+  const docs = [{ doc: 'doc:n', nom: '2025-01 - Note de frais janvier 2025 (inventée) - FCI.doc', a_prouver: [], texte_sha: 't' }];
   const faitsDe = { 'doc:n': [['fait:a', { montant: 1234, periode_imprimee: 'FRAIS ZZ 01/2025', texte_sha: 't', champs: { etiquette: 'note' } }]] }; // inventé
   assert.deepEqual(await fraisControles(2025, 'FCI', magasin(docs, faitsDe)), [{ cle: 'doc:n', forme: 'note', mois: ['2025-01'], total: 1234, aProuver: false }]); // inventé
   assert.deepEqual(await fraisControles(2025, 'FCI', magasin(docs, faitsDe, 'note-frais-v2')), [], 'autre version : ignorée');
@@ -229,7 +229,7 @@ test('C16 : « AAAA-MM - Déplacements <mois A> » à en-tête <mois B> : mois r
 
 test('C17 : nom « AAAA-MM - Note de frais <autre mois> » : contrôle de la base gardé ; mots du nom seulement pour « AAAA-MM-JJ - … »', () => {
   const nom = LECTEURS['note-frais'].nom;
-  assert.deepEqual(nom('2025-05 - Note de frais avril 2025 - FCI.doc', { moisImprimes: ['2025-04'] }), [NOM_DIFF]);
+  assert.deepEqual(nom('2031-05 - Note de frais avril 2031 - FCI.doc', { moisImprimes: ['2031-04'] }), [NOM_DIFF]);
   assert.deepEqual(nom('2025-05-03 - Note de frais avril 2025 - FCI.pdf', { moisImprimes: ['2025-04'] }), []);
   assert.deepEqual(nom('2025-05-03 - Note de frais avril 2025 - FCI.pdf', { moisImprimes: ['2025-03'] }), [NOM_DIFF]);
   assert.deepEqual(nom('2025-05-03 - Note de frais - FCI.pdf', { moisImprimes: ['2025-04'] }), ['mois du nom non lu']);

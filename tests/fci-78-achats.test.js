@@ -269,7 +269,9 @@ test('78A-M2b jeu TVA identique à l\'octet avant / après l\'export, et TVA vir
     tvaCfg: { collectee: [12], deductible: [15], bloquentCollectee: [], bloquentDeductible: ['sans-regle'], motifPaiement: 'TVA1-(\\d\\d)(\\d{4})-3310CA3', arrondi: null }, relevesComplet: true, // inventé
     achats: { familles: [15], factures: fs, fournisseurs: FOURNISSEURS } };
   const t = CA3.calculerCa3(/** @type {any} */ (e));
-  assert.equal(createHash('sha256').update(JSON.stringify(t)).digest('hex').slice(0, 16), EMPREINTE_TVA, 'jeu TVA changé par l\'export de la règle');
+  // lot FCI-32-frais-1 (ca3-entite-10) : seule la version change ; empreinte prise avec la version de la base, toujours égale
+  assert.equal(t.version, CA3.VERSION_CA3);
+  assert.equal(createHash('sha256').update(JSON.stringify({ ...t, version: 'ca3-entite-9' })).digest('hex').slice(0, 16), EMPREINTE_TVA, 'jeu TVA changé par l\'export de la règle');
   const r = run({ achats: jeu(fs), lignes: lignes.map((l) => ({ ...l, statut: 'a-prouver', raison: JE.RAISON_ACHAT_SANS_AC, aux: 'FALPHA' })) });
   assert.equal(t.trimestres.length, 4);
   for (const q of t.trimestres) {
