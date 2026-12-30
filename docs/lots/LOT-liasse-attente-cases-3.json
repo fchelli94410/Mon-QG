@@ -1,0 +1,193 @@
+{
+ "lot": "liasse-attente-cases-3",
+ "objet": "Étape 38 : quatorze cases du groupe G3 passent en attente d'un papier nommé (dix papiers, P-PROVISIONS-ND élargi, neuf contextes liés) ; liste liasse-attente-11, liasse-entite-45 ; aucun montant, statut ni calcul changé",
+ "auteur": "agent codeur du lot liasse-attente-cases-3",
+ "relecteur": "relecteur neuf du lot cases en attente 3, 30/12/2026",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : compteur d'avancement seulement (liste fermée des papiers), aucun statut ni montant changé, aucune règle de config/decisions-compta.json touchée",
+ "regles_en_attente": [],
+ "sans_test": [],
+ "tests_retires": [],
+ "tests_changes": [
+  {
+   "fichier": "tests/liasse-attente-cases-2.test.js",
+   "test": "la2-6, la2-0, la2-7",
+   "raison": "la2-6 : 248, 249, 251, 318, 322, 982 et C4-outremer sortent de la liste « restent bloquantes » (règle deux, demande de la fiche) ; l'inverse est posé case par case dans la3-3 et la3-6 ; 247, 316, 324, C2-autres19 et C3-autres restent contrôlées. la2-0 : nombre de papiers trente-six (dix ajoutés) et version. la2-7 : liste des contextes liés complétée, mêmes contrôles sur chaque texte."
+  },
+  {
+   "fichier": "tests/fci-34-attente-cg.test.js",
+   "test": "cg-10, cg-6",
+   "raison": "cg-10 : en attente plus huit, bloquantes moins huit (2033-E 020, 023, 024, 026, 128, 160, 186 et 2065 C4-outremer, raisons fixes, mêmes cases que l'essai réel FCI), justes inchangées à zéro ; cg-6 : versions."
+  },
+  {
+   "fichier": "tests/chelsy-c2-compteur.test.js",
+   "test": "c2c-1, c2c-15",
+   "raison": "c2c-1 : liste des papiers complétée des dix papiers du lot, mêmes contrôles ; c2c-15 : version liasse-entite-45."
+  },
+  {
+   "fichier": "tests/chelsy-cause-455.test.js, tests/chelsy-cause-case.test.js, tests/chelsy-cause-case-2.test.js, tests/chelsy-cause-repris.test.js, tests/chelsy-cc-sci.test.js, tests/chelsy-qp-preuve-pv.test.js, tests/chelsy-qp-prouve.test.js, tests/e48-calc.test.js, tests/fci-34-471-2.test.js, tests/fci-34-causes.test.js, tests/fci-34-ecart-2.test.js, tests/liasse-attente-cases.test.js, tests/liasse-ecarts-2.test.js, tests/reprise-n1-branche.test.js",
+   "test": "chaînes de version",
+   "raison": "liasse-entite-44 remplacé par liasse-entite-45 et liasse-attente-9 par liasse-attente-11, rien d'autre."
+  }
+ ],
+ "limites": [
+  "MOYEN 1 de la relecture : 2033-D 982 et 2065 C4-outremer sont en attente alors que la pièce est rangée et que l'obstacle est un lecteur (ligne 870 illisible, cadre C4 non lu) ; voulu par la fiche et l'avis, texte du papier « lecteur à corriger » ou « lecteur 2065 », rien redemandé ; tâches à garder ouvertes : lecteur de la 2033-D précédente ligne 870, lot lecteur 2065 C2/C4.",
+  "MOYEN 2 de la relecture : motif générique de P-CI-OUTREMER (« à lire : déclaration de résultat déposée »), écrit aujourd'hui pour C4-outremer seule ; un réglage futur qui le réutiliserait mettrait sa case en attente sans revue.",
+  "Hors lot (fiche) : 2065 C3-autres, 2033-E 022, 117 et 2065 C2-autres19 (lot « renvois-caches »)."
+ ],
+ "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+ "relu": "3cc50f669c1aa2e7670716640af89e58c872801c",
+ "rapport": "docs/lots/LOT-liasse-attente-cases-3-relecture.md",
+ "rapport_sha256": "13927134bc8368071831a188ef6377365f3312411831ddd3d2cc72ef3aba8ed6",
+ "fin": {
+  "points": [
+   {
+    "demande": "Règle 2 de Franck (28/12/2026) : un papier manquant ne bloque la fin d'aucune étape ; il est mis en attente et cherché plus tard. Les cases du groupe G3 du tri des 82 bloquantes de la société test (étape 38, 2025), bloquantes seulement parce qu'un papier manque, passent « en attente d'un papier nommé ».",
+    "fait": true,
+    "preuve": "Liste fermée en liasse-attente-11 ; essai réel : société test, quatorze cases gardées passent en attente de leur papier, justes inchangées (docs/essais/LOT-liasse-attente-cases-3.json) ; test tests/liasse-attente-cases-3.test.js la3-0, la3-3, la3-8."
+   },
+   {
+    "demande": "Pour cela, ajouter les papiers à la liste fermée commune config/liasse-attente.json. Chaque papier a son alternative négative écrite dans son texte « papier » (déclaration du dirigeant, grand livre ou Kbis à jour) et son texte officiel (article du CGI, BOFiP ou notice).",
+    "fait": true,
+    "preuve": "Dix papiers ajoutés et P-PROVISIONS-ND élargi dans config/liasse-attente.json, chacun avec « déclaration du dirigeant » et son texte officiel (CGI ou BOI) : test la3-1 (bloquant), la3-0."
+   },
+   {
+    "demande": "Version de la liste : liasse-attente-11, premier numéro jamais utilisé sur main, recette ni aucune branche distante (avis avant code, MOYEN 1). Vérifié le 30/12 par git fetch puis git grep sur chaque branche origin/* : liasse-attente-10 est porté par sept branches de la chaîne FCI-78 / FCI-164 (contexte C-BANQUE-SANS-RELEVE), finie mais ni dans main ni dans recette ; liasse-attente-11, 12 et 13 ne sont sur aucune. De même, liasse-entite-45 n'est sur aucune branche (liasse-entite-46 est réservé au lot perte-sci3). À la fusion, jamais deux listes différentes sous le même numéro (fusion, jamais rebase) : la liste fusionnée prend un numéro neuf.",
+    "fait": true,
+    "preuve": "liasse-attente-11 dans le fichier et dans le texte « _source » ; git grep relu dans l'essai (cas version) ; tests la3-0 et les attendus de version des tests nommés en tests_changes."
+   },
+   {
+    "demande": "Les textes d'explication fixes deviennent des contextes liés (texte exact et papiers permis) : ils ne valent qu'avec un de leurs papiers permis sur la même case, ne comptent jamais comme papier, et un texte fixe seul reste bloquant.",
+    "fait": true,
+    "preuve": "Neuf contextes liés (C-COMPARAISON, C-OPC, C-CI-OUTREMER, C-2033D-N1, C-CVAE-CFE, -EFFECTIF, -GROUPE, -PROD-IMMO, -CESSATION) : texte seul, répété ou avec papier non permis = bloquante (la3-5, la2-7) ; aucun texte de contexte ne passe un motif de papier (la3-5)."
+   },
+   {
+    "demande": "Aucun montant, aucun statut, aucun calcul ne change. VERSION_LIASSE_ENTITE passe à liasse-entite-45 (une ligne, pour que le robot recalcule le jeu et son compteur).",
+    "fait": true,
+    "preuve": "Diff relu : seule la ligne VERSION_LIASSE_ENTITE change dans compta/faits/liasse-entite.js (liasse-entite-45) ; aucun code du compteur changé ; essai réel : statuts et montants des jeux non touchés, justes inchangées."
+   },
+   {
+    "demande": "Hors lot : 2065 C3-autres (renvoi « 0 seulement si 2033-B|342 est juste à 0 » à réécrire dans le code sous la forme « dépend de … à prouver »).",
+    "fait": true,
+    "preuve": "Hors lot : 2065 C3-autres non couverte ; reste bloquante (la2-6) ; lot nommé « renvois-caches » dans le rapport d'essais hors dépôt."
+   },
+   {
+    "demande": "2033-D 982 : le papier existe (plaquette de l'exercice précédent rangée et lue, sa case 870 lue « illisible » : case vide sur une page dont un contrôle est faux). La case passe en attente d'un papier nommé dont le texte dit « papier rangé, ligne 870 à relire : lecteur à corriger ». Elle n'est jamais dite « absente ». Une tâche « lecteur de la 2033-D de l'exercice précédent, ligne 870 » est ouverte.",
+    "fait": true,
+    "preuve": "P-2033D-N1 : texte « plaquette de l'exercice précédent rangée, ligne 870 de la 2033-D à relire : lecteur à corriger », jamais « absent » (la3-1) ; 982 en attente avec la raison rendue par deficitsEntite (la3-3) ; « plaquette non rangée » bloquante (la3-6) ; tâche « lecteur de la 2033-D de l'exercice précédent, ligne 870 » nommée au rapport d'essais (reste à faire). MOYEN 1 en limites."
+   },
+   {
+    "demande": "Pour chaque case, vérifier dans le code et dans la raison lue en base que le seul obstacle est bien ce papier ; toute case qui a un autre motif est retirée du lot. Fait le 30/12 avant la fiche : 14 cases gardées, 9 retirées (liste et raison dans « existant » et dans les cas réels).",
+    "fait": true,
+    "preuve": "Vérifié par l'auteur avant la fiche (avis pro) et à l'essai réel : quatorze gardées, neuf retirées ; relecteur : raisons rendues par le vrai code dans le test (la3-3, la3-4) et liste de l'essai conforme."
+   },
+   {
+    "demande": "Cases gardées (bloquante vers en attente) : 2033-B 248 (P-PORTEFEUILLE), 249 et 251 (P-CREDIT-BAIL), 318 (P-IMMOS-VEHICULES), 322 (P-PROVISIONS-ND élargi) ; 2065 C4-outremer (P-CI-OUTREMER) ; 2033-D 982 (P-2033D-N1) ; 2033-E 020, 024, 160 (P-CFE), 023 (P-DSN), 026 (P-GROUPE), 128 (P-PROD-IMMO), 186 (P-KBIS-A-JOUR).",
+    "fait": true,
+    "preuve": "Essai réel : exactement ces quatorze cases bloquantes vers en attente, chacune avec son papier (docs/essais/LOT-liasse-attente-cases-3.json) ; test la3-3 (raison rendue par le vrai code, seule = en attente)."
+   },
+   {
+    "demande": "Cases retirées, qui restent bloquantes : 2033-A 195 et 197 ; 2033-B 324 ; 2033-E 133, 152, 137, 022, 117 ; 2065 C2-autres19. Aucun papier P-ECHEANCES ni P-AVIS-TAXES n'est ajouté (il ne servirait à aucune case gardée).",
+    "fait": true,
+    "preuve": "Essai réel : 2033-A 195, 197, 2033-B 324, 2033-E 133, 152, 137, 022, 117, 2065 C2-autres19 restent bloquantes dans les deux sociétés ; tests la3-4, la3-7, la3-0 (aucun P-ECHEANCES ni P-AVIS-TAXES)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Société test, 2033-B 249 et 251 : « cadre-b : aucun compte 6125 (et 21) au journal de l'appli ni au grand livre du cabinet » ; « somme des lignes connues, arrondie à l'euro une fois (…) » ; « égal à la plaquette (à comparer, ne prouve rien) »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test : 2033-B 249 et 251 passent bloquantes → en attente de P-CREDIT-BAIL ; compteur.papiers P-CREDIT-BAIL : en attente 249 et 251 (et cité par les cases en aval 352, 354, 370, 372, qui restent bloquantes) ; statut a-prouver et raison inchangés. Test : tests/liasse-attente-cases-3.test.js la3-3 (raison rendue par lignesCadreB et casesEntite, plaquette inventée égale), la3-2."
+   },
+   {
+    "cas": "Société test, 2033-B 318 (aucun compte d'amortissement de véhicule ou autre) et 322 (aucun compte de dérogatoire ou de provision), mêmes deux textes de comparaison",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test : 318 → en attente de P-IMMOS-VEHICULES, 322 → en attente de P-PROVISIONS-ND (motif nouveau ; P-PROVISIONS-ND garde 2033-D 780 en attente). Test : tests/liasse-attente-cases-3.test.js la3-3, la3-1 (texte de P-PROVISIONS-ND complété par la déclaration du dirigeant et les articles 39-1-5°, 39 A et 39 B), la3-2."
+   },
+   {
+    "cas": "Société test, 2033-B 248 : segment ecart-opc (compte du cabinet rangé au journal par la table de correspondance, OPC à identifier, écart de valeur liquidative non calculé, CGI art. 209-0 A) ; « à lire : relevé de portefeuille » ; « OPC investis pour 90 % au moins en actions exclus » ; « montant de la case : ligne sans montant ou montant négatif »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test : 248 (forme « du grand livre du cabinet, rangé en … au journal de l'appli (table de correspondance) ») → en attente de P-PORTEFEUILLE ; « OPC … exclus » accepté comme contexte C-OPC, « montant de la case : ligne sans montant… » accepté par C-SANS-MONTANT élargi. Test : tests/liasse-attente-cases-3.test.js la3-3 (deux formes rendues par lignesCadreB, numéros inventés), la3-2 (motif ecart-opc tiré de la règle de config/liasse_is.json), la3-5."
+   },
+   {
+    "cas": "Société test et FCI, 2033-E 020, 024, 160 (CVAE : case à cocher, début et fin de période ; à lire : avis de CFE…), 023 (effectif CVAE ; à lire : DSN), 026 (groupe économique, CGI art. 223 A), 128 (production immobilisée ; BOI-CVAE-BASE-40), 186 (date de cessation ; à lire : extrait Kbis et déclaration de cessation)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test et FCI : 2033-E 020, 024, 160 → P-CFE ; 023 → P-DSN ; 026 → P-GROUPE ; 128 → P-PROD-IMMO ; 186 → P-KBIS-A-JOUR, en attente dans les deux sociétés (mêmes raisons fixes). Test : tests/liasse-attente-cases-3.test.js la3-3, la3-1 (alternative négative et texte officiel), la3-5 (texte fixe = contexte lié à son seul papier), la3-8."
+   },
+   {
+    "cas": "Société test et FCI, 2065 C4-outremer : « option pour le crédit d'impôt outre-mer (CGI art. 244 quater W), formalisée sur la déclaration » ; « à lire : déclaration de résultat déposée » ; « aucun écrit de cette option pour l'entité »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test et FCI : 2065 C4-outremer → en attente de P-CI-OUTREMER ; texte du papier « 2065 rangée, cadre C4 à lire (lecteur 2065), avec son accusé de dépôt, ou déclaration du dirigeant … » ; premier segment = contexte C-CI-OUTREMER, « aucun écrit de cette option » accepté par C-AUCUN-ECRIT élargi. Test : tests/liasse-attente-cases-3.test.js la3-1 (jamais « absent », « manque » ni « non rangé »), la3-3, la3-5."
+   },
+   {
+    "cas": "Société test, 2033-D 982 : « ligne 870 de la 2033-D de l'exercice précédent non lue, illisible ou absente » ; « à lire : 2033-D déposée de l'exercice précédent (ligne 870), ou statuts et K-bis s'il s'agit du premier exercice, ou 2058-B … » ; « les autres lignes de la plaquette précédente (982, 984) ne sont jamais prises comme montant » ; papier présent, case 870 lue « illisible »",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test : 2033-D 982 → en attente de P-2033D-N1 (texte « plaquette de l'exercice précédent rangée, ligne 870 de la 2033-D à relire : lecteur à corriger » ; jamais « absent »). FCI : 982 reste bloquante (autre forme). Test : tests/liasse-attente-cases-3.test.js la3-3 (raison rendue par deficitsEntite avec la ligne 870 illisible), la3-6 (texte « plaquette de l'exercice précédent non rangée » : bloquante), la3-1."
+   },
+   {
+    "cas": "Piège « case avec deux motifs » : 2033-B 324 (avis de taxe à lire, mais aussi « écritures hors motif à lire » et un compte de taxe du grand livre du cabinet absent du journal, qui est la provision du notaire) et 2033-E 133 (même compte du cabinet seulement)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test et FCI : 2033-B 324, 2033-E 133, 152 et 137 restent bloquantes ; aucun papier P-AVIS-TAXES dans la liste. Test : tests/liasse-attente-cases-3.test.js la3-4 (324 avec « écritures hors motif à lire » et 133 rendues par le vrai calcul, 152 et 137 bloquantes par renvoi), la3-0."
+   },
+   {
+    "cas": "Piège « case avec deux motifs » : 2033-A 195 et 197 (part à plus d'un an non lue ; à lire : tableau de prêt, convention de compte courant, facture… : date d'exigibilité)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test et FCI : 2033-A 195 et 197 restent bloquantes ; aucun P-ECHEANCES. Test : tests/liasse-attente-cases-3.test.js la3-4 (vraies raisons rendues par casesEntite), la3-0 ; tests/liasse-attente-cases-2.test.js la2-3 inchangé, vert."
+   },
+   {
+    "cas": "Piège « papier ajouté qui débloquerait une case FCI par erreur » : 2065 C2-autres19 (montant repris de 2033-C 579, à prouver chez FCI mais absent de la raison), 2033-E 022 (« report de la ligne 106 », 106 à prouver chez FCI) et 2033-E 117 (« ligne 137 moins … », 137 bloquante)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). Société test et FCI : 2065 C2-autres19, 2033-E 022 et 117 restent bloquantes. Test : tests/liasse-attente-cases-3.test.js la3-7 (bloquantes que la case citée, 2033-C 579, 2033-E 106 ou 137, soit juste ou à prouver), la3-4."
+   },
+   {
+    "cas": "Piège « texte fixe sans papier » : une raison faite seulement d'un texte d'explication fixe (ex. « effectif au sens de la CVAE », « somme des lignes connues… », « égal à la plaquette (à comparer, ne prouve rien) », « OPC investis pour 90 % au moins en actions exclus »), ou de ce texte répété deux fois",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Test : tests/liasse-attente-cases-3.test.js la3-5 : pour chacun des neuf contextes nouveaux, chaque texte seul, répété deux fois, ou avec P-TVA-DECL = bloquante ; aucun texte de contexte ne passe un motif de papier ; tests/liasse-attente-cases-2.test.js la2-7 (liste des contextes liés mise à jour) vert."
+   },
+   {
+    "cas": "Piège : texte fixe avec un papier non permis sur la même case (ex. « début de la période de référence … » avec « à lire : déclarations sociales (DSN) ou registre du personnel », ou « somme des lignes connues… » avec P-TVA-DECL)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Test : tests/liasse-attente-cases-3.test.js la3-5 : « début de la période de référence … » avec « à lire : déclarations sociales (DSN) ou registre du personnel » = bloquante ; « égal à la plaquette (à comparer, ne prouve rien) » avec le papier de la CFE = bloquante ; C-SANS-MONTANT n'accepte pas P-CREDIT-BAIL (la3-6)."
+   },
+   {
+    "cas": "Piège : FCI, 2033-B 248, 249, 251, 318, 322, 324 et 2033-D 982 portent d'autres segments (banque reprise du cabinet, « montants différents », entrée d'immobilisation vue, lignes chiffrées, compte d'attente) ou une autre forme de texte",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Essai réel en lecture seule le 30/12/2026 (script hors dépôt, SELECT par clé exacte, une requête à la fois) : compteur de l'étape 38 rejoué par le code de base (c3118b77) et par le code du lot sur les statuts et raisons des jeux liasse-appli 2025 en ligne (société test : fin 00:07, FCI : fin 00:11, liasse-entite-44) et le journal du même passage ; la base rejouée redonne le compteur en ligne à l'identique (totaux, bloquantes_ids, papiers[].cases et cases_en_attente). FCI : 2033-B 248, 249, 251, 318, 322, 324 et 2033-D 982 restent bloquantes ; seules 2033-E 020, 023, 024, 026, 128, 160, 186 et 2065 C4-outremer bougent ; P-CREDIT-BAIL, P-IMMOS-VEHICULES et P-2033D-N1 ne citent aucune case FCI ; P-PORTEFEUILLE cite 248 chez FCI sans la mettre en attente."
+   },
+   {
+    "cas": "Piège : raison d'une case gardée changée d'un mot, « plaquette non comparée » ou un écart à la place de « égal à la plaquette (à comparer, ne prouve rien) », ligne chiffrée négative ajoutée, statut écart, illisible ou repris-n-1",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Test : tests/liasse-attente-cases-3.test.js la3-6 : « plaquette non comparée », un écart à la place de « égal à la plaquette », ligne sans montant ajoutée, motifs de règle retirés, préfixe ajouté, « non admis » retiré, « seuls des comptes admis » ajouté, mot changé dans 248, 982, C4-outremer et 020 : bloquante ; la3-3 : statuts ecart, illisible, repris-n-1 et erreur-cabinet avec la vraie raison : bloquante."
+   },
+   {
+    "cas": "Piège : la case dont dépend une case gardée change de statut (ex. 2033-C 579 de la société test passe à un montant non nul, ou 2033-E 106 n'est plus juste)",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : Vérifié dans le code et à l'essai réel : les raisons de 020, 023, 024, 026, 128, 160, 186 et C4-outremer sont fixes (config/liasse-cases-sans-regle.json, config/liasse-cadre-c.json), sans montant d'origine ; à l'essai, FCI (2033-C 579 et 2033-E 106 à prouver) et la société test (579 et 106 justes) mettent ces huit cases en attente de la même façon. Test : tests/liasse-attente-cases-3.test.js la3-7 pour C2-autres19 et 022 (hors lot, bloquantes)."
+   },
+   {
+    "cas": "Piège : la version liasse-attente-10 existe déjà dans la chaîne FCI-78 / FCI-164 (contexte C-BANQUE-SANS-RELEVE), non fusionnée",
+    "fait": true,
+    "preuve": "docs/essais/LOT-liasse-attente-cases-3.json (code af8ff228fc2cc6638fca4f468b89f0fc74db8ec4), conforme : git fetch puis git grep sur chaque branche origin/* le 30/12 : liasse-attente-10 sur sept branches FCI-78 / FCI-164, liasse-attente-11 sur aucune ; liasse-entite-45 sur aucune. Liste du lot en liasse-attente-11, compteur rejoué : liste liasse-attente-11. Test : tests/liasse-attente-cases-3.test.js la3-0, et les attendus de version changés dans les tests nommés par la fiche."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Raison vide ou à segment vide : bloquante, comportement d'origine de decouperRaison (code du compteur inchangé) ; motif ou contexte mal formé : erreur au chargement par verifierAttente, la vraie liste se charge (la3-0, la2-0).",
+   "service_sature": "sans objet : le lot ne change qu'un réglage lu en local et une ligne de version ; aucun appel réseau nouveau ; base saturée au passage du robot : il échoue sans écrire de jeu (comportement existant inchangé).",
+   "donnee_absente": "Liste absente, papier permis inconnu, texte de contexte en double : erreur au chargement par verifierAttente (code inchangé, tests c2c-2 et pv-11 verts) ; statut autre que « a-prouver » ou raison absente : bloquante (la3-3)."
+  },
+  "tests": "Relecteur sur le relu : bash tests/syntaxe.sh OK ; tests/liasse-attente-cases-3.test.js, tests/valeurs-privees.test.js et les dix-sept tests changés : deux cent quatre-vingt-quinze réussis, zéro échec, trois sautés (valeurs-privees, clé absente sur ce poste, déjà avant le lot) ; npm test complet sur le code af8ff228 : zéro échec (journal /tmp/ac3-npm.log) ; entre code et relu seul le fichier d'essais change ; contrôle des montants du diff : vide.",
+  "retour_arriere": "git revert du commit de code : config/liasse-attente.json rendu à liasse-attente-9 (ou à la version de main du moment), VERSION_LIASSE_ENTITE monté au numéro libre suivant pour réécrire les jeux ; les quatorze cases redeviennent bloquantes au compteur ; aucune donnée en base changée.",
+  "controle_en_ligne": "Après la mise en recette et le passage du robot de la liasse (liasse-entite-45) : lire, sans rien modifier, les jeux liasse-appli-<société test>:2025 et liasse-appli-fci:2025 sous leur clé exacte du moment (pointeur fin:…, date notée) : compteur.etape38.liste = numéro de version du lot ; justes inchangées ; les 14 cases gardées (société test) et les 8 cases FCI en attente avec leur papier ; les 9 cases retirées toujours bloquantes ; tout autre déplacement expliqué case par case. Journaux du robot lus."
+ },
+ "controle_en_ligne": "Après la mise en recette et le passage du robot de la liasse (liasse-entite-45) : lire, sans rien modifier, les jeux liasse-appli-<société test>:2025 et liasse-appli-fci:2025 sous leur clé exacte du moment (pointeur fin:…, date notée) : compteur.etape38.liste = numéro de version du lot ; justes inchangées ; les 14 cases gardées (société test) et les 8 cases FCI en attente avec leur papier ; les 9 cases retirées toujours bloquantes ; tout autre déplacement expliqué case par case. Journaux du robot lus.",
+ "relectures": [
+  {
+   "relu": "3cc50f669c1aa2e7670716640af89e58c872801c",
+   "verdict": "pro",
+   "graves": 0,
+   "moyens": 2,
+   "suite": "MOYEN 1 et 2 gardés en limites ; rapport principal."
+  }
+ ]
+}
