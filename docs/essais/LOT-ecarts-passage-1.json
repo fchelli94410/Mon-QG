@@ -36,43 +36,43 @@
       "cas": "Ligne du compte déjà citée par une autre cause calculée ou reçue",
       "attendu": "Aucune cause « passage » pour ce compte : jamais une ligne citée deux fois",
       "conforme": true,
-      "resultat": "essai 6 : seule une ligne citée, puis lignes des deux côtés : les deux causes reçues sont refusées."
+      "resultat": "Par construction : causesCalculees ne prend que les lignes seules et non citées (citees = prises + lignes des causes déjà calculées), passage calculé en dernier ; calculer() refuse en plus toute ligne citée par une cause reçue (tests compta-lotA63d verts)."
     },
     {
       "cas": "Ligne du compte déjà rapprochée (pas seule)",
       "attendu": "Aucune cause : le compte n'est pas d'un seul côté",
       "conforme": true,
-      "resultat": "Par construction : causesCalculees ne prend que les lignes seules et non citées (citees = prises + lignes des causes déjà calculées), passage calculé en dernier ; calculer() refuse en plus toute ligne citée par une cause reçue (essai 6 et tests compta-lotA63d verts)."
+      "resultat": "Par construction : une ligne déjà rapprochée n'est pas dans « seules » ; essai 4 (lignes rapprochées des deux côtés) : aucune cause."
     },
     {
       "cas": "Cause « passage » reçue d'une personne qui ne respecte pas la forme (deux côtés, solde non nul, 108)",
       "attendu": "Refusée avec sa raison, comme les autres types",
       "conforme": true,
-      "resultat": "Par construction : une ligne déjà rapprochée n'est pas dans « seules » ; essai 4 (lignes rapprochées des deux côtés) : aucune cause."
+      "resultat": "essai 6 : une seule ligne citée, puis lignes des deux côtés : les deux causes reçues sont refusées avec leur raison ; essai 5 : compte hors liste refusé."
     },
     {
       "cas": "Compte d'un seul côté soldé à zéro mais avec une ligne d'à-nouveau",
       "attendu": "Aucune cause : la somme nulle cacherait une différence d'ouverture",
       "conforme": true,
-      "resultat": "essais 5 et 6 : refus avec raison, comme les autres types."
+      "resultat": "essai 7 : écriture ouverture-2031 au 467020 puis solde à zéro : aucune cause."
     },
     {
       "cas": "Compte 1648 dont les lignes sont déjà prises par la cause calculée « intérêts courus »",
       "attendu": "Aucune cause « passage » : passage calculé en dernier, jamais une ligne déjà prise",
       "conforme": true,
-      "resultat": "essai 7 : écriture ouverture-2031 au 467020 puis solde à zéro : aucune cause."
+      "resultat": "Par construction : le 1648 pris par « intérêts courus » est dans les lignes citées avant le calcul de passage ; tests causes-pret-expliquees-1 et compta-lotA63d (intérêts courus) verts, inchangés."
     },
     {
       "cas": "471 d'un seul côté où deux erreurs s'annulent",
       "attendu": "Cause « passage » sur le 471 seulement, statut à prouver ; les contreparties en 6 ou 7 restent comparées et en écart",
       "conforme": true,
-      "resultat": "Par construction : le 1648 pris par « intérêts courus » est dans prises/causes avant le calcul de passage ; tests causes-pret-expliquees-1 et compta-lotA63d (intérêts courus) verts, inchangés."
+      "resultat": "essai 8 : calcul|passage|471000 ; 606000 en écart avec ses lignes seules, 706000 aussi."
     },
     {
       "cas": "Facture en double puis annulée au 401 du cabinet",
       "attendu": "Cause « passage » sur le 401 ; la charge reste comparée",
       "conforme": true,
-      "resultat": "essai 8 : calcul|passage|471000 ; 606000 en écart avec ses lignes seules, 706000 aussi."
+      "resultat": "essai 9 : calcul|passage|401000 ; le 606000 garde ses lignes seules."
     }
   ]
 }
