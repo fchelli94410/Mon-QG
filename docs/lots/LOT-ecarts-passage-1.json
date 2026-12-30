@@ -1,0 +1,109 @@
+{
+  "lot": "ecarts-passage-1",
+  "objet": "Comparaison au cabinet : cause calculée « passage » pour un compte de tiers ou de passage présent d'un seul côté et soldé à zéro dans l'exercice (statut à prouver).",
+  "auteur": "Claude (fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "agent aa938ee18f5093973 (indépendant, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+  "relu": "cf906ea80c7fb63868c6a67b3980725d2694e1e0",
+  "rapport": "docs/lots/LOT-ecarts-passage-1-relecture.md",
+  "rapport_sha256": "8b2dde8fcc617d350c3fc7971d818050c548c5894e9ec0f17fc4a64cdc1227bf",
+  "refus": [
+    "agent a36fa1a65f08505c4 : non, 1 GRAVE (à-nouveau du cabinet deviné par les comptes 10-11-12) ; corrigé au commit d6bbbe91 (journal d'ouverture lu en configuration)"
+  ],
+  "regles_comptables": "aucune : une cause explique un écart sans le prouver (statut à prouver), aucun montant, compte ni total changé",
+  "regles_en_attente": [],
+  "sans_test": "",
+  "tests_retires": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil Planifier, 30/12/2026 0 h 36 UTC : comparaison au cabinet, 51 comptes sans cause ; donner le nombre attendu après les lots prêts",
+        "fait": true,
+        "preuve": "fait : les lots prêts (PR 290 à 298) ne changent aucun montant ; nombre attendu après eux 51, puis 46 avec ce lot (5 comptes d'un seul côté soldés à zéro), à mesurer après le calcul de nuit"
+      },
+      {
+        "demande": "Fil Planifier, 30/12/2026 0 h 39 UTC : dans le premier lot, viser les 8 faux écarts, les 11 erreurs du cabinet et les 6 choix d'expert ; donner le chiffre obtenu, pas seulement le prévu",
+        "fait": false,
+        "raison": "partiel : ce lot traite seulement les faux écarts de passage (5 des 8) ; les 11 erreurs du cabinet et les 6 choix d'expert suivent dans le lot suivant ; chiffre obtenu donné après le calcul de nuit"
+      },
+      {
+        "demande": "Règle du projet : rien n'est deviné ; une cause dit d'où vient l'écart, elle ne le prouve pas ; un écart sans document reste « à prouver »",
+        "fait": true,
+        "preuve": "fait : statut « à prouver » sur chaque cause passage ; à-nouveau lu par le journal en configuration, jamais deviné (relecture 2 pro)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Compte de passage de l'appli (gérant) : débits et crédits égaux dans l'année, absent du FEC du cabinet",
+        "fait": true,
+        "preuve": "essai 1 : calcul|passage|467020, statut à prouver, sans cause 0 ; le compte de charge reste égal."
+      },
+      {
+        "cas": "Compte fournisseur du cabinet : facture puis paiement dans l'année, absent de l'appli qui écrit la charge en direct",
+        "fait": true,
+        "preuve": "essai 2 : calcul|passage|401000 côté cabinet, sans cause 0."
+      },
+      {
+        "cas": "Compte d'un seul côté dont les lignes ne s'annulent pas (solde non nul)",
+        "fait": true,
+        "preuve": "essai 3 : lignes de 100 et 90 : aucune cause, le compte garde ses lignes seules."
+      },
+      {
+        "cas": "Compte présent des deux côtés, soldé à zéro des deux",
+        "fait": true,
+        "preuve": "essai 4 : 467020 présent des deux côtés : aucune cause « passage »."
+      },
+      {
+        "cas": "Compte hors de la liste fermée permise (401, 411, 467, 471 à 473, 58, 1648, 1688) : 108, classes 2, 6 et 7, 10 à 12, 16 hors intérêts courus, 455, 512",
+        "fait": false,
+        "raison": "essai 5 : 455000, 622000, 281300, 580000 : aucune cause ; cause reçue de type passage sur le 455 : refusée (raison « passage : un seul compte permis… »). Écart à la fiche : le 58 (virements internes) qu'elle permet n'est PAS pris par le code, par prudence (un 580 d'un seul côté peut cacher un virement mal passé) ; écrit dans fin."
+      },
+      {
+        "cas": "Ligne du compte déjà citée par une autre cause calculée ou reçue",
+        "fait": true,
+        "preuve": "test « relecture 1 : cause reçue qui cite une ligne déjà prise » : la cause calculée cède, aucune cause passage sur le compte ; lignes citées = prises + causes déjà retenues."
+      },
+      {
+        "cas": "Ligne du compte déjà rapprochée (pas seule)",
+        "fait": true,
+        "preuve": "Par construction : une ligne déjà rapprochée n'est pas dans « seules » ; essai 4 (lignes rapprochées des deux côtés) : aucune cause."
+      },
+      {
+        "cas": "Cause « passage » reçue d'une personne qui ne respecte pas la forme (deux côtés, solde non nul, 108)",
+        "fait": true,
+        "preuve": "essai 6 : une seule ligne citée, puis lignes des deux côtés : les deux causes reçues sont refusées avec leur raison ; essai 5 : compte hors liste refusé. ; test « relecture 1 » : cause passage reçue qui ne cite qu'une partie du compte refusée (« toutes les lignes du compte exigées »)."
+      },
+      {
+        "cas": "Compte d'un seul côté soldé à zéro mais avec une ligne d'à-nouveau",
+        "fait": true,
+        "preuve": "essai 7 (appli : écriture ouverture-2031) et test « relecture 1 : à-nouveau du cabinet lu par son journal d'ouverture » (journal lu dans config/liasse_is.json › journauxOuverture, jamais deviné ; liste vide = aucune cause côté cabinet) : aucune cause."
+      },
+      {
+        "cas": "Compte 1648 dont les lignes sont déjà prises par la cause calculée « intérêts courus »",
+        "fait": true,
+        "preuve": "Par construction : le 1648 pris par « intérêts courus » est dans les lignes citées avant le calcul de passage ; tests causes-pret-expliquees-1 et compta-lotA63d (intérêts courus) verts, inchangés."
+      },
+      {
+        "cas": "471 d'un seul côté où deux erreurs s'annulent",
+        "fait": true,
+        "preuve": "essai 8 : calcul|passage|471000 ; 606000 en écart avec ses lignes seules, 706000 aussi."
+      },
+      {
+        "cas": "Facture en double puis annulée au 401 du cabinet",
+        "fait": true,
+        "preuve": "essai 9 : calcul|passage|401000 ; le 606000 garde ses lignes seules."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "montant illisible refusé par la lecture des lignes (montantsOk), test existant compta-lotA63d",
+      "service_sature": "sans objet : calcul pur, aucun appel neuf",
+      "donnee_absente": "FEC absent : comparaison en erreur comme avant ; liste des journaux d'ouverture vide : aucune cause côté cabinet (test relecture 1)"
+    },
+    "reste": "MOYEN : cause passage reçue non contrôlée contre les à-nouveaux (type non admis aujourd'hui) ; cas 7 et 10 sans essai propre ; le 58 de la fiche non pris",
+    "tests": "tests/ecarts-passage-1.test.js 13/13 ; A63d, A63f, A63f2, causes-pret-expliquees-1, compta-lot51e 0 échec",
+    "retour_arriere": "git revert du lot : VERSION_FEC_COMPTES revient à fec-comptes-7, recalcul de nuit",
+    "controle_en_ligne": "après le calcul LMNP 2025 : base-fec-comptes:2025 › comparaison.compteurs.sans_cause (51 attendu à 46) et les causes calcul|passage|… attendues sur les 5 comptes de passage soldés à zéro"
+  }
+}
