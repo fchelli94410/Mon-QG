@@ -1,6 +1,6 @@
 {
   "lot": "FCI-32-frais-1",
-  "code": "db4ba550c7da5f463478e5fa88dfeeeb46b33ed0",
+  "code": "92616bfb446065b10ff280d065be21d3e683ec28",
   "cas": [
     {
       "cas": "Virement au gérant dont le motif d'en face imprime deux mois, le premier sans année (« frais <mois1> <mois2> <année> »), et note de deux mois rangée mais à prouver (aucune ligne lue, total imprimé non lu), nom au préfixe du premier mois.",
@@ -35,7 +35,7 @@
     {
       "cas": "Virement km dont le motif d'en face imprime le mois en chiffres « frais km MMAA ».",
       "conforme": true,
-      "resultat": "tests/fci-32-frais-1.test.js « C7 » : « frais km MMAA » → mois lu, forme relevé de km ; ligne à motif « REF: frais km MMAA » : raison de lecture du relevé à prouver (taux au km illisible …), plus jamais « mois de la note non imprimé », preuve null."
+      "resultat": "tests/fci-32-frais-1.test.js « C7 » : « frais km MMAA » → mois lu, forme relevé de km ; ligne à motif « REF: frais km MMAA » : raison de lecture du relevé à prouver (taux au km illisible …), plus jamais « mois de la note non imprimé », preuve null. Relecture (MOYEN 2) : le mois d'un relevé de km à prouver vient seulement de son nom (mois imprimés en en-tête pour une note), jamais du mois de son premier trajet : test inventé « Relecture MOYEN 2 » (premier trajet le mois d'avant : la ligne km de ce mois garde « aucun document du mois rangé »). Essai en lecture seule sur les 8 relevés km de l'exercice rangés en base : mois rendus par fraisControles identiques avant et après la correction (premier trajet au mois du nom pour les 8), donc aucune raison de ligne km changée."
     },
     {
       "cas": "Six virements km dont le motif lu en face imprime « km » (mois en lettres ou MMAA), aucun relevé km relié.",
@@ -80,7 +80,7 @@
     {
       "cas": "Document à prouver au nom « AAAA-MM - Déplacements <mois A> <année> - <entité>.docx » dont l'en-tête imprime <mois B> (contrôle « mois du nom différent »).",
       "conforme": true,
-      "resultat": "tests/fci-32-frais-1.test.js « C16 » : fraisControles du document à prouver « AAAA-MM - Déplacements <A> » à en-tête <B> : mois [A, B] et contrôle « mois du nom du fichier différent du mois imprimé » ; ligne A : raison de lecture avec ce contrôle ; ligne B reliée au document contrôlé : « … reliée au centime … ; autre document du mois à prouver »."
+      "resultat": "tests/fci-32-frais-1.test.js « C16 » : fraisControles du document à prouver « AAAA-MM - Déplacements <A> » à en-tête <B> : mois [A, B] et contrôle « mois du nom du fichier différent du mois imprimé » ; ligne A : raison de lecture avec ce contrôle ; ligne B reliée au document contrôlé : « … reliée au centime … ; autre document du mois à prouver ». Inchangé après la correction de la relecture (MOYEN 2) : seuls les mois imprimés d'en-tête sont réunis."
     },
     {
       "cas": "Note au nom « AAAA-MM - Note de frais <mois> <année> - <entité> » dont le mot du mois diffère du préfixe AAAA-MM, en-tête au mois du mot.",
