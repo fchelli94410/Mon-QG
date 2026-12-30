@@ -71,6 +71,13 @@ export function plafond({ chemin, dire = console.log, sortir = (code) => process
       enVol++;
       ecrire();
     },
+    /** lot pj-gardees-1 : un appel facultatif qui rapporte ces octets tient-il, une place d'appel restant gardée pour la suite du passage ? Sans fichier
+     * d'accord (PC, essais) : toujours. @param {number} [octets] */
+    permet(octets = 0) { return !chemin || !a || Math.max(a.hebergement + octets, a.base) + (enVol + 2) * a.appel <= a.accorde; },
+    /** Mo pris et accordés, pour le journal ; null = aucune mesure */
+    dit() { return !chemin || !a ? null : `${mo(Math.max(a.hebergement, a.base))} Mo pris sur ${mo(a.accorde)}`; },
+    /** place d'une pièce facultative dans un passage entier, en octets */
+    piecePlusGrosse() { return !chemin || !a ? Infinity : a.accorde - 2 * a.appel; },
     /** @param {{ mesure: number | null, statut?: number, erreur?: any, hebergement: number }} o hebergement : total de ce programme */
     rendre({ mesure, statut, erreur, hebergement }) {
       if (!a) return;

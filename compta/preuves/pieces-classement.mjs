@@ -19,7 +19,8 @@ export const JUGE_PIECES = JSON.parse(readFileSync(new URL('../../config/pieces-
 const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
 const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
 const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
-const PJ_MAX_KO = 30 * 1024;
+const PJ_MAX_KO = 30 * 1024, SHA256 = /^[0-9a-f]{64}$/;
+const LOT_MEMOIRE = 50; // clés de la mémoire du robot par lot, étape des pièces jointes
 const PARALLELE = 3; // téléchargements à la fois (mesuré : 3 sur Vercel gratuit, skill fabrication-appli)
 const SUITES_MAX = 6; // reprises d'une fouille coupée par le temps du serveur (lot robot-cache-2) ; au-delà : cause « temps », refaite au passage suivant
 const PAQUET = 60; // pièces des biens par paquet : lues, rangées (piecesrobot) puis notées en mémoire, avant le paquet suivant
@@ -34,12 +35,25 @@ export async function enParallele(xs, n, fn) {
   return out;
 }
 
+/** lot pj-gardees-1 : raison d'une pièce jointe laissée au passage suivant ; passagère : la ligne n'est jamais « aucune pièce » */
+export const PLACE = 'place du passage';
 /**
- * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
- *   versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
+ * Lot pj-gardees-1 : la place du passage (plafond.js) pour ce qui peut attendre. À partir de debut() (étape des pièces jointes), la mémoire du
+ * robot n'est plus lue en base quand la place manque : null, comme un appel en erreur ; les écritures passent toujours.
+ * @param {{ appel: (q: string, corps?: any, seul?: boolean) => Promise<any>, place: { permet: (octets: number) => boolean, dit: () => string | null, piecePlusGrosse: () => number } }} o
+ */
+export function placeFacultative({ appel, place }) {
+  let depuis = false;
+  return { ...place, debut() { depuis = true; }, appelMemoire: (/** @type {string} */ q, /** @type {any} */ corps) => (depuis && corps?.mode === 'lire' && !place.permet(0) ? Promise.resolve(null) : appel(q, corps)) };
+}
+const SANS_LIMITE = { permet: () => true, dit: () => null, piecePlusGrosse: () => Infinity, debut() {} };
+
+/**
+ * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any, seul?: boolean) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
+ *   place?: { permet: (octets: number) => boolean, dit: () => string | null, piecePlusGrosse: () => number, debut: () => void }, versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
  *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number, recherche?: { essai?: number, pauses?: number[] } } }} o
  */
-export async function etapePieces({ an, attendues, inter, appel, cache, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
+export async function etapePieces({ an, attendues, inter, appel, cache, place = SANS_LIMITE, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
   const D = { liste: 180000, part: 60000, mails: 150000, pj: 90000, ...delais };
   const course = (/** @type {Promise<any>} */ p, /** @type {number} */ ms, /** @type {any} */ sinon) => Promise.race([p, new Promise((ok) => { const t = setTimeout(() => ok(sinon), ms); t.unref?.(); })]).catch((e) => ({ ...sinon, erreur: sinon.erreur || e.message }));
   const bilan = (/** @type {string} */ etape, /** @type {number} */ t0, /** @type {Record<string, number>} */ c) => log(`bilan ${etape} : ${Math.round((horloge() - t0) / 1000)} s, ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(', ')}`);
@@ -247,45 +261,84 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
 
   // pièces jointes des mails : PDF et scans (OCR), images (OCR), tableurs, documents, zip, mails joints ; une pièce lue une fois
   // (même contenu, même version de lecture) n'est jamais relue
+  // lot pj-gardees-1 : rangée dès qu'elle est lue ; même pièce à plusieurs mails : reconnue à son empreinte, jamais reprise ; place du passage
+  // presque prise : le reste attend le passage suivant, celui-ci va au bout
   t0 = horloge();
-  const cj = { listees: 0, enBase: 0, telechargees: 0, relues: 0 };
-  const tous = [...bruts.values()].filter((x) => x.completSiLues === true && Array.isArray(x.aLire)).flatMap((x) => x.aLire);
-  await cache.precharger('pj', tous.map(clePJ));
-  await cache.precharger('lecture', tous.map((a) => { const m = cache.obtenir('pj', clePJ(a)); return m ? cleLecture('pj', m.sha, String(a.ext || '')) : null; }).filter((/** @type {string|null} */ c) => c !== null));
+  place.debut();
+  const cj = { listees: 0, enBase: 0, telechargees: 0, relues: 0, reconnues: 0 };
+  const tous = [...new Map([...bruts.values()].filter((x) => x.completSiLues === true && Array.isArray(x.aLire)).flatMap((x) => x.aLire).map((a) => [clePJ(a), a])).values()];
+  /** @type {Set<string>} */ const nonChargees = new Set();
+  /** lit la mémoire par petits lots ; une clé pas lue (place, erreur) est « non chargée », jamais « absente » @param {string} genre @param {string[]} cles */
+  const charger = async (genre, cles) => {
+    for (let i = 0; i < cles.length; i += LOT_MEMOIRE) {
+      const lot = cles.slice(i, i + LOT_MEMOIRE), avant = cache.compte.erreurs;
+      await cache.precharger(genre, lot);
+      if (cache.compte.erreurs > avant) for (const c of lot) if (cache.obtenir(genre, c) === null) nonChargees.add(`${genre}:${c}`);
+    }
+  };
+  await charger('pj', tous.map(clePJ));
+  const lectureDe = (/** @type {any} */ a, /** @type {string} */ sha) => cleLecture('pj', sha, String(a.ext || ''));
+  await charger('lecture', tous.map((a) => { const m = cache.obtenir('pj', clePJ(a)); return m ? lectureDe(a, m.sha) : null; }).filter((/** @type {string|null} */ c) => c !== null));
+  // même taille et même extension qu'une pièce déjà connue : peut-être la même, son empreinte est demandée avant son contenu
+  const allure = (/** @type {any} */ a) => `${a.ko}|${a.ext}`;
+  const connues = new Set(tous.filter((a) => cache.obtenir('pj', clePJ(a))).map(allure));
+  const octetsDe = (/** @type {any} */ a) => Number(a.ko) * 1024 * 4 / 3; // base64
+  /** @type {Map<string, any>} */ const reportees = new Map();
   /** pièce jointe d'un mail, réunie depuis ses parts et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) */
   const telechargerPJ = async (/** @type {any} */ a) => {
     if (!(a.ko < PJ_MAX_KO)) return { erreur: 'pièce jointe trop lourde' };
+    const total = octetsDe(a);
+    let pris = 0;
     /** @type {Buffer[]} */ const parts = [];
     let empreinte = '', n = 1;
     for (let i = 0; i < n; i++) {
-      const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`), D.pj, { ok: false, erreur: 'délai du robot' });
+      if (!place.permet(Math.max(0, total - pris))) return { erreur: PLACE };
+      const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`, undefined, true), D.pj, { ok: false, erreur: 'délai du robot' });
       if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur : `pièce jointe injoignable (${((x) => (x ? x[1] || x[2] : ''))(/(?:Outlook|HTTP) ([1-5]\d\d)\b|\(([1-5]\d\d)\)/.exec(String(q.erreur || ''))) || (/délai|time|abort/i.test(String(q.erreur || '')) ? 'délai' : 'autre')})` };
       if (empreinte && q.empreinte !== empreinte) return { erreur: 'pièce jointe injoignable' };
       empreinte = String(q.empreinte); n = Number(q.parties) || 1;
-      parts.push(Buffer.from(q.contenu, 'base64'));
+      parts.push(Buffer.from(q.contenu, 'base64')); pris += q.contenu.length;
     }
     const o = Buffer.concat(parts);
     return sha256(o) === empreinte ? { octets: o, sha: empreinte } : { erreur: 'pièce jointe injoignable' };
   };
-  let notees = 0;
   const montantDe = new Map(attendues.map((a) => [a.id, Math.abs(a.montant)]));
   const cachePJ = await jugerPiecesJointes([...bruts.values()], montantDe, async (a) => {
     cj.listees++;
-    const k = clePJ(a), m = cache.obtenir('pj', k);
-    const deja = m ? cache.lecture(cleLecture('pj', m.sha, String(a.ext || '')), versions.lecture) : null;
-    if (deja) { cj.enBase++; return { textes: deja.textes, complet: deja.complet, causes: deja.causes }; }
+    const k = clePJ(a), nonLue = (/** @type {string} */ cause) => ({ textes: [], complet: false, causes: [cause] }); // passagère : jamais rangée
+    const enBase = (/** @type {string} */ sha) => cache.lecture(lectureDe(a, sha), versions.lecture);
+    const rendre = (/** @type {any} */ l) => ({ textes: l.textes, complet: l.complet, causes: l.causes });
+    const reporter = () => { reportees.set(k, a); return nonLue(PLACE); };
+    let sha = cache.obtenir('pj', k)?.sha ?? null;
+    if (!sha && nonChargees.has(`pj:${k}`)) return reporter();
+    if (!sha && connues.has(allure(a)) && place.permet(0)) {
+      const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=0&empreinte=1`, undefined, true), D.pj, { ok: false });
+      if (q.ok && SHA256.test(String(q.empreinte))) {
+        sha = String(q.empreinte); cache.noter('pj', k, { sha });
+        await charger('lecture', [lectureDe(a, sha)]);
+        if (enBase(sha)) { cj.reconnues++; await cache.vider(); return rendre(enBase(sha)); }
+      }
+    }
+    if (sha) {
+      if (enBase(sha)) { cj.enBase++; return rendre(enBase(sha)); }
+      if (nonChargees.has(`lecture:${lectureDe(a, sha)}`)) return reporter();
+    }
     const t = await telechargerPJ(a);
-    if (!t.octets) return { textes: [], complet: false, causes: [String(t.erreur)] }; // passagère : jamais rangée
+    if (!t.octets) return t.erreur === PLACE ? reporter() : nonLue(String(t.erreur));
     cj.telechargees++;
-    await cache.precharger('lecture', [cleLecture('pj', t.sha, String(a.ext || ''))]);
-    let lec = cache.lecture(cleLecture('pj', t.sha, String(a.ext || '')), versions.lecture);
-    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, ...(versions.texte ? { vt: versions.texte } : {}), textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', cleLecture('pj', t.sha, String(a.ext || '')), lec); cj.relues++; }
-    if (!m) cache.noter('pj', k, { sha: t.sha });
-    if (++notees % 50 === 0) await cache.vider(); // un passage coupé garde ce qu'il a lu
-    return { textes: lec.textes, complet: lec.complet, causes: lec.causes };
+    await charger('lecture', [lectureDe(a, t.sha)]);
+    let lec = enBase(t.sha);
+    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, ...(versions.texte ? { vt: versions.texte } : {}), textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', lectureDe(a, t.sha), lec); cj.relues++; }
+    if (t.sha !== sha) cache.noter('pj', k, { sha: t.sha });
+    connues.add(allure(a));
+    await cache.vider(); // un passage coupé garde tout ce qu'il a lu
+    return rendre(lec);
   }, () => false, new Map(), montantsDuMail);
   await cache.vider();
-  bilan('pièces jointes des mails', t0, { listées: cj.listees, 'déjà en base': cj.enBase, téléchargées: cj.telechargees, relues: cj.relues });
+  bilan('pièces jointes des mails', t0, { listées: cj.listees, 'déjà en base': cj.enBase, téléchargées: cj.telechargees, relues: cj.relues, reconnues: cj.reconnues });
+  const attendent = [...reportees.values()], grosses = attendent.filter((a) => octetsDe(a) > place.piecePlusGrosse());
+  if (attendent.length) log(`pièces jointes pas encore lues, faute de place dans ce passage : ${attendent.length} (${Math.ceil(attendent.reduce((n, a) => n + Number(a.ko) / 1024, 0))} Mo), dont trop lourdes pour un passage : ${grosses.length} ; leurs lignes restent à prouver, suite au passage suivant`);
+  if (place.dit()) log(`place après les pièces jointes : ${place.dit()}`);
   const pjLues = [...cachePJ.values()];
   /** @type {Record<string, number>} */ const causesPJ = {};
   for (const lu of pjLues) for (const c of new Set(lu.causes)) causesPJ[c] = (causesPJ[c] || 0) + 1;
