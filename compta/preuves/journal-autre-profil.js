@@ -5,12 +5,15 @@
 //  - un séjour est prouvé si son document est sans doute ET si son versement entier est UN crédit de banque, au centime ; sinon à prouver ;
 //  - un séjour commencé avant le 1er janvier est partagé par nuits (lmnp-sejours-a-cheval, lot sejours-nuits-1) : la part d'avant est dans
 //    « nuits_avant » et reste au compte de la plateforme ; sans partage possible, il est écrit en entier, à prouver ;
+//  - date de papier (lot dates-autre-profil-1) : Airbnb = colonne « Date » du fait de l'export, bornée par dateAirbnb ; Booking = récapitulatif
+//    sans date d'émission imprimée : aucune (jamais la date du paiement, le départ ni la fin du mois) ;
 //  - ce qui n'est pas écrit est dans « ecartees » avec sa raison. Fonctions pures, montants en centimes. Cas : docs/lancements/LOT-arles-brut-1.json.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
 import { entreeAutreProfil, exportTropTot, lignesVersements, loyerPercu, versementsDe } from '../faits/taxe-releves.js';
-import { compteLoyer, motifDe } from './journal-plateformes.js';
+import { compteLoyer, dateAirbnb, motifDe } from './journal-plateformes.js';
+import { dateLue } from './piece-ecriture.js';
 import { versementsAirbnb } from './versements-airbnb.js';
 import { horsSejours, versementsBooking } from './versements-abritel-booking.js';
 import { dateOk } from './ligne-fec.js';
@@ -19,7 +22,7 @@ import { PART_AVANT, partAvant } from './partage-nuits.js';
 const req = createRequire(import.meta.url);
 const AIRBNB = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'airbnb'), TAXE = req('../../config/taxe-tva.json').taxeSejour;
 const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
-export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-5';
+export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-6'; // lot dates-autre-profil-1 : date de papier des lignes Airbnb (6)
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
@@ -87,10 +90,10 @@ function familles(b, autre, e) {
   const { entree } = entreeAutreProfil(b, autre, ctx), principal = Array.isArray(e.airbnbPrincipal) ? versementsAirbnb(e.airbnbPrincipal, config.lecture.devise) : null, compte = compteLoyer(b.id, e.biensConnus);
   const possible = (/** @type {string[]} */ regles) => e.classement.filter((/** @type {any} */ l) => l && regles.includes(l.regle) && l.montant > 0 && (!l.bien || memeBien(l.bien, b.id)));
   const sure = (/** @type {any} */ l) => l && l.statut === 'classee' && l.journal_ok === true && /#0$/.test(String(l.id)) && l.montant > 0 && dateOk(l.date);
-  const a = versementsAirbnb(entree.tous, config.lecture.devise), siennes = versementsDe(ctx, b.id), k = versementsBooking(lignesVersements(siennes), booking, config.lecture.devise, horsSejours(siennes));
+  const faitsA = new Map(entree.tous), a = versementsAirbnb(entree.tous, config.lecture.devise), siennes = versementsDe(ctx, b.id), k = versementsBooking(lignesVersements(siennes), booking, config.lecture.devise, horsSejours(siennes));
   const plateformes = [
-    { pf: 'airbnb', nom: autre.nom, compte: e.comptes.airbnb, delai: AIRBNB.banque.apresJours, ...a, rivaux: principal && [...a.versements, ...principal.versements], pris: new Set((principal ? principal.lignes : []).map((x) => x.code)), tous: possible([autre.regle]), credits: possible([autre.regle]).filter(sure) },
-    { pf: 'booking', nom: 'booking', compte: e.comptes['booking-saint-maurice'], delai: booking.delaiBanque, ...k, rivaux: k.versements, pris: new Set(), tous: possible(booking.reglesBanque), credits: possible(booking.reglesBanque).filter((/** @type {any} */ l) => sure(l) && l.bien) }
+    { pf: 'airbnb', datePapier: (/** @type {any} */ l) => dateAirbnb(faitsA.get(l.cle)), nom: autre.nom, compte: e.comptes.airbnb, delai: AIRBNB.banque.apresJours, ...a, rivaux: principal && [...a.versements, ...principal.versements], pris: new Set((principal ? principal.lignes : []).map((x) => x.code)), tous: possible([autre.regle]), credits: possible([autre.regle]).filter(sure) },
+    { pf: 'booking', datePapier: () => null, nom: 'booking', compte: e.comptes['booking-saint-maurice'], delai: booking.delaiBanque, ...k, rivaux: k.versements, pris: new Set(), tous: possible(booking.reglesBanque), credits: possible(booking.reglesBanque).filter((/** @type {any} */ l) => sure(l) && l.bien) }
   ];
   return plateformes.map((p) => {
     const f = neuve(p.pf), od = /** @type {any[]} */ ([]), ecartees = /** @type {any[]} */ ([]), ecrits = /** @type {string[]} */ ([]);
@@ -114,7 +117,7 @@ function familles(b, autre, e) {
       doutes.forEach(incomplet);
       const etat = (/** @type {string[]} */ r) => ({ statut: r.length ? 'a-prouver' : 'reliee', raison: r.join(' ; ') || null }), duCompte = avant ? [...doutes, PART_AVANT] : doutes;
       const jambe = (/** @type {string} */ c, /** @type {number} */ m, r = doutes) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...etat(r) });
-      od.push({ journal: PG.code, journalLib: PG.lib, date: l.fin, piece: String(l.code || l.cle), source: `autre-profil|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}`, statut: etat(duCompte).statut,
+      od.push({ journal: PG.code, journalLib: PG.lib, date: l.fin, ...dateLue(p.datePapier(l)), piece: String(l.code || l.cle), source: `autre-profil|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}`, statut: etat(duCompte).statut,
         lignes: [jambe(p.compte, net, duCompte), jambe(String(COMMISSION.compte), brut - net), jambe(/** @type {string} */ (compte), -brut)].filter((y) => y.debit || y.credit) });
       f.ecrites += 1; f.brut_ecrit += brut; ecrits.push(`${p.pf}|${l.code}`);
       if (!duCompte.length) f.prouvees += 1;

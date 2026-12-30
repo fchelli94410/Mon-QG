@@ -7,7 +7,7 @@
 import { VERSION_GERANT } from '../faits/gerant.js';
 import { DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { finDeMois } from './journal-plateformes.js';
-import { pieceDite, placeDuFait } from './piece-ecriture.js';
+import { dateDuPapier, pieceDite, placeDuFait } from './piece-ecriture.js';
 
 export const PART = 'part des lots hors location meublée, lue sur le récapitulatif du gérant';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -68,7 +68,7 @@ export function partsAutresLots(e) {
     if (!part) continue;
     const raisons = [PART, ...(ref ? [] : [DOCUMENT_INCONNU])];
     const jambe = (/** @type {string} */ compte, /** @type {number} */ s) => ({ compte, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'a-prouver', raison: raisons.join(' ; '), causes: causesDe(raisons, u.id) });
-    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: pieceDite(ref, 'Récapitulatif du gérant', m.periode, e.bien), piece_ref: ref, source: m.part, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
+    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, ...dateDuPapier(ref, v.docs, e.textes, m.periode), piece: pieceDite(ref, 'Récapitulatif du gérant', m.periode, e.bien), piece_ref: ref, source: m.part, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
     resume.ecrites += 1; resume.montant += part;
   }
   const pris = new Set(mois.map((/** @type {any} */ m) => m.virement).filter(Boolean));

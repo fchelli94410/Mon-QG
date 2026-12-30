@@ -20,7 +20,7 @@ import { RESERVE_OUVERTURE, ouvertureGerant, ouvertureRegleeAvant } from './jour
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
-import { empreintesDocs, nomDuBien, pieceDite, placeDuFait } from './piece-ecriture.js';
+import { dateDuPapier, empreintesDocs, nomDuBien, pieceDite, placeDuFait } from './piece-ecriture.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
@@ -28,7 +28,7 @@ const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../confi
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
 // lot d6-gerant-havre-1 : compte d'attente, une seule source (le réglage) ; l'appelant le passe pour l'activer
 const ATTENTE = req('../../config/journal-entites.json').lmnp.attente;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-15'; // lot soldes-tiers-1 : fait « ouverture_reglee_avant » (15) ; lot intermediaires-papier-1 : fait « ouverture_reprise » ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-16'; // lot dates-papiers-2 : date imprimée du papier (16) ; lot soldes-tiers-1 : fait « ouverture_reglee_avant » (15) ; lot intermediaires-papier-1 : fait « ouverture_reprise » ; lot d6-ouverture-havre-2 : pièce de l'ouverture au niveau du document ; lot d6-ouverture-havre-1 : ouverture du 467 au 1er janvier ; lot d6-gerant-havre-1 : lignes de nature non lue au compte d'attente
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -216,7 +216,7 @@ function famille(id, e) {
     const ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = [VIR, ...reserves, partPrivee ? 'part privée à répartir' : '', ref ? '' : DOCUMENT_INCONNU].filter(Boolean);
     const x = { statut: 'a-prouver', raison: raisons.join(' ; ') };
     const jambe = (/** @type {string} */ c, /** @type {number} */ s) => ({ compte: c, debit: Math.max(s, 0), credit: Math.max(-s, 0), ...x, causes: causesDe(raisons, l.fait) });
-    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), piece_ref: ref, source: `gerant|${an}|${l.fait}`, lib: `Compte rendu du gérant ${l.periode} : ${quoi}`, statut: 'a-prouver', lignes: [jambe(e.comptes[id], m), jambe(contre, -m)] });
+    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), ...dateDuPapier(ref, v.docs, e.textes, l.periode), piece_ref: ref, source: `gerant|${an}|${l.fait}`, lib: `Compte rendu du gérant ${l.periode} : ${quoi}`, statut: 'a-prouver', lignes: [jambe(e.comptes[id], m), jambe(contre, -m)] });
     f.net_ecrit += m; aStatuer.push({ o: od[od.length - 1], l, m, quoi, reserves });
   };
 
@@ -312,7 +312,7 @@ function famille(id, e) {
     const l = c.l, ref = placeDuFait(l.fait, l.montant, v.docs, e.textes), raisons = [c.e.raison, VIR, ref ? '' : DOCUMENT_INCONNU].filter(Boolean), x = { statut: 'a-prouver', raison: raisons.join(' ; ') };
     const jambe = (/** @type {string} */ k, /** @type {number} */ s) => ({ compte: k, debit: Math.max(s, 0), credit: Math.max(-s, 0), ...x, causes: causesDe(raisons, l.fait) });
     const jour = finDeMois(l.periode), lib = `Compte rendu du gérant ${l.periode} : en attente de la pièce`;
-    od.push({ journal: PG.code, journalLib: PG.lib, date: jour, piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), piece_ref: ref, source: `gerant|${an}|${l.fait}`,
+    od.push({ journal: PG.code, journalLib: PG.lib, date: jour, piece: pieceDite(ref, 'Compte rendu du gérant', l.periode, nomDuBien(biens, f.biens[0])), ...dateDuPapier(ref, v.docs, e.textes, l.periode), piece_ref: ref, source: `gerant|${an}|${l.fait}`,
       lib, statut: 'a-prouver', attente_gerant: id, lignes: [jambe(e.comptes[id], m), jambe(att, -m)] });
   }
   if (attente.length) { incomplet(EN_ATTENTE); f.causes.push('lignes du compte rendu au compte d\'attente, nature à lire sur la pièce'); }
@@ -358,7 +358,7 @@ function famille(id, e) {
     // lot d6-ouverture-havre-1 : solde précédent de janvier ouvert au 467 contre le compte de l'exploitant, seulement s'il est prouvé (lmnp-gerant-ouverture-passage)
     const ouv = !anouveaux && s.debut ? ouvertureGerant({ an, id, compte: e.comptes[id], exploitant: e.exploitant, janvier: parMois.get(`${an}-01`) || [], debuts: s.debuts, ouvertures: Array.isArray(e.ouvertures) ? e.ouvertures : null, relies,
       estOuverture: (l) => l.classe === 'report' || (l.classe === 'compte' && COMPTE.ouverture.test(libelle(l))), place: (l) => (cle(l) ? placeDuFait(l.fait, l.montant, v.docs, e.textes) : null),
-      piece: (ref) => pieceDite(ref, 'Compte rendu du gérant', `${an}-01`, nomDuBien(biens, f.biens[0])), journal: PG.code, journalLib: PG.lib }) : null;
+      dater: (ref) => dateDuPapier(ref, v.docs, e.textes, `${an}-01`), piece: (ref) => pieceDite(ref, 'Compte rendu du gérant', `${an}-01`, nomDuBien(biens, f.biens[0])), journal: PG.code, journalLib: PG.lib }) : null;
     if (ouv && ouv.od) od.push(ouv.od);
     const repris = anouveaux || !!(ouv && ouv.od); // ouverture reprise : par les à-nouveaux, ou par l'écriture d'ouverture
     if (ouv && ouv.od) f.ouverture_reprise = true; // lot intermediaires-papier-1 : l'attendu garde son test d'à-nouveaux (une ligne suffit), le fait rangé est strict
