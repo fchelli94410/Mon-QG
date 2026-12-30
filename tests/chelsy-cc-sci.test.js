@@ -190,9 +190,9 @@ const q = (/** @type {any} */ o = {}) => quotesPartsLues({ an: 2030, comptes: { 
 // lot chelsy-qp-prouve-1 : cc-11 retiré (la jambe d'une quote-part lue au relevé n'a plus la raison « paiement ou décision » : elle est prouvée,
 // règle chelsy-qp-sci-cc-releve ; ses cas « sinon raison actuelle » sont repris par tests/chelsy-qp-prouve.test.js qpp-3, qpp-5 et qpp-6)
 
-test('cc-12 : liasse : liste version liasse-attente-9 (P-QP-PAIEMENT et C-QP-RELEVE-CC retirés, lot chelsy-qp-prouve-1) ; raison famille 10 bloquante ; versions du lot', () => {
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
-  assert.equal(VERSION_JOURNAL, 'journal-12'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
+test('cc-12 : liasse : liste version liasse-attente-11 (9 : P-QP-PAIEMENT et C-QP-RELEVE-CC retirés, lot chelsy-qp-prouve-1 ; 11 : lot liasse-attente-cases-3) ; raison famille 10 bloquante ; versions du lot', () => {
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-11');
+  assert.equal(VERSION_JOURNAL, 'journal-12'); assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-45');
   assert.ok(!LIASSE_ATTENTE.papiers.some((p) => p.id === 'P-QP-PAIEMENT'));
   assert.ok(!LIASSE_ATTENTE.contextes.some((c) => c.id === 'C-QP-RELEVE-CC'));
   assert.equal(q().od[0].statut, 'prouve');

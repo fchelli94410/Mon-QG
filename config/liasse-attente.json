@@ -1,7 +1,7 @@
 {
-  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction. Lot liasse-attente-cases-1 (28/12/2026), version liasse-attente-3 : papiers des cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D ; chaque raison du réglage a deux segments (explication, puis « à lire : ») et les deux sont des motifs du même papier, ancrés sur le texte exact. Lot liasse-attente-cases-2 (28/12/2026, fiche docs/lancements/LOT-liasse-attente-cases-2.json), version liasse-attente-4 : huit papiers (P-REGIME-ZONE, P-JEI, P-OUTREMER, P-TONNAGE, P-BREVETS, P-SIIC, P-39DECIES, P-TRANSFERT-DEFICITS), chacun avec son alternative négative (déclaration du dirigeant, grand livre, Kbis à jour) et son article du CGI dans son texte « papier » ; contextes liés (textes exacts + papiers permis) : un tel segment ne bloque pas seulement si un de ses papiers permis est sur la même case, il ne compte jamais comme papier. Aucun papier P-ECHEANCIER (2033-A 195 et 197 restent bloquantes, lecteur liasse-lecture-echeances). Lot chelsy-notaire-ordre-2 (28/12/2026, fiche docs/lancements/LOT-chelsy-notaire-ordre-2.json), version liasse-attente-5 : papier P-QP-CONTREPARTIE (contrepartie d'une quote-part de SCI au compte courant décidé, motif ancré sur la constante exacte) et contexte lié C-QP-CONTREPARTIE (les trois autres segments fixes de RAISON_QP_CONTREPARTIE) ; la preuve du PV qui suit dans la raison des écritures QP reste hors liste, donc bloquante. Lot chelsy-qp-preuve-pv-1 (28/12/2026, fiche docs/lancements/LOT-chelsy-qp-preuve-pv-1.json), version liasse-attente-6 : contexte lié C-QP-PREUVE-PV, reconnu par le reconnaisseur nommé « preuve-pv-sci » (compta/faits/liasse-etape38.js › RECONNAISSEURS, qui reconstruit le segment par od-fin.js › segmentPreuvePv ; aucune regex ici) et valant seulement avec P-QP-CONTREPARTIE sur la même raison ; « réserve : … » et « limite de la lecture : … » restent hors liste, donc bloquants. Lot chelsy-cc-sci-3 (29/12/2026, fiche docs/lancements/LOT-chelsy-cc-sci-3.json, avis M1 et M4), version liasse-attente-8 : papier P-QP-PAIEMENT (quote-part dont l'inscription est lue au relevé du compte courant chez la SCI : il manque le paiement, qui peut ne jamais exister, ou une décision de l'utilisateur), contexte lié C-QP-RELEVE-CC reconnu par « releve-cc-sci » (papiers permis : P-QP-PAIEMENT seul) ; papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV élargis à P-QP-PAIEMENT ; la raison nouvelle des lignes de banque famille 10 reste hors liste, donc bloquante. Lot chelsy-qp-prouve-1 (29/12/2026, fiche docs/lancements/LOT-chelsy-qp-prouve-1.json, règle chelsy-qp-sci-cc-releve), version liasse-attente-9 : papier P-QP-PAIEMENT et contexte C-QP-RELEVE-CC retirés (code mort : une quote-part dont l'inscription est lue au relevé du compte courant chez la SCI, égale à la quote-part imprimée du PV, est prouvée et sa raison ne porte plus de papier) ; papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV ramenés à P-QP-CONTREPARTIE.",
+  "_source": "Lot chelsy-c2-compteur (28/12/2026, fiche docs/lancements/LOT-chelsy-c2-compteur.json et son avis avant code M1 à M6). Règle 2 des 8 règles validées par Franck le 28/12/2026 : un papier manquant ne bloque la fin d'aucune étape, il est mis en attente et cherché plus tard. Liste FERMÉE et COMMUNE à toutes les sociétés (aucune clé par société) : une case « à prouver » est « en attente d'un papier » seulement si au moins un segment de sa raison est un papier ci-dessous et que tous les autres sont papier, contexte ou référence résolue en attente (règle du pire : bloquant > en attente > juste). Tout autre texte est bloquant. Chaque motif est ancré sur le segment entier produit par le code (source) ; le test tests/chelsy-c2-compteur.test.js rend chaque texte par la vraie constante ou la vraie fonction. Lot liasse-attente-cases-1 (28/12/2026), version liasse-attente-3 : papiers des cases 374, 378, 397, 398, 399, 690 à 693 et 780 du 2033-D ; chaque raison du réglage a deux segments (explication, puis « à lire : ») et les deux sont des motifs du même papier, ancrés sur le texte exact. Lot liasse-attente-cases-2 (28/12/2026, fiche docs/lancements/LOT-liasse-attente-cases-2.json), version liasse-attente-4 : huit papiers (P-REGIME-ZONE, P-JEI, P-OUTREMER, P-TONNAGE, P-BREVETS, P-SIIC, P-39DECIES, P-TRANSFERT-DEFICITS), chacun avec son alternative négative (déclaration du dirigeant, grand livre, Kbis à jour) et son article du CGI dans son texte « papier » ; contextes liés (textes exacts + papiers permis) : un tel segment ne bloque pas seulement si un de ses papiers permis est sur la même case, il ne compte jamais comme papier. Aucun papier P-ECHEANCIER (2033-A 195 et 197 restent bloquantes, lecteur liasse-lecture-echeances). Lot chelsy-notaire-ordre-2 (28/12/2026, fiche docs/lancements/LOT-chelsy-notaire-ordre-2.json), version liasse-attente-5 : papier P-QP-CONTREPARTIE (contrepartie d'une quote-part de SCI au compte courant décidé, motif ancré sur la constante exacte) et contexte lié C-QP-CONTREPARTIE (les trois autres segments fixes de RAISON_QP_CONTREPARTIE) ; la preuve du PV qui suit dans la raison des écritures QP reste hors liste, donc bloquante. Lot chelsy-qp-preuve-pv-1 (28/12/2026, fiche docs/lancements/LOT-chelsy-qp-preuve-pv-1.json), version liasse-attente-6 : contexte lié C-QP-PREUVE-PV, reconnu par le reconnaisseur nommé « preuve-pv-sci » (compta/faits/liasse-etape38.js › RECONNAISSEURS, qui reconstruit le segment par od-fin.js › segmentPreuvePv ; aucune regex ici) et valant seulement avec P-QP-CONTREPARTIE sur la même raison ; « réserve : … » et « limite de la lecture : … » restent hors liste, donc bloquants. Lot chelsy-cc-sci-3 (29/12/2026, fiche docs/lancements/LOT-chelsy-cc-sci-3.json, avis M1 et M4), version liasse-attente-8 : papier P-QP-PAIEMENT (quote-part dont l'inscription est lue au relevé du compte courant chez la SCI : il manque le paiement, qui peut ne jamais exister, ou une décision de l'utilisateur), contexte lié C-QP-RELEVE-CC reconnu par « releve-cc-sci » (papiers permis : P-QP-PAIEMENT seul) ; papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV élargis à P-QP-PAIEMENT ; la raison nouvelle des lignes de banque famille 10 reste hors liste, donc bloquante. Lot chelsy-qp-prouve-1 (29/12/2026, fiche docs/lancements/LOT-chelsy-qp-prouve-1.json, règle chelsy-qp-sci-cc-releve), version liasse-attente-9 : papier P-QP-PAIEMENT et contexte C-QP-RELEVE-CC retirés (code mort : une quote-part dont l'inscription est lue au relevé du compte courant chez la SCI, égale à la quote-part imprimée du PV, est prouvée et sa raison ne porte plus de papier) ; papiers permis de C-QP-CONTREPARTIE et C-QP-PREUVE-PV ramenés à P-QP-CONTREPARTIE. Lot liasse-attente-cases-3 (30/12/2026, fiche docs/lancements/LOT-liasse-attente-cases-3.json, avis MOYEN 1 à 3), version liasse-attente-11 (premier numéro jamais utilisé sur main, recette ni aucune branche ; liasse-attente-10 est porté par la chaîne FCI-78 / FCI-164) : dix papiers (P-PORTEFEUILLE, P-CREDIT-BAIL, P-IMMOS-VEHICULES, P-CI-OUTREMER, P-2033D-N1, P-CFE, P-DSN, P-GROUPE, P-PROD-IMMO, P-KBIS-A-JOUR) et P-PROVISIONS-ND élargi à la case 322, chacun avec son alternative négative et son texte officiel ; contextes liés C-COMPARAISON, C-OPC, C-CI-OUTREMER, C-2033D-N1, C-CVAE-CFE, C-CVAE-EFFECTIF, C-CVAE-GROUPE, C-CVAE-PROD-IMMO, C-CVAE-CESSATION ; P-PORTEFEUILLE permis dans C-SANS-MONTANT, P-CI-OUTREMER dans C-AUCUN-ECRIT. Aucun P-ECHEANCES ni P-AVIS-TAXES : 2033-A 195 et 197, 2033-B 324, 2033-E 133, 152, 137, 022, 117 et 2065 C2-autres19 restent bloquantes (deux motifs ou renvoi caché ; lot nommé « renvois-caches »).",
   "_exclues": "Bloquants (ni papier ni contexte) : RAISONS_TIERS.NON_LUE (M1 : réglage ou paramètre absent, aucune requête faite), ABSENT (contradiction entre deux pièces lues, ou nom non extrait : manque de lecture), AMBIGU, PARTIELLE, PLUSIEURS, CROISEES, AUTRE_COMPTA, QUALITE, ILLISIBLE, JOINT, aucune(n) (banque du tiers lue, aucune ligne : fait lu) ; tout autre détail R-HISTO (ouverture rangée, subdivision mouvementée, compte absent du FEC, FEC illisible, chaîne rompue, solde différent) ; « lot suivant », « lot C2-… », « aucune règle de compte », « à lire sur pièce », « classement possible en … (config alternatives) », « non jugé » hors motif complet ci-dessous, « imposition en N-1 non contrôlée (2033-B N-1 non lue) » ; FAIBLE gardé bloquant : quote-part de perte sans PV (« aucune écriture tant qu'aucun PV ne prouve la perte »), familles de banque 10, 12, 13 et 15 (« pièce à fournir : … ») ; statuts ecart, illisible, erreur-cabinet, repris-n-1 (case ou jambe) ; « PV non lu » sans parenthèse (jeu jur absent ou motif pv non réglé : rien n'a été cherché) et toute autre ligne PV de juridique.js (modèle inconnu, aucun fait lu, refus de lecture, exercice clos non lu, SIREN, date, assemblée hors exercice, signature non vue, deux PV ou plus) ; case citée par « dépend de » hors de la liste commune.",
-  "version": "liasse-attente-9",
+  "version": "liasse-attente-11",
   "papiers": [
     {
       "id": "P-FEC-HISTO",
@@ -103,9 +103,9 @@
     },
     {
       "id": "P-PROVISIONS-ND",
-      "papier": "pièce de chaque provision et charge à payer de l'exercice (nature et pourcentage des titres dépréciés)",
-      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|780 (lot liasse-cases-d-2) : segment d'explication et segment « à lire »",
-      "motifs": ["^provisions et charges à payer non déductibles \\(cadre I C, report à la ligne 322 du 2033-B\\)$", "^à lire : pièce de chaque provision et charge à payer de l'exercice et, pour une dépréciation de titres \\(296, 6866\\), leur nature et le pourcentage détenu \\(CGI art\\. 39-1-5°\\)$"]
+      "papier": "pièce de chaque provision et charge à payer de l'exercice (nature et pourcentage des titres dépréciés), ou déclaration du dirigeant qu'aucune provision ni dépréciation n'est dotée (CGI art. 39-1-5°, 39 A et 39 B)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-D|780 (lot liasse-cases-d-2) : segment d'explication et segment « à lire » ; lot liasse-attente-cases-3 : config/liasse_is.json › cadre_b › case 322 (règles derogatoire, provision), rendue par compta/faits/lignes-cadre-b.js › lignesCadreB (l.206), motif ancré sur les préfixes, « non admis » et les noms de règle exacts (test la3-2)",
+      "motifs": ["^provisions et charges à payer non déductibles \\(cadre I C, report à la ligne 322 du 2033-B\\)$", "^à lire : pièce de chaque provision et charge à payer de l'exercice et, pour une dépréciation de titres \\(296, 6866\\), leur nature et le pourcentage détenu \\(CGI art\\. 39-1-5°\\)$", "^cadre-b : aucun compte 145, 6872, 7872, 68, 14, 15, 29, 39, 49, 59 non admis au journal de l'appli ni au grand livre du cabinet \\(derogatoire, provision\\)$"]
     },
     {
       "id": "P-SOUSCRIPTION",
@@ -216,6 +216,66 @@
       "papier": "relevé du compte courant de la société chez la SCI (ou extrait de son grand livre) montrant l'inscription de la quote-part, ou paiement en banque de la quote-part",
       "source": "compta/faits/od-fin.js › PAPIER_QP_CONTREPARTIE (segment de RAISON_QP_CONTREPARTIE, écritures QP-<sci> au compte courant décidé) ; lot chelsy-notaire-ordre-2",
       "motifs": ["^à fournir : relevé du compte courant de la société chez la SCI \\(ou extrait de son grand livre\\) montrant l'inscription de la quote-part, ou paiement en banque de la quote-part$"]
+    },
+    {
+      "id": "P-PORTEFEUILLE",
+      "papier": "relevé de portefeuille à l'ouverture et à la clôture de l'exercice, ou conditions du dépôt à terme montrant qu'il ne s'agit pas d'un OPC, ou déclaration du dirigeant qu'aucune part ni action d'OPC n'est détenue (CGI art. 209-0 A)",
+      "source": "config/liasse_is.json › cadre_b › règle « ecart-opc » (dont 248), rendue par compta/faits/lignes-cadre-b.js › lignesCadreB sous deux formes seulement : « compte <n> du grand livre du cabinet, rangé en <n> au journal de l'appli (table de correspondance) » (l.176) et « compte <n> (journal de l'appli et grand livre du cabinet) » (l.169), sans « montant non calculé » ; tout autre segment (montants différents, compte d'un seul côté, écritures hors motif) reste bloquant ; lot liasse-attente-cases-3",
+      "motifs": ["^ecart-opc : compte \\d+ du grand livre du cabinet, rangé en \\d+(?:, \\d+)* au journal de l'appli \\(table de correspondance\\) : valeurs mobilières de placement ou titres immobilisés : parts ou actions d'OPC à identifier, écart de valeur liquidative entre l'ouverture et la clôture \\(CGI art\\. 209-0 A\\) non calculé$","^ecart-opc : compte \\d+ \\(journal de l'appli et grand livre du cabinet\\) : valeurs mobilières de placement ou titres immobilisés : parts ou actions d'OPC à identifier, écart de valeur liquidative entre l'ouverture et la clôture \\(CGI art\\. 209-0 A\\) non calculé$","^à lire : relevé de portefeuille$"]
+    },
+    {
+      "id": "P-CREDIT-BAIL",
+      "papier": "contrats de crédit-bail mobilier ou immobilier en cours ou levés dans l'exercice, ou déclaration du dirigeant qu'aucun contrat de crédit-bail n'a existé (CGI art. 239 sexies et 39-10)",
+      "source": "config/liasse_is.json › cadre_b › cases 251 (règles credit-bail-immobilier, entree-immeuble) et 249 (dont de 251, loyers-dispenses), rendues par compta/faits/lignes-cadre-b.js › lignesCadreB (l.206 case à zéro, l.193 dont à zéro) : « aucun compte … au journal de l'appli ni au grand livre du cabinet », absence lue, preuve de l'absence manquante ; motifs ancrés sur les préfixes et les noms de règle exacts (test liasse-attente-cases-3 › la3-2) ; lot liasse-attente-cases-3",
+      "motifs": ["^cadre-b : aucun compte 6125 au journal de l'appli ni au grand livre du cabinet$","^cadre-b : aucun compte 6125, 21 au journal de l'appli ni au grand livre du cabinet \\(credit-bail-immobilier, entree-immeuble\\)$"]
+    },
+    {
+      "id": "P-IMMOS-VEHICULES",
+      "papier": "registre des immobilisations et des amortissements et cartes grises des véhicules, ou grand livre de l'exercice (à-nouveaux compris) sans aucun compte d'immobilisation ni d'amortissement, ou déclaration du dirigeant qu'aucune immobilisation amortissable ni aucun véhicule n'est détenu (CGI art. 39-4 et 39-1-2°)",
+      "source": "config/liasse_is.json › cadre_b › case 318 (règles amortissement-vehicule, amortissement-autre), rendue par compta/faits/lignes-cadre-b.js › lignesCadreB (l.206) ; motif ancré sur les préfixes, « non admis » et les noms de règle exacts (test la3-2) ; lot liasse-attente-cases-3",
+      "motifs": ["^cadre-b : aucun compte 2182, 28182, 6811, 6812, 6871, 28 non admis au journal de l'appli ni au grand livre du cabinet \\(amortissement-vehicule, amortissement-autre\\)$"]
+    },
+    {
+      "id": "P-CI-OUTREMER",
+      "papier": "2065 rangée, cadre C4 à lire (lecteur 2065), avec son accusé de dépôt, ou déclaration du dirigeant qu'aucune option pour le crédit d'impôt outre-mer n'a été exercée (CGI art. 244 quater W)",
+      "source": "config/liasse-cadre-c.json › C4-outremer (raison fixe, sans montant d'origine), rendue par compta/faits/cadre-c.js ; la 2065 de la plaquette est rangée, son cadre C4 n'est pas lu : lot nommé « lecteur 2065 C2/C4 » (groupe G5) ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : déclaration de résultat déposée$"]
+    },
+    {
+      "id": "P-2033D-N1",
+      "papier": "plaquette de l'exercice précédent rangée, ligne 870 de la 2033-D à relire : lecteur à corriger ; ou, s'il s'agit du premier exercice, statuts et Kbis à jour, ou déclaration du dirigeant que l'exercice est le premier (CGI art. 209-I)",
+      "source": "compta/faits/deficits-entite.js l.65 (texte « ligne 870 … non lue, illisible ou absente », écrit seulement si la plaquette précédente est rangée et sans doute) et l.15 (PAPIER_982) ; le texte « plaquette de l'exercice précédent non rangée (…) » n'est pas couvert ; tâche « lecteur de la 2033-D de l'exercice précédent, ligne 870 » ; lot liasse-attente-cases-3",
+      "motifs": ["^ligne 870 de la 2033-D de l'exercice précédent non lue, illisible ou absente$","^à lire : 2033-D déposée de l'exercice précédent \\(ligne 870\\), ou statuts et K-bis s'il s'agit du premier exercice, ou 2058-B si l'exercice précédent était au régime normal$"]
+    },
+    {
+      "id": "P-CFE",
+      "papier": "avis de CFE de l'exercice, extrait Kbis (établissements) et statuts (exercice social), ou déclaration du dirigeant que l'entreprise n'est pas assujettie à la CVAE (CGI art. 1586 ter et 1447)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|020, 2033-E|024, 2033-E|160 (segment « à lire ») ; 2033-E|022 et 2033-E|117 (renvois cachés vers 106 et 137) hors de ce papier ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : avis de CFE de l'exercice, extrait Kbis \\(établissements\\), statuts, déclarations sociales \\(lieu de travail des salariés\\)$","^à lire : statuts \\(exercice social\\) et avis de CFE de l'exercice$"]
+    },
+    {
+      "id": "P-DSN",
+      "papier": "déclarations sociales (DSN) ou registre du personnel de l'exercice, ou déclaration du dirigeant qu'aucun salarié n'a été employé (CGI art. 1586 octies)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|023 (segment « à lire ») ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : déclarations sociales \\(DSN\\) ou registre du personnel$"]
+    },
+    {
+      "id": "P-GROUPE",
+      "papier": "liste des sociétés détenues ou détenant la société au sens de l'article 223 A, avec leur chiffre d'affaires, ou déclaration du dirigeant qu'aucune société n'est liée (CGI art. 223 A et 1586 quater)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|026 (segment « à lire ») ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : liste des sociétés détenues, ou détenant la société, au niveau de l'article 223 A, avec leur chiffre d'affaires$"]
+    },
+    {
+      "id": "P-PROD-IMMO",
+      "papier": "fiche de coût de la production immobilisée de l'exercice, ou déclaration du dirigeant qu'aucune production immobilisée n'a été faite (CGI art. 1586 sexies ; BOI-CVAE-BASE-40)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|128 (segment « à lire ») ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : fiche de coût de la production immobilisée, activité réelle et part des titres au bilan$"]
+    },
+    {
+      "id": "P-KBIS-A-JOUR",
+      "papier": "extrait Kbis à jour et déclaration de cessation, ou déclaration du dirigeant qu'aucune cessation n'a eu lieu dans l'exercice (CGI art. 201 et 1586 octies)",
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|186 (segment « à lire ») ; lot liasse-attente-cases-3",
+      "motifs": ["^à lire : extrait Kbis et déclaration de cessation$"]
     }
   ],
   "contextes": [
@@ -227,13 +287,13 @@
     {
       "id": "C-AUCUN-ECRIT",
       "textes": ["aucun écrit de ce régime pour l'entité", "aucun écrit de cette option pour l'entité"],
-      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC"],
+      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC", "P-CI-OUTREMER"],
       "source": "config/liasse_is.json (raison_vide et dont des régimes) et config/liasse-cadre-c.json : constat générique ; vaut seulement avec un de ces papiers sur la même case, jamais un papier"
     },
     {
       "id": "C-SANS-MONTANT",
       "textes": ["montant de la case : ligne sans montant ou montant négatif"],
-      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC", "P-39DECIES"],
+      "papiers": ["P-REGIME-ZONE", "P-JEI", "P-OUTREMER", "P-TONNAGE", "P-BREVETS", "P-SIIC", "P-39DECIES", "P-PORTEFEUILLE"],
       "source": "compta/faits/liasse-entite.js l.444 (« montant de la case : … ») : une ligne chiffrée apporte son propre segment, hors liste ; vaut seulement avec un de ces papiers sur la même case, jamais un papier"
     },
     {
@@ -262,6 +322,60 @@
       ],
       "papiers": ["P-RELEVES-BANQUE"],
       "source": "compta/faits/liasse-entite.js › SEGMENT_BANQUE (segment fixe de la cause globale, la raison du journal reste entière) et compta/faits/journal-entite.js › SOLDE_NON_VERIFIE (contrôle du solde en cours d'exercice sans capture rangée en base) ; lot FCI-34-attente-cg-1 (avis M1 : la capture n'est jamais un papier ; tâche « ranger la capture en base » au tri ; capture rangée et différente = contrôle faux, bloquant) ; vaut seulement avec P-RELEVES-BANQUE sur la même raison"
+    },
+    {
+      "id": "C-COMPARAISON",
+      "textes": ["somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro)","égal à la plaquette (à comparer, ne prouve rien)"],
+      "papiers": ["P-CREDIT-BAIL","P-IMMOS-VEHICULES","P-PROVISIONS-ND"],
+      "source": "compta/faits/liasse-entite.js (comparaison des lignes du cadre B à la plaquette : « somme des lignes connues… » et « égal à la plaquette (à comparer, ne prouve rien) ») ; « plaquette non comparée » et un écart restent hors liste, donc bloquants ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-OPC",
+      "textes": ["OPC investis pour 90 % au moins en actions exclus"],
+      "papiers": ["P-PORTEFEUILLE"],
+      "source": "config/liasse_is.json › règle « ecart-opc » (troisième segment de sa raison) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CI-OUTREMER",
+      "textes": ["option pour le crédit d'impôt outre-mer (CGI art. 244 quater W), formalisée sur la déclaration"],
+      "papiers": ["P-CI-OUTREMER"],
+      "source": "config/liasse-cadre-c.json › C4-outremer (premier segment de la raison fixe) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-2033D-N1",
+      "textes": ["les autres lignes de la plaquette précédente (982, 984) ne sont jamais prises comme montant"],
+      "papiers": ["P-2033D-N1"],
+      "source": "compta/faits/deficits-entite.js › PAPIER_982 (dernier segment) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CVAE-CFE",
+      "textes": ["case à cocher seulement par une entreprise assujettie à la CVAE et mono-établissement (CGI art. 1586 ter)","début de la période de référence, cadre réservé aux entreprises assujetties à la CVAE","fin de la période de référence, cadre réservé aux entreprises assujetties à la CVAE"],
+      "papiers": ["P-CFE"],
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|020, 2033-E|024, 2033-E|160 (segment d'explication) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CVAE-EFFECTIF",
+      "textes": ["effectif au sens de la CVAE"],
+      "papiers": ["P-DSN"],
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|023 (segment d'explication) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CVAE-GROUPE",
+      "textes": ["chiffre d'affaires du groupe économique (CGI art. 223 A, sauf l'exception de la notice sous le plafond de la somme des chiffres d'affaires)"],
+      "papiers": ["P-GROUPE"],
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|026 (segment d'explication) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CVAE-PROD-IMMO",
+      "textes": ["charges déductibles afférentes à la production immobilisée, jamais lues 0 : la valeur ajoutée d'une entreprise qui gère des titres suit d'autres règles (BOI-CVAE-BASE-40)"],
+      "papiers": ["P-PROD-IMMO"],
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|128 (segment d'explication) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
+    },
+    {
+      "id": "C-CVAE-CESSATION",
+      "textes": ["date de cessation de l'activité soumise à la CVAE"],
+      "papiers": ["P-KBIS-A-JOUR"],
+      "source": "config/liasse-cases-sans-regle.json › raisons › 2033-E|186 (segment d'explication) ; vaut seulement avec un de ces papiers sur la même case, jamais un papier (lot liasse-attente-cases-3)"
     }
   ]
 }

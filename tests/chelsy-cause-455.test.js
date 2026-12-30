@@ -59,9 +59,9 @@ const classee = (/** @type {any} */ r, /** @type {string} */ id) => {
 };
 const sansCause = (/** @type {any} */ r, /** @type {string} */ id) => { assert.equal(r.cases[id].statut, 'ecart', id); assert.equal(r.cases[id].cause, null, id); assert.match(r.cases[id].raison, /écart sans cause écrite/, id); assert.equal(r.cases[id].avertissement, undefined, id); };
 
-test('c455-0 : version liasse-entite-44', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-44');
-  assert.equal(run().version, 'liasse-entite-44');
+test('c455-0 : version liasse-entite-45', () => {
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-45');
+  assert.equal(run().version, 'liasse-entite-45');
 });
 
 test('c455-1 (cas 173) : ligne de classement (455 du cabinet → 468 de l\'appli en 175) + ligne expliquée par l\'OD → « classement-different », jamais juste', () => {

@@ -48,9 +48,9 @@ const etat = (/** @type {any} */ e) => (e.bloquantes ? 'bloquante' : e.en_attent
 
 test('la2-0 : vraie liste chargée (motifs au drapeau u), version liasse-attente-7, anciens papiers gardés, huit papiers ajoutés', () => {
   assert.doesNotThrow(() => verifierAttente(req('../config/liasse-attente.json')));
-  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-9');
+  assert.equal(LIASSE_ATTENTE.version, 'liasse-attente-11');
   for (const id of NOUVEAUX) assert.ok(LIASSE_ATTENTE.papiers.some((p) => p.id === id), id);
-  assert.equal(LIASSE_ATTENTE.papiers.length, 26); // 24 : P-QP-CONTREPARTIE (lot chelsy-notaire-ordre-2) ; 26 : P-APPEL-ASSUREUR et P-DECOMPTE-DETTE (lot FCI-34-attente-cg-1) ; 27 : P-QP-PAIEMENT (lot chelsy-cc-sci-3) ; 26 : P-QP-PAIEMENT retiré (lot chelsy-qp-prouve-1)
+  assert.equal(LIASSE_ATTENTE.papiers.length, 36); // 36 : dix papiers du lot liasse-attente-cases-3 ; 24 : P-QP-CONTREPARTIE (lot chelsy-notaire-ordre-2) ; 26 : P-APPEL-ASSUREUR et P-DECOMPTE-DETTE (lot FCI-34-attente-cg-1) ; 27 : P-QP-PAIEMENT (lot chelsy-cc-sci-3) ; 26 : P-QP-PAIEMENT retiré (lot chelsy-qp-prouve-1)
   assert.equal(Object.keys(ATTENDU).length, 38);
 });
 
@@ -111,8 +111,11 @@ test('la2-5 : ligne chiffrée négative à côté de la ligne de régime : bloqu
   assert.equal(etat(seule(B('997'), /** @type {string} */ (r.cases[B('997')].raison))), 'bloquante');
 });
 
-test('la2-6 : cases à segment de calcul ou de lecture restent bloquantes (249, 251, 318, 322, 247, 248, 316, 324, 982, C2-autres19, C3-autres, C4-outremer)', () => {
-  for (const id of [B('249'), B('251'), B('318'), B('322'), B('247'), B('248'), B('316'), B('324'), D('982'), F('C2-autres19'), F('C3-autres'), F('C4-outremer')]) {
+// lot liasse-attente-cases-3 (30/12/2026, règle 2 de Franck) : 248, 249, 251, 318, 322, 982 et C4-outremer sortent de cette liste : leur seul
+// obstacle est un papier nommé (contextes liés créés par ce lot -2) ; l'inverse est posé case par case, avec la vraie raison, dans
+// tests/liasse-attente-cases-3.test.js (la3-3, la3-6) ; 247, 316, 324, C2-autres19 et C3-autres restent bloquantes ici
+test('la2-6 : cases à segment de calcul ou de lecture restent bloquantes (247, 316, 324, C2-autres19, C3-autres)', () => {
+  for (const id of [B('247'), B('316'), B('324'), F('C2-autres19'), F('C3-autres')]) {
     assert.ok(R.cases[id], id);
     if (R.cases[id].statut !== 'a-prouver') continue;
     assert.equal(etat(seule(id, raison(id))), 'bloquante', `${id} : ${raison(id)}`);
@@ -121,7 +124,7 @@ test('la2-6 : cases à segment de calcul ou de lecture restent bloquantes (249, 
 
 test('la2-7 : contextes liés de la vraie liste : texte générique seul, ou avec un papier non permis, = bloquante ; jamais compté comme papier', () => {
   const liés = LIASSE_ATTENTE.contextes.filter((c) => Array.isArray(c.textes));
-  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-AUCUN-ECRIT', 'C-BANQUE-REPRISE', 'C-PLAQUETTE-0', 'C-QP-CONTREPARTIE', 'C-SANS-MONTANT']);
+  assert.deepEqual(liés.map((c) => c.id).sort(), ['C-2033D-N1', 'C-AUCUN-ECRIT', 'C-BANQUE-REPRISE', 'C-CI-OUTREMER', 'C-COMPARAISON', 'C-CVAE-CESSATION', 'C-CVAE-CFE', 'C-CVAE-EFFECTIF', 'C-CVAE-GROUPE', 'C-CVAE-PROD-IMMO', 'C-OPC', 'C-PLAQUETTE-0', 'C-QP-CONTREPARTIE', 'C-SANS-MONTANT']); // 9 contextes du lot liasse-attente-cases-3
   const tva = decouperRaison(/** @type {string} */ (req('../config/liasse-cases-sans-regle.json').raisons['2033-D|374']));
   for (const c of liés) for (const t of c.textes) {
     assert.equal(etat(seule(B('997'), t)), 'bloquante', t);

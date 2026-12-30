@@ -144,7 +144,7 @@ test('qpp-8 : code mort retiré (raisonQpReleve, PAPIER_QP_PAIEMENT, P-QP-PAIEME
   const src = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   for (const m of ['raisonQpReleve', 'PAPIER_QP_PAIEMENT']) assert.doesNotMatch(src('compta/faits/od-fin.js'), new RegExp(`\\b${m}\\b`), m);
   const att = JSON.parse(src('config/liasse-attente.json'));
-  assert.equal(att.version, 'liasse-attente-9');
+  assert.equal(att.version, 'liasse-attente-11');
   assert.deepEqual([...att.papiers, ...att.contextes].map((/** @type {any} */ x) => x.id).filter((/** @type {string} */ id) => /P-QP-PAIEMENT|C-QP-RELEVE-CC/.test(id)), []);
   for (const id of ['C-QP-CONTREPARTIE', 'C-QP-PREUVE-PV']) assert.deepEqual(att.contextes.find((/** @type {any} */ c) => c.id === id).papiers, ['P-QP-CONTREPARTIE'], id);
   assert.deepEqual(Object.keys(RECONNAISSEURS), ['preuve-pv-sci']);
