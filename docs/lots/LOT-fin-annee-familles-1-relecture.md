@@ -8,7 +8,7 @@ Lot fin-annee-familles-1 (30/12/2026) : relecture indépendante, en lecture seul
 Objet : la raison « exports-non-cites-non-lus » des familles produits-constates-avance et versements-en-transit ne se lève que si exportsDesSejours (compta/preuves/sejours-a-recevoir.js) rend { lu: true, non_cites: [] } : documents des jeux d'export nommés par le jeu « nuits » tous lus et cités par ses séjours.
 
 Lancé par le relecteur :
-- 98 fichiers de tests qui importent journal-fin-annee, sejours-a-recevoir, fin-lmnp, journal-validable ou forme-journaux : 1 600 réussis, 0 échec (72c-7 sauté : vrai jeu absent du poste, sans lien avec le lot).
+- 98 fichiers de tests qui importent journal-fin-annee, sejours-a-recevoir, fin-lmnp, journal-validable ou forme-journaux : 1600 réussis, 0 échec (72c-7 sauté : vrai jeu absent du poste, sans lien avec le lot).
 - compta-lotA24b et fin-annee-familles-1 : 29 réussis, 0 échec.
 - controle-lot --fiche : fiche complète, commitée seule (cc3f3ec85), inchangée ensuite.
 - Essais : les 12 cas recopiés mot pour mot (cas et attendu, comparés par script).

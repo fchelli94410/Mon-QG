@@ -8,7 +8,7 @@
   "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
   "relu": "52c28dfbfe88dc1b4255a197029ff7e0628893de",
   "rapport": "docs/lots/LOT-fin-annee-familles-1-relecture.md",
-  "rapport_sha256": "b5bea96d4c421b35e88bf903c4312e4db79e8ae803bfd7f746e5ba3f2d9ec911",
+  "rapport_sha256": "35255d0ef5c77f1baa81df253e360975673b8d4ff096eb28fd35208e7ab34db5",
   "refus": [],
   "regles_comptables": "aucune : contrôle seul, aucune écriture, aucun montant ni compte changé",
   "regles_en_attente": [],
@@ -105,7 +105,7 @@
       "donnee_absente": "jeu « nuits » ou entrees absents, jeu d'une plateforme des biens absent : lu false, raison gardée (cas 3, 6)"
     },
     "reste": "MOYEN : le jeu « nuits » ne lit que le premier export airbnb ; deux exports abritel distincts peuvent n'être cités qu'en partie : la raison peut rester sur les vraies données. FAIBLE : entrees.airbnb absent non testé à part ; jeu sans bien = levée ; élément non_cites illisible nommé « ? ». Part privée (état forcé) reportée au lot de l'écriture de la part privée, où sa raison peut se lever.",
-    "tests": "tests/fin-annee-familles-1.test.js 13/13 ; 126 fichiers de tests liés (journal-fin-annee, sejours-a-recevoir, fin-lmnp, journal-validable, forme-journaux, regles-choix) : 2 083 réussis, 0 échec ; suite complète : seuls les échecs PDF connus (pdfjs-dist absent du poste)",
+    "tests": "tests/fin-annee-familles-1.test.js 13/13 ; 126 fichiers de tests liés (journal-fin-annee, sejours-a-recevoir, fin-lmnp, journal-validable, forme-journaux, regles-choix) : 2083 réussis, 0 échec ; suite complète : seuls les échecs PDF connus (pdfjs-dist absent du poste)",
     "retour_arriere": "git revert du lot : versions sejours-a-recevoir-3 et journal-fin-annee-10, la raison revient sur les deux familles au recalcul",
     "controle_en_ligne": "après le calcul LMNP 2025 : base-liasse:2025 › fin_lmnp.sejours_a_recevoir.b9.exports (lu, non_cites) et base-journal-lmnp:2025 › fin_annee.familles produits-constates-avance et versements-en-transit : raison « exports-non-cites-non-lus » absente si non_cites est vide, sinon documents nommés « export-non-cite »"
   }
