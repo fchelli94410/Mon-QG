@@ -40,7 +40,7 @@
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle, etat? }] } (5 au plus) → fouille des mails Outlook de chaque
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
 //                                      aLire?, completSiLues?, suite? }], coupes: 'taille' } ; aLire = pièces jointes à lire par le robot ({ m, pj, ext, ko, genre }) ; suite = état d'une fouille coupée par le temps, renvoyé dans etat
-//   GET  ?op=mailpj&m=ID&pj=ID&partie=N une part (3 Mo) d'une pièce jointe d'un mail (base64) et l'empreinte de la pièce entière
+//   GET  ?op=mailpj&m=ID&pj=ID&partie=N une part (3 Mo) d'une pièce jointe d'un mail (base64) et l'empreinte de la pièce entière ; &empreinte=1 : sans le contenu
 //   POST ?op=basebanque                { an, lignes: [{ id, compte, date, date_achat?, montant, libelle, regle, type, pcg, bien }] } : lignes classées
 //                                      rangées (qg_etat base-banque:<an>), liens aux pièces calculés (base-liens:<an>) ; réponse : comptes seulement
 //   POST ?op=piecesrobot               { fichiers: [{ id, nom, modifie, sha256, texte, ocr, complet? }] } (lot 14) : pièces des biens lues par le
@@ -187,7 +187,10 @@ async function repondre(req, res) {
       if (!am) return send(res, 503, { ok: false, erreur: 'connexion Outlook indisponible' });
       if (op === 'mailpj') {
         const { partiePJ } = await import('./_compta_mails.js');
-        return send(res, 200, await partiePJ(am, String(u.get('m') || ''), String(u.get('pj') || ''), Number(u.get('partie') || 0)));
+        const pj = /** @type {any} */ (await partiePJ(am, String(u.get('m') || ''), String(u.get('pj') || ''), Number(u.get('partie') || 0)));
+        // lot pj-gardees-1 : &empreinte=1 = l'empreinte sans le contenu (même pièce jointe à plusieurs mails : lue une fois) ; ici et pas dans
+        // _compta_mails.js, dont un octet changé ferait refaire toutes les fouilles
+        return send(res, 200, u.get('empreinte') === '1' && pj.ok ? { ok: true, empreinte: pj.empreinte, parties: pj.parties } : pj);
       }
       const b = /** @type {any} */ (await corps(req)), ls = (Array.isArray(b.lignes) ? b.lignes : []).filter((/** @type {any} */ l) => l && typeof l === 'object').slice(0, 5);
       const { fouillerMails, causeErreur } = await import('./_compta_mails.js');

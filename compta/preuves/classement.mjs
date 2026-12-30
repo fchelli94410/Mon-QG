@@ -10,7 +10,7 @@
 
 import crypto from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { appli, garderAussiALArret, sansChiffre, texteDuPdf } from './charger.mjs';
+import { appli, garderAussiALArret, sansChiffre, texteDuPdf, placeDuPassage } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { ecartsDeLAnnee } from './annees.js';
 import { lireFec, priseParSource } from './intermediaires.js';
@@ -26,7 +26,7 @@ import { etapeScans, rejugerAvant } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
 import { memoireSurPlace } from './memoire-fichier.js';
-import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
+import { ecartsJugePieces, etapePieces, placeFacultative } from './pieces-classement.mjs';
 import { etapeListeSuivie } from './liste-suivie.js';
 import { etapeRechercheImmo } from './recherche-immo.js';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
@@ -193,10 +193,11 @@ async function main() {
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
   const surPlace = SANS_CACHE ? null : await memoireSurPlace({ appel: appli, chemin: process.env.MEMOIRE_CLASSEMENT }); // lot memoire-classement-1 : seulement le nouveau
   garderAussiALArret(surPlace);
-  const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }), surPlace }); // lot A-3b-1 : lectures sans OCR gardées
+  const place = placeFacultative({ appel: appli, place: placeDuPassage }); // lot pj-gardees-1
+  const cache = creerCache({ appel: place.appelMemoire, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }), surPlace }); // lot A-3b-1 : lectures sans OCR gardées
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
-  const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
+  const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, place, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
   try { if (surPlace?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : fichier non écrit, le passage suivant relira la base'); }
   // lot recherche-immo-2 : papiers d'achat par bien, d'après la liste de l'étape (chemin et nom, fichiers jamais ouverts) ; un échec
   // ou une erreur de lecture de la configuration est écrit au journal et ne change aucun jugement

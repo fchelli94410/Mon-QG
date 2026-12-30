@@ -1,0 +1,137 @@
+{
+ "lot": "pj-gardees-1",
+ "demande": [
+  "Le robot « Classement » perd à chaque passage les pièces jointes de mails qu'il vient de lire : ranger chaque lecture aussitôt, avec un essai qui coupe le passage avant 50 pièces et vérifie que rien n'est perdu (Planifier, 30/12)",
+  "Ne jamais télécharger deux fois la même pièce jointe à plusieurs mails : demander d'abord son empreinte",
+  "Quand la place du passage est prise, aller au bout au lieu de s'arrêter en rouge : les lignes concernées restent « à prouver », le nombre de pièces pas encore lues est écrit, jamais « papier absent »"
+ ],
+ "existant": "compta/preuves/pieces-classement.mjs › pièces jointes des mails : prises par l'appli (op mailpj, base64), lues, notées en mémoire (cache-robot.js), écrites en base par paquets de 50 seulement ; plafond.js arrête le programme quand la place du passage est prise. Passages du 29/12 à 13 h (2026) et du 30/12 à 1 h 14 (2025) : environ 15 Mo pris, moins de 50 pièces, rien de rangé ; le suivant recommence au même point. Mesure en base le 30/12 : 360 pièces à lire pour 2025, 2 365 pour 2026 ; au plus une sur deux est différente (taille). Le juge sait déjà dire « mails-non-finis » (relier.js › jugerPieces).",
+ "methodes": "1) relever le plafond : décision de l'utilisateur, et le gâchis reste ; 2) prendre les pièces par un lien direct : Outlook n'en donne pas, il faudrait un jeton dans le robot, interdit ; 3) lire le texte sur le serveur : autre lecteur que celui du robot, deux lectures différentes ; 4) retenu, gratuit : ranger au fil de l'eau, demander l'empreinte avant le contenu, s'arrêter proprement avant le plafond. Non touchés exprès : pj.js, lecture.mjs, cache-robot.js, _compta_mails.js (leur empreinte ferait tout relire ou refouiller). Place : plafond.js dit si un appel tient, « permet(octets) » = le plus grand de (hébergement + octets) et base, plus la place de cet appel, plus une place d'appel (appel_mo) gardée pour la suite du passage, plus les appels en vol, sous la place accordée ; aucune valeur en dur. Coût d'une pièce = taille annoncée par le mail, base64 compris (4/3), revu avant chaque part. Empreinte seule demandée seulement si une autre pièce de la liste a la même taille et la même extension : sinon le serveur prendrait deux fois la pièce chez Outlook pour rien. Mémoire des lectures chargée par petits lots, sous la même garde.",
+ "maquette": "Aucun écran : robot seulement ; les raisons affichées ne changent pas.",
+ "preuve_de_fin": "Essais écrits avant le code sur le vrai robot des pièces, appli et base en mémoire, valeurs inventées ; relecture « pro » ; en ligne au premier passage complet : ligne « pièces jointes des mails » écrite, fin du passage atteinte, clés « pj » de la base en hausse, et au passage suivant aucune de ces pièces reprise.",
+ "cas_reels": [
+  {
+   "cas": "Passage coupé net (plafond) après quelques pièces lues, bien moins de 50",
+   "attendu": "chaque pièce est rangée dès qu'elle est lue : au plus la dernière est perdue ; le passage suivant ne reprend pas les autres",
+   "piege": false
+  },
+  {
+   "cas": "Même pièce jointe à trois mails",
+   "attendu": "un seul téléchargement de contenu : la première prise directement, les deux autres reconnues à leur empreinte ; trois lignes jugées sur la même lecture",
+   "piege": false
+  },
+  {
+   "cas": "Pièce déjà lue et rangée sous une autre version de lecture",
+   "attendu": "contenu repris et relu, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Place du passage presque prise",
+   "attendu": "plus aucun contenu, empreinte ni lecture en base demandé pour les pièces ; les lectures déjà chargées servent encore ; le passage va au bout avec le vrai plafond.js : dernières lectures rangées, juge, recherche rangée, nombre écrit, aucun arrêt",
+   "piege": true
+  },
+  {
+   "cas": "Ligne dont une pièce n'est pas encore lue et dont aucune lue ne porte le montant",
+   "attendu": "« mails-non-finis » si les dossiers des biens sont complets, sinon la raison d'avant (pièces rangées pas toutes lues, page blanche) ; jamais « aucune-piece »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne dont une pièce déjà lue porte le montant, une autre pas encore lue",
+   "attendu": "montant trouvé, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Pièce trop grosse pour la place qui reste, une petite après elle",
+   "attendu": "la grosse attend, la petite est lue",
+   "piege": true
+  },
+  {
+   "cas": "Le contenu reçu n'a pas l'empreinte annoncée",
+   "attendu": "pièce injoignable, rien de rangé pour elle",
+   "piege": true
+  },
+  {
+   "cas": "Empreinte connue mais lecture pas encore faite (place prise entre les deux)",
+   "attendu": "l'empreinte est gardée, la lecture jamais dite faite ; le passage suivant télécharge",
+   "piege": true
+  },
+  {
+   "cas": "Robot lancé sans fichier de place (PC, essais)",
+   "attendu": "aucune limite, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Passage complet de contrôle (sans mémoire)",
+   "attendu": "chaque pièce différente reprise et relue une fois, même résultat",
+   "piege": true
+  },
+  {
+   "cas": "Pièce plus grosse que la place d'un passage entier",
+   "attendu": "comptée à part au journal (plus grosse que la place accordée moins les deux places gardées), ligne non finie ; jamais confondue avec celles qui passeront",
+   "piege": true
+  },
+  {
+   "cas": "Place prise entre deux parts d'une grosse pièce",
+   "attendu": "parts déjà reçues abandonnées, pièce « place du passage », rien de rangé pour elle",
+   "piege": true
+  },
+  {
+   "cas": "Même contenu sous deux extensions",
+   "attendu": "deux lectures, un seul contenu gardé par extension, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Pièce seule de sa taille",
+   "attendu": "contenu demandé directement, une seule prise chez Outlook",
+   "piege": true
+  },
+  {
+   "cas": "Serveur qui rend le contenu malgré la demande d'empreinte seule",
+   "attendu": "contenu utilisé, pas redemandé",
+   "piege": true
+  },
+  {
+   "cas": "Mémoire des lectures en erreur ou pas chargée faute de place",
+   "attendu": "pièce « pas encore lue », jamais prise pour une pièce neuve ni retéléchargée",
+   "piege": true
+  },
+  {
+   "cas": "Appel d'une pièce jointe coupé par le réseau",
+   "attendu": "aucune relance dans le passage (chaque échec compte une place entière) : pièce refaite au passage suivant, la suite du passage garde sa place",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Empreinte absente ou mal formée : pièce injoignable, passagère, jamais rangée ; les autres continuent.",
+  "service_sature": "Outlook en 429 ou délai : pièce injoignable comme avant, refaite au passage suivant ; écriture en base ratée : comptée par la mémoire du robot, relue au passage suivant.",
+  "donnee_absente": "Pièce supprimée du mail : injoignable, la ligne reste « mails-non-finis »."
+ },
+ "avis_avant_code": {
+  "relecteur": "second agent indépendant neuf (avis avant code du 30/12/2026, lot pj-gardees-1, après un premier avis « non » d'un autre agent)",
+  "verdict": "pro",
+  "avis": "Premier avis non : réserve trop basse, garde manquante sur les lectures en base et sur chaque part, pièces trop grosses, empreinte demandée pour rien ; repris. Second avis pro, aucun GRAVE. Points moyens repris : rangement après chaque pièce, pas de relance d'une pièce jointe, mémoire non chargée jamais dite absente, limites des scans et des pannes écrites. Points faibles repris : seuil des pièces trop lourdes, tailles différentes, première pièce d'un groupe prise directement."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Part de main (c3118b77, en ligne le 30/12) ; aucun autre lot attendu."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "pieces-classement.mjs, plafond.js, charger.mjs, classement.mjs et une ligne de api/compta.js : à relire contre les lots de mercredi à la fusion ; aucun fil ne les a annoncés."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Même accès aux mails, lecture seule ; aucun droit, secret ni plafond changé."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire une recherche finie à tort : la cause « place du passage » rend la ligne non finie. Changer une version de lecture par accident : essai qui vérifie que les fichiers à empreinte ne changent pas. Écritures plus nombreuses : petites, comptées."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : le robot reprend comme avant ; les lectures déjà rangées restent bonnes."
+  }
+ },
+ "hors_lot": "Trier les pièces avant de les prendre, autre voie que l'appli, place à donner aux pièces de 2026 : lot suivant, après mesure. Lignes à peu de pièces d'abord : déjà fait par pj.js. Plafond atteint avant l'étape des pièces jointes (pièces des biens, fouille) : arrêt comme avant. Passage de contrôle sans mémoire : dépassera la place d'un passage et repartira de zéro, comme avant ; à lancer seulement avec un accord. Coût réel de la suite du passage : écrit au journal par ce lot, pour ajuster la réserve ensuite. Restent possibles, comme avant : arrêt rouge si la base ou le réseau échouent plusieurs fois après les pièces jointes, ou pendant le second contrôle des scans. Même pièce annoncée avec deux tailles différentes : prise deux fois."
+}
