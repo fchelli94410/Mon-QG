@@ -587,7 +587,8 @@
           "dossier": "214 - Factures fournisseurs et frais/FRAIS {an}",
           "sousDossiers": true,
           "listerTout": true,
-          "motif": "^\\d{4}-\\d\\d - (Note de frais|Frais km|Déplacements) .* - FCI\\.(doc|docx|xlsm|pdf)$",
+          "motif": "^\\d{4}-\\d\\d(-\\d\\d)? - (Note de frais|Frais km|Frais supplémentaires|Ajout frais|Déplacements) .* - FCI\\.(doc|docx|xlsm|pdf)$",
+          "_motif": "Lot FCI-32-frais-1 : nom « AAAA-MM-JJ - … » admis (date de la note, mois lu dans les mots du nom) et mots « Frais supplémentaires » et « Ajout frais » (notes rangées hors motif jusqu'ici) ; « Justificatifs … », « Tickets … » et factures restent dehors ; écrit en NFC (un nom en NFD reste hors motif, jamais lu de travers).",
           "familles": [
             7
           ],

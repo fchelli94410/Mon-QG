@@ -33,6 +33,7 @@ import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compt
 import { faitsRelevePortefeuille, lecturePortefeuille, exerciceDeArrete, VERSION_PORTEFEUILLE } from '../compta/faits/releve-portefeuille.js'; // lot FCI-34-portefeuille-1
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
+import { moisDuNom } from '../compta/faits/frais-entite.js';
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { faitsAttestationLoyer, lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
 import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
@@ -92,7 +93,12 @@ export const LECTEURS = {
     couvre: (lu, an) => lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) },
   // lot FCI-31c-2a : mois du nom « AAAA-MM - … » = mois imprimé (en-tête de la note, ou mois des trajets)
   'note-frais': { version: VERSION_NOTE_FRAIS, type: 'note-frais', faits: faitsNoteFrais, lecture: lectureNoteFrais,
-    nom: (nom, lu) => ((lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : []).some((m) => String(nom).startsWith(`${m} `)) ? [] : ['mois du nom du fichier différent du mois imprimé']), // 31c-2a bis : note de deux mois = l'un des deux
+    nom: (nom, lu) => {
+      const imprimes = lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [];
+      // lot FCI-32-frais-1 : nom « AAAA-MM-JJ - … » (date de la note, pas son mois) : mois lus dans les mots du nom (moisDuNom)
+      if (/^\d{4}-\d\d-\d\d /.test(String(nom))) { const n = moisDuNom(nom); return !n.length ? ['mois du nom non lu'] : imprimes.some((m) => n.includes(m)) ? [] : ['mois du nom du fichier différent du mois imprimé']; }
+      return imprimes.some((m) => String(nom).startsWith(`${m} `)) ? [] : ['mois du nom du fichier différent du mois imprimé']; // 31c-2a bis : note de deux mois = l'un des deux
+    },
     plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false },
   // lot FCI-31d-1 : facture émise (vente) ; contrôles d'ensemble de l'exercice (copie, n° en double, doublon, séquence)
   'facture-emise': { version: VERSION_FACTURE_EMISE, type: 'facture-emise', faits: faitsFactureEmise, lecture: lectureFactureEmise, nom: nomFactureEmise,
@@ -438,8 +444,10 @@ export async function portefeuilleControle(an, entite, id, faits) {
 
 /**
  * Lot FCI-31c-2b-1 : documents du jeu actif de chaque entrée « note-frais » (couverture « aucune ») de l'entité, même version de
- * lecteur : contrôlés { cle, forme, mois imprimés, total imprimé } ; à prouver { cle, forme et mois lus dans le NOM « AAAA-MM - … »
- * (« Frais km » = relevé de km, sinon note), aProuver } (pour la raison « document du mois à prouver »).
+ * lecteur : contrôlés { cle, forme, mois imprimés, total imprimé } ; à prouver { cle, forme lue dans le NOM (« Frais km » = relevé de km,
+ * sinon note), mois, aProuver, controles } (pour la raison « document du mois à prouver »).
+ * Lot FCI-32-frais-1 : mois d'un document à prouver = réunion des mois imprimés déjà rangés (faits du document, rien relu) et des mois
+ * lus dans les mots du nom (moisDuNom), sinon préfixe « AAAA-MM » du nom (« AAAA-MM-JJ » admis) ; controles = a_prouver rangés.
  * @param {number} an @param {string} entite @param {any} faits
  */
 export async function fraisControles(an, entite, faits) {
@@ -448,13 +456,15 @@ export async function fraisControles(an, entite, faits) {
     const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
     if (!actif || actif.valeur.version_code !== L.version) continue;
     for (const x of /** @type {any[]} */ (actif.valeur.docs)) {
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+      const imprimes = lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [];
       if (x.a_prouver.length) {
-        const m = /^(\d{4}-\d\d) /.exec(String(x.nom || ''));
-        out.push({ cle: x.doc, forme: /\bfrais km\b/i.test(String(x.nom)) ? 'releve-km' : 'note', mois: m ? [m[1]] : [], total: null, aProuver: true });
+        const nom = String(x.nom || ''), duNom = moisDuNom(nom), m = /^(\d{4}-\d\d)(?:-\d\d)? /.exec(nom);
+        const mois = [...new Set([...imprimes, ...(duNom.length ? duNom : m ? [m[1]] : [])])].sort();
+        out.push({ cle: x.doc, forme: /\bfrais km\b/i.test(nom) ? 'releve-km' : 'note', mois, total: null, aProuver: true, controles: [...x.a_prouver] });
         continue;
       }
-      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
-      out.push({ cle: x.doc, forme: lu.forme, mois: lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [], total: lu.total, aProuver: false });
+      out.push({ cle: x.doc, forme: lu.forme, mois: imprimes, total: lu.total, aProuver: false });
     }
   }
   return out;
