@@ -26,7 +26,7 @@ test('ventes seules d\'un seul mois, ligne du cabinet après le délai : aucune 
   const app = [S('a', '05-03', 900, 100), S('b', '05-20', 700, 90)];
   assert.deepEqual(types(app, [K('1', '12-31', 1410)]), []);
   assert.deepEqual(types(app, [K('1', '06-01', 1410)]), [BN]);
-  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-7'); // fusion de causes-pret-expliquees-1 et a-part-1
+  assert.equal(VERSION_FEC_COMPTES, 'fec-comptes-8'); // fusion de causes-pret-expliquees-1 et a-part-1
 });
 
 test('mois incomplet, une vente déjà rapprochée : aucune cause pour l\'autre', () => {
