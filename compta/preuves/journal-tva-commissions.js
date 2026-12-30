@@ -21,7 +21,7 @@ import { fraisPlateforme } from './tva-frais-plateformes.js';
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REG = req('../../config/fin-lmnp.json').regularisation;
 const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
-export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-4';
+export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-5'; // lot dates-pieces-cb-tva-1 : date de pièce = date de la facture lue
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
 export const CONFIG_TVA_COMMISSIONS = [req('../../config/taxe-tva.json').tva];
 /** jeux de factures lus @param {any} tva config taxe-tva.json › tva @returns {string[]} */
@@ -80,7 +80,7 @@ function famille(g, a, e) {
     vus.add(l.doc);
     if (non) { f.ecartees += 1; ecartees.push({ famille: id, source: String(l.doc || '?'), montant: entier(base) ? base : null, raison: non }); incomplet('factures écartées : voir la liste'); continue; }
     if (!base) continue; // facture à zéro : aucune TVA due
-    const { m, o } = ecriture(e, a, String(date), String(l.doc), `TVA due sur commission ${id} ${l.periode}`, base);
+    const { m, o } = ecriture(e, a, String(date), String(l.doc), `TVA due sur commission ${id} ${l.periode}`, base, datePiece(l.date, l.periode));
     od.push(o);
     f.ecrites += 1; f.base += base; f.tva += m;
   }
@@ -129,10 +129,17 @@ function douteComplet(e, source, plateforme, lignes, etiquette) {
   return null;
 }
 
-/** écriture de TVA due, à prouver @param {any} e @param {any} a réglages @param {string} date @param {string} piece @param {string} lib @param {number} base */
-function ecriture(e, a, date, piece, lib, base) {
+/** lot dates-pieces-cb-tva-1 : date de pièce = date de la facture lue par le lecteur, réelle et pas avant le 1er jour du mois facturé ; sinon
+ * null (jamais supposée) ; après la date de l'écriture : gardée (facture émise après la période, norme FEC) @param {any} d @param {any} periode */
+function datePiece(d, periode) {
+  const ok = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+  return ok && /^\d{4}-\d{2}$/.test(String(periode)) && d >= `${periode}-01` ? d : null;
+}
+
+/** écriture de TVA due, à prouver @param {any} e @param {any} a réglages @param {string} date @param {string} piece @param {string} lib @param {number} base @param {string | null} [pieceDate] date de la pièce, ou null */
+function ecriture(e, a, date, piece, lib, base, pieceDate = null) {
   const m = Math.round(base * a.taux / 100), x = { statut: 'a-prouver', raison: RESERVE };
-  return { m, o: { journal: REG.journal_od, date, piece, source: `${SOURCE}|${e.an}|${piece}`, lib, statut: 'a-prouver', lignes: [{ compte: String(COMMISSION.compte), debit: m, credit: 0, ...x }, { compte: String(a.compte), debit: 0, credit: m, ...x }] } };
+  return { m, o: { journal: REG.journal_od, date, ...(pieceDate ? { pieceDate } : {}), piece, source: `${SOURCE}|${e.an}|${piece}`, lib, statut: 'a-prouver', lignes: [{ compte: String(COMMISSION.compte), debit: m, credit: 0, ...x }, { compte: String(a.compte), debit: 0, credit: m, ...x }] } };
 }
 
 /** plateformes sans jeu de factures : leurs frais sont jugés réservation par réservation @param {any} tva @returns {string[]} */
@@ -170,7 +177,8 @@ function facturesEnTexte(e, a) {
         const v = jeuFacture(e.an, [{ doc: r.doc[0], id: sha, modifie: null, nom: String(t.nom), faits: r.faits }], { ...src, proprietes: biens }, { fec: null, jeuFec: null }, new Date(0)).jeu[1], doute = v.a_prouver.find((/** @type {any} */ x) => x.doc);
         if (doute && !doute.periode) { illisibles += 1; continue; }
         const l = v.lignes[0], num = [...t.texte.matchAll(/(?:Numéro|N°) de facture\s*:\s*(\d+)/g)];
-        if (l || doute) lues.push({ entier: moisEntier(t.texte, l ? l.periode : doute.periode), adressee: adresseeAu(t.texte, e.loueur), jeu: g.jeu, plateforme: nom, bien, sha, mois: l ? l.periode : doute.periode, ligne: l || null, base: l ? l.montants[g.etiquette] : null, numero: num.length === 1 ? num[0][1] : null, doute: doute ? doute.raison : null });
+        // lot dates-pieces-cb-tva-1 : uneDate = une seule valeur « Date : » dans le texte (le lecteur prend la première) : garde de la date de pièce
+        if (l || doute) lues.push({ entier: moisEntier(t.texte, l ? l.periode : doute.periode), adressee: adresseeAu(t.texte, e.loueur), jeu: g.jeu, plateforme: nom, bien, sha, mois: l ? l.periode : doute.periode, ligne: l || null, base: l ? l.montants[g.etiquette] : null, numero: num.length === 1 ? num[0][1] : null, doute: doute ? doute.raison : null, uneDate: new Set([...t.texte.matchAll(/^\s*Date\s*:\s*(.*?)\s*$/gm)].map((x) => x[1])).size === 1 });
       } catch { illisibles += 1; } // un papier abîmé n'arrête pas les autres
     }
   }
@@ -209,7 +217,7 @@ function sansFacture(e, lignes, a) {
       for (const x of fs) vues.add(x);
       const raison = fs.length ? refusTexte(e, fs, montant ?? null) : `commission lue au récapitulatif des versements, aucune facture rangée pour ce mois : TVA non écrite`;
       if (raison) { non(`${bien}|${m}`, montant ?? null, raison); continue; }
-      const { m: tva, o } = ecriture(e, a, String(finDeMois(m)), `texte-piece:${fs[0].sha}`, `TVA due sur commission ${fs[0].plateforme} ${bien} ${m}`, fs[0].base);
+      const { m: tva, o } = ecriture(e, a, String(finDeMois(m)), `texte-piece:${fs[0].sha}`, `TVA due sur commission ${fs[0].plateforme} ${bien} ${m}`, fs[0].base, fs[0].uneDate ? datePiece(fs[0].ligne && fs[0].ligne.date, m) : null);
       od.push(o); f.base += fs[0].base; f.tva += tva;
     }
   }
