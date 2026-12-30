@@ -20,7 +20,6 @@ const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js �
 const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
 const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
 const PJ_MAX_KO = 30 * 1024, SHA256 = /^[0-9a-f]{64}$/;
-const LOT_MEMOIRE = 50; // clés de la mémoire du robot par lot, étape des pièces jointes
 const PARALLELE = 3; // téléchargements à la fois (mesuré : 3 sur Vercel gratuit, skill fabrication-appli)
 const SUITES_MAX = 6; // reprises d'une fouille coupée par le temps du serveur (lot robot-cache-2) ; au-delà : cause « temps », refaite au passage suivant
 const PAQUET = 60; // pièces des biens par paquet : lues, rangées (piecesrobot) puis notées en mémoire, avant le paquet suivant
@@ -36,21 +35,33 @@ export async function enParallele(xs, n, fn) {
 }
 
 /** lot pj-gardees-1 : raison d'une pièce jointe laissée au passage suivant ; passagère : la ligne n'est jamais « aucune pièce » */
-export const PLACE = 'place du passage';
+export const PLACE = 'place du passage', PANNE = 'mémoire en erreur';
 /**
  * Lot pj-gardees-1 : la place du passage (plafond.js) pour ce qui peut attendre. À partir de debut() (étape des pièces jointes), la mémoire du
- * robot n'est plus lue en base quand la place manque : null, comme un appel en erreur ; les écritures passent toujours.
+ * robot n'est plus lue en base quand la place manque : null, comme un appel en erreur ; les écritures passent toujours. Une lecture n'est jamais
+ * relancée par le robot (la place serait vérifiée une fois pour trois appels). nonLues : clé pas lue → sa cause ; jamais « absente ».
  * @param {{ appel: (q: string, corps?: any, seul?: boolean) => Promise<any>, place: { permet: (octets: number) => boolean, dit: () => string | null, piecePlusGrosse: () => number } }} o
  */
 export function placeFacultative({ appel, place }) {
   let depuis = false;
-  return { ...place, debut() { depuis = true; }, appelMemoire: (/** @type {string} */ q, /** @type {any} */ corps) => (depuis && corps?.mode === 'lire' && !place.permet(0) ? Promise.resolve(null) : appel(q, corps)) };
+  /** @type {Map<string, string>} */ const nonLues = new Map();
+  return {
+    ...place, nonLues, debut() { depuis = true; },
+    /** @param {string} q @param {any} corps */
+    async appelMemoire(q, corps) {
+      if (!depuis || corps?.mode !== 'lire') return appel(q, corps);
+      const libre = place.permet(0), r = libre ? await appel(q, corps, true).catch(() => null) : null;
+      // un lot en erreur est redécoupé jusqu'à une clé (cache-robot.js) : seule celle qui échoue vraiment est notée
+      if (corps.cles?.length === 1) { const k = `${corps.genre}:${corps.cles[0]}`; if (r?.ok) nonLues.delete(k); else nonLues.set(k, libre ? PANNE : PLACE); }
+      return r;
+    }
+  };
 }
-const SANS_LIMITE = { permet: () => true, dit: () => null, piecePlusGrosse: () => Infinity, debut() {} };
+const SANS_LIMITE = { permet: () => true, dit: () => null, piecePlusGrosse: () => Infinity, debut() {}, nonLues: /** @type {Map<string, string>} */ (new Map()) };
 
 /**
  * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any, seul?: boolean) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
- *   place?: { permet: (octets: number) => boolean, dit: () => string | null, piecePlusGrosse: () => number, debut: () => void }, versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
+ *   place?: { permet: (octets: number) => boolean, dit: () => string | null, piecePlusGrosse: () => number, debut: () => void, nonLues: Map<string, string> }, versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
  *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number, recherche?: { essai?: number, pauses?: number[] } } }} o
  */
 export async function etapePieces({ an, attendues, inter, appel, cache, place = SANS_LIMITE, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
@@ -267,33 +278,26 @@ export async function etapePieces({ an, attendues, inter, appel, cache, place = 
   place.debut();
   const cj = { listees: 0, enBase: 0, telechargees: 0, relues: 0, reconnues: 0 };
   const tous = [...new Map([...bruts.values()].filter((x) => x.completSiLues === true && Array.isArray(x.aLire)).flatMap((x) => x.aLire).map((a) => [clePJ(a), a])).values()];
-  /** @type {Set<string>} */ const nonChargees = new Set();
-  /** lit la mémoire par petits lots ; une clé pas lue (place, erreur) est « non chargée », jamais « absente » @param {string} genre @param {string[]} cles */
-  const charger = async (genre, cles) => {
-    for (let i = 0; i < cles.length; i += LOT_MEMOIRE) {
-      const lot = cles.slice(i, i + LOT_MEMOIRE), avant = cache.compte.erreurs;
-      await cache.precharger(genre, lot);
-      if (cache.compte.erreurs > avant) for (const c of lot) if (cache.obtenir(genre, c) === null) nonChargees.add(`${genre}:${c}`);
-    }
-  };
-  await charger('pj', tous.map(clePJ));
+  await cache.precharger('pj', tous.map(clePJ));
   const lectureDe = (/** @type {any} */ a, /** @type {string} */ sha) => cleLecture('pj', sha, String(a.ext || ''));
-  await charger('lecture', tous.map((a) => { const m = cache.obtenir('pj', clePJ(a)); return m ? lectureDe(a, m.sha) : null; }).filter((/** @type {string|null} */ c) => c !== null));
+  await cache.precharger('lecture', tous.map((a) => { const m = cache.obtenir('pj', clePJ(a)); return m ? lectureDe(a, m.sha) : null; }).filter((/** @type {string|null} */ c) => c !== null));
   // même taille et même extension qu'une pièce déjà connue : peut-être la même, son empreinte est demandée avant son contenu
   const allure = (/** @type {any} */ a) => `${a.ko}|${a.ext}`;
   const connues = new Set(tous.filter((a) => cache.obtenir('pj', clePJ(a))).map(allure));
   const octetsDe = (/** @type {any} */ a) => Number(a.ko) * 1024 * 4 / 3; // base64
-  /** @type {Map<string, any>} */ const reportees = new Map();
-  /** pièce jointe d'un mail, réunie depuis ses parts et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) */
-  const telechargerPJ = async (/** @type {any} */ a) => {
+  /** @type {Map<string, { a: any, cause: string }>} */ const reportees = new Map();
+  /** pièce jointe d'un mail, réunie depuis ses parts et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) ; recue : première part déjà rendue
+   * @param {any} a @param {any} [recue] */
+  const telechargerPJ = async (a, recue = null) => {
     if (!(a.ko < PJ_MAX_KO)) return { erreur: 'pièce jointe trop lourde' };
     const total = octetsDe(a);
     let pris = 0;
     /** @type {Buffer[]} */ const parts = [];
     let empreinte = '', n = 1;
     for (let i = 0; i < n; i++) {
-      if (!place.permet(Math.max(0, total - pris))) return { erreur: PLACE };
-      const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`, undefined, true), D.pj, { ok: false, erreur: 'délai du robot' });
+      const deja = i === 0 && typeof recue?.contenu === 'string';
+      if (!deja && !place.permet(Math.max(0, total - pris))) return { erreur: PLACE };
+      const q = deja ? recue : await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`, undefined, true), D.pj, { ok: false, erreur: 'délai du robot' });
       if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur : `pièce jointe injoignable (${((x) => (x ? x[1] || x[2] : ''))(/(?:Outlook|HTTP) ([1-5]\d\d)\b|\(([1-5]\d\d)\)/.exec(String(q.erreur || ''))) || (/délai|time|abort/i.test(String(q.erreur || '')) ? 'délai' : 'autre')})` };
       if (empreinte && q.empreinte !== empreinte) return { erreur: 'pièce jointe injoignable' };
       empreinte = String(q.empreinte); n = Number(q.parties) || 1;
@@ -308,25 +312,27 @@ export async function etapePieces({ an, attendues, inter, appel, cache, place = 
     const k = clePJ(a), nonLue = (/** @type {string} */ cause) => ({ textes: [], complet: false, causes: [cause] }); // passagère : jamais rangée
     const enBase = (/** @type {string} */ sha) => cache.lecture(lectureDe(a, sha), versions.lecture);
     const rendre = (/** @type {any} */ l) => ({ textes: l.textes, complet: l.complet, causes: l.causes });
-    const reporter = () => { reportees.set(k, a); return nonLue(PLACE); };
-    let sha = cache.obtenir('pj', k)?.sha ?? null;
-    if (!sha && nonChargees.has(`pj:${k}`)) return reporter();
+    const reporter = (/** @type {string} */ cause) => { reportees.set(k, { a, cause }); return nonLue(cause); };
+    let sha = cache.obtenir('pj', k)?.sha ?? null, recue = null;
+    const pasLu = (/** @type {string} */ cle) => place.nonLues.get(cle);
+    if (!sha && pasLu(`pj:${k}`)) return reporter(String(pasLu(`pj:${k}`)));
     if (!sha && connues.has(allure(a)) && place.permet(0)) {
       const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=0&empreinte=1`, undefined, true), D.pj, { ok: false });
       if (q.ok && SHA256.test(String(q.empreinte))) {
-        sha = String(q.empreinte); cache.noter('pj', k, { sha });
-        await charger('lecture', [lectureDe(a, sha)]);
+        sha = String(q.empreinte); recue = q; cache.noter('pj', k, { sha });
+        await cache.precharger('lecture', [lectureDe(a, sha)]);
         if (enBase(sha)) { cj.reconnues++; await cache.vider(); return rendre(enBase(sha)); }
       }
     }
     if (sha) {
       if (enBase(sha)) { cj.enBase++; return rendre(enBase(sha)); }
-      if (nonChargees.has(`lecture:${lectureDe(a, sha)}`)) return reporter();
+      const cause = pasLu(`lecture:${lectureDe(a, sha)}`);
+      if (cause) return reporter(cause);
     }
-    const t = await telechargerPJ(a);
-    if (!t.octets) return t.erreur === PLACE ? reporter() : nonLue(String(t.erreur));
+    const t = await telechargerPJ(a, recue);
+    if (!t.octets) return t.erreur === PLACE ? reporter(PLACE) : nonLue(String(t.erreur));
     cj.telechargees++;
-    await charger('lecture', [lectureDe(a, t.sha)]);
+    await cache.precharger('lecture', [lectureDe(a, t.sha)]);
     let lec = enBase(t.sha);
     if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, ...(versions.texte ? { vt: versions.texte } : {}), textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', lectureDe(a, t.sha), lec); cj.relues++; }
     if (t.sha !== sha) cache.noter('pj', k, { sha: t.sha });
@@ -336,8 +342,9 @@ export async function etapePieces({ an, attendues, inter, appel, cache, place = 
   }, () => false, new Map(), montantsDuMail);
   await cache.vider();
   bilan('pièces jointes des mails', t0, { listées: cj.listees, 'déjà en base': cj.enBase, téléchargées: cj.telechargees, relues: cj.relues, reconnues: cj.reconnues });
-  const attendent = [...reportees.values()], grosses = attendent.filter((a) => octetsDe(a) > place.piecePlusGrosse());
+  const attendent = [...reportees.values()].filter((x) => x.cause === PLACE).map((x) => x.a), enPanne = reportees.size - attendent.length, grosses = attendent.filter((a) => octetsDe(a) > place.piecePlusGrosse());
   if (attendent.length) log(`pièces jointes pas encore lues, faute de place dans ce passage : ${attendent.length} (${Math.ceil(attendent.reduce((n, a) => n + Number(a.ko) / 1024, 0))} Mo), dont trop lourdes pour un passage : ${grosses.length} ; leurs lignes restent à prouver, suite au passage suivant`);
+  if (enPanne) log(`pièces jointes laissées au passage suivant, mémoire du robot en erreur : ${enPanne}`);
   if (place.dit()) log(`place après les pièces jointes : ${place.dit()}`);
   const pjLues = [...cachePJ.values()];
   /** @type {Record<string, number>} */ const causesPJ = {};

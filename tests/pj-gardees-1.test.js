@@ -105,7 +105,7 @@ test('PJ-4 : place prise : le passage va au bout avec le vrai plafond, le reste 
 
 test('PJ-5 : place prise entre deux parts : pièce abandonnée, rien de rangé pour elle ; place déjà prise au départ : mémoire pas lue, rien retéléchargé, jamais dit absent', async () => {
   const w = monde({ X: { contenu: 'abcdef', ko: 9000, parties: 3 } }, { A: ['X'] }), depot = depotMemoire();
-  let n = 0; const g = { permet: () => ++n < 3, dit: () => null, piecePlusGrosse: () => Infinity, debut() {} };
+  let n = 0; const g = { nonLues: new Map(), permet: () => ++n < 3, dit: () => null, piecePlusGrosse: () => Infinity, debut() {} };
   const cache = creerCache({ appel: async (_q, c) => repondreCacheRobot(c, { depot, porte, cle: CLE }) }), demandes = /** @type {string[]} */ ([]);
   const e = await etapePieces({ an: 2025, attendues: w.attendues, inter: { piecesBiens: {} }, cache, place: g, versions: { lecture: 'lec-1', fouille: 'req-1' }, log: () => {}, delais: { recherche: { pauses: [] } }, lecteurs: { pdf: () => ({ texte: '', relues: 0, nonLues: 0 }), pj: () => { throw new Error('jamais lu'); } },
     appel: async (q, c) => { const u = new URLSearchParams(q); if (u.get('op') === 'mailpj') { demandes.push(String(u.get('partie'))); return { ok: true, empreinte: sha256(Buffer.from('abcdef')), parties: 3, contenu: Buffer.from('ab').toString('base64') }; }
@@ -121,7 +121,7 @@ test('PJ-5 bis : grosse pièce en trois parts prise en entier quand elle tient ;
   const deux = { X1: { contenu: 'un', ko: 50 }, X2: { contenu: 'un', ko: 50 } }, d = depotMemoire(); await passage(monde(deux, { A: ['X1'] }), d);
   let libre = true; const demandes = /** @type {string[]} */ ([]), w = monde(deux, { A: ['X1'], B: ['X2'] });
   const cache = creerCache({ appel: async (_q, c) => repondreCacheRobot(c, { depot: d, porte, cle: CLE }) });
-  const e = await etapePieces({ an: 2025, attendues: w.attendues, inter: { piecesBiens: {} }, cache, place: { permet: () => libre, dit: () => null, piecePlusGrosse: () => Infinity, debut() { libre = false; } }, versions: { lecture: 'lec-1', fouille: 'req-1' }, log: () => {}, delais: { recherche: { pauses: [] } }, lecteurs: { pdf: () => ({ texte: '', relues: 0, nonLues: 0 }), pj: () => { throw new Error('jamais lu'); } },
+  const e = await etapePieces({ an: 2025, attendues: w.attendues, inter: { piecesBiens: {} }, cache, place: { nonLues: new Map(), permet: () => libre, dit: () => null, piecePlusGrosse: () => Infinity, debut() { libre = false; } }, versions: { lecture: 'lec-1', fouille: 'req-1' }, log: () => {}, delais: { recherche: { pauses: [] } }, lecteurs: { pdf: () => ({ texte: '', relues: 0, nonLues: 0 }), pj: () => { throw new Error('jamais lu'); } },
     appel: async (q, c) => { const op = new URLSearchParams(q).get('op'); if (op === 'mailpj') demandes.push(q); return op === 'piecesbiens' ? { ok: true, pieces: [], horsNom: [], dossiersEnErreur: 0, dossiersNonLus: 0 } : op === 'mailspieces' ? { ok: true, coupes: 'taille', resultats: c.lignes.map((/** @type {any} */ l) => ({ id: l.id, mails: 1, avecMontant: 0, complet: false, completSiLues: true, aLire: w.lignes[nomDe(w, l.id)].map((x) => ({ m: `M-${x}`, pj: x, ext: 'pdf', ko: 50, genre: 'fichier' })) })) } : { ok: true, lignes: c?.resultat?.lignes.length }; } });
   assert.deepEqual(demandes, []); assert.deepEqual(e.jp.verdicts.map((/** @type {any} */ v) => v.raison), ['aucune-piece', 'mails-non-finis'], 'déjà lue : sert encore ; pas lue : attend');
   const vus = /** @type {any[]} */ ([]), pl = placeFacultative({ appel: async (_q, c) => { vus.push(c.mode); return 'lu'; }, place: { permet: () => false, dit: () => null, piecePlusGrosse: () => 0 } });
@@ -140,6 +140,8 @@ test('PJ-7 : pannes : empreinte illisible, contenu qui n\'est pas celui annoncé
   // serveur qui rend le contenu malgré tout : même suite, l'empreinte suffit
   const c = await passage(monde(deux, L2), depotMemoire(), { panne: (u) => (u.get('empreinte') === '1' ? { ok: true, empreinte: sha256(Buffer.from('un')), parties: 1, contenu: 'dW4=' } : undefined) }); assert.deepEqual(c.contenus, ['X1']);
   const d = depotMemoire(), f = await passage(monde({ X: { contenu: 'un', ko: 5, annonce: 'a'.repeat(64) } }, { A: ['X'] }), d); assert.equal(f.etat.A, 'mails-non-finis'); assert.equal([...d.m.keys()].filter((k) => /:(pj|lecture):/.test(k)).length, 0);
+  // même taille, contenu différent, contenu rendu malgré tout : utilisé, jamais redemandé
+  const autre = await passage(monde({ X1: { contenu: 'un', ko: 50 }, X2: { contenu: 'deux', ko: 50 } }, L2), depotMemoire(), { panne: (u) => (u.get('empreinte') === '1' ? { ok: true, empreinte: sha256(Buffer.from('deux')), parties: 1, contenu: Buffer.from('deux').toString('base64') } : undefined) }); assert.deepEqual([autre.contenus, autre.lus, autre.etat.B], [['X1'], 2, 'aucune-piece']);
   let essais = 0; const g = await passage(monde(N(2), { A: ['P0'], B: ['P1'] }), depotMemoire(), { panne: (u) => { if (u.get('pj') === 'P0') { essais++; throw new Error('fetch failed'); } } }); assert.deepEqual([essais, g.etat.A, g.etat.B], [1, 'mails-non-finis', 'aucune-piece']);
   const deja = await passage(monde(deux, L2), depotMemoire()); assert.deepEqual([deja.empreintes.length, deja.relancables], [1, 0], 'jamais relancée par le robot');
   const m = depotMemoire(), w = monde(N(2), { A: ['P0'], B: ['P1'] }); await passage(w, m);
@@ -154,4 +156,25 @@ test('PJ-8 : le plafond : une place gardée pour la suite ; sans fichier d\'acco
   assert.deepEqual([g.permet(0), g.permet(11 * MO), g.permet(11 * MO + 1), g.piecePlusGrosse(), g.dit()], [true, true, false, 15 * MO, '12.0 Mo pris sur 25.0']);
   assert.match(readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), /u\.get\('empreinte'\) === '1' && pj\.ok \? \{ ok: true, empreinte: pj\.empreinte, parties: pj\.parties \} : pj/);
   const robot = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8'); assert.match(robot, /placeFacultative\(\{ appel: appli, place: placeDuPassage \}\)/); assert.match(robot, /creerCache\(\{ appel: place\.appelMemoire/); assert.match(robot, /cache, place, versions/);
+});
+
+test('PJ-9 : une seule clé de la mémoire en erreur : elle seule attend, cause dite, les autres pièces sont prises ; une panne finie, la pièce sert', async () => {
+  const pjs = N(30), w = monde(pjs, Object.fromEntries(Object.keys(pjs).map((k) => [k, [k]]))), depot = depotMemoire(), fautive = clePJ({ m: 'M-P3', pj: 'P3' });
+  const p = await passage(w, depot, { panne: (u, corps) => (u.get('op') === 'cacherobot' && corps.mode === 'lire' && corps.genre === 'pj' && corps.cles.includes(fautive) ? { ok: false } : undefined) });
+  assert.equal(p.contenus.length, 29); assert.equal(p.etat.P3, 'mails-non-finis'); assert.equal(p.etat.P4, 'aucune-piece');
+  assert.ok(p.journal.includes('pièces jointes laissées au passage suivant, mémoire du robot en erreur : 1')); assert.ok(!p.journal.some((x) => /faute de place/.test(x)));
+  const q = await passage(w, depot); assert.deepEqual([q.contenus, q.etat.P3], [['P3'], 'aucune-piece']);
+});
+
+test('PJ-10 : après le début des pièces jointes, une lecture de la mémoire n\'est jamais relancée ; avant, et pour ranger, comme toujours', async () => {
+  const vus = /** @type {any[]} */ ([]), pl = placeFacultative({ appel: async (_q, c, seul) => { vus.push([c.mode, seul === true]); if (c.cles?.[0] === 'k') throw new Error('réseau'); return { ok: true }; }, place: { permet: () => true, dit: () => null, piecePlusGrosse: () => 0 } });
+  await pl.appelMemoire('q', { mode: 'lire' }); pl.debut(); assert.equal(await pl.appelMemoire('q', { mode: 'lire', genre: 'pj', cles: ['k'] }), null); await pl.appelMemoire('q', { mode: 'ecrire' });
+  assert.deepEqual(vus, [['lire', false], ['lire', true], ['ecrire', false]]); assert.deepEqual([...pl.nonLues], [['pj:k', 'mémoire en erreur']]);
+});
+
+test('PJ-11 : pièce reconnue à son empreinte : rangée aussitôt, même si le passage est coupé juste après', async () => {
+  const w = monde({ X1: { contenu: 'un', ko: 50 }, X2: { contenu: 'un', ko: 50 }, Z: { contenu: 'z', ko: 9 } }, { A: ['X1', 'X2', 'Z'] }), depot = depotMemoire(); let coupe = false;
+  await passage(w, depot, { panne: (u) => { if (u.get('pj') === 'Z') coupe = true; if (coupe) throw new Coupure('coupé'); } });
+  assert.ok(depot.m.has(`${PREFIXE}pj:${clePJ({ m: 'M-X2', pj: 'X2' })}`));
+  const q = await passage(w, depot); assert.deepEqual([q.contenus, q.empreintes], [['Z'], []]);
 });

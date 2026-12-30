@@ -159,7 +159,7 @@ test('2e passage sans changement : 0 fichier téléchargé ni relu, 0 fouille, 0
   const w = monde(), depot = depotMemoire();
   const p1 = await passage(w, depot);
   assert.ok(p1.appels.piecebien === 5 && p1.lectures.pdf === 3 && p1.lectures.pj === 3, `1er passage : tout est lu (${JSON.stringify([p1.appels, p1.lectures])})`);
-  assert.equal(p1.appels.mailpj, 3, 'une pièce jointe vue par deux lignes est lue une fois : deux contenus, et l\'empreinte de la seconde, de même taille (lot pj-gardees-1)');
+  assert.equal(p1.appels.mailpj, 2, 'une pièce jointe vue par deux lignes est lue une fois');
   assert.ok(p1.appels.mailspieces > 0);
   const p2 = await passage(w, depot);
   // lot textes-complets-1 : un seul appel piecesrobot reste, la réparation des textes depuis la mémoire (aucun fichier envoyé)
