@@ -1,6 +1,6 @@
 {
  "lot": "pj-gardees-1",
- "code": "6b4c45230d11c6b8f19029e1b478706d2af94798",
+ "code": "a032b607bdbca93d8364dc7840acdf2db17b6dd2",
  "cas": [
   {
    "cas": "Passage coupé net (plafond) après quelques pièces lues, bien moins de 50",
@@ -80,12 +80,12 @@
   {
    "cas": "Serveur qui rend le contenu malgré la demande d'empreinte seule",
    "conforme": true,
-   "resultat": "PJ-7 : l'empreinte rendue suffit, contenu pas redemandé."
+   "resultat": "PJ-7 : contenu déjà lu : l'empreinte suffit ; contenu différent : le contenu rendu est lu, jamais redemandé."
   },
   {
    "cas": "Mémoire des lectures en erreur ou pas chargée faute de place",
    "conforme": true,
-   "resultat": "PJ-7 : « mails-non-finis », rien retéléchargé."
+   "resultat": "PJ-7 et PJ-9 : la pièce dont la clé est en erreur attend (« mails-non-finis »), rien retéléchargé pour elle, cause dite ; les 29 autres sont prises ; PJ-10 : jamais relancée."
   },
   {
    "cas": "Appel d'une pièce jointe coupé par le réseau",
