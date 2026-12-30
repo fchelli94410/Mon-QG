@@ -58,7 +58,7 @@ import { cessionsLmnp, VERSION_CESSIONS } from './cessions.js';
 import { partPriveeLmnp, VERSION_PART_PRIVEE } from './part-privee.js';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from './acquisitions.js';
 import { impotsTaxes, VERSION_IMPOTS } from './impots-taxes.js';
-import { sejoursARecevoirSur, lireFaitsSejours, VERSION_SEJOURS_A_RECEVOIR } from './sejours-a-recevoir.js';
+import { sejoursARecevoirSur, lireFaitsSejours, exportsDesSejours, VERSION_SEJOURS_A_RECEVOIR } from './sejours-a-recevoir.js';
 import { chargesAvanceSur, textesALire, VERSION_CHARGES_AVANCE } from './charges-avance.js';
 import { dettesClotureSur, VERSION_DETTES_CLOTURE } from './dettes-cloture.js';
 import { sortiesSur, VERSION_SORTIES } from './sorties-remplacement.js'; // lot A58c
@@ -212,6 +212,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   /** @type {any} */ let rapportsAbritel = null; // lot d7-abritel-rapports-2 : null = non lu (panne), dit par le calcul
   let banqueComplete = false;
   /** @type {any} */ let faitsSejours = null;
+  /** @type {any} */ let exportsSejours = null;
   /** @type {any} */ let relevesValeur = null;
   if (fx) {
     try {
@@ -227,6 +228,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
     // lot A24b : versements des séjours ; panne = empreinte « non-lu », refait au passage suivant
     try { faitsSejours = await lireFaitsSejours(fx, nuits); } catch { nuitsJeu = 'non-lu'; erreurs.push('versements des séjours non lus'); }
+    // lot fin-annee-familles-1 : documents des jeux d'export non cités ; panne = raison gardée, empreinte « non-lu », séjours gardés
+    try { exportsSejours = await exportsDesSejours(fx, nuits); } catch { nuitsJeu = 'non-lu'; exportsSejours = null; erreurs.push('exports des séjours non contrôlés'); }
     // lot d7-abritel-rapports-2 : panne = empreintes « non-lu », refait au passage d'après ; les séjours du jeu « nuits » restent calculés
     try { const x = await rapportsAbritelDe(fx, an); taxeJeu = x.jeux.taxe; abritelJeu = x.jeux.abritel; rapportsAbritel = x.entree; } catch { taxeJeu = 'non-lu'; abritelJeu = 'non-lu'; erreurs.push('rapports de paiement Abritel non lus'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
@@ -260,7 +263,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
     const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
     if (impots.erreur) erreurs.push(impots.erreur);
-    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete, suivantes, rapportsAbritel }) /* lot A77s */ : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
+    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete, suivantes, rapportsAbritel, exportsSejours }) /* lot A77s */ : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
     // lot A24d (action 24) : charges payées d'avance (486) ; immobilisations = pièces des acquisitions contrôlées, sinon aucun total
     const immobilisations = Array.isArray(acquisitions.acquisitions) ? acquisitions.acquisitions.map((/** @type {any} */ a) => a.piece).filter(Boolean) : null;
     const entreesTextes = { an, fec, journauxOuverture, pieces, liens, lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes, immobilisations };
