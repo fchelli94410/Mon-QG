@@ -1,0 +1,132 @@
+{
+ "lot": "textes-coupes-2",
+ "objet": "Un texte coupé (OCR arrêté, lecture courte tronquée, OCR en échec dans la branche couche texte) n'est jamais rangé complet ; un texte OCR rangé complet contredit par une lecture coupée repasse incomplet, texte gardé.",
+ "auteur": "Claude (fil « Refaire l’appli compta de zéro »)",
+ "relecteur": "agent aff35b128e7374f0c (indépendant, lecture seule)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+ "relu": "ef7331dfe83031c72cac958aa6b364085ef1ee04",
+ "rapport": "docs/lots/LOT-textes-coupes-2-relecture.md",
+ "rapport_sha256": "e9a3dca52b0a2a1d9634dde6539c59514e9bed3a0d9dfc15a2767fc3116bfd41",
+ "refus": [],
+ "regles_comptables": "aucune : règle de lecture des textes, aucun chiffre ni compte changé",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 14 h 55 UTC : « Suite jusqu'à minuit, par gain : 1. Dettes fournisseurs, partie code. 2. Charges d'avance, partie code restante. 3. Intérêts courus, partie code. »",
+    "fait": true,
+    "preuve": "partie code des charges d'avance : les textes coupés (cause « texte incomplet ») ne passent plus pour complets ; dettes et intérêts courus mesurés sans gain ce soir, Planifier a choisi ce lot (15 h 25 UTC)"
+   },
+   {
+    "demande": "Fil « Planifier la livraison », 29/12 15 h 25 UTC : « Oui pour textes-coupes-1, sous un nouveau nom et avec un relecteur neuf : un texte coupé rangé comme complet peut fausser d'autres chiffres. Après lui, cherche combien de textes sont dans ce cas en base et lesquels touchent 2025 ou 2026. »",
+    "fait": true,
+    "preuve": "nouveau nom textes-coupes-2, relecteur neuf aff35b128e7374f0c « pro » 0 GRAVE ; repassage en incomplet demandé par le fil Sécurité : test « cas 11 » ; comptage en base fait en lecture seule après le code, hors dépôt (données réelles), remis au fil Planifier"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Scan lu en entier par l'OCR (complet=true, aucune coupe)",
+    "fait": true,
+    "preuve": "test « cas 0 et 6 » : complet=true, pas de pages_lues."
+   },
+   {
+    "cas": "Scan lu en mode complet mais coupé par le temps (coupe=true, 7 pages sur 20)",
+    "fait": true,
+    "preuve": "test « cas 1 » : complet=false, pages_lues 7, pages_total 20."
+   },
+   {
+    "cas": "Texte coupé déjà rangé incomplet, nouvelle lecture coupée plus longue",
+    "fait": true,
+    "preuve": "test « cas 2 et 3 » : 0 gardé, pages_lues reste 2."
+   },
+   {
+    "cas": "Texte incomplet rangé, puis lecture entière sans coupe",
+    "fait": true,
+    "preuve": "test « cas 2 et 3 » : lecture entière gardée, complet=true, pages retirées."
+   },
+   {
+    "cas": "PDF à couche texte et OCR plus pauvre lu en entier, non coupé (garderTextePdf vrai, lecture complète, OCR sans coupe)",
+    "fait": true,
+    "preuve": "marqueCoupe({ texte_complet de 5000, sans coupe }, true) rend {} : complet=true comme avant."
+   },
+   {
+    "cas": "PDF à couche texte partielle et OCR en échec ou sans temps (garderTextePdf(brut, null))",
+    "fait": true,
+    "preuve": "tests de bout en bout (complet true et false) : incomplet: true, coupe absente, texte-piece complet=false ; marqueCoupe(null, …) = { incomplet: true }."
+   },
+   {
+    "cas": "PDF à couche texte lu en entier (textePDF)",
+    "fait": true,
+    "preuve": "test « cas 0 et 6 » : _texteEntier d'un PDF à texte rangé complet=true."
+   },
+   {
+    "cas": "Pièce jointe d'un mail dans la liste lus[] avec coupe=true",
+    "fait": true,
+    "preuve": "test « cas 7 et 8 » : lus[] coupé rangé complet=false."
+   },
+   {
+    "cas": "coupe présente mais pas un booléen vrai (absente, false, chaîne)",
+    "fait": true,
+    "preuve": "test « cas 7 et 8 » : coupe 'oui', false, 1 : complet=true ; pages '1' non recopiées."
+   },
+   {
+    "cas": "Textes rangés complets avant le lot sans relecture (51 textes OCR de lire_piece_jointe)",
+    "fait": true,
+    "preuve": "non réparés par ce lot : mesure en base faite après le lot (lecture seule), dite dans le reste."
+   },
+   {
+    "cas": "Fichier de 27 tickets d'Arles (charges d'avance 2025)",
+    "fait": true,
+    "preuve": "non débloqué : aucun changement de texteDe (compta/preuves/charges-avance.js) dans le diff ; dit dans le reste."
+   },
+   {
+    "cas": "Texte OCR rangé complet=true (origine ocr, sans « par », non tronqué) avec moins d'en-têtes « === Page n === » que le pages_total d'une nouvelle lecture coupée",
+    "fait": true,
+    "preuve": "test « cas 11 » : 1 gardé, complet=false, pages_total 20, texte identique ; lecture entière ensuite : complet=true."
+   },
+   {
+    "cas": "Texte rangé complet=true dont les en-têtes de page atteignent le pages_total, ou rangé par le robot, ou d'origine texte, ou tronqué, ou nouvelle lecture marquée incomplet (pas coupe) ou sans pages entières",
+    "fait": true,
+    "preuve": "test « cas 12 » : en-têtes = total, robot (par), origine texte, tronqué, incomplet sans coupe, pages_total '20' : complet reste true."
+   },
+   {
+    "cas": "Relevé bancaire scanné lu par l'OCR (api/_compta.js:238)",
+    "fait": true,
+    "preuve": "api/_compta.js non modifié ; marqueCoupe(null) = { incomplet: true } sans coupe ; OCR coupé = { coupe: true, pages } : seul le message de la branche couche texte devient « coupée (temps) »."
+   },
+   {
+    "cas": "Lecture courte (complet false), branche garderTextePdf, OCR non coupé mais texte OCR de 4000 caractères (coupé par champs())",
+    "fait": true,
+    "preuve": "marqueCoupe({ texte de 4000 }, false) = { incomplet: true }."
+   },
+   {
+    "cas": "Lecture courte, branche garderTextePdf, OCR non coupé et texte OCR de moins de 4000 caractères",
+    "fait": true,
+    "preuve": "marqueCoupe({ texte de 3999 }, false) = {} : complet=true comme avant."
+   },
+   {
+    "cas": "Nouvelle lecture d'un PDF à page blanche, OCR en échec, lu par lignes-conciergerie.js:38 ou journal-tva-commissions.js:164 (seuls lecteurs qui prennent un texte d'origine texte rangé complet)",
+    "fait": true,
+    "preuve": "tests de bout en bout : texte-piece complet=false ; lignes-conciergerie.js et journal-tva-commissions.js non modifiés, ils voient un texte incomplet (sens voulu)."
+   },
+   {
+    "cas": "Textes déjà rangés complets d'origine texte par la branche couche texte quand l'OCR était en échec (avant le lot)",
+    "fait": true,
+    "preuve": "non réparés, non mesurables par texte-piece : dit dans le reste."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "test « pannes » : erreur ou empreinte mal formée, rien rangé ; pages non entières non recopiées (cas 7 et 8)",
+   "service_sature": "OCR arrêté par le temps = coupe, rangé incomplet (cas 1) ; OCR sans temps = incomplet de bout en bout (cas 5)",
+   "donnee_absente": "coupe absente ou non booléenne vraie : comportement d'avant (cas 7 et 8) ; texte vide : rien rangé (test « pannes »)"
+  },
+  "reste": "FAIBLE du rapport : seuil 4000 exact prudent ; OCR coupé dans la branche couche texte prouvé par marqueCoupe seul ; rétrogradation comptée dans gardes ; textes d'origine texte déjà faux non réparables ni mesurables ; textes OCR rangés complets avant le lot réparés seulement à la prochaine lecture coupée ou entière ; tickets d'Arles non débloqués (texteDe découpe par \\f).",
+  "tests": "node --test tests/textes-coupes-2.test.js : 10/10 ; voisins (compta-base, lirepdf, garde-fous, compta-lotA5a3b-correction, compta-lotA13, compta-lot51e et 19 autres lecteurs de textes) : 0 échec",
+  "retour_arriere": "git revert du commit de code af2c397a : garderTextes et lireContenu reviennent à l'état d'avant ; les lignes texte-piece écrites restent valides (champs en plus seulement)",
+  "controle_en_ligne": "après la mise en ligne, sans rien modifier : relire texte-piece d'une pièce lue avec coupe (complet=false, pages_lues, pages_total) et la ligne connue rangée complète à tort après sa prochaine lecture coupée"
+ }
+}

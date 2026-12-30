@@ -1,0 +1,134 @@
+{
+ "lot": "textes-coupes-2",
+ "demande": [
+  "Fil « Planifier la livraison », 29/12 14 h 55 UTC : « Suite jusqu'à minuit, par gain : 1. Dettes fournisseurs, partie code. 2. Charges d'avance, partie code restante. 3. Intérêts courus, partie code. »",
+  "Fil « Planifier la livraison », 29/12 15 h 25 UTC : « Oui pour textes-coupes-1, sous un nouveau nom et avec un relecteur neuf : un texte coupé rangé comme complet peut fausser d'autres chiffres. Après lui, cherche combien de textes sont dans ce cas en base et lesquels touchent 2025 ou 2026. »"
+ ],
+ "existant": "Charges payées d'avance 2025, « texte incomplet » : 27 des 98 pièces à part viennent d'UN fichier de 27 tickets (Arles), lu par lire_piece_jointe en lecture courte (texte-piece complet=false, 3 970 caractères). Relu en entier le 29/12 à 15 h 14 UTC (lire_piece_jointe, complet=true) : l'OCR s'arrête au temps permis, 7 pages sur 20, réponse « texte_complet » avec coupe=true, pages_lues 7, pages_total 20 (api/_pj.js › ocrLocal:310-316). api/_compta_base.js › garderTextes:685 juge « complet » toute réponse qui porte _texteEntier ou texte_complet, sans regarder coupe : le texte de 7 pages sur 20 est rangé complet=true, et ne sera plus jamais remplacé (ligne 690, écriture à 693 : un texte complet n'est jamais remplacé). Défaut constaté en base sur cette ligne (texte-piece:eb96…, correction demandée au fil Sécurité). Même trou dans api/_pj.js › lireContenu:461-465 (branche « texte du PDF, OCR plus pauvre ») : le coupe de l'OCR ajouté n'est pas rendu. Lecteurs qui croient complet=true : charges-avance.js:49 (texteDe), immeubles-cedes.js, quotes-parts (api/_compta_base.js), fin LMNP par lireTextes, api/_compta_fait_lu.js, api/_compta_liasse_juge.js:48, api/_compta_faits_factures.js:158, api/_compta_journal_entite.js:224-225, api/_compta_faits_entite.js:137 (tous traitent un texte incomplet comme écarté ou illisible : aucune régression). 51 textes OCR de lire_piece_jointe sont rangés complets en base : rien n'y dit s'ils ont été coupés (pages lues non gardées). Même trou, 2e forme (api/_pj.js:413, 459-466) : garderTextePdf(brut, null) est vrai quand l'OCR échoue ou n'a pas le temps (tests/lirepdf.test.js:74) ; la réponse porte _texteEntier fait de la seule couche texte, alors que textePDF a rendu null (au moins une page sans vrai texte) : rangé complet=true aujourd'hui. Cette branche rend _texteEntier aussi en lecture courte (complet=false), où l'OCR ne lit que 3 pages. Taille : api/_compta_base.js compte 700 lignes pour split('\\n') (tests compta-lotA5a3b-correction:202, garde-fous, compta-lotA13:152) : aucune ligne libre, le changement tient dans les lignes 685 et 693. Autres chemins d'écriture de texte-piece hors du défaut : robot (api/_compta_pieces_robot.js:53-56, complet d'après nonLues) et api/_compta_faits_entite.js:148 (texte de PDF par unpdf, sans OCR). Branche base c3118b77 (tête du fil Chelsy). Lecteur api/_compta.js:238 (relevé bancaire scanné) : refuse déjà la branche garderTextePdf (pas de confiance) ; un « coupe » posé pour un OCR en échec y dirait à tort « coupée (temps) » : la branche pose donc « incomplet: true » pour un OCR en échec et « coupe » seulement quand l'OCR a vraiment été coupé ; _boite.js:160, _lmnp_mails.js:289, _pieces.js:450 ignorent coupe et incomplet. Ligne déjà fausse en base (texte-piece:eb96…, 7 pages sur 20 rangé complet) : correction à la main refusée par la protection (fil Sécurité) ; le fil Sécurité demande que le correctif repasse en incomplet un texte rangé complet quand une nouvelle lecture coupée le contredit. ocrLocal en lecture courte rend champs() dont texte est coupé à 4000 caractères (api/_pj.js:336) sur 3 pages au plus : la branche garderTextePdf le range aujourd'hui complet. Un texte OCR complet porte un en-tête « === Page n === » par page (api/_pj.js:316) : leur nombre prouve, par lecture, combien de pages le texte rangé contient. Lecteurs à ajouter : compta/preuves/lignes-conciergerie.js:38 et compta/preuves/journal-tva-commissions.js:164 prennent un texte d'origine texte rangé complet comme entier. En-têtes de page comptés par /^=== Page \\d+ ===$/gm.",
+ "preuve_de_fin": "tests/textes-coupes-2.test.js vert (valeurs inventées), un test par cas réel et par panne : garderTextes testé avec un dépôt en mémoire ; branche garderTextePdf prouvée DE BOUT EN BOUT sans OCR : lireContenu('application/pdf', pdf2(texte), { complet, fin: Date.now() }) (pdf2 comme tests/lirepdf.test.js:53, OCR sans temps donc en échec) dans les DEUX modes (complet true et false) : réponse avec incomplet: true, puis garderTextes jusqu'à texte-piece complet=false ; cas OCR coupé (7 sur 20) par une réponse inventée passée à garderTextes et par la fonction exportée qui rend la suite de la branche ; tests compta-base, lirepdf, garde-fous, compta-lotA5a3b-correction, compta-lotA13 : aucun nouvel échec ; relecture indépendante « pro » ; en ligne, après une lecture coupée : texte-piece porte complet=false, pages_lues et pages_total. Ensuite, mesure en base (lecture seule) : textes rangés complets qui peuvent être coupés, et ceux des pièces 2025 et 2026.",
+ "cas_reels": [
+  {
+   "cas": "Scan lu en entier par l'OCR (complet=true, aucune coupe)",
+   "attendu": "rangé complet=true comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Scan lu en mode complet mais coupé par le temps (coupe=true, 7 pages sur 20)",
+   "attendu": "rangé complet=false, avec pages_lues et pages_total ; jamais complet=true",
+   "piege": true
+  },
+  {
+   "cas": "Texte coupé déjà rangé incomplet, nouvelle lecture coupée plus longue",
+   "attendu": "comme avant : un texte incomplet ne remplace pas un texte incomplet ; limite acceptée : le texte coupé plus long est perdu, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Texte incomplet rangé, puis lecture entière sans coupe",
+   "attendu": "le texte complet remplace l'incomplet, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "PDF à couche texte et OCR plus pauvre lu en entier, non coupé (garderTextePdf vrai, lecture complète, OCR sans coupe)",
+   "attendu": "complet=true comme avant (non-régression)",
+   "piege": true
+  },
+  {
+   "cas": "PDF à couche texte partielle et OCR en échec ou sans temps (garderTextePdf(brut, null))",
+   "attendu": "incomplet: true rendu (jamais coupe, qui ferait dire « coupée (temps) » au lecteur des relevés) ; texte rangé complet=false, dans les deux modes",
+   "piege": true
+  },
+  {
+   "cas": "PDF à couche texte lu en entier (textePDF)",
+   "attendu": "complet=true comme avant, aucune coupe",
+   "piege": false
+  },
+  {
+   "cas": "Pièce jointe d'un mail dans la liste lus[] avec coupe=true",
+   "attendu": "rangée complet=false, comme la réponse principale",
+   "piege": true
+  },
+  {
+   "cas": "coupe présente mais pas un booléen vrai (absente, false, chaîne)",
+   "attendu": "seul coupe === true rend le texte incomplet ; sinon comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Textes rangés complets avant le lot sans relecture (51 textes OCR de lire_piece_jointe)",
+   "attendu": "non réparés par ce lot (pages lues non gardées) : mesurés ensuite en base, comptés par année 2025 et 2026 ; dits dans le reste",
+   "piege": true
+  },
+  {
+   "cas": "Fichier de 27 tickets d'Arles (charges d'avance 2025)",
+   "attendu": "non débloqué par ce lot : même complet, texteDe découpe les pages par \\f que l'OCR n'écrit pas (« === Page n === ») : « période absente » ; dit dans le reste, aucun gain promis aux charges d'avance",
+   "piege": true
+  },
+  {
+   "cas": "Texte OCR rangé complet=true (origine ocr, sans « par », non tronqué) avec moins d'en-têtes « === Page n === » que le pages_total d'une nouvelle lecture coupée",
+   "attendu": "passé en complet=false, texte rangé gardé, pages_total noté (preuve lue : en-têtes comptés, pas une longueur) ; une lecture entière le remplace ensuite",
+   "piege": true
+  },
+  {
+   "cas": "Texte rangé complet=true dont les en-têtes de page atteignent le pages_total, ou rangé par le robot, ou d'origine texte, ou tronqué, ou nouvelle lecture marquée incomplet (pas coupe) ou sans pages entières",
+   "attendu": "gardé tel quel, jamais rétrogradé",
+   "piege": true
+  },
+  {
+   "cas": "Relevé bancaire scanné lu par l'OCR (api/_compta.js:238)",
+   "attendu": "toujours refusé ; OCR coupé seul : « coupée (temps) » comme avant ; branche couche texte avec OCR coupé : message passe de « peu sûre (confiance undefined) » à « coupée (temps) » (juste) ; OCR en échec : incomplet seul, message inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Lecture courte (complet false), branche garderTextePdf, OCR non coupé mais texte OCR de 4000 caractères (coupé par champs())",
+   "attendu": "incomplet: true rendu ; texte rangé complet=false (avant : complet=true à tort)",
+   "piege": true
+  },
+  {
+   "cas": "Lecture courte, branche garderTextePdf, OCR non coupé et texte OCR de moins de 4000 caractères",
+   "attendu": "complet=true comme avant (non-régression)",
+   "piege": true
+  },
+  {
+   "cas": "Nouvelle lecture d'un PDF à page blanche, OCR en échec, lu par lignes-conciergerie.js:38 ou journal-tva-commissions.js:164 (seuls lecteurs qui prennent un texte d'origine texte rangé complet)",
+   "attendu": "texte rangé complet=false : la pièce devient « illisible, à relire » et la famille passe incomplete (sens voulu : jamais un texte partiel pris pour entier)",
+   "piege": true
+  },
+  {
+   "cas": "Textes déjà rangés complets d'origine texte par la branche couche texte quand l'OCR était en échec (avant le lot)",
+   "attendu": "non réparés et non mesurables par texte-piece (aucune marque : ni « === Lu par OCR === », ni en-têtes, lu_par non rangé) : écrits dans le reste et dans la mesure de fin",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse sans texte, avec erreur ou empreinte mal formée : rien rangé, comme avant ; pages_lues ou pages_total non entiers : non recopiés, texte quand même incomplet si coupe === true.",
+  "service_sature": "OCR arrêté par le temps : c'est le cas coupé, rangé incomplet ; base saturée : erreur rendue, rien d'écrit, comme avant.",
+  "donnee_absente": "coupe absente : comportement d'avant (texte_complet ou _texteEntier = complet) ; texte vide : rien rangé, comme avant."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ae2f2d6a0c9d3dd0d (expert neuf, indépendant, lecture seule)",
+  "verdict": "pro",
+  "avis": "Plan juste : total = numPages donc la limite de pages donne coupe ; lecture courte coupée à 4000 caractères par champs ; _compta.js:238 refuse déjà la branche, seul le message change ; _boite, _lmnp_mails, _pieces ignorent coupe et incomplet ; preuve sans OCR essayée (r null dans les deux modes, déterministe) ; rétrogradation sûre (texte gardé, robot et origine texte exclus, _compta_fait_lu.js:37 lit seulement l'origine texte). Ajouts faits à la fiche : lecteurs lignes-conciergerie.js:38 et journal-tva-commissions.js:164, textes d'origine texte déjà faux non mesurables, doublon retiré, expression d'en-tête ancrée. Pannes : réponse illisible, service saturé, donnée absente traitées comme incomplet, jamais complet."
+ },
+ "refus_precedents": "Lot textes-coupes-1, mis de côté après 2 « non » avant code (agents aa53313798c580495 et afabcf2a15c87da3f) : cas OCR en échec, deux modes, sens de pages_lues, preuve de bout en bout sans OCR dans les deux modes, non-régression OCR non coupé, message du lecteur des relevés, numéros de ligne, lecteurs, marge de taille nulle, Arles non débloqué : tout repris ici. Reprise accordée par Planifier (15 h 25 UTC), relecteur neuf. Ajout demandé par le fil Sécurité : rétrograder un texte rangé complet contredit par une lecture coupée plus longue. 1er avis sur textes-coupes-2 (a8c5079423985cbe0, « non ») : lecture courte tronquée à 4000 caractères, rétrogradation limitée à une lecture coupée (pas incomplet) avec pages entières, preuve par en-têtes de page au lieu de la longueur, message du relevé décrit exactement : tout repris.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot textes-complets-1 (PR 282) a réparé les textes incomplets depuis la mémoire du robot ; ce lot empêche qu'un texte coupé soit rangé complet."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_compta_base.js (garderTextes, lignes 685 à 693 seulement : 700 lignes pour split, aucune ligne libre) et api/_pj.js (branche garderTextePdf de lireContenu et une petite fonction exportée) ; aucun verrou d'un autre fil dessus."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune lecture nouvelle ; seule la marque complet et deux nombres déjà rendus par l'OCR."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Aucun montant ; un texte qui était dit complet à tort devient incomplet : les lecteurs disent « texte incomplet » au lieu de lire une page fausse."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; les textes rangés incomplets restent incomplets (prudent)."
+  }
+ }
+}
