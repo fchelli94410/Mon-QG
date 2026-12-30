@@ -1,0 +1,111 @@
+{
+  "lot": "FCI-32-frais-1",
+  "code": "db4ba550c7da5f463478e5fa88dfeeeb46b33ed0",
+  "cas": [
+    {
+      "cas": "Virement au gérant dont le motif d'en face imprime deux mois, le premier sans année (« frais <mois1> <mois2> <année> »), et note de deux mois rangée mais à prouver (aucune ligne lue, total imprimé non lu), nom au préfixe du premier mois.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C1 » : moisDuVirement rend les deux mois (premier sans année) ; fraisControles réunit les mois imprimés rangés (en-tête de deux mois) et ceux du nom et passe les contrôles rangés ; raison « note de frais : document du mois à prouver (lecture par l'appli : aucune ligne de dépense lue ; total imprimé non lu …) », jamais « aucun » ni « plusieurs » ; statut à prouver, preuve null, montant inchangé."
+    },
+    {
+      "cas": "Note de frais du mois au nom « AAAA-MM-JJ - Note de frais <mois> <année> - <entité>.pdf », jamais lue (hors motif) ; virement du mois dont le motif d'en face imprime le mois par « REF: » seulement.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C2 » : nom « AAAA-MM-JJ - Note de frais <mois> » dans le motif de config, mois du nom lu après « frais », contrôle du nom vide ; motif lu par « REF: » en face ; total imprimé égal : preuve = clé du document ; total différent : « … de total différent : total imprimé <T> pour un virement de <V> » (valeurs lues). La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne)."
+    },
+    {
+      "cas": "Fichier « AAAA-MM-JJ - Frais supplémentaires <mois> <année> - <entité>.pdf » daté du mois d'après, rangé dans le sous-dossier du mois de la note, jamais lu ; autre note contrôlée du même mois à un autre total.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C3 » : mois tiré des mots du nom, jamais de la date du nom ; document à prouver : raison de lecture d'abord puis « ; total imprimé <T> pour un virement de <V> » de l'autre note contrôlée ; jamais « total différent » seul ; contrôlé et seul au total égal : lien au centime. La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne)."
+    },
+    {
+      "cas": "En-tête imprimé « Frais supplémentaires <mois> <année> », mot de plus de 12 lettres que l'en-tête du lecteur n'admet pas.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C4 » : lireNoteFrais sur un en-tête « Frais supplementaires <mois> <année> » rend forme null et le seul contrôle « forme non reconnue (ni relevé de km ni note de frais) » ; fraisControles : forme « note » et mois du nom ; raison « (lecture par l'appli : forme non reconnue … ; texte OCR : …) », preuve null."
+    },
+    {
+      "cas": "Quatrième note jamais lue : « AAAA-MM-JJ - Ajout frais <mois1>-<mois2>-<mois3> <année> - <entité>.docx » (trois mois).",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C5 » : trois mois lus dans le nom « Ajout frais <m1>-<m2>-<m3> <année> » ; document candidat (raison de lecture) d'un virement d'un seul de ses mois et d'un virement aux trois mêmes mois ; virement de deux de ses mois : « plusieurs mois imprimés sur le virement : aucun document des mêmes mois ». La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne)."
+    },
+    {
+      "cas": "Fichiers « AAAA-MM - Justificatifs … », « AAAA-MM-JJ - Tickets de caisse … » et factures (logiciel, transport, VTC, achats en ligne, amende) dans le dossier des frais.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C6 » : noms « Justificatifs … », « Tickets de caisse … » et factures (logiciel, train, VTC, achat en ligne, amende) refusés par le motif ; notes AAAA-MM d'avant acceptées ; nomsDouteux des achats (« facture », « avoir ») inchangés."
+    },
+    {
+      "cas": "Virement km dont le motif d'en face imprime le mois en chiffres « frais km MMAA ».",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C7 » : « frais km MMAA » → mois lu, forme relevé de km ; ligne à motif « REF: frais km MMAA » : raison de lecture du relevé à prouver (taux au km illisible …), plus jamais « mois de la note non imprimé », preuve null."
+    },
+    {
+      "cas": "Six virements km dont le motif lu en face imprime « km » (mois en lettres ou MMAA), aucun relevé km relié.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C8 » : cinq formes de motif km (MOTIF, REF, MMAA, majuscules, mois abrégé) : la raison finit par « ; motif lu sur la ligne d'en face (<compte>) ; forme lue sur le motif : relevé de km » ; raisonNoteFrais rend « indemnité kilométrique : aucune TVA déductible … » ; note : tickets ; raison d'avant sans forme : « forme non lue » ; texte importé par ca3-entite.js (constante FORME_MOTIF), jamais recopié. Tests des lots d'avant (fci32-1-ca3, fci32-4-ca3, fci-32-hc-3, fci-78-achats) verts : valeurs et statuts TVA inchangés."
+    },
+    {
+      "cas": "Virement au gérant (famille 11) dont la ligne d'en face n'imprime ni MOTIF ni REF, et une seule note contrôlée de l'exercice sans virement dont le total imprimé égale le débit.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C9 » : débit famille 11, en face sans MOTIF ni REF, une seule note contrôlée sans virement au même total : raison d'avant + « ; note de frais <clé> du même montant vue en base, lien à confirmer : virement sans motif imprimé » ; famille, statut, preuve et montant identiques ; la note reste dans sansLigne avec la même raison ; débit daté avant le premier mois de la note : aucune mention."
+    },
+    {
+      "cas": "Même montant porté par deux notes contrôlées sans virement, ou par deux débits de la famille 11.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C10 » : deux notes contrôlées sans virement au même total, ou deux débits de la famille 11 au même montant : raison d'avant inchangée, aucune mention."
+    },
+    {
+      "cas": "Libellés tronqués ou coupés : « frais km <mois tronqué> | ¨ | frais Km <mois> <année> », « frais km <mois abrégé> 2 | … », « frais <année> » seul, « <mois>25frais » collé.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C11 » : libellés tronqués de la base (« janvi | ¨ | … », « fev 2 | … », « dec25frais », « Km dec 25frais … ») : mêmes mois qu'avant ; « | » coupe la suite ; « frais 2025 », « 1325 », nombre de cinq chiffres, « frais restauration MMAA », « km1125 » : aucun mois ; MMAA lu seulement isolé juste après le mot repère. Test FCI31c2b1-1 de la base vert."
+    },
+    {
+      "cas": "Virement d'un seul mois et note de deux mois dont l'un est ce mois.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C12 » : virement d'un mois, note de deux mois : relié (règle de la base) ; virement de deux mois, note d'un seul : « plusieurs mois imprimés sur le virement : aucun document des mêmes mois » ; note contrôlée des deux mêmes mois au total égal : reliée."
+    },
+    {
+      "cas": "Les dix-neuf documents déjà lus du dossier (notes .doc sans ligne lue, relevés km au taux illisible, note au mois du nom différent, notes contrôlées).",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C13 » : VERSION_NOTE_FRAIS et config/lecteurs.json = note-frais-v3 ; contrôle des noms AAAA-MM inchangé (un mois, deux mois, relevé km) ; documents contrôlés repris tels quels par fraisControles ; autre version ignorée ; tests FCI31c2b1-2 à 5 de la base verts (seuls les textes de raison voulus changent). Le suffixe « ; autre document du mois à prouver » sur une ligne déjà reliée est vérifié par le test C16 ; sur les vraies données : à la fin, après le passage du robot."
+    },
+    {
+      "cas": "Libellé « frais <décembre> <janvier> <année> » : un mois sans année suivi d'un mois de numéro plus petit qui porte l'année.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C14 » : « frais decembre janvier <année> » → seul janvier ; « juin mai » → seul mai ; « mai mai » → mai ; « avril/mai & juin » → trois mois (séparateurs permis)."
+    },
+    {
+      "cas": "Virement de deux mois imprimés, seule une note d'un des deux mois rangée (aucun document aux deux mêmes mois).",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C15 » : virement de deux mois et note (contrôlée ou à prouver) d'un seul : « plusieurs … : aucun document des mêmes mois » ; aucun document de même forme : « aucun document du mois rangé » ; jamais un lien."
+    },
+    {
+      "cas": "Document à prouver au nom « AAAA-MM - Déplacements <mois A> <année> - <entité>.docx » dont l'en-tête imprime <mois B> (contrôle « mois du nom différent »).",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C16 » : fraisControles du document à prouver « AAAA-MM - Déplacements <A> » à en-tête <B> : mois [A, B] et contrôle « mois du nom du fichier différent du mois imprimé » ; ligne A : raison de lecture avec ce contrôle ; ligne B reliée au document contrôlé : « … reliée au centime … ; autre document du mois à prouver »."
+    },
+    {
+      "cas": "Note au nom « AAAA-MM - Note de frais <mois> <année> - <entité> » dont le mot du mois diffère du préfixe AAAA-MM, en-tête au mois du mot.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C17 » : « AAAA-MM - Note de frais <autre mois> » : « mois du nom du fichier différent du mois imprimé » gardé ; « AAAA-MM-JJ - … » : accord par les mots du nom, différent si aucun mois commun, « mois du nom non lu » sans mois dans les mots, MMAA lu pour un relevé de km."
+    },
+    {
+      "cas": "Mois avec plusieurs documents à prouver de même forme, dont un document contrôlé de total différent du virement.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C18 » : deux documents à prouver et un contrôlé de total différent : raison de lecture avec les contrôles sans doublon dans l'ordre des clés, suivie de « ; total imprimé <T> pour un virement de <V> » ; même texte dans trois ordres des documents."
+    },
+    {
+      "cas": "Relevé de km au nom « AAAA-MM-JJ - Frais km MMAA - <entité>.xlsm » de l'exercice suivant, hors motif jusqu'ici.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C19 » : nom « AAAA-MM-JJ - Frais km MMAA - <entité>.xlsm » dans le motif, mois du nom = MMAA ; noms sans date, collés ou zip et justificatifs de l'exercice suivant refusés. La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne)."
+    },
+    {
+      "cas": "Nom de fichier en Unicode décomposé (NFD) « … Frais supplémentaires … » alors que la config est écrite en NFC.",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C20 » : nom NFC dans le motif, même nom en NFD refusé ; motif de config égal à sa forme NFC et écrit avec « Frais supplémentaires » en NFC."
+    },
+    {
+      "cas": "Autre entité ou autre exercice (Chelsy, exercice sans dossier de frais).",
+      "conforme": true,
+      "resultat": "tests/fci-32-frais-1.test.js « C21 » : fraisControles de l'autre entité et d'un exercice sans jeu de frais : aucun document ; lignes sans famille 7 identiques avec ou sans documents de frais ; VERSION_BANQUE_ENTITE = banque-entite-19 et VERSION_CA3 = ca3-entite-10. Tests des lots d'avant (Chelsy c2-2c7, classement-provisoire : lignes et compteurs égaux à la base vérifiés par un script hors dépôt, seules les clés changent) verts."
+    }
+  ]
+}
