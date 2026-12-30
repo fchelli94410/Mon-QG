@@ -112,7 +112,7 @@ test('achats-2 cas 20 : paire annulée jamais reliée, passage valide jugé seul
   assert.equal(st.r1, 'annulee'); assert.equal(st.r2, 'annulee'); assert.equal(st.r3, 'reliee');
   assert.equal(j.lignes.find((l) => l.id === 'r3')?.preuve, 'k1');
   assert.equal(j.achatsRelies, 1);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-19');
 });
 
 test('achats-2 cas 23 et 31 : jeu incomplet, nom à voir, jeu absent = aucun lien', () => {
@@ -191,7 +191,7 @@ test('achats-2 cas 1, 4, 5, 26, 33 : TVA de chaque facture reliée additionnée,
   assert.equal(ded(r, 2).valeur, 50000); // TVA de a1 au T2 — inventé
   assert.equal(ded(r, 3).valeur, 5000 + 20000 + 150); // b1 + b2 + frais bancaires au T3 — inventé
   assert.deepEqual(ded(r, 2).manque, []);
-  assert.equal(VERSION_CA3, 'ca3-entite-9');
+  assert.equal(VERSION_CA3, 'ca3-entite-10');
 });
 
 test('achats-2 cas 16, 25, 36 : mention absente ou débits, nature non prouvée, nature biens lue : ligne reliée, TVA dans « manque »', () => {

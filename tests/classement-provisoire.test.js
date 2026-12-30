@@ -50,7 +50,7 @@ test('PROV-1 : année complète inchangée à l\'octet (clés calculées sur mai
   const b = jeuBanqueEntite('FCI', 2025, { lignes: LIGNES.slice(0, 4).map((l) => ({ ...l, date: l.date.replace('2026', '2025') })), releves: 'jeu:releves-fci:2025:x' }, T0);
   assert.equal(b.jeu[0], 'jeu:classement-fci:2025:fe9fa3c74dc6c37748d61f9811972fd7e339ec6dfa4a6ae77f5913e27c23dd31');
   assert.equal(a.jeu[1].provisoire, undefined);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-19');
 });
 
 test('PROV-2 : jeu provisoire à part, jamais complet, comptes lus dans le jeu des relevés, date commune, rien de jugé « sans ligne »', () => {

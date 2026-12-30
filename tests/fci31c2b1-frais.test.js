@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { jugerBanqueEntite, jeuBanqueEntite, reglesDe, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
-import { moisDuVirement, RAISONS_FRAIS } from '../compta/faits/frais-entite.js';
+import { moisDuVirement, RAISONS_FRAIS, raisonLecture } from '../compta/faits/frais-entite.js';
 import { fraisControles } from '../api/_compta_faits_documents.js';
 import { VERSION_NOTE_FRAIS, lireNoteFrais } from '../compta/faits/note-frais.js';
 import { texteDocx } from '../compta/faits/texte-office.js';
@@ -64,12 +64,12 @@ test('FCI31c2b1-2 : lien unique au centime, jamais « reliée » ; raisons ferm�
   assert.ok(j.lignes.every((l) => l.statut === 'a-prouver'), 'famille 7 jamais reliée');
   assert.equal(par.a.raison, RAISONS_FRAIS.note); assert.equal(par.a.preuve, 'doc:n1');
   assert.equal(par.b.raison, RAISONS_FRAIS.km); assert.equal(par.b.preuve, 'doc:k1');
-  assert.equal(par.c.raison, RAISONS_FRAIS.lecture); assert.equal(par.c.preuve, null);
+  assert.equal(par.c.raison, raisonLecture([])); assert.equal(par.c.preuve, null); // lot FCI-32-frais-1 : contrôles du document recopiés (aucun ici)
   assert.equal(par.d.raison, RAISONS_FRAIS.aucun);
-  assert.equal(par.e.raison, RAISONS_FRAIS.total);
+  assert.equal(par.e.raison, `${RAISONS_FRAIS.total} : total imprimé 7,00 € pour un virement de 7,77 €`); // inventé ; lot FCI-32-frais-1 : raison chiffrée
   assert.equal(par.f.raison, RAISONS_FRAIS.sansMois);
   assert.equal(par.g.raison, RAISONS_FRAIS.hors);
-  assert.equal(par.h.raison, RAISONS_FRAIS.plusieurs);
+  assert.equal(par.h.raison, `${RAISONS_FRAIS.plusieurs}${RAISONS_FRAIS.memesMois}`); // lot FCI-32-frais-1 : aucun document des mêmes mois
   assert.equal(j.notesReliees, 2);
   // document contrôlé sans virement (n3 : total différent, non candidat) ; candidats jamais « sans ligne »
   assert.deepEqual(j.sansLigne.filter((x) => x.raison === RAISONS_FRAIS.sansLigne).map((x) => x.cle), ['doc:n3']);
@@ -102,7 +102,7 @@ test('FCI31c2b1-4 : aucune autre famille changée (avant = après) ; version et 
   const sans = jugerBanqueEntite({ an: 2025, lignes: autres, cfg: CFG }).lignes;
   const avec = jugerBanqueEntite({ an: 2025, lignes: [...autres, f7], cfg: CFG, frais: [NOTE('doc:n1', ['2025-01'], 1234)] }).lignes.filter((l) => l.id !== 'a'); // inventé
   assert.deepEqual(avec, sans);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18'); // lot C2-2c7 : famille 6 ; lot FCI-31d-2 : famille 12
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-19'); // lot C2-2c7 : famille 6 ; lot FCI-31d-2 : famille 12
   const { jeu } = jeuBanqueEntite('FCI', 2025, { lignes: [f7], releves: 'jeu:r', frais: [NOTE('doc:n1', ['2025-01'], 1234)] }, new Date('2026-12-21T12:00:00Z')); // inventé
   assert.equal(jeu[1].compteurs.notes_reliees, 1); assert.equal(jeu[1].compteurs.reliee, 0);
 });
@@ -116,7 +116,7 @@ test('FCI31c2b1-5 : chargeur : documents contrôlés lus, à prouver par leur no
   const faits = { jeuActif: async (nom) => (nom === 'documents-fci-frais' ? { cle: 'jeu:f', valeur: { version_code: VERSION_NOTE_FRAIS, docs } } : null), faitsDuDoc: async () => faitsNote };
   assert.deepEqual(await fraisControles(2025, 'FCI', faits), [
     { cle: 'doc:n', forme: 'note', mois: ['2025-01'], total: 1234, aProuver: false }, // inventé
-    { cle: 'doc:k', forme: 'releve-km', mois: ['2025-02'], total: null, aProuver: true }
+    { cle: 'doc:k', forme: 'releve-km', mois: ['2025-02'], total: null, aProuver: true, controles: ['x'] } // lot FCI-32-frais-1 : contrôles rangés passés pour la raison
   ]);
   const vieux = { ...faits, jeuActif: async () => ({ cle: 'j', valeur: { version_code: 'note-frais-v0', docs } }) };
   assert.deepEqual(await fraisControles(2025, 'FCI', vieux), []);

@@ -2,7 +2,7 @@
 // le motif est lu sur la ligne d'en face, unique, du compte qui reçoit (réglage motif_en_face de la règle). Noms et montants INVENTÉS.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLONNES, jugerBanqueEntite, jeuBanqueEntite, reglesDe, controlerMotifsEnFace, MOTIF_EN_FACE, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
+import { COLONNES, jugerBanqueEntite, jeuBanqueEntite, reglesDe, controlerMotifsEnFace, MOTIF_EN_FACE, FORME_MOTIF, FORMES_MOTIF, VERSION_BANQUE_ENTITE } from '../compta/faits/banque-entite.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { RAISONS_FRAIS } from '../compta/faits/frais-entite.js';
@@ -19,7 +19,7 @@ const un = (suite, o) => juge([S('a', -1000)], [F('f', 1000, suite, o)]).par.a; 
 test('motif en face : frais ou km avec le mois = note de frais, à prouver, compte en face et raison notés, libellé inchangé', () => {
   const l = un('DATE: 21/07/2025 09:05 | MOTIF: frais km juin 25 | REF: FKM0625');
   assert.ok(change(l)); assert.equal(l.statut, 'a-prouver'); assert.equal(l.en_face, 'sg-courant');
-  assert.equal(l.raison, `${RAISONS_FRAIS.aucun}${MOTIF_EN_FACE} (sg-courant)`); assert.equal(l.libelle, NU);
+  assert.equal(l.raison, `${RAISONS_FRAIS.aucun}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF['releve-km']}`); // lot FCI-32-frais-1 : forme lue sur le motif assert.equal(l.libelle, NU);
 });
 
 test('motif en face : formes réelles lues par le nom du champ, jamais par le rang ; MOTIF d\'abord, REF à défaut', () => {
@@ -55,7 +55,7 @@ test('motif en face : lien unique des deux côtés, compté avec ou sans motif',
   assert.ok(garde(p.a), 'autre débit de même montant, autre règle');
   p = juge([S('a', -1000), S('b', -900)], [F('f', 1000, 'MOTIF: frais juin 25'), F('g', 900, m)], [{ cle: 'doc:n', forme: 'note', mois: ['2025-06'], total: 1000, aProuver: false }, { cle: 'doc:k', forme: 'releve-km', mois: ['2025-06'], total: 900, aProuver: false }]).par; // inventé
   assert.equal(p.a.preuve, 'doc:n'); assert.equal(p.b.preuve, 'doc:k'); // chacun son motif, forme et mois lus en face
-  assert.equal(p.a.raison, `${RAISONS_FRAIS.note}${MOTIF_EN_FACE} (sg-courant)`); assert.equal(p.a.statut, 'a-prouver');
+  assert.equal(p.a.raison, `${RAISONS_FRAIS.note}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF.note}`); // lot FCI-32-frais-1 assert.equal(p.a.statut, 'a-prouver');
 });
 
 test('motif en face : virements rejetés et annulés le même jour ne comptent pas ; groupe ambigu = rien ne change', () => {
@@ -87,7 +87,7 @@ test('motif en face : même document pour deux virements = partage ; document tr
   const doc = [{ cle: 'doc:k', forme: 'releve-km', mois: ['2025-06'], total: 1000, aProuver: false }], m = 'MOTIF: frais km juin 25'; // inventé
   const autre = S('d', -1000, '30.06 Virement Web Utilisateur frais km juin 25', '2025-06-30'); // inventé
   const r = juge([autre, S('a', -1000)], [F('f', 1000, m)], doc); // inventé
-  assert.equal(r.par.d.raison, RAISONS_FRAIS.partage); assert.equal(r.par.a.raison, `${RAISONS_FRAIS.partage}${MOTIF_EN_FACE} (sg-courant)`);
+  assert.equal(r.par.d.raison, RAISONS_FRAIS.partage); assert.equal(r.par.a.raison, `${RAISONS_FRAIS.partage}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF['releve-km']}`); // lot FCI-32-frais-1
   assert.equal(juge([S('a', -1000)], [], doc).j.sansLigne.length, 1); // inventé
   assert.equal(juge([S('a', -1000)], [F('f', 1000, m)], doc).j.sansLigne.length, 0); // inventé
 });
@@ -108,7 +108,7 @@ test('motif en face : réglage contrôlé, erreur nommée ; vrai réglage juste 
   for (const [x, re] of [[{ comptes: [] }, /comptes/], [{ emetteur: '' }, /émetteur/], [{ motif: '(' }, /motif/], [{ motif: '' }, /motif/], [{ regle: 'inconnue' }, /règle visée/], [{ regle: 'fci-gerant-perso' }, /règle visée/]]) {
     assert.match(controlerMotifsEnFace(avec(x)).join(), re); assert.throws(() => juge([S('a', -1000)], [], [], avec(x)), re); // inventé
   }
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-18');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-19');
   const { jeu } = jeuBanqueEntite('FCI', 2025, { lignes: [S('a', -1000)], autres: [F('f', 1000, 'MOTIF: frais km juin 25')], releves: 'jeu:r' }, new Date('2026-12-24T12:00:00Z')); // inventé
   assert.match(jeu[1].regle, /motif lu sur la ligne d'en face/); assert.equal(jeu[1].compteurs['a-prouver'], 1);
 });
