@@ -1,0 +1,195 @@
+{
+  "lot": "FCI-32-frais-1",
+  "auteur": "fil Claude du lot FCI-32-frais-1 (session_01Veurips1wdiu8NYBVvVepQ, fil « Refaire l’appli compta de zéro »)",
+  "relecteur": "agent indépendant (relecture finale du 30/12/2026)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b8738b3c065647ce1a65d16a8ce64303c7a4a91f",
+  "relu": "530fc88ce0dd1b87c983523a816284f3e252f7f2",
+  "rapport": "docs/lots/LOT-FCI-32-frais-1-relecture.md",
+  "rapport_sha256": "8af2e0bb558a9af625647db2a7ad17a583104a355247558439be77fc21ea347e",
+  "refus": [],
+  "regles_comptables": "aucune : aucune règle comptable ajoutée ni changée (config/decisions-compta.json et tests/regles-choix.json inchangés dans base..relu) ; le lot corrige les raisons de rapprochement des notes de frais, sans changer de montant ni de statut TVA ; le texte km (CGI art. 271) existait déjà dans la base (ca3-entite.js, TEXTES_HC).",
+  "regles_en_attente": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Fil de répartition, recopié (valeurs réelles remplacées par des chevrons, texte entier dans la préparation hors dépôt) : « Étape 32 : jugement neuf en ligne = non, pour trois raisons fausses seulement. […] À corriger, dans un seul petit lot : »",
+        "fait": false,
+        "raison": "Dépend de la lecture réelle des 3 nouvelles notes (et du relevé de km de l'exercice suivant) par le robot après la mise en ligne : non vu sur les vraies données. Le code est fait et testé (valeurs inventées) : motif des noms élargi (config/classement-entites.json:590), moisDuVirement à plusieurs mois (compta/faits/frais-entite.js:50), raison de lecture (frais-entite.js:21-31) ; tests C1, C2, C3, C5 de tests/fci-32-frais-1.test.js verts. Les trois raisons corrigées sur les vraies lignes restent à voir dans controle_en_ligne."
+      },
+      {
+        "demande": "« - <date 1>, <montant 1> : la note de frais « <deux mois> <année> » est rangée en base ; moisDuVirement (frais-entite.js) ne garde qu’un seul mois. »",
+        "fait": true,
+        "preuve": "compta/faits/frais-entite.js:50 (moisDuVirement rend tous les mois imprimés, le premier sans année hérite de l'année du suivant s'il le précède) et :94 (virement de plusieurs mois = documents aux mêmes mois) ; api/_compta_faits_documents.js:463-467 (mois d'un document à prouver = mois imprimés lus et mois du nom). Test C1 (tests/fci-32-frais-1.test.js:37) et C14 (:196) verts ; la note de deux mois est déjà rangée en base, aucune relecture du fichier nécessaire. relecture du code (docs/lots/LOT-FCI-32-frais-1-relecture.md), constats repris."
+      },
+      {
+        "demande": "« - <date 2>, <montant 2> : la note de frais de <mois> est rangée mais jamais lue, son nom est écarté par le motif. Les tickets vus font <montant vu>, donc le montant reste à prouver, avec la bonne raison. »",
+        "fait": false,
+        "raison": "Dépend de la lecture réelle des 3 nouvelles notes (et du relevé de km de l'exercice suivant) par le robot après la mise en ligne : non vu sur les vraies données. Le code est fait et testé (valeurs inventées) : le nom daté « AAAA-MM-JJ - Note de frais <mois> … » entre dans le motif (config/classement-entites.json:590), mois du nom lu après « frais » ; raison « total imprimé <T> pour un virement de <V> » ou raison de lecture, jamais « aucun document du mois rangé » : test C2 (tests/fci-32-frais-1.test.js:51) vert. Montant vu sur la note réelle : à lire par le robot."
+      },
+      {
+        "demande": "« - <date 3>, <montant 3> : le fichier « Frais supplémentaires <mois> <année> » (<ticket a> + <ticket b>) est rangé mais jamais lu, même cause. »",
+        "fait": false,
+        "raison": "Dépend de la lecture réelle des 3 nouvelles notes (et du relevé de km de l'exercice suivant) par le robot après la mise en ligne : non vu sur les vraies données. Le code est fait et testé (valeurs inventées) : « Frais supplémentaires » entre dans le motif (config/classement-entites.json:590), mois pris dans les mots du nom (test C3, tests/fci-32-frais-1.test.js:64) ; en-tête non reconnu par le lecteur : à prouver avec sa raison (C4, :79)."
+      },
+      {
+        "demande": "« Regarde aussi dans ce lot : <date 4>, <montant 4> (une note du même montant est en base, lien à confirmer) et les six lignes de kilomètres dont le motif imprime « km ». »",
+        "fait": true,
+        "preuve": "Famille 11 : mention « note de frais <clé> du même montant vue en base, lien à confirmer : virement sans motif imprimé » (compta/faits/frais-entite.js:37 et :130, banque-entite.js:336), statut et montants inchangés : tests C9 et C10 (tests/fci-32-frais-1.test.js:136, :149). Lignes km : « forme lue sur le motif : relevé de km » (banque-entite.js:132 et :343-344), TVA « indemnité kilométrique : aucune TVA déductible » (ca3-entite.js:69) : test C8 (:119) ; tests TVA des lots d'avant verts, montants identiques. relecture du code (docs/lots/LOT-FCI-32-frais-1-relecture.md)."
+      },
+      {
+        "demande": "« Vérifie ces constats sur les papiers avant de coder. »",
+        "fait": true,
+        "preuve": "Constats vérifiés en base en lecture seule avant tout code, le 30/12 (préparation hors dépôt refaire-zero/fci/preparation-lot-32-frais-1.md, § 1 : un constat en partie inexact, une 4e note trouvée), écrit dans controles.etapes_avant de la fiche de lancement commitée seule (e1fd61f0) avant le premier test (e0aa9cde)."
+      },
+      {
+        "demande": "« Avant la remise, passe en revue toutes les autres notes de frais <année> rangées et non lues, pour qu’un prochain juge n’en trouve pas une quatrième. »",
+        "fait": true,
+        "preuve": "Revue faite avant la remise : motif élargi vérifié sur tous les noms des dossiers de frais (avis avant code de la fiche) : seuls les trois fichiers de notes de l'exercice et un relevé de km de l'exercice suivant entrent ; la 4e note (« Ajout frais » de trois mois) est prise dans le lot (cas C5, test tests/fci-32-frais-1.test.js:90) ; justificatifs, tickets et factures restent hors motif (C6, :104). Lecture réelle de ces fichiers : après la mise en ligne (controle_en_ligne)."
+      },
+      {
+        "demande": "Consigne de préparation : motif des noms corrigé ; moisDuVirement garde plusieurs mois ; lien « au centime » seulement si la somme des tickets est égale au virement, sinon « à prouver » avec la raison chiffrée ; km : le motif imprime « km » ; <montant 4> : « lien à confirmer » ; aucun 2e calcul ; « lu une fois = rangé en base » respecté.",
+        "fait": true,
+        "preuve": "Motif des noms corrigé (config/classement-entites.json:590) ; moisDuVirement à plusieurs mois (frais-entite.js:50) ; lien au centime seulement sur un document contrôlé, total imprimé égal, candidat unique, mêmes mois (frais-entite.js:94-100), sinon raison chiffrée ; km : forme imprimée (banque-entite.js:343-344) ; famille 11 : « lien à confirmer » ; aucun 2e calcul (banque-entite.js:343 et ca3-entite.js:25-26 réutilisent moisDuVirement et FORME_MOTIF, test C8 :133) ; lu une fois = rangé en base (note-frais-v3 inchangée, test C13 :180). relecture du code (docs/lots/LOT-FCI-32-frais-1-relecture.md), constats repris."
+      },
+      {
+        "demande": "Lecture de la consigne : « somme des tickets » = somme des lignes de dépense imprimées sur la note, égale à son total imprimé (contrôle du lecteur) ; les tickets eux-mêmes ne sont pas lus dans ce lot (lot 31e) : la ligne reste à prouver.",
+        "fait": true,
+        "preuve": "« Somme des tickets » lue comme le total imprimé contrôlé par le lecteur (Σ lignes = total, note-frais-v3) : lien seulement si ce total égale le virement (frais-entite.js:100) ; les tickets ne sont pas lus dans ce lot : la ligne reste à prouver avec la raison (tests C2, C3, C18 de tests/fci-32-frais-1.test.js)."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Virement au gérant dont le motif d'en face imprime deux mois, le premier sans année (« frais <mois1> <mois2> <année> »), et note de deux mois rangée mais à prouver (aucune ligne lue, total imprimé non lu), nom au préfixe du premier mois.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C1 » : moisDuVirement rend les deux mois (premier sans année) ; fraisControles réunit les mois imprimés rangés (en-tête de deux mois) et ceux du nom et passe les contrôles rangés ; raison « note de frais : document du mois à prouver (lecture par l'appli : aucune ligne de dépense lue ; total imprimé non lu …) », jamais « aucun » ni « plusieurs » ; statut à prouver, preuve null, montant inchangé. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Note de frais du mois au nom « AAAA-MM-JJ - Note de frais <mois> <année> - <entité>.pdf », jamais lue (hors motif) ; virement du mois dont le motif d'en face imprime le mois par « REF: » seulement.",
+        "fait": false,
+        "raison": "Le nom entre dans le motif et le jugement est juste en test (valeurs inventées), mais le fichier réel n'est lu par le robot qu'au passage suivant la mise en ligne : non vu sur les vraies données. Essai : tests/fci-32-frais-1.test.js « C2 » : nom « AAAA-MM-JJ - Note de frais <mois> » dans le motif de config, mois du nom lu après « frais », contrôle du nom vide ; motif lu par « REF: » en face ; total imprimé égal : preuve = clé du document ; total différent : « … de total différent : total imprimé <T> pour un virement de <V> » (valeurs lues). La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne). (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb). Reste à faire dans controle_en_ligne."
+      },
+      {
+        "cas": "Fichier « AAAA-MM-JJ - Frais supplémentaires <mois> <année> - <entité>.pdf » daté du mois d'après, rangé dans le sous-dossier du mois de la note, jamais lu ; autre note contrôlée du même mois à un autre total.",
+        "fait": false,
+        "raison": "Mois des mots du nom et ordre des raisons justes en test, mais le fichier réel n'est lu par le robot qu'après la mise en ligne : non vu sur les vraies données. Essai : tests/fci-32-frais-1.test.js « C3 » : mois tiré des mots du nom, jamais de la date du nom ; document à prouver : raison de lecture d'abord puis « ; total imprimé <T> pour un virement de <V> » de l'autre note contrôlée ; jamais « total différent » seul ; contrôlé et seul au total égal : lien au centime. La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne). (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb). Reste à faire dans controle_en_ligne."
+      },
+      {
+        "cas": "En-tête imprimé « Frais supplémentaires <mois> <année> », mot de plus de 12 lettres que l'en-tête du lecteur n'admet pas.",
+        "fait": false,
+        "raison": "Lecteur et raison justes en test sur un en-tête inventé, mais l'en-tête réel n'est lu par le robot qu'après la mise en ligne : contrôle rangé non vu sur les vraies données. Essai : tests/fci-32-frais-1.test.js « C4 » : lireNoteFrais sur un en-tête « Frais supplementaires <mois> <année> » rend forme null et le seul contrôle « forme non reconnue (ni relevé de km ni note de frais) » ; fraisControles : forme « note » et mois du nom ; raison « (lecture par l'appli : forme non reconnue … ; texte OCR : …) », preuve null. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb). Reste à faire dans controle_en_ligne."
+      },
+      {
+        "cas": "Quatrième note jamais lue : « AAAA-MM-JJ - Ajout frais <mois1>-<mois2>-<mois3> <année> - <entité>.docx » (trois mois).",
+        "fait": false,
+        "raison": "Trois mois du nom et candidatures justes en test, mais la note réelle n'est lue par le robot qu'après la mise en ligne : non vu sur les vraies données. Essai : tests/fci-32-frais-1.test.js « C5 » : trois mois lus dans le nom « Ajout frais <m1>-<m2>-<m3> <année> » ; document candidat (raison de lecture) d'un virement d'un seul de ses mois et d'un virement aux trois mêmes mois ; virement de deux de ses mois : « plusieurs mois imprimés sur le virement : aucun document des mêmes mois ». La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne). (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb). Reste à faire dans controle_en_ligne."
+      },
+      {
+        "cas": "Fichiers « AAAA-MM - Justificatifs … », « AAAA-MM-JJ - Tickets de caisse … » et factures (logiciel, transport, VTC, achats en ligne, amende) dans le dossier des frais.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C6 » : noms « Justificatifs … », « Tickets de caisse … » et factures (logiciel, train, VTC, achat en ligne, amende) refusés par le motif ; notes AAAA-MM d'avant acceptées ; nomsDouteux des achats (« facture », « avoir ») inchangés. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Virement km dont le motif d'en face imprime le mois en chiffres « frais km MMAA ».",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C7 » : « frais km MMAA » → mois lu, forme relevé de km ; ligne à motif « REF: frais km MMAA » : raison de lecture du relevé à prouver (taux au km illisible …), plus jamais « mois de la note non imprimé », preuve null. Relecture (MOYEN 2) : le mois d'un relevé de km à prouver vient seulement de son nom (mois imprimés en en-tête pour une note), jamais du mois de son premier trajet : test inventé « Relecture MOYEN 2 » (premier trajet le mois d'avant : la ligne km de ce mois garde « aucun document du mois rangé »). Essai en lecture seule sur les 8 relevés km de l'exercice rangés en base : mois rendus par fraisControles identiques avant et après la correction (premier trajet au mois du nom pour les 8), donc aucune raison de ligne km changée. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Six virements km dont le motif lu en face imprime « km » (mois en lettres ou MMAA), aucun relevé km relié.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C8 » : cinq formes de motif km (MOTIF, REF, MMAA, majuscules, mois abrégé) : la raison finit par « ; motif lu sur la ligne d'en face (<compte>) ; forme lue sur le motif : relevé de km » ; raisonNoteFrais rend « indemnité kilométrique : aucune TVA déductible … » ; note : tickets ; raison d'avant sans forme : « forme non lue » ; texte importé par ca3-entite.js (constante FORME_MOTIF), jamais recopié. Tests des lots d'avant (fci32-1-ca3, fci32-4-ca3, fci-32-hc-3, fci-78-achats) verts : valeurs et statuts TVA inchangés. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Virement au gérant (famille 11) dont la ligne d'en face n'imprime ni MOTIF ni REF, et une seule note contrôlée de l'exercice sans virement dont le total imprimé égale le débit.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C9 » : débit famille 11, en face sans MOTIF ni REF, une seule note contrôlée sans virement au même total : raison d'avant + « ; note de frais <clé> du même montant vue en base, lien à confirmer : virement sans motif imprimé » ; famille, statut, preuve et montant identiques ; la note reste dans sansLigne avec la même raison ; débit daté avant le premier mois de la note : aucune mention. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Même montant porté par deux notes contrôlées sans virement, ou par deux débits de la famille 11.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C10 » : deux notes contrôlées sans virement au même total, ou deux débits de la famille 11 au même montant : raison d'avant inchangée, aucune mention. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Libellés tronqués ou coupés : « frais km <mois tronqué> | ¨ | frais Km <mois> <année> », « frais km <mois abrégé> 2 | … », « frais <année> » seul, « <mois>25frais » collé.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C11 » : libellés tronqués de la base (« janvi | ¨ | … », « fev 2 | … », « dec25frais », « Km dec 25frais … ») : mêmes mois qu'avant ; « | » coupe la suite ; « frais 2025 », « 1325 », nombre de cinq chiffres, « frais restauration MMAA », « km1125 » : aucun mois ; MMAA lu seulement isolé juste après le mot repère. Test FCI31c2b1-1 de la base vert. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Virement d'un seul mois et note de deux mois dont l'un est ce mois.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C12 » : virement d'un mois, note de deux mois : relié (règle de la base) ; virement de deux mois, note d'un seul : « plusieurs mois imprimés sur le virement : aucun document des mêmes mois » ; note contrôlée des deux mêmes mois au total égal : reliée. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Les dix-neuf documents déjà lus du dossier (notes .doc sans ligne lue, relevés km au taux illisible, note au mois du nom différent, notes contrôlées).",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C13 » : VERSION_NOTE_FRAIS et config/lecteurs.json = note-frais-v3 ; contrôle des noms AAAA-MM inchangé (un mois, deux mois, relevé km) ; documents contrôlés repris tels quels par fraisControles ; autre version ignorée ; tests FCI31c2b1-2 à 5 de la base verts (seuls les textes de raison voulus changent). Le suffixe « ; autre document du mois à prouver » sur une ligne déjà reliée est vérifié par le test C16 ; sur les vraies données : à la fin, après le passage du robot. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec). Seul changement attendu sur les lignes déjà reliées, dit ici : le suffixe « ; autre document du mois à prouver » (cas du nom d'un mois à en-tête d'un autre mois, test C16) ; à revoir sur les vraies lignes dans controle_en_ligne."
+      },
+      {
+        "cas": "Libellé « frais <décembre> <janvier> <année> » : un mois sans année suivi d'un mois de numéro plus petit qui porte l'année.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C14 » : « frais decembre janvier <année> » → seul janvier ; « juin mai » → seul mai ; « mai mai » → mai ; « avril/mai & juin » → trois mois (séparateurs permis). (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Virement de deux mois imprimés, seule une note d'un des deux mois rangée (aucun document aux deux mêmes mois).",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C15 » : virement de deux mois et note (contrôlée ou à prouver) d'un seul : « plusieurs … : aucun document des mêmes mois » ; aucun document de même forme : « aucun document du mois rangé » ; jamais un lien. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Document à prouver au nom « AAAA-MM - Déplacements <mois A> <année> - <entité>.docx » dont l'en-tête imprime <mois B> (contrôle « mois du nom différent »).",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C16 » : fraisControles du document à prouver « AAAA-MM - Déplacements <A> » à en-tête <B> : mois [A, B] et contrôle « mois du nom du fichier différent du mois imprimé » ; ligne A : raison de lecture avec ce contrôle ; ligne B reliée au document contrôlé : « … reliée au centime … ; autre document du mois à prouver ». Inchangé après la correction de la relecture (MOYEN 2) : seuls les mois imprimés d'en-tête sont réunis. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec). Changement dit ici : la ligne du mois B déjà reliée reste reliée et reçoit seulement le suffixe « ; autre document du mois à prouver »."
+      },
+      {
+        "cas": "Note au nom « AAAA-MM - Note de frais <mois> <année> - <entité> » dont le mot du mois diffère du préfixe AAAA-MM, en-tête au mois du mot.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C17 » : « AAAA-MM - Note de frais <autre mois> » : « mois du nom du fichier différent du mois imprimé » gardé ; « AAAA-MM-JJ - … » : accord par les mots du nom, différent si aucun mois commun, « mois du nom non lu » sans mois dans les mots, MMAA lu pour un relevé de km. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Mois avec plusieurs documents à prouver de même forme, dont un document contrôlé de total différent du virement.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C18 » : deux documents à prouver et un contrôlé de total différent : raison de lecture avec les contrôles sans doublon dans l'ordre des clés, suivie de « ; total imprimé <T> pour un virement de <V> » ; même texte dans trois ordres des documents. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Relevé de km au nom « AAAA-MM-JJ - Frais km MMAA - <entité>.xlsm » de l'exercice suivant, hors motif jusqu'ici.",
+        "fait": false,
+        "raison": "Nom dans le motif et mois MMAA justes en test, mais « lus = 1 » sur l'exercice suivant n'est vu qu'après le passage du robot en ligne. Essai : tests/fci-32-frais-1.test.js « C19 » : nom « AAAA-MM-JJ - Frais km MMAA - <entité>.xlsm » dans le motif, mois du nom = MMAA ; noms sans date, collés ou zip et justificatifs de l'exercice suivant refusés. La lecture réelle des fichiers nouvellement dans le motif se fait au passage du robot après la mise en ligne : non vérifiée ici (fin : « fait »: false jusqu'au contrôle en ligne). (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb). Reste à faire dans controle_en_ligne."
+      },
+      {
+        "cas": "Nom de fichier en Unicode décomposé (NFD) « … Frais supplémentaires … » alors que la config est écrite en NFC.",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C20 » : nom NFC dans le motif, même nom en NFD refusé ; motif de config égal à sa forme NFC et écrit avec « Frais supplémentaires » en NFC. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      },
+      {
+        "cas": "Autre entité ou autre exercice (Chelsy, exercice sans dossier de frais).",
+        "fait": true,
+        "preuve": "tests/fci-32-frais-1.test.js « C21 » : fraisControles de l'autre entité et d'un exercice sans jeu de frais : aucun document ; lignes sans famille 7 identiques avec ou sans documents de frais ; VERSION_BANQUE_ENTITE = banque-entite-19 et VERSION_CA3 = ca3-entite-10. Tests des lots d'avant (Chelsy c2-2c7, classement-provisoire : lignes et compteurs égaux à la base vérifiés par un script hors dépôt, seules les clés changent) verts. (docs/essais/LOT-FCI-32-frais-1.json, essais sur 92616bfb ; npm test sur 530fc88c : 0 échec)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Texte vide, tronqué ou scan sans texte d'un fichier entré dans le motif : code existant gardé, noté dans non_lus « non lu : <raison> » (api/_compta_faits_documents.js:259 et :350), jeu non complet (:352), fichier redemandé au passage suivant ; la ligne garde « document du mois à prouver (lecture par l'appli : …) » ou « aucun document du mois rangé », jamais un lien (tests C4 et C15 de tests/fci-32-frais-1.test.js ; faits illisibles : forme et mois pris dans le nom, C4). Non vu en ligne : le robot n'a pas encore lu les nouveaux fichiers.",
+      "service_sature": "Le jugement ne fait aucun appel réseau : jugerFrais et mentionsFamille11 reçoivent des faits déjà rangés (vérifié par la relecture du code). Robot PC ou OneDrive muet : textes partiels refusés en bloc par le code existant (« rien écrit »), jeu actif inchangé, raisons d'avant gardées ; controle_en_ligne reste « non vérifié en ligne » et sera refait plus tard, jamais présenté comme fait.",
+      "donnee_absente": "Note du mois absente : « aucun document du mois rangé » (C15) ; ligne d'en face sans motif : raison d'avant (C9, C10) ; jeu des frais absent ou d'une autre version : famille 7 jugée sans document comme dans la base (C13, C21) ; total imprimé non lu : jamais de lien, raison de lecture (C1) ; aucune valeur déduite. Tests de tests/fci-32-frais-1.test.js verts sur 530fc88c."
+    },
+    "tests": "Tests écrits avant le code (e0aa9cde, valeurs inventées) : tests/fci-32-frais-1.test.js (un test par cas C1 à C21, plus « Relecture MOYEN 2 » et « Risques ») ; tests des lots d'avant mis à jour pour les versions banque-entite-19 et ca3-entite-10 seulement, deux assertions de tests/frais-motif.test.js remises à la relecture. npm test complet sur 530fc88c : 12 367 réussis, 0 échec. Relecteur : 34/34 sur les deux tests du lot, 338/338 sur les 19 fichiers de test du diff, aucun nouvel échec. Aucun test retiré ni sauté.",
+    "retour_arriere": "git revert des commits de code du lot (e0aa9cde, 7b0084a1, db4ba550, 92616bfb), avec sa propre fiche, jamais par écrasement : versions banque-entite-18 et ca3-entite-9 revenues, motif des noms d'avant ; les nouveaux jeux sont en ajout seul, les anciens jeux et faits restent en base ; les documents lus par le lot restent rangés sans effet (lecteur note-frais-v3 inchangé). Aucun montant ni statut TVA changé, rien à reprendre en base.",
+    "controle_en_ligne": "À faire après la mise en ligne et un passage du robot des documents de frais, en lecture seule, sans rien modifier ni envoyer : relancer le juge de l'étape 32 sur les données en base (jeux, faits et lignes lus par clé exacte sur qg_etat et compta_lignes). Attendu : les 3 raisons jugées fausses sont corrigées (lecture du document ou lien au centime, jamais « aucun document du mois rangé » ni « plusieurs mois imprimés » à tort) ; la 4e note (« Ajout frais », trois mois) est lue et rangée ; par exercice : lus = 3 sur l'exercice des notes, lus = 1 sur l'exercice suivant (relevé de km, mois MMAA du nom), aucun autre exercice, aucune fiche doc nouvelle pour les autres empreintes ; ligne famille 11 « lien à confirmer » ; six lignes km « indemnité kilométrique » ; montants des cases TVA identiques ; seul changement sur les lignes déjà reliées : le suffixe « ; autre document du mois à prouver ». Aucun montant, date ni nom réel recopié dans le dépôt. fait: false jusqu'à ce passage (lot pas encore en ligne).",
+    "reste": [
+      {
+        "point": "FAIBLE 3 à 9 de la relecture : un seul MMAA lu après le mot repère (frais-entite.js:66) ; raison « hors » donnée avant la recherche pour un virement à cheval sur deux exercices (:91) ; note de famille 11 sans renvoi vers la ligne candidate (:118, :142) ; « frais km sept 0925 » lu « 0925-09 » (:57, déjà dans la base) ; « du 12 mai au 3 juin » ne lit que juin (:57) ; noms inventés des tests proches de la forme des noms réels ; préfixe AAAA-MM-JJ pris comme mois d'un document à prouver sans mois dans ses mots (api/_compta_faits_documents.js:463, :467).",
+        "fait": false,
+        "raison": "Prudents, sans lien au centime à tort ni chiffre faux (relecture) ; à reprendre au lot suivant qui touche ces fichiers."
+      },
+      {
+        "point": "Lot suivant du lecteur note-frais-v4 : extraction du texte des notes .doc et lecture du taux des relevés de km .xlsm, relecture des 13 fichiers concernés.",
+        "fait": false,
+        "raison": "Hors de ce lot (fiche de lancement, depend_de) ; à lancer avec sa propre fiche ; tant qu'il manque, ces documents restent à prouver avec leur raison de lecture."
+      },
+      {
+        "point": "Rapport de relecture copié dans docs/lots/ depuis le dossier du projet.",
+        "fait": true,
+        "preuve": "Copie à l'identique (cmp sans différence) ; 1re ligne « Verdict : pro » ; base b8738b3c065647ce1a65d16a8ce64303c7a4a91f et relu 530fc88ce0dd1b87c983523a816284f3e252f7f2 recopiés en entier ; aucune valeur réelle (valeurs inventées seulement, « 8 relevés km » est un nombre de documents)."
+      }
+    ]
+  }
+}
