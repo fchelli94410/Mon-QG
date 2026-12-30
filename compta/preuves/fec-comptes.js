@@ -6,11 +6,11 @@
 // retirées ; le solde du 108 ne change pas (contrôlé). Un résultat du cabinet « corrigé des écarts » n'est jamais rendu : ce ne serait
 // pas un résultat prouvé. Fonction pure, montants en centimes, aucun nom ni montant dans le code.
 import { comparer } from '../faits/journal-entite.js';
-import { causesCalculees } from './fec-causes.js';
+import { PASSAGE, causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
-export const VERSION_FEC_COMPTES = 'fec-comptes-7'; // fusion : lot causes-pret-expliquees-1 (liste de pièces d'une cause, tableaux des prêts) et lot a-part-1, tous deux en 6
-export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
+export const VERSION_FEC_COMPTES = 'fec-comptes-8'; // lot ecarts-passage-1 : cause calculée « passage » (8) ; // fusion : lot causes-pret-expliquees-1 (liste de pièces d'une cause, tableaux des prêts) et lot a-part-1, tous deux en 6
+export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'passage', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
 export const motifEcrit = (m) => { const t = typeof m === 'string' ? m.trim() : ''; return t.length >= MOTIF_MIN && t.split(/\s+/).length >= 3 && !/^divers/i.test(t); };
@@ -145,6 +145,8 @@ function refusType(k, ls, x) {
       if (!tous(/^(16|661|616|658|758|108)/) || ls.every(exploitant)) return 'prêt : comptes 16, 661, 616 et 108 seulement (658 et 758 : centimes du cabinet)';
       return c.some((l) => l.cote === 'appli' || !avec16.has(`${l.cote}|${l.ecriture}`)) || total(c, (l) => l.debit + l.credit) >= EURO ? 'prêt : 658 ou 758 seulement chez le cabinet, avec une ligne 16 citée de la même écriture, et moins d\'un euro en tout' : null;
     }
+    case 'passage': return !tous(PASSAGE) || new Set(ls.map((l) => l.compte)).size !== 1 || deux || ls.length < 2 ? 'passage : un seul compte permis (401, 411, 467, 471 à 473, 1648, 1688), un seul côté, deux lignes au moins'
+      : x.lignes.some((/** @type {any} */ l) => l.compte === ls[0].compte && l.cote !== ls[0].cote) ? 'passage : compte présent des deux côtés' : null;
     case 'amortissement': return tous(/^(28|681)/) ? null : 'amortissement : comptes 28 et 681 seulement';
     case 'arrondi': return [...sens.values()].some((g) => g.length !== 2 || g[0].cote === g[1].cote) ? 'arrondi : par paire, une ligne de chaque côté' : [...sens.values()].some((g) => Math.abs(total(g, signe)) >= EURO) ? 'arrondi : un euro ou plus sur une paire' : null;
     case 'regroupement': return sens.size !== 1 || !deux ? 'regroupement : même compte et même sens exigés' : Math.min(A.length, K.length) !== 1 || ls.length < 3 ? 'regroupement : une ligne contre plusieurs' : null;
