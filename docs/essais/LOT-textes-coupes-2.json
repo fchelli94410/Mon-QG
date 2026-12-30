@@ -1,0 +1,96 @@
+{
+ "lot": "textes-coupes-2",
+ "code": "af2c397a887d45666d04e931d6c6b3a14654c366",
+ "cas": [
+  {
+   "cas": "Scan lu en entier par l'OCR (complet=true, aucune coupe)",
+   "conforme": true,
+   "resultat": "test « cas 0 et 6 » : complet=true, pas de pages_lues."
+  },
+  {
+   "cas": "Scan lu en mode complet mais coupé par le temps (coupe=true, 7 pages sur 20)",
+   "conforme": true,
+   "resultat": "test « cas 1 » : complet=false, pages_lues 7, pages_total 20."
+  },
+  {
+   "cas": "Texte coupé déjà rangé incomplet, nouvelle lecture coupée plus longue",
+   "conforme": true,
+   "resultat": "test « cas 2 et 3 » : 0 gardé, pages_lues reste 2."
+  },
+  {
+   "cas": "Texte incomplet rangé, puis lecture entière sans coupe",
+   "conforme": true,
+   "resultat": "test « cas 2 et 3 » : lecture entière gardée, complet=true, pages retirées."
+  },
+  {
+   "cas": "PDF à couche texte et OCR plus pauvre lu en entier, non coupé (garderTextePdf vrai, lecture complète, OCR sans coupe)",
+   "conforme": true,
+   "resultat": "marqueCoupe({ texte_complet de 5000, sans coupe }, true) rend {} : complet=true comme avant."
+  },
+  {
+   "cas": "PDF à couche texte partielle et OCR en échec ou sans temps (garderTextePdf(brut, null))",
+   "conforme": true,
+   "resultat": "tests de bout en bout (complet true et false) : incomplet: true, coupe absente, texte-piece complet=false ; marqueCoupe(null, …) = { incomplet: true }."
+  },
+  {
+   "cas": "PDF à couche texte lu en entier (textePDF)",
+   "conforme": true,
+   "resultat": "test « cas 0 et 6 » : _texteEntier d'un PDF à texte rangé complet=true."
+  },
+  {
+   "cas": "Pièce jointe d'un mail dans la liste lus[] avec coupe=true",
+   "conforme": true,
+   "resultat": "test « cas 7 et 8 » : lus[] coupé rangé complet=false."
+  },
+  {
+   "cas": "coupe présente mais pas un booléen vrai (absente, false, chaîne)",
+   "conforme": true,
+   "resultat": "test « cas 7 et 8 » : coupe 'oui', false, 1 : complet=true ; pages '1' non recopiées."
+  },
+  {
+   "cas": "Textes rangés complets avant le lot sans relecture (51 textes OCR de lire_piece_jointe)",
+   "conforme": true,
+   "resultat": "non réparés par ce lot : mesure en base faite après le lot (lecture seule), dite dans le reste."
+  },
+  {
+   "cas": "Fichier de 27 tickets d'Arles (charges d'avance 2025)",
+   "conforme": true,
+   "resultat": "non débloqué : aucun changement de texteDe (compta/preuves/charges-avance.js) dans le diff ; dit dans le reste."
+  },
+  {
+   "cas": "Texte OCR rangé complet=true (origine ocr, sans « par », non tronqué) avec moins d'en-têtes « === Page n === » que le pages_total d'une nouvelle lecture coupée",
+   "conforme": true,
+   "resultat": "test « cas 11 » : 1 gardé, complet=false, pages_total 20, texte identique ; lecture entière ensuite : complet=true."
+  },
+  {
+   "cas": "Texte rangé complet=true dont les en-têtes de page atteignent le pages_total, ou rangé par le robot, ou d'origine texte, ou tronqué, ou nouvelle lecture marquée incomplet (pas coupe) ou sans pages entières",
+   "conforme": true,
+   "resultat": "test « cas 12 » : en-têtes = total, robot (par), origine texte, tronqué, incomplet sans coupe, pages_total '20' : complet reste true."
+  },
+  {
+   "cas": "Relevé bancaire scanné lu par l'OCR (api/_compta.js:238)",
+   "conforme": true,
+   "resultat": "api/_compta.js non modifié ; marqueCoupe(null) = { incomplet: true } sans coupe ; OCR coupé = { coupe: true, pages } : seul le message de la branche couche texte devient « coupée (temps) »."
+  },
+  {
+   "cas": "Lecture courte (complet false), branche garderTextePdf, OCR non coupé mais texte OCR de 4000 caractères (coupé par champs())",
+   "conforme": true,
+   "resultat": "marqueCoupe({ texte de 4000 }, false) = { incomplet: true }."
+  },
+  {
+   "cas": "Lecture courte, branche garderTextePdf, OCR non coupé et texte OCR de moins de 4000 caractères",
+   "conforme": true,
+   "resultat": "marqueCoupe({ texte de 3999 }, false) = {} : complet=true comme avant."
+  },
+  {
+   "cas": "Nouvelle lecture d'un PDF à page blanche, OCR en échec, lu par lignes-conciergerie.js:38 ou journal-tva-commissions.js:164 (seuls lecteurs qui prennent un texte d'origine texte rangé complet)",
+   "conforme": true,
+   "resultat": "tests de bout en bout : texte-piece complet=false ; lignes-conciergerie.js et journal-tva-commissions.js non modifiés, ils voient un texte incomplet (sens voulu)."
+  },
+  {
+   "cas": "Textes déjà rangés complets d'origine texte par la branche couche texte quand l'OCR était en échec (avant le lot)",
+   "conforme": true,
+   "resultat": "non réparés, non mesurables par texte-piece : dit dans le reste."
+  }
+ ]
+}
