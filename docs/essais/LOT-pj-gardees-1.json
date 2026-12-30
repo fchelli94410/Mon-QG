@@ -1,0 +1,96 @@
+{
+ "lot": "pj-gardees-1",
+ "code": "a032b607bdbca93d8364dc7840acdf2db17b6dd2",
+ "cas": [
+  {
+   "cas": "Passage coupé net (plafond) après quelques pièces lues, bien moins de 50",
+   "conforme": true,
+   "resultat": "PJ-1 : coupé à la 8e pièce : 7 lectures en base ; le suivant prend les 13 autres et finit ; le 3e ne prend rien."
+  },
+  {
+   "cas": "Même pièce jointe à trois mails",
+   "conforme": true,
+   "resultat": "PJ-2 : un contenu, deux empreintes, une lecture ; les trois lignes jugées."
+  },
+  {
+   "cas": "Pièce déjà lue et rangée sous une autre version de lecture",
+   "conforme": true,
+   "resultat": "PJ-2 : contenu repris et relu une fois, même résultat."
+  },
+  {
+   "cas": "Place du passage presque prise",
+   "conforme": true,
+   "resultat": "PJ-4 et PJ-5 : vrai plafond, 25 et 10 Mo inventés : aucun arrêt, recherche rangée, nombre écrit ; PJ-5 bis : lecture déjà chargée utilisée, aucune demande."
+  },
+  {
+   "cas": "Ligne dont une pièce n'est pas encore lue et dont aucune lue ne porte le montant",
+   "conforme": true,
+   "resultat": "PJ-4 : chaque ligne d'une pièce laissée dit « mails-non-finis »."
+  },
+  {
+   "cas": "Ligne dont une pièce déjà lue porte le montant, une autre pas encore lue",
+   "conforme": true,
+   "resultat": "PJ-4 : « montant-dans-un-mail » malgré une pièce non lue ou lue ensuite."
+  },
+  {
+   "cas": "Pièce trop grosse pour la place qui reste, une petite après elle",
+   "conforme": true,
+   "resultat": "PJ-4 : la grosse attend, la petite d'après est lue."
+  },
+  {
+   "cas": "Le contenu reçu n'a pas l'empreinte annoncée",
+   "conforme": true,
+   "resultat": "PJ-7 : ligne non finie, aucune clé rangée."
+  },
+  {
+   "cas": "Empreinte connue mais lecture pas encore faite (place prise entre les deux)",
+   "conforme": true,
+   "resultat": "PJ-6 : contenu pris au passage suivant, une lecture."
+  },
+  {
+   "cas": "Robot lancé sans fichier de place (PC, essais)",
+   "conforme": true,
+   "resultat": "PJ-8 et PJ-1 : aucune limite sans fichier d'accord."
+  },
+  {
+   "cas": "Passage complet de contrôle (sans mémoire)",
+   "conforme": true,
+   "resultat": "PJ-2 : sans mémoire, deux contenus pour quatre pièces, même résultat."
+  },
+  {
+   "cas": "Pièce plus grosse que la place d'un passage entier",
+   "conforme": true,
+   "resultat": "PJ-4 : « trop lourdes pour un passage : 1 », ligne non finie au 3e passage."
+  },
+  {
+   "cas": "Place prise entre deux parts d'une grosse pièce",
+   "conforme": true,
+   "resultat": "PJ-5 : arrêt après la 2e part, rien de rangé ; PJ-5 bis : trois parts prises quand elles tiennent."
+  },
+  {
+   "cas": "Même contenu sous deux extensions",
+   "conforme": true,
+   "resultat": "PJ-3 : deux lectures."
+  },
+  {
+   "cas": "Pièce seule de sa taille",
+   "conforme": true,
+   "resultat": "PJ-2 : contenu direct, aucune empreinte demandée."
+  },
+  {
+   "cas": "Serveur qui rend le contenu malgré la demande d'empreinte seule",
+   "conforme": true,
+   "resultat": "PJ-7 : contenu déjà lu : l'empreinte suffit ; contenu différent : le contenu rendu est lu, jamais redemandé."
+  },
+  {
+   "cas": "Mémoire des lectures en erreur ou pas chargée faute de place",
+   "conforme": true,
+   "resultat": "PJ-7 et PJ-9 : la pièce dont la clé est en erreur attend (« mails-non-finis »), rien retéléchargé pour elle, cause dite ; les 29 autres sont prises ; PJ-10 : jamais relancée."
+  },
+  {
+   "cas": "Appel d'une pièce jointe coupé par le réseau",
+   "conforme": true,
+   "resultat": "PJ-7 : un seul essai, l'autre pièce est lue."
+  }
+ ]
+}

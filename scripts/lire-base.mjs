@@ -14,11 +14,14 @@ import http from 'node:http';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { pageSauvegarde, pageExport, compteTable, schemaEnLigne } from '../api/_garde.js';
+import { lireRelus } from '../api/_secret_relu.js';
 
 const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 export const DESTINATAIRE = lireJson('../supabase/functions/sauvegarde/reglages.json').destinataire;
 const REGLAGES = lireJson('../config/sauvegarde.json');
 const ESSAIS = 6, DELAI = 100_000, ATTENTE_MAX = 120;
+// liste des textes relus (lot secrets-justes-1) : confort, jamais une raison de retarder la sauvegarde
+export const UN_ESSAI = { LIRE_ESSAIS: '1', LIRE_DELAI: '20000' };
 
 /** Échec dont le texte peut aller au journal public (jamais un contenu reçu). */
 export class Echec extends Error {
@@ -61,14 +64,14 @@ async function jeton(/** @type {Record<string, string | undefined>} */ env) {
 /** Demande au relais, avec reprise bornée. @param {Record<string, string>} q @param {any} env */
 export async function demander(q, env = process.env, dire = (/** @type {string} */ t) => console.error(t)) {
   const adresse = `${env.QG_RELAIS || REGLAGES.relais}?${new URLSearchParams(q)}`, quoi = [q.quoi, q.table].filter(Boolean).join(' ');
-  const pause = Number(env.LIRE_PAUSE ?? 15);
+  const pause = Number(env.LIRE_PAUSE ?? 15), essais = Number(env.LIRE_ESSAIS) || ESSAIS, delai = Number(env.LIRE_DELAI) || DELAI;
   let refus = 0;
   const noter = (/** @type {number} */ octets) => { if (env.OCTETS) appendFileSync(env.OCTETS, `${quoi} ${octets}\n`); };
   if (env.GARDE_FOU && !existsSync(env.GARDE_FOU)) { dire(`${quoi} : pas d'accord du garde-fou, appel non fait`); throw new Echec('pas d’accord du garde-fou', { definitif: true }); }
   for (let i = 1; ; i++) {
     try {
       const cle = await jeton(env);
-      const r = await recevoir(adresse, { Authorization: `Bearer ${cle}` }).catch((e) => { if (e.octets) noter(e.octets); throw e; });
+      const r = await recevoir(adresse, { Authorization: `Bearer ${cle}` }, delai).catch((e) => { if (e.octets) noter(e.octets); throw e; });
       noter(r.octets);
       if (r.code !== 200) {
         if (r.code === 401) refus++;
@@ -80,8 +83,8 @@ export async function demander(q, env = process.env, dire = (/** @type {string} 
       return j;
     } catch (e) {
       const x = e instanceof Echec ? e : new Echec('erreur du robot', { definitif: true });
-      dire(`${quoi} : essai ${i} sur ${ESSAIS} : ${x.message}`);
-      if (x.definitif || i >= ESSAIS) throw x;
+      dire(`${quoi} : essai ${i} sur ${essais} : ${x.message}`);
+      if (x.definitif || i >= essais) throw x;
       await new Promise((ok) => setTimeout(ok, 1000 * (pause && Math.max(pause, x.attendre))));
     }
   }
@@ -100,7 +103,7 @@ export const lecteur = (dem, videsAdmises = REGLAGES.tables_vides_admises) => as
 /** @param {Record<string, string>} q @param {typeof demander} dem */
 export async function repondre({ quoi, table = '', apres = '' }, dem = demander) {
   const lire = lecteur(dem);
-  if (quoi === 'sauvegarde') return pageSauvegarde(table, apres, lire, null); // null : le détail des cases n'est pas écrit dans la base
+  if (quoi === 'sauvegarde') return pageSauvegarde(table, apres, lire, null, () => lireRelus((q) => dem(/** @type {any} */ (q), { ...process.env, ...UN_ESSAI }))); // null : le détail des cases n'est pas écrit dans la base
   if (quoi === 'export') return pageExport(table, apres, lire);
   if (quoi === 'compte') return compteTable(table, lire);
   if (quoi === 'schema') return schemaEnLigne(() => dem({ quoi: 'schema' }));
@@ -113,6 +116,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     const r = /** @type {any} */ (await repondre(/** @type {any} */ (q)));
     if (process.env.CASES && r.cases && r.cases.length) appendFileSync(process.env.CASES, r.cases.map((/** @type {any} */ c) => JSON.stringify(c) + '\n').join(''));
+    if (r.relues) console.error(`${q.table} : ${r.relues} case(s) déjà relue(s), sans secret : pas comptées`);
     process.stdout.write(JSON.stringify(r) + '\n');
   } catch (e) {
     console.error(`${q.quoi || '?'} ${q.table || ''} : échec : ${e instanceof Echec ? e.message : 'erreur du robot (détail non montré : journal public)'}`);

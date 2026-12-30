@@ -16,6 +16,7 @@ export const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
 import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants
+import { motifsCase, aucune } from './_secret_relu.js';
 import { copierEtat, reglageExact } from './_reglages_copie.js';
 export { sansSecrets, reglageExact };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
@@ -41,16 +42,22 @@ export function casesMasquees(a, b, profondeur = 0) {
  * la COLONNE (1er niveau, nom fixé par la base) + chemin générique (« meta.*[1] ») : un nom de clé venu des données (ex. une
  * adresse) n'en sort jamais ; « [masqué] » à la place de « •••• ». Noms de champs secrets (retirés entiers) non comptés.
  * Une phrase qui PARLE de mots de passe reste masquée mais n'est plus comptée.
- * @param {any} v @returns {{ champ: string, motif: string }[]}
+ * Lot secrets-justes-1 : avec `relus`, une case dont tout est déjà relu sort marquée « relue » (hors du compte) ; sans, règle d'avant.
+ * @param {any} v @param {string} [chemin] @param {number} [profondeur] @param {any} [relus] liste de api/_secret_relu.js
+ * @returns {{ champ: string, motif: string, relue?: true }[]}
  */
-export function casesSecretes(v, chemin = '', profondeur = 0) {
+export function casesSecretes(v, chemin = '', profondeur = 0, relus = null) {
+  if (typeof v === 'string' && relus) {
+    const m = motifsCase(v, relus), vue = !m.comptes.length;
+    return vue && !m.relus.length ? [] : [{ champ: chemin || '(texte)', motif: (vue ? m.relus : m.comptes).join(', '), ...(vue ? { relue: /** @type {true} */ (true) } : {}) }];
+  }
   if (typeof v === 'string') { const m = secretsProbables(v); return m.length ? [{ champ: chemin || '(texte)', motif: m.join(', ') }] : []; }
   if (!v || typeof v !== 'object' || profondeur > 12) return [];
   const sous = (/** @type {string} */ k) => (chemin ? chemin + '.*' : sansMasque(k));
-  if (Array.isArray(v)) return v.flatMap((x, i) => casesSecretes(x, `${chemin || '(liste)'}[${i}]`, profondeur + 1));
+  if (Array.isArray(v)) return v.flatMap((x, i) => casesSecretes(x, `${chemin || '(liste)'}[${i}]`, profondeur + 1, relus));
   return Object.entries(v).flatMap(([k, x]) => nomSecret(k) ? [] : [
     ...secretsProbables(k).length ? [{ champ: sous(k) + ' (nom)', motif: secretsProbables(k).join(', ') }] : [],
-    ...casesSecretes(x, sous(k), profondeur + 1)
+    ...casesSecretes(x, sous(k), profondeur + 1, relus)
   ]);
 }
 // C120 : sauvegarde.yml (partagé avec la compta) ne lit que « masquees » ; le détail des cases est donc gardé par le serveur dans
@@ -71,8 +78,9 @@ async function baseProd() {
   const { coeurActif } = await import('./_coeur/robots.js');
   return coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }).base : null;
 }
-/** @param {string} table @param {string} [apres] @param {Function} [lire] @param {any} [base] base où garder les cases (production : le cœur ; tests : fournie) */
-export async function pageSauvegarde(table, apres = '', lire = lireSupabase, base = undefined) {
+/** @param {string} table @param {string} [apres] @param {Function} [lire] @param {any} [base] base où garder les cases (production : le cœur ; tests : fournie)
+ * @param {() => Promise<any>} [relus] liste des textes relus, demandée seulement si une case compte */
+export async function pageSauvegarde(table, apres = '', lire = lireSupabase, base = undefined, relus = async () => aucune()) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
   let lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
   const pleine = lignes.length >= PAGE, total = /** @type {any} */ (lignes).total ?? null;
@@ -86,8 +94,11 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
   // C120 : tout reste masqué comme avant (masquees_toutes) ; seules les cases au secret probable comptent pour l'alerte (masquees)
   // et sont décrites dans « cases » : { table, id, champ, motif }, sans la valeur, pour savoir quoi retirer de la base
   let toutes = 0, exacts = 0;
-  /** @type {{ table: string, id: string, champ: string, motif: string }[]} */
-  const cases = [];
+  /** @type {{ table: string, id: string, champ: string, motif: string, relue?: true }[]} */
+  let cases = [];
+  /** @type {{ id: string, l: any }[]} */
+  const douteuses = [];
+  const juger = (/** @type {any} */ r) => douteuses.flatMap(({ id, l }) => casesSecretes(l, '', 0, r).map((c) => ({ table, id, ...c })));
   const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
     // copie exacte (journal de banque, ajout seul) : rien n'est masqué ni « à retirer » (relecture A-0 M-A), seulement compté à part
     if (COPIE_EXACTE.has(table)) { exacts += casesSecretes(l).length; return l; }
@@ -96,15 +107,18 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
     toutes += n;
     if (!n) return m; // rien de masqué : rien à compter (relecture évitée)
     const id = sansMasque(l[cleDe(table)]);
-    for (const c of casesSecretes(l)) cases.push({ table, id, ...c });
+    douteuses.push({ id, l });
     return m;
   });
+  cases = juger(aucune());
+  if (cases.length) { const r = await relus(); if (r.lignes.size) cases = juger(r); }
+  const comptees = cases.filter((c) => !c.relue);
   const raz = table === TABLES_SAUVEGARDE[0] && !apres;
-  if (cases.length || raz) { // une panne ici ne casse jamais la sauvegarde
+  if (comptees.length || raz) { // une panne ici ne casse jamais la sauvegarde
     const b = base !== undefined ? base : lire === lireSupabase ? await baseProd().catch(() => null) : null;
-    await noterCases(cases, b, undefined, raz).catch((e) => console.warn('sauvegarde cases', e && e.message));
+    await noterCases(comptees, b, undefined, raz).catch((e) => console.warn('sauvegarde cases', e && e.message));
   }
-  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : total, masquees: cases.length, masquees_toutes: toutes, cases, ...(COPIE_EXACTE.has(table) ? { secrets_copie_exacte: exacts } : {}), fin: !pleine };
+  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : total, masquees: comptees.length, relues: cases.length - comptees.length, masquees_toutes: toutes, cases, ...(COPIE_EXACTE.has(table) ? { secrets_copie_exacte: exacts } : {}), fin: !pleine };
 }
 /** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
 export async function compteTable(table, lire = lireSupabase) {
@@ -124,7 +138,7 @@ export function lieuxSecrets(d) {
 }
 // 07/12 (2e relecture CON2) : tâche unique, mise à jour à chaque nuit (titre, détail, date ; rouverte si elle était faite)
 const SIGNAUX = /** @type {Record<string, (d: string) => { titre: string, detail: string }>} */ ({
-  'secret-sauvegarde': (d) => ({ titre: `Secret trouvé dans ${lieuxSecrets(d).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
+  'secret-sauvegarde': (d) => ({ titre: `Texte sensible trouvé dans ${lieuxSecrets(d).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
   'longues-chaines': (d) => ({ titre: 'Export complet : longues chaînes à vérifier (secret possible)', detail: `Export de nuit : ${d}. Rien n'est bloqué ; regarde si ce sont des secrets (LISEZ-MOI de l'export).` })
 });
 /** @param {{ sujet?: string | null, detail?: string | null }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */

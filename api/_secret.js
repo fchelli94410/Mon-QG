@@ -425,17 +425,19 @@ const RE_CARTE_PRES = /(?<![a-z])(?:carte|cb|visa|master\s*card|amex|american\s+
 const nomMotif = (/** @type {string} */ nom) => nom.replace('champ secret en JSON', 'champ JSON sensible').replace('paramètre secret d’une adresse', 'paramètre d’adresse sensible');
 /** C120 : motifs des passages masqués qui comptent comme secret PROBABLE (sauvegarde de nuit) ; [] = rien à signaler. Jamais la
  *  valeur. Une phrase de plusieurs mots sans séparateur après « mot de passe » n'y est pas. @param {any} t @returns {string[]} */
-export function secretsProbables(t) {
+export const secretsProbables = (t) => [...new Set(passagesProbables(t).map((x) => x.motif))];
+/** Mêmes passages, avec leur place ; forme : jeton ou clé (jamais relu, api/_secret_relu.js). @param {any} t @returns {{ debut: number, fin: number, motif: string, forme: boolean }[]} */
+export function passagesProbables(t) {
   const s = String(t ?? '');
-  /** @type {string[]} */
-  const motifs = [];
+  /** @type {{ debut: number, fin: number, motif: string, forme: boolean }[]} */
+  const out = [];
   for (const x of passagesFormes(s)) {
     const d0 = Math.max(0, x.debut - 30), mot = x.nom === 'cryptogramme de carte' ? /(?<![a-z])(?:cvv2?|cvc)\s*[:=]?\s*$/i.exec(s.slice(d0, x.debut)) : null;
     if (mot && !RE_CARTE_PRES.test(s.slice(Math.max(0, d0 + mot.index - 40), d0 + mot.index)) && !RE_CARTE_PRES.test(s.slice(x.fin, x.fin + 40))) continue;
-    motifs.push(nomMotif(x.nom));
+    out.push({ debut: x.debut, fin: x.fin, motif: nomMotif(x.nom), forme: true });
   }
-  for (const x of passagesSecrets(s)) if (x.probable && x.motif) motifs.push(x.motif);
-  return [...new Set(motifs)];
+  for (const x of passagesSecrets(s)) if (x.probable && x.motif) out.push({ debut: x.debut, fin: x.fin, motif: x.motif, forme: false });
+  return out;
 }
 
 /**

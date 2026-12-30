@@ -63,6 +63,8 @@ export function garderMemoire(m) {
 }
 /** lot arret-compta-2 : un robot arrêté au plafond garde ce qu'il a lu, le passage suivant va plus loin @param {{ enregistrer: () => boolean } | null | undefined} m */
 export const garderAussiALArret = (m) => garde.avantArret(() => garderMemoire(m));
+/** lot pj-gardees-1 : place du passage, pour ce qui peut attendre le passage suivant */
+export const placeDuPassage = { permet: (/** @type {number} */ octets) => garde.permet(octets), dit: () => garde.dit(), piecePlusGrosse: () => garde.piecePlusGrosse() };
 /** @param {string} q @param {any} [corps] @param {AbortSignal} [signal] */
 async function appliUneFois(q, corps, signal) {
   const entetes = { Authorization: `Bearer ${await jeton(signal)}`, 'Content-Type': 'application/json' };

@@ -38,10 +38,10 @@ test('sauvegarde 1, C110 : secret trouvé = une ligne du journal technique (mise
   } };
   const noterJournal = async (l) => { journal.push(l); };
   const r1 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2026-12-07', noterJournal });
-  assert.equal(r1.titre, 'Secret trouvé dans qg_taches (3), à retirer');
+  assert.equal(r1.titre, 'Texte sensible trouvé dans qg_taches (3), à retirer');
   const r2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (1) ; qg_taches (2) ; Le mot de passe Free est Hunter2xyz ; ' }, { k, quand: '2026-12-08', noterJournal });
   assert.equal(r2.action, 'journal');
-  assert.match(r2.titre, /^Secret trouvé dans qg_etat \(1\), qg_taches \(2\), /);
+  assert.match(r2.titre, /^Texte sensible trouvé dans qg_etat \(1\), qg_taches \(2\), /);
   assert.ok(!JSON.stringify(journal).includes('Hunter2xyz'), 'le Journal est masqué');
   assert.ok(!JSON.stringify([...lignes.values()]).includes('Hunter2xyz'), 'le journal technique est masqué');
   await assert.rejects(signaler({ sujet: 'autre', detail: '' }, { k, noterJournal }), /sujet inconnu/);
@@ -206,15 +206,15 @@ test('C120 : cases { table, id, champ, motif } sans valeur, gardées pour la nui
   const journal = [];
   const k = { base: { ...memoire, etat: async () => null, lireEtat: async () => null, un: async () => null, lire: async () => [] } };
   const t = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; qg_etat (1) ; ' }, { k, quand, noterJournal: async (l) => { journal.push(l); } });
-  assert.equal(t.titre, 'Secret trouvé dans qg_taches (3), qg_etat (1), à retirer', 'titre rendu au robot : tables seulement');
+  assert.equal(t.titre, 'Texte sensible trouvé dans qg_taches (3), qg_etat (1), à retirer', 'titre rendu au robot : tables seulement');
   assert.ok(!/:detail|meta\.|qg_taches a[12]|Cases à retirer/.test(JSON.stringify(t)), 'réponse au robot sans champ ni ligne');
-  assert.equal(journal[0].titre, '⚠ Pour Claude : ' + 'Secret trouvé dans qg_taches:detail (valeur après un séparateur), qg_taches:meta.*[1] (valeur après le mot-clé), qg_taches:detail (clé Google), qg_etat (1), à retirer'.slice(0, 120));
+  assert.equal(journal[0].titre, '⚠ Pour Claude : ' + 'Texte sensible trouvé dans qg_taches:detail (valeur après un séparateur), qg_taches:meta.*[1] (valeur après le mot-clé), qg_taches:detail (clé Google), qg_etat (1), à retirer'.slice(0, 120));
   assert.match(journal[0].resume, /^Cases à retirer de la base :\nqg_taches:detail \(valeur après un séparateur\)\nqg_taches:meta\.\*\[1\] \(valeur après le mot-clé\)\nqg_taches:detail \(clé Google\)\nLignes concernées :\nqg_taches a1\nqg_taches a2\nSauvegarde de nuit : /);
   const tech = JSON.stringify([...kv.values()]);
   assert.ok(tech.includes('qg_taches:meta.*[1]'), 'journal technique : cases aussi');
   for (const s of ['Hunter2xyz', 'soleil94', AIZA, 'exemple.fr']) assert.ok(!JSON.stringify(journal).includes(s) && !tech.includes(s), `${s} écrit`);
   const t2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2099-01-02', noterJournal: async () => true });
-  assert.equal(t2.titre, 'Secret trouvé dans qg_taches (3), à retirer', 'cases d’une autre nuit : ignorées');
+  assert.equal(t2.titre, 'Texte sensible trouvé dans qg_taches (3), à retirer', 'cases d’une autre nuit : ignorées');
   assert.deepEqual(lieuxSecrets('qg_taches:detail (clé Google) ; qg_taches (3) ; qg_etat (1) ; '), ['qg_taches:detail (clé Google)', 'qg_etat (1)']);
   // noms des motifs : ni masqués, ni bloquants (Journal, journal technique, qg_etat relus par les mêmes règles)
   const motifs = ['valeur après un séparateur', 'valeur après le mot-clé', 'code chiffré', 'numéro de carte', 'jeton JWT', 'clé d’API', 'clé Google', 'clé de la base', 'jeton GitHub', 'jeton Slack', 'clé AWS', 'jeton Microsoft', 'clé privée', 'jeton Bearer', 'champ JSON sensible', 'paramètre d’adresse sensible', 'cryptogramme de carte', 'code d’OAuth'];

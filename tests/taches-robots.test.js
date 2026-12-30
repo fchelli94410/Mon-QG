@@ -68,9 +68,9 @@ test('C110 : signaler (secret trouvé) ne crée plus de tâche ; journal techniq
   const r = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (1)' }, { k: c, quand: JOUR, noterJournal });
   assert.equal(r.action, 'journal');
   assert.equal(c.base.tables.qg_taches.length, 0, 'aucune tâche dans la liste');
-  assert.ok(!JSON.stringify(await journee(c)).includes('Secret trouvé'), 'absent de la journée');
+  assert.ok(!JSON.stringify(await journee(c)).includes('Texte sensible trouvé'), 'absent de la journée');
   assert.equal((await ouvertesTechniques(c.base))[0].source_id, 'signal:secret-sauvegarde');
-  assert.match(journal[0].titre, /^⚠ Pour Claude : Secret trouvé dans qg_taches/);
+  assert.match(journal[0].titre, /^⚠ Pour Claude : Texte sensible trouvé dans qg_taches/);
   // nuit suivante : la même ligne du journal technique est mise à jour, jamais deux
   await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (2)' }, { k: c, quand: JOUR, noterJournal });
   const tech = await ouvertesTechniques(c.base);
