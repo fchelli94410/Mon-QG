@@ -26,7 +26,7 @@ const F = (/** @type {any} */ sejours, an = 2025) => ecrituresFinAnnee({ an, sej
 const deux = (/** @type {any} */ sejours) => { const r = F(sejours); return [fam(r, 'produits-constates-avance'), fam(r, 'versements-en-transit')]; };
 
 test('versions montées ; base propre : aucune cause, aucune avance, aucun transit ; familles incomplètes par la seule limite permanente', () => {
-  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-3'); assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-10'); // lot attente-papiers-1 : 9 → 10
+  assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-4'); assert.equal(VERSION_FIN_ANNEE, 'journal-fin-annee-11'); // lot attente-papiers-1 : 9 → 10
   const r = base(); assert.deepEqual([codes(r), r.b9.avances, r.b9.transit], [[], [], []]);
   for (const [i, f] of deux(r).entries()) { assert.equal(f.etat, 'incomplete'); assert.deepEqual(f.raisons, [...(i ? [] : ['avances-locations-directes-non-controlees']), 'exports-non-cites-non-lus']); // lot listes-fixes-1 : avances des locations directes dites
     assert.equal(f.ecrit, 0); assert.equal(f.total, null); }

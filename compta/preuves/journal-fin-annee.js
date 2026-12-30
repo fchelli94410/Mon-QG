@@ -16,7 +16,7 @@ import { CAUSES_418 } from './sejours-a-recevoir.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-10'; // lot attente-papiers-1 : famille « en attente de papiers » (10) ; lot causes-rangees-2 : causes des dotations à prouver (9) ; lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-11'; // lot fin-annee-familles-1 : exports non cités contrôlés (11) ; lot attente-papiers-1 : famille « en attente de papiers » (10) ; lot causes-rangees-2 : causes des dotations à prouver (9) ; lot listes-fixes-1 : liste fixe vide, deux raisons toujours posées (8) ; lot b9-transit-avance-1 : produits constatés d'avance et versements en transit contrôlés, sans écriture (7) ; lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5) ; lot sejour-compte-bien-1 : séjour au compte de son logement (6)
 
 // lot listes-fixes-1 : plus aucun sujet non dit. Ceux de l'ancienne liste sont dits par leur famille ou une raison qui bloque (part-privee,
 // gérants 411/487, dettes-ou-creances-ouvertes, echeances-de-pret-incompletes, produits-constates-avance) ou sont de l'exercice suivant ;
@@ -338,8 +338,8 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
 
 /**
  * lot b9-transit-avance-1 : produits constatés d'avance des plateformes (487/4191) et versements de l'exercice en transit au 31/12, contrôlés
- * sans écriture à partir de sejours-a-recevoir.js (b9). Jamais complètes : les exports que les séjours ne citent pas ne sont pas lus
- * (exports-non-cites-non-lus) ; toute cause du 418 hors de sa liste fermée (CAUSES_418), ou sans code, les rend aussi incomplètes.
+ * sans écriture à partir de sejours-a-recevoir.js (b9). Jamais complètes tant que les exports que les séjours ne citent pas ne sont pas
+ * contrôlés (exports-non-cites-non-lus, levée par b9.exports, lot fin-annee-familles-1) ; toute cause du 418 hors de sa liste fermée (CAUSES_418), ou sans code, les rend aussi incomplètes.
  * @param {any} r résultat de sejoursARecevoir @param {number} an @returns {any[]}
  */
 function controlesPlateformes(r, an) {
@@ -349,7 +349,9 @@ function controlesPlateformes(r, an) {
   if (fs[0].etat !== 'complete') return fs;
   const b9 = r.b9, causes = (Array.isArray(r.causes) ? r.causes : []).map((/** @type {any} */ c) => (objet(c) && texte(c.code) ? c.code : 'cause-sans-code')).filter((/** @type {string} */ c) => !CAUSES_418.includes(c));
   const codes = (/** @type {any} */ l) => (Array.isArray(l) ? l : []).map((/** @type {any} */ x) => (objet(x) ? x.code : 'ligne-illisible')).filter((/** @type {any} */ c) => c !== null).map((/** @type {any} */ c) => (texte(c) ? c : 'ligne-illisible'));
-  const communes = ['exports-non-cites-non-lus', ...causes, ...codes(b9.limites)];
+  // lot fin-annee-familles-1 : levée seulement si tous les documents des jeux d'export sont lus et cités (b9.exports de sejours-a-recevoir.js)
+  const ex = b9.exports, exOk = objet(ex) && ex.lu === true && Array.isArray(ex.non_cites) && ex.non_cites.length === 0;
+  const communes = [...(exOk ? [] : ['exports-non-cites-non-lus']), ...causes, ...codes(b9.limites)];
   for (const c of [...communes, ...codes(b9.avances)]) incomplet(fs[0], c);
   for (const c of [...communes, ...codes(b9.transit)]) incomplet(fs[1], c);
   // chaque ligne nommée avec son montant, comme les causes du 418 (sans écriture : montant à prouver)
@@ -358,7 +360,8 @@ function controlesPlateformes(r, an) {
     .map((/** @type {any} */ x) => ({ cle: nom(x), montant: Number.isSafeInteger(x.montant) ? x.montant : null, raison: x.code === null && x.statut === 'prouve' ? 'prouve-banque-suivante' : texte(x.code) ? x.code : 'ligne-illisible', incomplet: !(x.code === null && x.statut === 'prouve') }))
     .sort((/** @type {any} */ a, /** @type {any} */ b) => parTexte(JSON.stringify([a.cle, a.raison, a.montant]), JSON.stringify([b.cle, b.raison, b.montant])));
   const limites = (Array.isArray(b9.limites) ? b9.limites : []).filter(objet).map((/** @type {any} */ x) => ({ ...x, codes: [] }));
-  fs[0].non_comptes = lignes([...b9.avances, ...limites]); fs[1].non_comptes = lignes([...b9.transit, ...limites]);
+  const nonCites = (objet(ex) && Array.isArray(ex.non_cites) ? ex.non_cites : []).map((/** @type {any} */ x) => ({ cle: objet(x) ? `${x.type} ${x.doc}` : '?', montant: null, raison: 'export-non-cite', incomplet: true }));
+  fs[0].non_comptes = [...lignes([...b9.avances, ...limites]), ...nonCites]; fs[1].non_comptes = [...lignes([...b9.transit, ...limites]), ...nonCites];
   return fs;
 }
 

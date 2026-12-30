@@ -23,7 +23,7 @@ const garde = (r) => { assert.deepEqual([r.sejours[0].statut, r.sejours[0].banqu
 
 test('A77s : versement seul après le 31/12 retrouvé en banque N+1 (montant, libellé, délai) : séjour prouvé, ligne citée ; module toujours à prouver', () => {
   const r = un([L(24000)]);
-  prouve(r, '24000-2026-01-02'); assert.equal(r.statut, 'a-prouver'); assert.equal(r.total_lu, 24000); assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-3');
+  prouve(r, '24000-2026-01-02'); assert.equal(r.statut, 'a-prouver'); assert.equal(r.total_lu, 24000); assert.equal(VERSION_SEJOURS_A_RECEVOIR, 'sejours-a-recevoir-4');
 });
 
 test('A77s : banque N+1 non lue (null) : comportement d’avant ; lue sans la ligne : raison gardée et date de la dernière ligne lue', () => {

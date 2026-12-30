@@ -1,0 +1,106 @@
+{
+  "lot": "fin-annee-familles-1",
+  "demande": [
+    "Fil Planifier, 30/12/2026 1 h 16 UTC : cible suivante, les 9 familles de fin d'année ; commencer par celles qui n'attendent ni papier ni choix ; liste revue par un relecteur avant la fiche",
+    "Fil Planifier, 30/12/2026 1 h 18 UTC : une raison posée à chaque calcul quelles que soient les données est un défaut de code ; si le contrôle manquant peut se faire avec ce qui est rangé, on le code et la raison disparaît seulement quand il passe ; chaque raison a deux tests, un cas où elle bloque, un cas où elle se lève",
+    "Ordre validé par Planifier (1 h 21 UTC) après l'avis de l'expert : d'abord la raison « exports-non-cites-non-lus » des familles « produits-constates-avance » et « versements-en-transit »",
+    "Règle du projet : rien n'est deviné ; un export non lu garde la raison bloquante"
+  ],
+  "existant": "compta/preuves/journal-fin-annee.js (controlesPlateformes) pose « exports-non-cites-non-lus » à chaque calcul sur les deux familles, quelles que soient les données. compta/preuves/sejours-a-recevoir.js (lireFaitsSejours) ne lit que les documents d'export cités par les séjours du jeu « nuits ». Le jeu « nuits » garde dans entrees les clés des jeux d'export dont il est tiré (abritel de l'exercice et du suivant, airbnb de l'exercice) ; ces clés font déjà partie de la fraîcheur de fin_lmnp (clé du jeu « nuits »). Constaté en base le 30/12 : chaque jeu d'export actif 2025 et 2026 porte un seul document. Avis d'expert avant la fiche (agent a7d05ad584df16f7d, « pro ») : contrôle codable avec ce qui est rangé ; levée seulement quand tous les documents des jeux sont cités par les séjours. Hors lot, écrit : jeu « nuits » en retard sur un jeu d'export plus récent (le robot des nuits est relancé dans le même passage, juste après les robots d'export, api/compta.js ; son nouveau jeu change la clé suivie par la fraîcheur de fin_lmnp) : le contrôle porte sur les jeux nommés par le jeu « nuits ».",
+  "preuve_de_fin": "Essais d'abord, données inventées. La raison « exports-non-cites-non-lus » disparaît des deux familles seulement si les documents de tous les jeux d'export du jeu « nuits » sont lus et tous cités par ses séjours ; sinon elle reste, avec chaque document non cité nommé (clé du document, sans montant). Suite complète à 0 échec. Au calcul 2025 qui suit : relu en base, la raison est levée ou le document non cité est nommé ; les autres raisons des deux familles sont inchangées.",
+  "cas_reels": [
+    {
+      "cas": "Tous les documents des jeux d'export sont cités par les séjours du jeu « nuits »",
+      "attendu": "Raison « exports-non-cites-non-lus » absente des deux familles ; les autres raisons inchangées",
+      "piege": false
+    },
+    {
+      "cas": "Un jeu d'export porte un second document qu'aucun séjour ne cite (export d'un autre profil)",
+      "attendu": "Raison gardée sur les deux familles tant que le jeu porte un document non cité (le jeu « nuits » ne lit que le premier export airbnb : raison gardée tant que le jeu airbnb porte plusieurs exports) ; le document non cité est nommé dans les lignes non comptées, sans montant",
+      "piege": true
+    },
+    {
+      "cas": "Le jeu « nuits » ne dit pas de quels jeux d'export il est tiré (calcul d'avant, entrees absentes)",
+      "attendu": "Raison gardée : le contrôle n'est pas fait",
+      "piege": true
+    },
+    {
+      "cas": "Un jeu d'export cité par le jeu « nuits » est introuvable en base ou sans liste de documents lisible",
+      "attendu": "Raison gardée : jamais lu comme « aucun document »",
+      "piege": true
+    },
+    {
+      "cas": "Le jeu de l'exercice suivant (abritel) porte le même document que celui de l'exercice",
+      "attendu": "Compté une fois ; cité = levé",
+      "piege": true
+    },
+    {
+      "cas": "Aucun séjour dans le jeu « nuits » et aucun document dans les jeux",
+      "attendu": "Raison levée seulement si les jeux sont lus et vides ; un jeu absent garde la raison",
+      "piege": true
+    },
+    {
+      "cas": "Résultat des séjours rangé par un calcul d'avant ce lot (pas de contrôle des exports)",
+      "attendu": "Raison gardée",
+      "piege": true
+    },
+    {
+      "cas": "Séjour qui cite un document d'un autre type que airbnb ou abritel (booking)",
+      "attendu": "Sans effet sur le contrôle : seuls les jeux airbnb et abritel sont contrôlés",
+      "piege": true
+    },
+    {
+      "cas": "Export abritel de l'exercice suivant, distinct de celui de l'exercice, qu'aucun séjour de l'exercice ne cite",
+      "attendu": "Raison gardée : il peut porter des acomptes de décembre ; document nommé",
+      "piege": true
+    },
+    {
+      "cas": "Jeu d'export lisible dont la liste de documents est vide (docs: [])",
+      "attendu": "Compté « lu et vide » seulement si docs est un tableau ; sans effet sur la levée",
+      "piege": true
+    },
+    {
+      "cas": "Panne de la lecture des jeux d'export, la lecture des versements des séjours ayant réussi",
+      "attendu": "Raison gardée, empreinte du jeu « nuits » mise à « non-lu » ; les séjours à recevoir (418) restent calculés avec les versements lus",
+      "piege": true
+    },
+    {
+      "cas": "Séjour qui cite un fait d'une autre version de lecteur que celle du document du jeu",
+      "attendu": "Document du jeu compté non cité (raison gardée) ; les documents cités viennent du même extracteur que la lecture des versements (une seule fonction)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu d'export illisible (docs absent ou non liste, document sans clé) : contrôle « non fait », raison gardée.",
+    "service_sature": "Lecture des jeux en panne : contrôle « non fait », raison gardée, empreinte du jeu « nuits » mise à « non-lu » comme pour les versements des séjours : refait au passage suivant.",
+    "donnee_absente": "Jeu « nuits » absent ou sans entrees : contrôle « non fait », raison gardée ; aucun document n'est supposé cité."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent de relecture indépendant a19dc08473490468f (expert-comptable et développeur), différent de l'auteur",
+    "verdict": "pro",
+    "avis": "« La levée est juste : un document cité est lu en entier (toutes ses lignes et tous ses versements), seul un document jamais cité échappe au 487 et au transit. Aucune valeur déduite. » Retenu : cas ajoutés (export abritel suivant distinct, docs vide, panne séparée sans perdre le 418, versions de lecteur différentes, un seul extracteur des documents cités) ; jeu « nuits » en retard écrit hors lot ; deuxième export airbnb = raison gardée."
+  },
+  "refus_precedents": [],
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part de main c3118b77 ; aucun lot prêt ne touche sejours-a-recevoir.js ni controlesPlateformes de journal-fin-annee.js"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Familles de fin d'année confiées à ce fil par Planifier le 30/12 ; journal-validable.js (fil Recettes) non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lu en base le 30/12 sans montant : jeux d'export actifs 2025 et 2026, un document chacun"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Contrôle seul, aucune écriture ni montant changé ; versions sejours-a-recevoir et journal-fin-annee montées ; aucun document nouveau n'est lu dans les calculs des séjours"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis recalcul : la raison revient sur les deux familles"
+    }
+  }
+}
