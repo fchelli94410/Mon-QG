@@ -10,7 +10,10 @@
   "rapport": "docs/lots/LOT-ecarts-passage-1-relecture.md",
   "rapport_sha256": "8b2dde8fcc617d350c3fc7971d818050c548c5894e9ec0f17fc4a64cdc1227bf",
   "refus": [
-    "agent a36fa1a65f08505c4 : non, 1 GRAVE (à-nouveau du cabinet deviné par les comptes 10-11-12) ; corrigé au commit d6bbbe91 (journal d'ouverture lu en configuration)"
+    {
+      "relecteur": "agent a36fa1a65f08505c4",
+      "raison": "1 GRAVE : à-nouveau du cabinet deviné par les comptes 10-11-12 au lieu du code journal ; corrigé au commit d6bbbe91 (journal d'ouverture lu en configuration)"
+    }
   ],
   "regles_comptables": "aucune : une cause explique un écart sans le prouver (statut à prouver), aucun montant, compte ni total changé",
   "regles_en_attente": [],
