@@ -1,6 +1,6 @@
 {
   "lot": "ecarts-passage-1",
-  "code": "a352dc9607362511c8b8718208544f630c01d5b5",
+  "code": "d6bbbe91d7cf96d00e017113aa3ee245efc4656a",
   "cas": [
     {
       "cas": "Compte de passage de l'appli (gérant) : débits et crédits égaux dans l'année, absent du FEC du cabinet",
@@ -29,14 +29,14 @@
     {
       "cas": "Compte hors de la liste fermée permise (401, 411, 467, 471 à 473, 58, 1648, 1688) : 108, classes 2, 6 et 7, 10 à 12, 16 hors intérêts courus, 455, 512",
       "attendu": "Jamais une cause « passage » ; reçue d'une personne : refusée",
-      "conforme": true,
-      "resultat": "essai 5 : 455000, 622000, 281300, 580000 : aucune cause ; cause reçue de type passage sur le 455 : refusée (raison « passage : un seul compte permis… »)."
+      "conforme": false,
+      "resultat": "essai 5 : 455000, 622000, 281300, 580000 : aucune cause ; cause reçue de type passage sur le 455 : refusée (raison « passage : un seul compte permis… »). Écart à la fiche : le 58 (virements internes) qu'elle permet n'est PAS pris par le code, par prudence (un 580 d'un seul côté peut cacher un virement mal passé) ; écrit dans fin."
     },
     {
       "cas": "Ligne du compte déjà citée par une autre cause calculée ou reçue",
       "attendu": "Aucune cause « passage » pour ce compte : jamais une ligne citée deux fois",
       "conforme": true,
-      "resultat": "Par construction : causesCalculees ne prend que les lignes seules et non citées (citees = prises + lignes des causes déjà calculées), passage calculé en dernier ; calculer() refuse en plus toute ligne citée par une cause reçue (tests compta-lotA63d verts)."
+      "resultat": "test « relecture 1 : cause reçue qui cite une ligne déjà prise » : la cause calculée cède, aucune cause passage sur le compte ; lignes citées = prises + causes déjà retenues."
     },
     {
       "cas": "Ligne du compte déjà rapprochée (pas seule)",
@@ -48,13 +48,13 @@
       "cas": "Cause « passage » reçue d'une personne qui ne respecte pas la forme (deux côtés, solde non nul, 108)",
       "attendu": "Refusée avec sa raison, comme les autres types",
       "conforme": true,
-      "resultat": "essai 6 : une seule ligne citée, puis lignes des deux côtés : les deux causes reçues sont refusées avec leur raison ; essai 5 : compte hors liste refusé."
+      "resultat": "essai 6 : une seule ligne citée, puis lignes des deux côtés : les deux causes reçues sont refusées avec leur raison ; essai 5 : compte hors liste refusé. ; test « relecture 1 » : cause passage reçue qui ne cite qu'une partie du compte refusée (« toutes les lignes du compte exigées »)."
     },
     {
       "cas": "Compte d'un seul côté soldé à zéro mais avec une ligne d'à-nouveau",
       "attendu": "Aucune cause : la somme nulle cacherait une différence d'ouverture",
       "conforme": true,
-      "resultat": "essai 7 : écriture ouverture-2031 au 467020 puis solde à zéro : aucune cause."
+      "resultat": "essai 7 (appli : écriture ouverture-2031) et test « relecture 1 : à-nouveau du cabinet lu par son journal d'ouverture » (journal lu dans config/liasse_is.json › journauxOuverture, jamais deviné ; liste vide = aucune cause côté cabinet) : aucune cause."
     },
     {
       "cas": "Compte 1648 dont les lignes sont déjà prises par la cause calculée « intérêts courus »",
