@@ -1,0 +1,157 @@
+{
+  "lot": "FCI-32-frais-1",
+  "base": "b8738b3c065647ce1a65d16a8ce64303c7a4a91f",
+  "depend_de": "Base b8738b3c (tête de la chaîne de l'envoi suivant, contient FCI-78-titres-garde-1, FCI-164-controle-1, FCI-32-8, FCI-32-9 et FCI-34-471-causes-1) ; envoi en ligne avec cette chaîne ou après elle. Versions : banque-entite-19 et ca3-entite-10 (suivantes de banque-entite-18 et ca3-entite-9 vues sur la base ; aucune branche origin/claude/* ne les porte au 30/12) ; lecteur note-frais-v3 inchangé. Lot suivant nommé : lot suivant du lecteur note-frais-v4 (extraction du texte des notes .doc et lecture du taux des relevés de km .xlsm, relecture des 13 fichiers concernés) ; il ne fait pas partie de ce lot.",
+  "demande": [
+    "Fil de répartition, recopié (valeurs réelles remplacées par des chevrons, texte entier dans la préparation hors dépôt) : « Étape 32 : jugement neuf en ligne = non, pour trois raisons fausses seulement. […] À corriger, dans un seul petit lot : »",
+    "« - <date 1>, <montant 1> : la note de frais « <deux mois> <année> » est rangée en base ; moisDuVirement (frais-entite.js) ne garde qu’un seul mois. »",
+    "« - <date 2>, <montant 2> : la note de frais de <mois> est rangée mais jamais lue, son nom est écarté par le motif. Les tickets vus font <montant vu>, donc le montant reste à prouver, avec la bonne raison. »",
+    "« - <date 3>, <montant 3> : le fichier « Frais supplémentaires <mois> <année> » (<ticket a> + <ticket b>) est rangé mais jamais lu, même cause. »",
+    "« Regarde aussi dans ce lot : <date 4>, <montant 4> (une note du même montant est en base, lien à confirmer) et les six lignes de kilomètres dont le motif imprime « km ». »",
+    "« Vérifie ces constats sur les papiers avant de coder. »",
+    "« Avant la remise, passe en revue toutes les autres notes de frais <année> rangées et non lues, pour qu’un prochain juge n’en trouve pas une quatrième. »",
+    "Consigne de préparation : motif des noms corrigé ; moisDuVirement garde plusieurs mois ; lien « au centime » seulement si la somme des tickets est égale au virement, sinon « à prouver » avec la raison chiffrée ; km : le motif imprime « km » ; <montant 4> : « lien à confirmer » ; aucun 2e calcul ; « lu une fois = rangé en base » respecté.",
+    "Lecture de la consigne : « somme des tickets » = somme des lignes de dépense imprimées sur la note, égale à son total imprimé (contrôle du lecteur) ; les tickets eux-mêmes ne sont pas lus dans ce lot (lot 31e) : la ligne reste à prouver."
+  ],
+  "existant": "Réutilisé : moisDuVirement et jugerFrais (compta/faits/frais-entite.js, lot FCI-31c-2b-1) ; motif lu sur la ligne d'en face (banque-entite.js motifImprime, lot frais-motif-1) ; lecteur des notes de frais et relevés de km (compta/faits/note-frais.js, note-frais-v3, contrôle Σ lignes = total imprimé déjà fait par le lecteur) ; fraisControles et LECTEURS['note-frais'].nom (api/_compta_faits_documents.js) ; tri aLire « lu une fois » (empreinte et contrôles déjà en base = pas relu) ; raisonNoteFrais et TEXTES_HC (compta/faits/ca3-entite.js, lot FCI-32-hc-3) ; entrée « frais » de config/classement-entites.json. Cherché : code de b8738b3c (worktree, grep moisDuVirement, fraisControles, hors_motif, MOTIF_EN_FACE, formeNonLue), jeu actif documents-fci-frais 2025 (docs, hors_motif, doublons, faits des notes), jeu classement-fci 2025 (lignes de la famille 7 et 11), lignes du compte d'en face (compta_lignes), fiches qg_pieces du dossier FRAIS de l'exercice ; préparation hors dépôt refaire-zero/fci/preparation-lot-32-frais-1.md.",
+  "preuve_de_fin": "npm test à 0 échec avec les tests nouveaux (valeurs inventées) ; essai réel en lecture seule : le juge de l'étape 32 relancé sur les données en mémoire (jeux, faits et lignes lus en base, classement et TVA de l'entité refaits avec le code du lot, rien écrit) : les trois lignes jugées fausses portent une raison vraie (lecture du document ou lien au centime), la ligne famille 11 porte « lien à confirmer », la ligne km au mois MMAA a son mois, les six lignes km portent « indemnité kilométrique », aucune note de frais de l'exercice n'est laissée hors motif, montants des cases TVA identiques ; en ligne, après le passage du robot, par exercice (à recopier dans controle_en_ligne) : 2025 : lus = 3 ; 2026 : lus = 1 (relevé de km daté, mois MMAA du nom) ; aucun autre exercice ; aucune fiche doc nouvelle pour les autres empreintes ; la fin et le compte rendu au coordinateur nomment le lot suivant du lecteur note-frais-v4 (extraction du texte des notes .doc et lecture du taux des relevés de km .xlsm, relecture des 13 fichiers concernés) et la liste des lignes touchées (hors dépôt) ; sinon « fait »: false avec la raison.",
+  "cas_reels": [
+    {
+      "cas": "Virement au gérant dont le motif d'en face imprime deux mois, le premier sans année (« frais <mois1> <mois2> <année> »), et note de deux mois rangée mais à prouver (aucune ligne lue, total imprimé non lu), nom au préfixe du premier mois.",
+      "attendu": "moisDuVirement rend les deux mois ; le document a ses deux mois imprimés lus en base ; raison « note de frais : document du mois à prouver (lecture par l'appli : <contrôles du lecteur>) », jamais « aucun document du mois rangé » ni « plusieurs mois imprimés » ; statut à prouver, aucun montant changé.",
+      "piege": false
+    },
+    {
+      "cas": "Note de frais du mois au nom « AAAA-MM-JJ - Note de frais <mois> <année> - <entité>.pdf », jamais lue (hors motif) ; virement du mois dont le motif d'en face imprime le mois par « REF: » seulement.",
+      "attendu": "Le fichier entre dans le motif et est lu au passage suivant, seul ; contrôle du nom accepté (mois du nom lu après « frais ») ; lien au centime si le total imprimé (Σ lignes contrôlée par le lecteur) égale le virement, sinon raison chiffrée « total imprimé <T> pour un virement de <V> » ou raison de lecture ; jamais « aucun document du mois rangé ».",
+      "piege": false
+    },
+    {
+      "cas": "Fichier « AAAA-MM-JJ - Frais supplémentaires <mois> <année> - <entité>.pdf » daté du mois d'après, rangé dans le sous-dossier du mois de la note, jamais lu ; autre note contrôlée du même mois à un autre total.",
+      "attendu": "Lu au passage suivant ; mois pris dans les mots du nom, jamais dans la date du nom ; s'il est contrôlé et seul au total égal : lien au centime ; s'il est à prouver : la raison de lecture (« note de frais : document du mois à prouver (lecture par l'appli : …) ») passe d'abord, et le total d'une autre note contrôlée du mois n'est écrit qu'après, sous la forme « ; total imprimé <T> pour un virement de <V> » (cas des documents à prouver du mois) ; jamais « document du mois de total différent » comme raison seule tant qu'un document du mois est à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "En-tête imprimé « Frais supplémentaires <mois> <année> », mot de plus de 12 lettres que l'en-tête du lecteur n'admet pas.",
+      "attendu": "Document à prouver avec le contrôle rangé par le lecteur (« forme non reconnue (ni relevé de km ni note de frais) », plus « texte OCR … » si scan) ; forme « note » et mois tirés des mots du nom ; raison de la ligne « document du mois à prouver (lecture par l'appli : forme non reconnue …) » ; jamais un lien.",
+      "piege": true
+    },
+    {
+      "cas": "Quatrième note jamais lue : « AAAA-MM-JJ - Ajout frais <mois1>-<mois2>-<mois3> <année> - <entité>.docx » (trois mois).",
+      "attendu": "Entre dans le motif et est lue ; trois mois lus dans le nom ; en-tête de trois mois non lu par le lecteur : à prouver avec sa raison ; candidate (à prouver) d'un virement d'un seul de ses mois, comme une note de deux mois (règle de la base), et d'un virement aux trois mêmes mois ; jamais d'un virement de deux de ses mois seulement.",
+      "piege": true
+    },
+    {
+      "cas": "Fichiers « AAAA-MM - Justificatifs … », « AAAA-MM-JJ - Tickets de caisse … » et factures (logiciel, transport, VTC, achats en ligne, amende) dans le dossier des frais.",
+      "attendu": "Restent hors motif, non lus, avec la même raison qu'avant ; noms à voir des achats (« facture », « avoir ») inchangés.",
+      "piege": true
+    },
+    {
+      "cas": "Virement km dont le motif d'en face imprime le mois en chiffres « frais km MMAA ».",
+      "attendu": "Mois lu (MM de 01 à 12, AA = 20AA) : la raison ne dit plus « mois de la note non imprimé » ; relevé km du mois à prouver : raison « note de frais : document du mois à prouver (lecture par l'appli : <contrôles du relevé rangés, par exemple taux au km illisible (3 décimales au plus)>) » ; jamais un lien.",
+      "piege": false
+    },
+    {
+      "cas": "Six virements km dont le motif lu en face imprime « km » (mois en lettres ou MMAA), aucun relevé km relié.",
+      "attendu": "La raison du classement porte la forme lue sur le motif (relevé de km) ; la TVA rend « indemnité kilométrique : aucune TVA déductible » au lieu de « forme (note ou km) non lue » ; aucune valeur ni statut TVA changé.",
+      "piege": false
+    },
+    {
+      "cas": "Virement au gérant (famille 11) dont la ligne d'en face n'imprime ni MOTIF ni REF, et une seule note contrôlée de l'exercice sans virement dont le total imprimé égale le débit.",
+      "attendu": "Raison complétée « note de frais <clé> du même montant vue en base, lien à confirmer : virement sans motif imprimé » ; statut, preuve, famille et montants inchangés.",
+      "piege": false
+    },
+    {
+      "cas": "Même montant porté par deux notes contrôlées sans virement, ou par deux débits de la famille 11.",
+      "attendu": "Aucune mention de lien (candidat non unique des deux côtés) ; raison d'avant inchangée.",
+      "piege": true
+    },
+    {
+      "cas": "Libellés tronqués ou coupés : « frais km <mois tronqué> | ¨ | frais Km <mois> <année> », « frais km <mois abrégé> 2 | … », « frais <année> » seul, « <mois>25frais » collé.",
+      "attendu": "Un mois tronqué n'est pas un mois ; « | » coupe la suite ; une année seule n'est jamais un mois MMAA ; « <mois>25frais » reste lu ; résultats identiques à la base pour ces libellés. MMAA lu seulement isolé (aucun chiffre avant ni après), MM de 01 à 12 et AA de 20 à 29 : « 1325 » ou un nombre de cinq chiffres ne sont jamais un mois.",
+      "piege": true
+    },
+    {
+      "cas": "Virement d'un seul mois et note de deux mois dont l'un est ce mois.",
+      "attendu": "Comportement de la base (note de deux mois candidate pour chacun) ; virement de deux mois et note d'un seul : non candidate, raison « plusieurs mois imprimés » gardée.",
+      "piege": true
+    },
+    {
+      "cas": "Les dix-neuf documents déjà lus du dossier (notes .doc sans ligne lue, relevés km au taux illisible, note au mois du nom différent, notes contrôlées).",
+      "attendu": "Jamais relus (version note-frais-v3 inchangée) ; contrôles de lecture et a_prouver identiques, sauf le contrôle du nom des noms datés AAAA-MM-JJ (les noms AAAA-MM gardent la règle de la base) ; liens existants au centime identiques ; seul changement attendu sur les lignes déjà reliées : le suffixe « ; autre document du mois à prouver » du cas du nom d'un mois à en-tête d'un autre mois, dit dans la fin (sinon « fait »: false).",
+      "piege": true
+    },
+    {
+      "cas": "Libellé « frais <décembre> <janvier> <année> » : un mois sans année suivi d'un mois de numéro plus petit qui porte l'année.",
+      "attendu": "Un mois sans année prend l'année du mois suivant de la suite seulement s'il le précède dans l'année (n° de mois plus petit) ; sinon il n'est pas lu (jamais d'année − 1 supposée) : seul le mois avec année est lu ; raison d'avant pour l'autre mois.",
+      "piege": true
+    },
+    {
+      "cas": "Virement de deux mois imprimés, seule une note d'un des deux mois rangée (aucun document aux deux mêmes mois).",
+      "attendu": "Raison « plusieurs mois imprimés sur le virement : aucun document des mêmes mois » ; si aucun document d'aucun des mois n'est rangé : « aucun document du mois rangé » ; jamais un lien.",
+      "piege": true
+    },
+    {
+      "cas": "Document à prouver au nom « AAAA-MM - Déplacements <mois A> <année> - <entité>.docx » dont l'en-tête imprime <mois B> (contrôle « mois du nom différent »).",
+      "attendu": "Mois du document à prouver = réunion des mois imprimés lus et des mois du nom ; ligne du mois A : raison de lecture (« document du mois à prouver (lecture par l'appli : … mois du nom différent …) ») ; ligne du mois B déjà reliée : reste reliée, suffixe « ; autre document du mois à prouver », seul changement attendu, dit dans la fin (sinon « fait »: false).",
+      "piege": true
+    },
+    {
+      "cas": "Note au nom « AAAA-MM - Note de frais <mois> <année> - <entité> » dont le mot du mois diffère du préfixe AAAA-MM, en-tête au mois du mot.",
+      "attendu": "Nom AAAA-MM - … : règle de la base inchangée (préfixe = un mois imprimé) : contrôle « mois du nom différent » gardé ; les mots du nom ne servent qu'aux noms AAAA-MM-JJ - … (moisDuVirement, sinon contrôle « mois du nom non lu »).",
+      "piege": true
+    },
+    {
+      "cas": "Mois avec plusieurs documents à prouver de même forme, dont un document contrôlé de total différent du virement.",
+      "attendu": "Raison de lecture d'abord, avec les contrôles de tous les documents à prouver du mois, sans doublon, dans l'ordre des clés, suivie de « ; total imprimé <T> pour un virement de <V> » ; texte identique quel que soit l'ordre de la base.",
+      "piege": true
+    },
+    {
+      "cas": "Relevé de km au nom « AAAA-MM-JJ - Frais km MMAA - <entité>.xlsm » de l'exercice suivant, hors motif jusqu'ici.",
+      "attendu": "Entre dans le motif et est lu (seul fichier de cet exercice qui entre) ; mois du nom = MMAA ; aucune fiche doc nouvelle pour les autres empreintes.",
+      "piege": false
+    },
+    {
+      "cas": "Nom de fichier en Unicode décomposé (NFD) « … Frais supplémentaires … » alors que la config est écrite en NFC.",
+      "attendu": "Reste hors motif, jamais lu de travers ; motif écrit en NFC dans la config ; test dédié.",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité ou autre exercice (Chelsy, exercice sans dossier de frais).",
+      "attendu": "Résultats identiques à la base, seules les versions changent.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte d'un fichier entré dans le motif vide, tronqué ou illisible (PDF scanné sans OCR) : le robot le note dans non_lus « non lu : <raison> », le jeu n'est pas complet, le fichier est redemandé au passage suivant ; ligne de banque « document du mois à prouver (lecture par l'appli : …) » ou « aucun document du mois rangé » selon ce qui est rangé, jamais un lien. Faits d'un document illisibles en base : document à prouver, mois pris dans le nom.",
+    "service_sature": "Le jugement ne fait aucun appel réseau (faits déjà rangés). Robot PC ou OneDrive muet : textes partiels refusés en bloc par le code existant (« rien écrit »), jeu actif inchangé, raisons d'avant gardées ; la fin en ligne reste « non vérifié en ligne », contrôle refait plus tard en lecture seule.",
+    "donnee_absente": "Note du mois absente : « aucun document du mois rangé » ; ligne d'en face sans motif : raison d'avant ; jeu des frais absent ou d'une autre version : famille 7 jugée sans document comme dans la base ; total imprimé non lu : jamais de lien, raison de lecture ; aucune valeur déduite."
+  },
+  "avis_avant_code": {
+    "relecteur": "2e agent relecteur indépendant (expert-comptable et développeur senior), ni auteur de la préparation, du brouillon ni du 1er avis",
+    "verdict": "pro",
+    "avis": "Avis : pro, 0 GRAVE. Lu sur b8738b3c065647ce1a65d16a8ce64303c7a4a91f : CLAUDE.md, MODELE.json, controle-lot.mjs, PLAN-RECONSTRUCTION.md, frais-entite.js, note-frais.js, _compta_faits_documents.js (LECTEURS note-frais, listerDocuments, aLire, fraisControles), banque-entite.js (MOTIF_EN_FACE, familles 7 et 11), ca3-entite.js (raisonNoteFrais, TEXTES_HC), entrée frais de classement-entites.json ; lignes de la famille 7 du classement de l'exercice et noms hors motif des jeux de frais, en lecture seule. Les 2 GRAVE et 8 MOYEN du 1er avis sont réglés dans la fiche : note de trois mois selon la règle de la base ; raison « lecture par l'appli » qui recopie les contrôles rangés ; borne d'ordre des mois hérités ; raison d'un virement de plusieurs mois sans document des mêmes mois ; mois d'un document à prouver = mois imprimés lus et mois du nom réunis ; contrôle du nom inchangé pour AAAA-MM ; ordre des contrôles de plusieurs documents ; lecture de « somme des tickets » ; lot TVA des frais nommé dans les fichiers libres ; preuve en ligne par exercice. 2e avis : deux attendus réécrits avant le commit (cas du mois MMAA : la raison ne dit plus « mois non imprimé » ; cas du fichier « Frais supplémentaires » : raison de lecture d'abord, total d'une autre note seulement en suffixe, jamais « total différent » seul). Motif élargi vérifié sur tous les noms : seuls les trois fichiers de notes de l'exercice et un relevé de km de l'exercice suivant entrent ; chaque exercice ne liste que son dossier, d'où lus = 3 puis 1. Lien au centime seulement sur un document contrôlé, total imprimé égal, candidat unique des deux côtés, même ensemble de mois ; famille 11 : mention seule, unique des deux côtés. Pannes justes : jugement sans appel réseau, texte vide ou scan sans texte dans non_lus et redemandé, jeu absent ou d'une autre version jugé comme la base, total non lu jamais relié. Km : aucune TVA déductible sans facture (CGI art. 271), aucun montant changé. FAIBLE laissés au code : cas 12 au texte complet, raisons longues (test au-delà de 300 caractères), début fixe de la raison de lecture, MMAA seulement juste après le mot repère, borne de date des notes pour le lot du lecteur v4."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Jugement de l'étape 32 rendu le 30/12 (refaire-zero/fci/jugement-32-en-ligne-3012.md) ; constats vérifiés en base le 30/12 (préparation, § 1 : un constat en partie inexact, une 4e note trouvée) ; base b8738b3c contient les lots dont le jugement dépend."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Regardé le 30/12 (git diff origin/main...<branche> sur les 40 branches origin/claude/* les plus récentes) : compta/faits/frais-entite.js, banque-entite.js, api/_compta_faits_documents.js et config/classement-entites.json touchés par aucune ; ca3-entite.js touché seulement par des branches contenues dans la base (titres-garde-1, 164-controle-1b, ca3od-2b, achats-2) ou remplacées par elles (164-controle-1, ca3od-2, achats-1 mis de côté) ; aucune ne porte banque-entite-19 ni ca3-entite-10. À revérifier au lancement. LOT-FCI-78-tva-frais-1 (préparé, non lancé) touche ca3-entite.js : les deux lots passent l'un après l'autre ; celui qui part second fusionne main avant son code. Versions vérifiées : banque-entite-19 et ca3-entite-10 portées par aucune branche origin/* au 30/12 (main : 18 et 9)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture seule de qg_etat, compta_lignes et qg_pieces faite ; textes des fichiers nouvellement dans le motif : obtenus seulement par le robot PC après mise en ligne (le point reste « fait »: false jusque-là)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Relecture de tous les documents si la version du lecteur changeait : évitée (note-frais-v3 inchangée, test) ; mois faux par héritage d'année : borné aux suites de mois sans « | » (tests des libellés réels tronqués) ; lien faux : seulement document contrôlé et total imprimé égal, candidat unique des deux côtés (code existant) ; famille 11 : mention seule, statut inchangé ; montants TVA identiques (test). Raisons chiffrées jamais écrites au journal du robot (compteurs seuls, test) ; regroupement des raisons par leur début fixe (startsWith), jamais par égalité ; texte « forme lue sur le motif » exporté en constante de banque-entite.js et lu par ca3-entite.js (test d'aller-retour) ; famille 11 : débit daté au plus tôt le premier jour du premier mois imprimé de la note."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (avec sa propre fiche) : versions banque-entite-18 et ca3-entite-9 revenues, nouveaux jeux en ajout seul, les anciens jeux et faits restent en base ; les documents lus par le lot restent rangés sans effet."
+    }
+  }
+}
