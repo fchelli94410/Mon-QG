@@ -1,0 +1,156 @@
+{
+ "lot": "dates-papiers-2",
+ "objet": "Date imprimée du papier sur les écritures des plateformes, des conciergeries et des gérants",
+ "auteur": "fil Prouver dépenses et recettes LMNP 2026",
+ "relecteur": "agent ac3e09accb1e124b2",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c3118b77ffd1958d8c4dfd4fe9b2c9132023d1aa",
+ "relu": "97f7ac14d1f0aed53fe5638af7fc799593725106",
+ "rapport": "docs/lots/LOT-dates-papiers-2-relecture.md",
+ "rapport_sha256": "91f8b040a1b1575a891fe51348a5406a27c92573cb6fdc29f03d4468fffcf4bd",
+ "refus": [],
+ "regles_comptables": "aucune : date de papier recopiée dans un FEC de contrôle (BOI-CF-IOR-60-40-20 § 190), aucun montant ni règle de calcul changé",
+ "regles_en_attente": [],
+ "sans_test": "",
+ "tests_retires": "aucun",
+ "fin": {
+  "points": [
+   {
+    "demande": "Fil Refaire, 29/12/2026 : les écritures du journal 2025 de la location meublée sans date de papier, pour les plateformes, les conciergeries et les gérants, sont à dater ; ce fil les prend, sans toucher journal-autre-profil.js ni la version de journal-lmnp.js",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : quinze essais, verts ; journal-autre-profil.js et la version de journal-lmnp.js non touchés"
+   },
+   {
+    "demande": "Fil Planifier, 28 et 29/12/2026 : petits lots, le plus grand nombre de raisons levées d'abord, enchaîner sans accord",
+    "fait": true,
+    "preuve": "Lot limité à ce qui se date sûrement ; docs/essais/LOT-dates-papiers-2.json"
+   },
+   {
+    "demande": "Avis d'expert du 24/12/2026 (points 4, 5 et 6) : la date imprimée du papier, jamais la fin du mois. Le constat « papier sans date » n'est PAS dans ce lot",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « date à sa place exacte », « Airbnb », « Booking », « conciergerie », verts ; le constat « papier sans date » n'est pas dans ce lot"
+   },
+   {
+    "demande": "Lot dates-papiers-1 arrêté après deux refus : il disait « sans date » après avoir cherché toutes les écritures possibles d'une date, liste jamais complète. Repris en plus petit : seulement les dates reconnues à une place imprimée exacte",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « ailleurs qu'à la place exacte, ou papier qui n'imprime que son mois : rien », vert"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne Abritel : date de paiement imprimée sur la ligne de l'export",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « Abritel : date de paiement imprimée », vert ; vraies données lues le 29/12, sans rien écrire : les 10 lignes ont leur date"
+   },
+   {
+    "cas": "Ligne Airbnb : la date de la ligne du jeu est la fin du séjour, la colonne « Date » de l'export est celle de l'opération, souvent différente",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « Airbnb : colonne « Date » du fait », vert ; vraies données 2025 et 2026 : toutes les lignes ont une date et une arrivée, la date tombe 1 à 12 jours après l'arrivée"
+   },
+   {
+    "cas": "Reçu PayPal d'un versement de plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lotA77pp.test.js : « un reçu relié et contrôlé », date du reçu contrôlée, vert"
+   },
+   {
+    "cas": "Facture mensuelle Booking du dernier mois, datée du mois suivant (janvier de l'année d'après)",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « Booking : facture de décembre datée de janvier suivant », vert ; vraies données : sept factures datées le 3 du mois suivant"
+   },
+   {
+    "cas": "Facture mensuelle ou annuelle d'une conciergerie, datée le mois suivant",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « conciergerie : date imprimée de la facture », vert"
+   },
+   {
+    "cas": "Récapitulatif de virement du gérant : ligne « Référence : chiffres, grand blanc, Fait le : jj/mm/aaaa »",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « date à sa place exacte » et « gérants de bout en bout », verts ; vraies données : place exacte reconnue sur 12 récapitulatifs sur 12 en 2025, 9 sur 9 en 2026"
+   },
+   {
+    "cas": "Compte rendu du gérant : « Le jj/mm/aaaa » seul en haut à droite, ligne « Libellé » puis ligne « Période du … au … » juste dessous ; dans le corps, dates d'entrée de locataires et d'opérations",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « date à sa place exacte », vert ; vraies données : place exacte reconnue sur 12 comptes rendus sur 12 en 2025, 11 sur 11 en 2026, dont 3 au texte incomplet, laissés sans date"
+   },
+   {
+    "cas": "Ouverture du compte du gérant tirée du compte rendu de janvier",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « ouverture du compte du gérant », vert ; tests/d6-ouverture-havre-1.test.js, de bout en bout, vert"
+   },
+   {
+    "cas": "Deux dates différentes à la place exacte dans le même papier (deux papiers collés)",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « deux dates, date impossible… », vert"
+   },
+   {
+    "cas": "La même date imprimée deux fois",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « date à sa place exacte », dernier contrôle, vert"
+   },
+   {
+    "cas": "Date impossible (30 février) dans le papier ou dans le fait",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « deux dates, date impossible… » et essais Airbnb, Abritel et Booking, verts"
+   },
+   {
+    "cas": "Texte gardé dont un mot de passe a été masqué : son empreinte ne correspond plus, page et ligne perdues",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « texte masqué, empreinte différente ou OCR », vert"
+   },
+   {
+    "cas": "Écriture sans document connu (« sans pièce »)",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « pièce inconnue, texte absent » et « conciergerie », verts"
+   },
+   {
+    "cas": "« Le » ou « Fait le » antérieur au premier jour de la période du papier, ou plus d'un an après sa fin",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « hors du mois de la période et du suivant », bornes comprises, vert ; plus serré que demandé : le mois de la période ou le suivant (vu : 13 à 33 jours après le 1er du mois)"
+   },
+   {
+    "cas": "Date de la pièce notée différente de celle de la facture de conciergerie",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « conciergerie : date imprimée de la facture, même si la pièce notée porte une autre date », vert"
+   },
+   {
+    "cas": "Écriture de l'autre profil, qui n'est pas dans ce lot",
+    "fait": true,
+    "preuve": "journal-autre-profil.js non modifié ; tests/compta-lmnp-date-piece.test.js : « cas 8, 9 et 10 », vert"
+   },
+   {
+    "cas": "Compte rendu de l'autre gérant, qui n'imprime que son mois, un virement précédent et des appels de fonds",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « ailleurs qu'à la place exacte, ou papier qui n'imprime que son mois » et « gérants de bout en bout », verts ; vraies données : aucune place reconnue sur les 12 papiers 2025 ni les 12 de 2026"
+   },
+   {
+    "cas": "« Le jj/mm/aaaa » ou « Fait le : jj/mm/aaaa » ailleurs qu'à la place exacte : corps du papier, état des lieux, bail signé, sans deux-points, date à la ligne suivante, seul en tête sans « Libellé » et « Période » dessous",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « ailleurs qu'à la place exacte », dix-sept contre-exemples, vert"
+   },
+   {
+    "cas": "Compte rendu dont la période imprimée sous la date n'est pas celle de l'écriture",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « autre période imprimée : rien », vert"
+   },
+   {
+    "cas": "Texte gardé lu par OCR ou masqué par endroits (deux des douze comptes rendus du premier gérant sont lus par OCR)",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « texte masqué, empreinte différente ou OCR », vert ; vraies données : 2 textes lus par OCR en 2025, entiers, place exacte reconnue ; 3 en 2026, incomplets, laissés sans date"
+   },
+   {
+    "cas": "Facture Booking ou Airbnb à la date hors bornes (avant la période, plus d'un an après)",
+    "fait": true,
+    "preuve": "tests/dates-papiers-2.test.js : « Booking » et « Airbnb … loin du séjour », verts"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/dates-papiers-2.test.js : « texte gardé tronqué ou incomplet : rien » et « pièce inconnue, texte absent », verts",
+   "service_sature": "Aucun appel neuf ; texte non reçu traité comme absent : tests/dates-papiers-2.test.js : « pièce inconnue, texte absent », vert",
+   "donnee_absente": "tests/dates-papiers-2.test.js : « Airbnb », « Abritel », « Booking », date absente = champ absent, verts"
+  },
+  "tests": "Suite complète lancée avant l'envoi, 0 échec, et relancée par la recette.",
+  "retour_arriere": "git revert du lot puis Classement LMNP 2025 : le journal est un brouillon refait en entier, aucune donnée de base changée à la main",
+  "controle_en_ligne": "Au Classement LMNP 2025 qui suit, sans rien modifier : date-piece-non-rangee baisse et date-piece-lue monte d'autant ; mêmes écritures, montants et statuts."
+ }
+}

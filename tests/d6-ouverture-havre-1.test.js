@@ -171,3 +171,9 @@ test('pannes : jeu illisible ou d\'une autre version : famille refusée comme av
     const g = gerants(monde({}, changer)); assert.deepEqual(ouverture(g), []); assert.equal(famille(g).etat, 'refusee');
   }
 });
+
+test('lot dates-papiers-2 : l\'ouverture prend la date imprimée du compte rendu de janvier ; papier sans date sûre : rien', () => {
+  const dater = (tete) => monde({}, (b) => { const t = `${tete}${b.textes[S].texte}`; b.textes[S] = { texte: t, complet: true, tronque: false, origine: 'texte' }; b.jeu.docs[0].texte_sha = sha(t); });
+  const [o] = ouverture(gerants(dater(`${' '.repeat(40)}Le 03/02/${AN}\nLibellé   ZORGLUB\nPériode du 01/01/${AN} au 31/01/${AN}\n`))); assert.ok(o); assert.deepEqual([o.date, o.pieceDate], [`${AN}-01-01`, `${AN}-02-03`]);
+  const [x] = ouverture(gerants(dater('  Période du mois\n'))); assert.ok(x); assert.ok(!('pieceDate' in x));
+});

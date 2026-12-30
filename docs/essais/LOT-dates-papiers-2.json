@@ -1,0 +1,111 @@
+{
+ "lot": "dates-papiers-2",
+ "code": "a80c381fac08c176e3affbe30a56f04c98599736",
+ "cas": [
+  {
+   "cas": "Ligne Abritel : date de paiement imprimée sur la ligne de l'export",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « Abritel : date de paiement imprimée », vert ; vraies données lues le 29/12, sans rien écrire : les 10 lignes ont leur date"
+  },
+  {
+   "cas": "Ligne Airbnb : la date de la ligne du jeu est la fin du séjour, la colonne « Date » de l'export est celle de l'opération, souvent différente",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « Airbnb : colonne « Date » du fait », vert ; vraies données 2025 et 2026 : toutes les lignes ont une date et une arrivée, la date tombe 1 à 12 jours après l'arrivée"
+  },
+  {
+   "cas": "Reçu PayPal d'un versement de plateforme",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77pp.test.js : « un reçu relié et contrôlé », date du reçu contrôlée, vert"
+  },
+  {
+   "cas": "Facture mensuelle Booking du dernier mois, datée du mois suivant (janvier de l'année d'après)",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « Booking : facture de décembre datée de janvier suivant », vert ; vraies données : sept factures datées le 3 du mois suivant"
+  },
+  {
+   "cas": "Facture mensuelle ou annuelle d'une conciergerie, datée le mois suivant",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « conciergerie : date imprimée de la facture », vert"
+  },
+  {
+   "cas": "Récapitulatif de virement du gérant : ligne « Référence : chiffres, grand blanc, Fait le : jj/mm/aaaa »",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « date à sa place exacte » et « gérants de bout en bout », verts ; vraies données : place exacte reconnue sur 12 récapitulatifs sur 12 en 2025, 9 sur 9 en 2026"
+  },
+  {
+   "cas": "Compte rendu du gérant : « Le jj/mm/aaaa » seul en haut à droite, ligne « Libellé » puis ligne « Période du … au … » juste dessous ; dans le corps, dates d'entrée de locataires et d'opérations",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « date à sa place exacte », vert ; vraies données : place exacte reconnue sur 12 comptes rendus sur 12 en 2025, 11 sur 11 en 2026, dont 3 au texte incomplet, laissés sans date"
+  },
+  {
+   "cas": "Ouverture du compte du gérant tirée du compte rendu de janvier",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « ouverture du compte du gérant », vert ; tests/d6-ouverture-havre-1.test.js, de bout en bout, vert"
+  },
+  {
+   "cas": "Deux dates différentes à la place exacte dans le même papier (deux papiers collés)",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « deux dates, date impossible… », vert"
+  },
+  {
+   "cas": "La même date imprimée deux fois",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « date à sa place exacte », dernier contrôle, vert"
+  },
+  {
+   "cas": "Date impossible (30 février) dans le papier ou dans le fait",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « deux dates, date impossible… » et essais Airbnb, Abritel et Booking, verts"
+  },
+  {
+   "cas": "Texte gardé dont un mot de passe a été masqué : son empreinte ne correspond plus, page et ligne perdues",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « texte masqué, empreinte différente ou OCR », vert"
+  },
+  {
+   "cas": "Écriture sans document connu (« sans pièce »)",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « pièce inconnue, texte absent » et « conciergerie », verts"
+  },
+  {
+   "cas": "« Le » ou « Fait le » antérieur au premier jour de la période du papier, ou plus d'un an après sa fin",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « hors du mois de la période et du suivant », bornes comprises, vert ; plus serré que demandé : le mois de la période ou le suivant (vu : 13 à 33 jours après le 1er du mois)"
+  },
+  {
+   "cas": "Date de la pièce notée différente de celle de la facture de conciergerie",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « conciergerie : date imprimée de la facture, même si la pièce notée porte une autre date », vert"
+  },
+  {
+   "cas": "Écriture de l'autre profil, qui n'est pas dans ce lot",
+   "conforme": true,
+   "resultat": "journal-autre-profil.js non modifié ; tests/compta-lmnp-date-piece.test.js : « cas 8, 9 et 10 », vert"
+  },
+  {
+   "cas": "Compte rendu de l'autre gérant, qui n'imprime que son mois, un virement précédent et des appels de fonds",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « ailleurs qu'à la place exacte, ou papier qui n'imprime que son mois » et « gérants de bout en bout », verts ; vraies données : aucune place reconnue sur les 12 papiers 2025 ni les 12 de 2026"
+  },
+  {
+   "cas": "« Le jj/mm/aaaa » ou « Fait le : jj/mm/aaaa » ailleurs qu'à la place exacte : corps du papier, état des lieux, bail signé, sans deux-points, date à la ligne suivante, seul en tête sans « Libellé » et « Période » dessous",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « ailleurs qu'à la place exacte », dix-sept contre-exemples, vert"
+  },
+  {
+   "cas": "Compte rendu dont la période imprimée sous la date n'est pas celle de l'écriture",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « autre période imprimée : rien », vert"
+  },
+  {
+   "cas": "Texte gardé lu par OCR ou masqué par endroits (deux des douze comptes rendus du premier gérant sont lus par OCR)",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « texte masqué, empreinte différente ou OCR », vert ; vraies données : 2 textes lus par OCR en 2025, entiers, place exacte reconnue ; 3 en 2026, incomplets, laissés sans date"
+  },
+  {
+   "cas": "Facture Booking ou Airbnb à la date hors bornes (avant la période, plus d'un an après)",
+   "conforme": true,
+   "resultat": "tests/dates-papiers-2.test.js : « Booking » et « Airbnb … loin du séjour », verts"
+  }
+ ]
+}

@@ -1,0 +1,150 @@
+{
+  "lot": "dates-papiers-2",
+  "demande": [
+    "Fil Refaire, 29/12/2026 : les écritures du journal 2025 de la location meublée sans date de papier, pour les plateformes, les conciergeries et les gérants, sont à dater ; ce fil les prend, sans toucher journal-autre-profil.js ni la version de journal-lmnp.js",
+    "Fil Planifier, 28 et 29/12/2026 : petits lots, le plus grand nombre de raisons levées d'abord, enchaîner sans accord",
+    "Avis d'expert du 24/12/2026 (points 4, 5 et 6) : la date imprimée du papier, jamais la fin du mois. Le constat « papier sans date » n'est PAS dans ce lot",
+    "Lot dates-papiers-1 arrêté après deux refus : il disait « sans date » après avoir cherché toutes les écritures possibles d'une date, liste jamais complète. Repris en plus petit : seulement les dates reconnues à une place imprimée exacte"
+  ],
+  "existant": "La forme du FEC (compta/preuves/forme-fec.js) prend déjà la date rangée sur l'écriture (pieceDate) et compta/faits/journal.js la recopie ; les modules de fin d'année la posent déjà. Dates déjà lues et rangées en base, jamais transmises : ligne d'export Airbnb et Abritel, reçu PayPal, date des factures Booking et des conciergeries. Date des gérants : imprimée dans le texte gardé, à deux places exactes constatées le 29/12 sur vingt-quatre papiers sur vingt-quatre : récapitulatif, une seule ligne « Référence : chiffres, grand blanc, Fait le : jj/mm/aaaa » ; compte rendu, trois lignes de suite « grand blanc, Le jj/mm/aaaa », « Libellé … », « Période du jj/mm/aaaa au jj/mm/aaaa ». Écartés : chercher « Le » ou « Fait le » n'importe où (dates du corps prises à tort, lot dates-papiers-1) ; dire « sans date » (idem) ; relire les papiers (le texte est en base) ; dater à la fin du mois (date inventée).",
+  "preuve_de_fin": "Essais d'abord, données inventées ; suite complète à 0 échec ; mêmes écritures, montants, statuts et raisons qu'avant, seule la date de papier s'ajoute. Au calcul 2025 qui suit : date-piece-non-rangee baisse et date-piece-lue monte d'autant.",
+  "cas_reels": [
+    {
+      "cas": "Ligne Abritel : date de paiement imprimée sur la ligne de l'export",
+      "attendu": "Date de papier = cette date",
+      "piege": false
+    },
+    {
+      "cas": "Ligne Airbnb : la date de la ligne du jeu est la fin du séjour, la colonne « Date » de l'export est celle de l'opération, souvent différente",
+      "attendu": "Date de papier = colonne « Date » du fait en base, jamais la fin du séjour ; absente ou fait non chargé = reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Reçu PayPal d'un versement de plateforme",
+      "attendu": "Date de papier = date de l'opération imprimée sur le relevé PayPal",
+      "piege": false
+    },
+    {
+      "cas": "Facture mensuelle Booking du dernier mois, datée du mois suivant (janvier de l'année d'après)",
+      "attendu": "Écriture toujours à la fin du mois de la période ; date de papier = date imprimée de la facture, même après le 31/12 ; alerte comptée, pas une erreur",
+      "piege": false
+    },
+    {
+      "cas": "Facture mensuelle ou annuelle d'une conciergerie, datée le mois suivant",
+      "attendu": "Date de papier = date imprimée de la facture ; date d'écriture inchangée",
+      "piege": false
+    },
+    {
+      "cas": "Récapitulatif de virement du gérant : ligne « Référence : chiffres, grand blanc, Fait le : jj/mm/aaaa »",
+      "attendu": "Part des autres lots : date de papier = cette date, différente de celle du virement en banque si le papier le dit",
+      "piege": false
+    },
+    {
+      "cas": "Compte rendu du gérant : « Le jj/mm/aaaa » seul en haut à droite, ligne « Libellé » puis ligne « Période du … au … » juste dessous ; dans le corps, dates d'entrée de locataires et d'opérations",
+      "attendu": "Date de papier = celle du haut ; jamais une date d'entrée, d'opération ou de période",
+      "piege": false
+    },
+    {
+      "cas": "Ouverture du compte du gérant tirée du compte rendu de janvier",
+      "attendu": "Date de papier = celle imprimée sur ce compte rendu",
+      "piege": false
+    },
+    {
+      "cas": "Deux dates différentes à la place exacte dans le même papier (deux papiers collés)",
+      "attendu": "Aucune des deux : reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "La même date imprimée deux fois",
+      "attendu": "Prise : une seule date",
+      "piege": true
+    },
+    {
+      "cas": "Date impossible (30 février) dans le papier ou dans le fait",
+      "attendu": "Jamais prise, jamais corrigée : reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Texte gardé dont un mot de passe a été masqué : son empreinte ne correspond plus, page et ligne perdues",
+      "attendu": "La date du papier est lue quand même : elle vient du texte de ce papier (rangé sous l'empreinte du PDF), pas d'une position",
+      "piege": true
+    },
+    {
+      "cas": "Écriture sans document connu (« sans pièce »)",
+      "attendu": "Aucune date de papier",
+      "piege": true
+    },
+    {
+      "cas": "« Le » ou « Fait le » antérieur au premier jour de la période du papier, ou plus d'un an après sa fin",
+      "attendu": "Invraisemblable : aucune date, reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Date de la pièce notée différente de celle de la facture de conciergerie",
+      "attendu": "Date de la facture désignée par la référence ; réserve actuelle inchangée",
+      "piege": false
+    },
+    {
+      "cas": "Écriture de l'autre profil, qui n'est pas dans ce lot",
+      "attendu": "Inchangée : reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu de l'autre gérant, qui n'imprime que son mois, un virement précédent et des appels de fonds",
+      "attendu": "Aucune date : reste en erreur date-piece-non-rangee, comme aujourd'hui ; rien n'est dit de plus",
+      "piege": true
+    },
+    {
+      "cas": "« Le jj/mm/aaaa » ou « Fait le : jj/mm/aaaa » ailleurs qu'à la place exacte : corps du papier, état des lieux, bail signé, sans deux-points, date à la ligne suivante, seul en tête sans « Libellé » et « Période » dessous",
+      "attendu": "Jamais pris : reste en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu dont la période imprimée sous la date n'est pas celle de l'écriture",
+      "attendu": "Aucune date : ce n'est pas le papier attendu",
+      "piege": true
+    },
+    {
+      "cas": "Texte gardé lu par OCR ou masqué par endroits (deux des douze comptes rendus du premier gérant sont lus par OCR)",
+      "attendu": "Date prise seulement si la place exacte est reconnue ; sinon rien",
+      "piege": true
+    },
+    {
+      "cas": "Facture Booking ou Airbnb à la date hors bornes (avant la période, plus d'un an après)",
+      "attendu": "Booking : rien, reste en erreur ; Airbnb : date du fait, seulement si elle existe au calendrier",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte gardé tronqué, vide ou absent pour ce papier : aucune date, l'écriture est écrite comme avant et reste comptée en erreur date-piece-non-rangee.",
+    "service_sature": "Sans objet : aucun appel neuf, tout vient des textes et des jeux déjà chargés par le calcul ; un texte non reçu est traité comme absent.",
+    "donnee_absente": "Date absente du fait ou du papier : champ absent, erreur comptée ; jamais remplacée par la fin du mois ni par la date de la banque."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent de relecture indépendant (expert-comptable et développeur), différent de l'auteur",
+    "verdict": "pro",
+    "avis": "« Les « attendu » respectent le § 190 : date imprimée, sinon rien. Tout doute reste en erreur date-piece-non-rangee. Les refus du lot 1 sont traités : dates du corps, « sans date », deux dates, OCR, masquage. Aucun manque bloquant. » À fixer par des essais : borne de la date Airbnb face au séjour (mois et jour inversés) ; unicité comptée avant le contrôle de période ; début et fin de la période comparés au mois de l'écriture ; récapitulatif mal nommé, d'un autre mois ; dates postérieures à l'écriture = alerte, pas erreur."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Part de la tête c3118b77f, qui contient tous les lots remis pour la nuit du 29 au 30/12"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Partage écrit avec le fil Refaire le 29/12 : achatCarte, journal-tva-commissions.js et la lecture des factures Booking à lui ; plateformes, conciergerie et gérants à ce fil ; journal-autre-profil.js non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Comptés en base le 29/12, sans montant : dates des jeux et des textes gardés des trente-six papiers de gérants de 2025"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Versions des trois modules augmentées ; forme du FEC non touchée. Mauvaise date prise : deux places imprimées exactes, une seule date admise, période du papier contrôlée, tout le reste demeure en erreur ; montants, comptes et statuts non touchés, essai de comparaison avant et après"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis recalcul : le journal est un brouillon refait en entier, aucune donnée de base changée à la main"
+    }
+  }
+}
