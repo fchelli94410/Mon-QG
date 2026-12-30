@@ -19,7 +19,8 @@ const un = (suite, o) => juge([S('a', -1000)], [F('f', 1000, suite, o)]).par.a; 
 test('motif en face : frais ou km avec le mois = note de frais, à prouver, compte en face et raison notés, libellé inchangé', () => {
   const l = un('DATE: 21/07/2025 09:05 | MOTIF: frais km juin 25 | REF: FKM0625');
   assert.ok(change(l)); assert.equal(l.statut, 'a-prouver'); assert.equal(l.en_face, 'sg-courant');
-  assert.equal(l.raison, `${RAISONS_FRAIS.aucun}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF['releve-km']}`); // lot FCI-32-frais-1 : forme lue sur le motif assert.equal(l.libelle, NU);
+  assert.equal(l.raison, `${RAISONS_FRAIS.aucun}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF['releve-km']}`); // lot FCI-32-frais-1 : forme lue sur le motif
+  assert.equal(l.libelle, NU);
 });
 
 test('motif en face : formes réelles lues par le nom du champ, jamais par le rang ; MOTIF d\'abord, REF à défaut', () => {
@@ -55,7 +56,8 @@ test('motif en face : lien unique des deux côtés, compté avec ou sans motif',
   assert.ok(garde(p.a), 'autre débit de même montant, autre règle');
   p = juge([S('a', -1000), S('b', -900)], [F('f', 1000, 'MOTIF: frais juin 25'), F('g', 900, m)], [{ cle: 'doc:n', forme: 'note', mois: ['2025-06'], total: 1000, aProuver: false }, { cle: 'doc:k', forme: 'releve-km', mois: ['2025-06'], total: 900, aProuver: false }]).par; // inventé
   assert.equal(p.a.preuve, 'doc:n'); assert.equal(p.b.preuve, 'doc:k'); // chacun son motif, forme et mois lus en face
-  assert.equal(p.a.raison, `${RAISONS_FRAIS.note}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF.note}`); // lot FCI-32-frais-1 assert.equal(p.a.statut, 'a-prouver');
+  assert.equal(p.a.raison, `${RAISONS_FRAIS.note}${MOTIF_EN_FACE} (sg-courant)${FORME_MOTIF}${FORMES_MOTIF.note}`); // lot FCI-32-frais-1
+  assert.equal(p.a.statut, 'a-prouver');
 });
 
 test('motif en face : virements rejetés et annulés le même jour ne comptent pas ; groupe ambigu = rien ne change', () => {

@@ -266,6 +266,25 @@ test('C21 : autre entité ou exercice sans dossier de frais : aucun document, ju
   assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-19'); assert.equal(VERSION_CA3, 'ca3-entite-10');
 });
 
+test('Relecture MOYEN 2 : relevé de km à prouver dont le premier trajet tombe le mois d\'avant : mois du nom seul, la ligne km du mois d\'avant garde « aucun document du mois rangé »', async () => {
+  // inventé : relevé de juin, premier trajet le dernier jour de mai, taux illisible (à prouver)
+  const docs = [{ doc: 'doc:k', nom: '2027-07-03 - Frais km 0627 - FCI.xlsm', a_prouver: [TAUX], controles_lecture: [TAUX], texte_sha: 't' }]; // inventé
+  const faitsDe = { 'doc:k': [ // inventé
+    ['fait:k', { texte_sha: 't', champs: { etiquette: 'releve-km', taux_millieme: null, km_total: 30 } }],
+    ['fait:t1', { date: '2027-05-31', texte_sha: 't', champs: { etiquette: 'trajet', km: 10 } }],
+    ['fait:t2', { date: '2027-06-04', texte_sha: 't', champs: { etiquette: 'trajet', km: 20 } }]
+  ] };
+  const frais = await fraisControles(2027, 'FCI', magasin(docs, faitsDe));
+  assert.deepEqual(frais, [{ cle: 'doc:k', forme: 'releve-km', mois: ['2027-06'], total: null, aProuver: true, controles: [TAUX] }]);
+  const j = jugerBanqueEntite({ an: 2027, cfg: CFG, frais, autres: [], lignes: [
+    L('m', '2027-06-02', -111, '02.06 Virement Web Utilisateur frais km mai 2027'), // inventé
+    L('j', '2027-07-04', -222, '04.07 Virement Web Utilisateur frais km juin 2027') // inventé
+  ] });
+  const par = Object.fromEntries(j.lignes.map((l) => [l.id, l]));
+  assert.ok(par.m.raison.startsWith(RAISONS_FRAIS.aucun), par.m.raison); assert.ok(!par.m.raison.includes('lecture par l\'appli'), par.m.raison);
+  assert.ok(par.j.raison.startsWith(raisonLecture([TAUX])), par.j.raison);
+});
+
 test('Risques : raison longue lue en entier par la TVA ; journal du robot sans raison ; regroupement par le début fixe', () => {
   const ctrl = Array.from({ length: 12 }, (_, k) => `contrôle inventé numéro ${k} assez long pour la borne`);
   const longue = `${raisonLecture(ctrl)} ; total imprimé 25,00 € pour un virement de 7,00 €`; // inventé

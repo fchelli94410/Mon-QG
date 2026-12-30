@@ -446,7 +446,8 @@ export async function portefeuilleControle(an, entite, id, faits) {
  * Lot FCI-31c-2b-1 : documents du jeu actif de chaque entrée « note-frais » (couverture « aucune ») de l'entité, même version de
  * lecteur : contrôlés { cle, forme, mois imprimés, total imprimé } ; à prouver { cle, forme lue dans le NOM (« Frais km » = relevé de km,
  * sinon note), mois, aProuver, controles } (pour la raison « document du mois à prouver »).
- * Lot FCI-32-frais-1 : mois d'un document à prouver = réunion des mois imprimés déjà rangés (faits du document, rien relu) et des mois
+ * Lot FCI-32-frais-1 : mois d'un document à prouver = réunion des mois imprimés en en-tête déjà rangés (note ; jamais le mois du
+ * premier trajet d'un relevé de km), faits du document, rien relu, et des mois
  * lus dans les mots du nom (moisDuNom), sinon préfixe « AAAA-MM » du nom (« AAAA-MM-JJ » admis) ; controles = a_prouver rangés.
  * @param {number} an @param {string} entite @param {any} faits
  */
@@ -460,7 +461,10 @@ export async function fraisControles(an, entite, faits) {
       const imprimes = lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [];
       if (x.a_prouver.length) {
         const nom = String(x.nom || ''), duNom = moisDuNom(nom), m = /^(\d{4}-\d\d)(?:-\d\d)? /.exec(nom);
-        const mois = [...new Set([...imprimes, ...(duNom.length ? duNom : m ? [m[1]] : [])])].sort();
+        // relecture du lot (MOYEN 2) : seuls les mois IMPRIMÉS en en-tête (note) sont réunis ; le mois du premier trajet d'un relevé
+        // de km à prouver n'est pas un mois imprimé (trajet du mois d'avant possible) : jamais ajouté
+        const enTete = lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : [];
+        const mois = [...new Set([...enTete, ...(duNom.length ? duNom : m ? [m[1]] : [])])].sort();
         out.push({ cle: x.doc, forme: /\bfrais km\b/i.test(nom) ? 'releve-km' : 'note', mois, total: null, aProuver: true, controles: [...x.a_prouver] });
         continue;
       }
